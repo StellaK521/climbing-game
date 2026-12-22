@@ -525,6 +525,7 @@ function updateWorld(dt) {
   starMaterials.forEach((m, i) => { m.opacity = night * (i === 2 ? 0.75 + 0.25 * Math.sin(view.time * 2) : 0.9); });
   forestLand.visible = metres < 320 && !onCliff();
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
+  waterTime.value = view.time;
   beams.visible = metres < 60 && !onCliff();
   if (beams.visible) {
     beamMaterial.opacity = 0.2 * (1 - metres / 60) * (0.85 + 0.15 * Math.sin(view.time * 0.5));

@@ -109,7 +109,7 @@ const GAP = 0.19;   // half as wide as a gap
 const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math.abs(turnBetween(g, a))), 9);
 // Is this side of the tree covered by the planks?
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
-const coveredBy = (deck, a, extra = 0) => (deck.ledge ? a > deck.lo - (extra * 150) / R && a < deck.hi + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
+const coveredBy = (deck, a, extra = 0) => (deck.ledge ? Math.abs(turnBetween((deck.lo + deck.hi) / 2, a)) < (deck.hi - deck.lo) / 2 + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
 const chestNear = (deck, a) => (deck.chest ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
 // How far out you walk: near the trunk, but around the outside of the gaps and of a chest
 const walkRad = (deck, a) => (deck.ground ? R + 70 : mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
@@ -316,13 +316,13 @@ function addSection() {
 
   // Take out extra places that lead nowhere, working down from the top
   if (tree.next) tree.platforms.push(...tree.next.platforms);
-  const goesUp = (p, points) => reachable(p, points).some((q) => q.h > p.h + 12 && !q.goat);
+  const goesUp = (p, points) => points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.dynoDistance));
   let above = tree.next ? tree.next.points : [];
   for (const p of [...above].reverse()) {
     if (p.extra && !p.up && p.h < tree.next.to - 200 && !goesUp(p, above)) above = above.filter((q) => q !== p);
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
-  const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && reachable(q, [rung]).length);
+  const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance));
   const leadsOn = (p) => p.first ? canGetOn(p) : p.up || goesUp(p, all);
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));
@@ -361,18 +361,20 @@ function moveDistance(from, to) {
 
 const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance;
 
-// Every place that can be reached from here. Dynos only go to big things.
-function reachable(from, points = tree.points) {
-  const highest = from.kind === "platform" ? 400 : 240;
-  return points.filter((p) => {
-    if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > 240) return false;
-    if (Math.cos(p.a - from.camA) < 0.25) return false;
-    if (p.kind === "platform" && p.h < from.h) return false;
-    if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
-    const d = moveDistance(from, p);
-    if (d > SETTINGS.reachDistance && (p.kind === "small" || p.kind === "vine" || p.kind === "platform" || d > SETTINGS.dynoDistance)) return false;
-    // No going through the planks of a platform
-    return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
-      coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h))));
-  });
+// Can p be reached from here? Dynos only go to big things, and "far" is the longest one:
+// strength upgrades make it longer, but the tree is planned so that you never need them.
+function canReach(from, p, far = dynoReach()) {
+  const highest = from.kind === "platform" ? far + 165 : far + 5;
+  if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > far + 5) return false;
+  if (Math.cos(p.a - from.camA) < 0.25 || Math.abs(Math.sin(p.a - from.camA)) * R > far + 100) return false;
+  if (p.kind === "platform" && p.h < from.h) return false;
+  if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
+  const d = moveDistance(from, p);
+  if (d > SETTINGS.reachDistance && (p.kind === "small" || p.kind === "vine" || p.kind === "platform" || d > far)) return false;
+  // No going through the planks of a platform
+  return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
+    coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h))));
 }
+
+// Every place that can be reached from here
+const reachable = (from, points = tree.points) => points.filter((p) => canReach(from, p));
