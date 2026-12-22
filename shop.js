@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
   { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a better pair." },
-  { id: "strength", name: "Strength", text: "A bigger strength bar and longer dynos. You start out chubby, and get leaner with abs and muscles." },
+  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. You start out chubby, and get leaner with abs and muscles." },
 ];
 // The shelves of the clothes shop
 const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
