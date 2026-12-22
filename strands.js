@@ -1,0 +1,107 @@
+// Hair made of strands. Each style in hair-data.js is a few hundred curves, and every curve becomes
+// a flat ribbon with a picture of strands on it, or a round strand of a braid. This is how the hair cards of
+// MPFB2 (https://github.com/makehumancommunity/mpfb2) work too. Every spot follows the skin, so the hair fits any head.
+
+const isStrands = (name) => name in HAIR_DATA.styles;
+
+// What moves the hair: the head, the back, a slow swing on the back, and two tails of links (see updateHair in climber.js)
+const TAIL_LINKS = 11;
+const HAIR_BONES = { face: 0, chest: 1, sway: 2, tails: [3, 3 + TAIL_LINKS] };
+
+const strandParts = (() => {
+  const parts = {};
+  return (name) => {
+    const d = HAIR_DATA.styles[name];
+    return (parts[name] = parts[name] || {
+      at: unpack(Uint16Array, d.at), off: unpack(Int16Array, d.off), out: unpack(Int8Array, d.out), wide: unpack(Uint8Array, d.wide), shade: unpack(Uint8Array, d.shade),
+      count: unpack(Uint8Array, d.count), kind: unpack(Uint8Array, d.kind), roots: d.roots,
+      cap: { at: unpack(Uint16Array, d.cap.at), alpha: unpack(Uint8Array, d.cap.alpha), index: unpack(Uint16Array, d.cap.index), shade: d.cap.shade },
+    });
+  };
+})();
+
+// The shape of a hair style on a body. "press" pushes spots under a hat and tells if the hat hides them.
+// "bulk" is how thick the top is: long hair lies on top of it, and is tucked in under a jacket.
+function strandShape(name, body, press, bulk) {
+  const p = strandParts(name), { at, normal } = body, RING = 7, distance = skinDistance(body);
+  const position = [], normals = [], uv = [], colour = [], bone = [], weight = [], index = [], q = [0, 0, 0];
+  const put = (x, y, z, nx, ny, nz, u, v, light, alpha, [a, b, share]) => {
+    position.push(x * SIZE, y * SIZE, z * SIZE);
+    normals.push(nx, ny, nz);
+    uv.push(u, v);
+    colour.push(light, light, light, alpha);
+    bone.push(a, b, 0, 0);
+    weight.push(1 - share, share, 0, 0);
+  };
+  const onFace = [HAIR_BONES.face, HAIR_BONES.face, 0];
+
+  // The scalp between the strands has the colour of the hair
+  p.cap.at.forEach((s, i) => {
+    const n = [0, 1, 2].map((k) => normal[s * 3 + k]);
+    for (let k = 0; k < 3; k++) q[k] = at[s * 3 + k] + n[k] * 0.1;
+    if (press) press(q);
+    const alpha = p.cap.alpha[i] > 242 ? 1 : (p.cap.alpha[i] / 255) * 0.44;   // soft at the hairline
+    put(...q, ...n, 0.02 + 0.08 * Math.abs(((q[0] * 0.35) % 2) - 1), 0.3 + 0.2 * Math.abs(((q[2] * 0.1) % 2) - 1), p.cap.shade, alpha, onFace);
+  });
+  index.push(...p.cap.index);
+
+  // A "calm" braid shows only a small part of the picture, so it looks smoother
+  let s = 0;
+  p.count.forEach((count, card) => {
+    const kind = p.kind[card], column = kind % 8, tube = Boolean(kind & 8), swing = (kind >> 4) & 3, calm = Boolean(kind & 64), across = tube ? RING : 3, first = position.length / 3;
+    const tail = swing === 1 || swing === 2 ? swing - 1 : -1, root = p.roots[tail];
+    const line = Array.from({ length: count }, (_, i) => {
+      const j = s + i;
+      for (let k = 0; k < 3; k++) q[k] = at[p.at[j] * 3 + k] + p.off[j * 3 + k] / 500;
+      let hold = onFace;
+      if (root) {
+        // Along a tail, each spot follows the two closest links
+        const down = clamp((root[1] - q[1]) * SIZE / LINK, 0, TAIL_LINKS - 1.001), link = Math.floor(down), to = HAIR_BONES.tails[tail] + link;
+        if (down) hold = down < 0.4 ? [HAIR_BONES.face, to, down / 0.4 * 0.5] : [to, to + 1, down - link];
+      } else if (swing === 3 && q[1] < 20) {
+        const down = smooth((20 - q[1]) / 9);
+        hold = down < 1 ? [HAIR_BONES.face, HAIR_BONES.chest, down] : [HAIR_BONES.chest, HAIR_BONES.sway, smooth((11 - q[1]) / 12)];
+        const room = (1.3 + (card % 5) * 0.4 + bulk) * down;
+        if (distance(...q) < room) onSkin(distance, q, room).forEach((v, k) => { q[k] = v; });
+      }
+      if (swing === 3 && bulk && q[1] < 26) {
+        // Into the collar
+        const far = Math.hypot(q[0], q[2] - 0.5), most = mix(far, 5 + q[1] * 0.13, smooth((26 - q[1]) / 6));
+        if (far > most) { q[0] *= most / far; q[2] = 0.5 + (q[2] - 0.5) * (most / far); }
+      }
+      const hidden = Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root));
+      return { spot: V(...q), hold, hidden };
+    });
+    const way = V(), side = V(), out = V();
+    line.forEach(({ spot, hold, hidden }, i) => {
+      const j = s + i, w = p.wide[j] / 60, light = p.shade[j] / 200, v = tube ? 0.38 + 0.25 * Math.sin(j * 0.35) : 1 - i / (count - 1);
+      way.subVectors(line[Math.min(i + 1, count - 1)].spot, line[Math.max(i - 1, 0)].spot).normalize();
+      out.fromArray(p.out, j * 3).normalize();
+      side.crossVectors(way, out).normalize();
+      for (let m = 0; m < across; m++) {
+        const turn = (m / (RING - 1)) * Math.PI * 2, x = tube ? Math.cos(turn) : m - 1, z = tube ? Math.sin(turn) * 0.8 : (m === 1) * 0.28;
+        const nx = tube ? x : x * 0.55, nz = tube ? z : 1, u = tube ? (calm ? 0.42 + 0.16 * Math.abs(1 - (2 * m) / (RING - 1)) : 0.12 + 0.76 * Math.abs(1 - (2 * m) / (RING - 1))) : 0.03 + 0.47 * m;
+        put(spot.x + (side.x * x + out.x * z) * w, spot.y + (side.y * x + out.y * z) * w, spot.z + (side.z * x + out.z * z) * w,
+          side.x * nx + out.x * nz, side.y * nx + out.y * nz, side.z * nx + out.z * nz, (column + u) / 8, v, light * (tube ? 0.75 + 0.25 * z : 1), 1, hold);
+        const n = first + i * across + m;
+        if (i && m && !(hidden && line[i - 1].hidden) && !(swing === 3 && bulk && spot.y < 14)) index.push(n - across - 1, n - across, n - 1, n - 1, n - across, n);
+      }
+    });
+    s += count;
+  });
+  const g = new THREE.BufferGeometry();
+  for (const [key, list, size] of [["position", position, 3], ["normal", normals, 3], ["uv", uv, 2], ["color", colour, 4], ["skinWeight", weight, 4]]) g.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
+  g.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(bone, 4));
+  g.setIndex(index);
+  return g;
+}
+
+// Two copies of the same shape: the strands themselves, and their soft edges
+const strandMaterials = (() => {
+  const made = {};
+  return (dull) => {
+    const picture = pictureOf("strands");
+    return (made[dull] = made[dull] || [{ alphaTest: 0.45 }, { alphaTest: 0.02, transparent: true, depthWrite: false }].map((more) =>
+      new THREE.MeshStandardMaterial({ map: picture, bumpMap: picture, bumpScale: 1.5, side: THREE.DoubleSide, vertexColors: true, roughness: dull ? 0.95 : 0.6, ...more })));
+  };
+})();

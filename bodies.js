@@ -12,7 +12,7 @@ const pictureOf = (() => {
   const loaded = {}, loader = new THREE.TextureLoader();
   return (name) => {
     if (!loaded[name]) {
-      loaded[name] = loader.load(BODY_DATA.pictures[name]);
+      loaded[name] = loader.load(name === "strands" ? HAIR_DATA.picture : BODY_DATA.pictures[name]);
       loaded[name].anisotropy = 8;
       if (!name.endsWith("_relief")) loaded[name].colorSpace = THREE.SRGBColorSpace;
     }
@@ -427,28 +427,6 @@ function fitTop(body, garment) {
     ...(sleeveless && { carve: [] }), ...(trimmed && { trim: ended }),
     hang: { ...(close ? { slack: [0.025, 0.008], size: 6, most: 0.6, ease: 0.48 } : { slack: [0.03, 0.05], size: 11, most: 1.8, ease: 0.6 }), ...garment.hang, held },
   };
-}
-
-// Long hair moves with the head at the top and with the back lower down, and lies on top of the clothes
-// Under a jacket the lower part is tucked in.
-function hangingHair(body, geometry, above, tucked) {
-  const g = geometry.clone(), p = g.attributes.position, distance = skinDistance(body), which = [], weight = [], head = LIMBS.indexOf("head"), chest = LIMBS.indexOf("chest");
-  for (let i = 0; i < p.count; i++) {
-    let spot = [p.getX(i), p.getY(i), p.getZ(i)];
-    const down = smooth((20 - spot[1]) / 9), room = above * down;
-    if (down && distance(...spot) < room) spot = onSkin(distance, spot, room);
-    p.setXYZ(i, ...spot.map((v) => v * SIZE));
-    which.push(head, chest, 0, 0);
-    weight.push(1 - down, down, 0, 0);
-  }
-  if (tucked) {
-    const high = [], { array } = g.index;
-    for (let i = 0; i < array.length; i += 3) if (Math.max(...[0, 1, 2].map((k) => p.getY(array[i + k]))) > 9 * SIZE) high.push(array[i], array[i + 1], array[i + 2]);
-    g.setIndex(high);
-  }
-  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(which, 4));
-  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
-  return g;
 }
 
 // Trousers stop under a long top, so they never poke through it
