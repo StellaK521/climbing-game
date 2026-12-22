@@ -138,10 +138,9 @@ function reliefPicture(size, height, tint, steep) {
   }
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.minFilter = THREE.LinearMipmapNearestFilter;
   t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = true;
-  t.anisotropy = 8;
   t.needsUpdate = true;
   return t;
 }
@@ -169,7 +168,7 @@ const clothPicture = (() => {
         }
         return 0.2 + sum * 0.3 + 0.08 * m(x, y, 12);
       };
-      return reliefPicture(512, crease, (x, y) => 0.5 * m(x, y, 5) + 0.3 * m(x, y, 17) + 0.2 * m(x, y, 60), 900);
+      return reliefPicture(256, crease, (x, y) => 0.5 * m(x, y, 5) + 0.3 * m(x, y, 17) + 0.2 * m(x, y, 60), 450);
     },
     twill: () => reliefPicture(64, (x, y) => 0.5 + 0.3 * Math.sin(turn * (x * 8 + y * 8)) + 0.2 * Math.sin(turn * y * 16) * Math.sin(turn * x * 8), (x, y) => 0.5 + 0.5 * Math.sin(turn * (x * 8 + y * 8)), 130),
     plain: () => reliefPicture(64, (x, y) => 0.5 + 0.25 * Math.sin(turn * x * 8) * Math.sin(turn * y * 8) + 0.2 * Math.max(Math.cos(turn * x), Math.cos(turn * y)) ** 24, () => 0.5, 130),
@@ -215,18 +214,32 @@ function clothMaterial(material, name) {
     shader.vertexShader = ("attribute float shade; varying float vShade; varying vec3 vLean;\n" + shader.vertexShader)
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade; vLean = normal;");
     shader.fragmentShader = (`varying float vShade; varying vec3 vLean; uniform sampler2D creases; uniform sampler2D weave;
-      vec4 onCloth(sampler2D picture, vec3 at, vec3 side, out vec3 slope) {   // from three sides, so it is never stretched
-        vec4 a = texture2D(picture, at.zy), b = texture2D(picture, at.xy), c = texture2D(picture, at.xz);
-        vec2 sa = a.xy * 2.0 - 1.004, sb = b.xy * 2.0 - 1.004, sc = c.xy * 2.0 - 1.004;
-        slope = vec3(0.0, sa.y, sa.x) * side.x + vec3(sb.xy, 0.0) * side.y + vec3(sc.x, 0.0, sc.y) * side.z;
-        return a * side.x + b * side.y + c * side.z;
+      vec3 stepX, stepY;   // how far the cloth moves from one dot of the screen to the next
+      // From three sides, so it is never stretched. A side that hardly counts is left out: every look at a picture takes time.
+      vec4 onCloth(sampler2D picture, vec3 rest, float size, vec3 side, out vec3 slope) {
+        vec3 at = rest / size, dx = stepX / size, dy = stepY / size;
+        vec4 sum = vec4(0.0), one;
+        slope = vec3(0.0);
+        if (side.x > 0.0) { one = textureGrad(picture, at.zy, dx.zy, dy.zy); sum += one * side.x; slope.zy += (one.xy * 2.0 - 1.004) * side.x; }
+        if (side.y > 0.0) { one = textureGrad(picture, at.xy, dx.xy, dy.xy); sum += one * side.y; slope.xy += (one.xy * 2.0 - 1.004) * side.y; }
+        if (side.z > 0.0) { one = textureGrad(picture, at.xz, dx.xz, dy.xz); sum += one * side.z; slope.xz += (one.xy * 2.0 - 1.004) * side.z; }
+        return sum;
       }
       vec3 clothSlope;\n` + shader.fragmentShader)
       .replace("#include <alphamap_fragment>", `#include <alphamap_fragment>
       {
-        vec3 side = pow(abs(vLean), vec3(5.0)), s1, s2;
+        vec3 side = abs(vLean) / length(vLean), s1, s2 = vec3(0.0);
+        side = side * side * side * side;
+        side = max(side / (side.x + side.y + side.z) - 0.32, 0.0);
         side = (side / (side.x + side.y + side.z)).xzy;
-        vec4 small = onCloth(creases, vRest / 42.0, side, s1), threads = onCloth(weave, vRest / 3.6, side, s2);
+        stepX = dFdx(vRest); stepY = dFdy(vRest);
+        vec4 small = onCloth(creases, vRest, 42.0, side, s1), threads = vec4(0.5);
+        float near = 1.0 - smoothstep(0.08, 0.2, max(length(stepX), length(stepY)));   // threads are only drawn from close by
+        if (near > 0.0) { 
+          vec3 most = step(max(side.yzx, side.zxy), side);
+          threads = mix(threads, onCloth(weave, vRest, 3.6, most / max(most.x + most.y + most.z, 1.0), s2), near);
+          s2 *= near;
+        }
         clothSlope = s1 * ${(f.creases * 0.62).toFixed(3)} + s2 * ${(f.threads * 0.42).toFixed(3)};
         float dye = small.a - 0.5;
         diffuseColor.rgb *= 1.0 + ${(f.worn * 0.34).toFixed(3)} * dye + ${(f.threads * 0.2).toFixed(3)} * (threads.b - 0.5) + ${(f.creases * 0.22).toFixed(3)} * (small.b - 0.5);
