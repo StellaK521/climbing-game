@@ -323,43 +323,82 @@ function makeCoin() {
 
 // ---------- Energy bars ----------
 
-// A shiny wrapper, thick in the middle and pressed flat at both ends
+// A shiny wrapper, thick in the middle and pressed flat at the top and the bottom
 const snackShape = (() => {
-  const g = new THREE.BoxGeometry(46, 19, 2, 46, 12, 1), p = g.attributes.position;
+  const g = new THREE.BoxGeometry(27, 46, 2, 14, 46, 1), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), end = smooth((23 - Math.abs(x) - 4) / 5), side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(y) / 9.5, 4)));
-    p.setZ(i, Math.sign(p.getZ(i)) * (0.4 + end * side * 4.6) + (1 - end) * Math.sin(x * 3.1) * 0.35);
-    p.setY(i, y * (1 - end * 0.07));
-    if (Math.abs(x) > 22.9) p.setX(i, x + Math.sign(x) * (Math.round((y + 9.5) / 1.583) % 2 ? 1.5 : 0));   // the zigzag edge
+    const x = p.getX(i), y = p.getY(i), end = smooth((23 - Math.abs(y) - 3) / 6), side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(x) / 13.5, 4)));
+    p.setZ(i, Math.sign(p.getZ(i)) * (0.4 + end * side * 5) + (1 - end) * Math.sin(y * 3.1) * 0.35);
+    p.setX(i, x * (1 - end * 0.06));
+    if (Math.abs(y) > 22.9) p.setY(i, y + Math.sign(y) * (Math.round((x + 13.5) / 1.929) % 2 ? 1.3 : 0));   // the zigzag edge
   }
   g.computeVertexNormals();
   return g;
 })();
+// The picture on it: a climber under a big rock, with mountains behind
 const snackTexture = (() => {
   const c = document.createElement("canvas"), g = c.getContext("2d");
-  c.width = 460; c.height = 190;
+  c.width = 324; c.height = 552;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
+  const shape = (colour, ...points) => {
+    g.fillStyle = colour;
+    g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill();
+  };
+  const limb = (colour, wide, ...points) => {
+    g.strokeStyle = colour; g.lineWidth = wide; g.lineCap = g.lineJoin = "round";
+    g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.stroke();
+  };
   const paint = () => {
-    g.fillStyle = "#1aa7e8"; g.fillRect(0, 0, 460, 190);
-    g.fillStyle = "#0b6fc4";
-    g.beginPath(); g.moveTo(0, 190); g.lineTo(0, 140); g.lineTo(460, 95); g.lineTo(460, 190); g.fill();
-    g.fillStyle = "#e9f3f8"; g.fillRect(0, 0, 40, 190); g.fillRect(420, 0, 40, 190);
-    // A lightning bolt
-    g.beginPath();
-    [[112, 22], [62, 104], [96, 104], [80, 168], [140, 78], [104, 78], [130, 22]].forEach(([x, y]) => g.lineTo(x, y));
-    g.closePath();
-    g.lineJoin = "round"; g.lineWidth = 12; g.strokeStyle = "#0a3f78"; g.stroke();
-    g.fillStyle = "#ffe03a"; g.fill();
-    g.font = "66px 'Lilita One', 'Arial Black', sans-serif";
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.lineWidth = 13; g.strokeText("ENERGY", 281, 98, 250);
-    g.fillStyle = "#ffffff"; g.fillText("ENERGY", 281, 98, 250);
+    const sky = g.createLinearGradient(0, 40, 0, 340);
+    sky.addColorStop(0, "#7cc3ee"); sky.addColorStop(1, "#dcf0fa");
+    g.fillStyle = sky; g.fillRect(0, 0, 324, 552);
+    // Mountains
+    shape("#a9b5b4", [0, 330], [40, 285], [70, 300], [118, 246], [150, 272], [186, 238], [232, 284], [262, 262], [324, 312], [324, 390], [0, 390]);
+    shape("#f4f1e4", [118, 246], [150, 272], [158, 300], [136, 288], [124, 312], [106, 290], [92, 300], [84, 284]);
+    shape("#f4f1e4", [186, 238], [232, 284], [224, 306], [206, 290], [194, 312], [176, 284], [160, 280], [166, 256]);
+    shape("#f4f1e4", [262, 262], [306, 298], [290, 308], [270, 290], [256, 304], [244, 276]);
+    shape("#7f918c", [0, 352], [60, 330], [130, 350], [210, 328], [324, 356], [324, 400], [0, 400]);
+    // The rock that hangs over
+    shape("#8a5f3c", [150, 0], [160, 62], [186, 80], [206, 108], [238, 116], [262, 160], [290, 172], [324, 232], [324, 0]);
+    shape("#b98556", [150, 0], [160, 62], [186, 80], [214, 70], [236, 92], [270, 96], [292, 134], [324, 150], [324, 0]);
+    limb("#6d4729", 4, [214, 70], [206, 108]); limb("#6d4729", 4, [270, 96], [262, 160]); limb("#8f6340", 4, [230, 0], [244, 48], [236, 92]);
+    // The climber hangs from it by one hand
+    limb("#c98d66", 11, [184, 84], [186, 112], [194, 136]);
+    limb("#c98d66", 11, [200, 140], [222, 148], [232, 122]);
+    limb("#41699c", 16, [190, 184], [222, 196], [212, 226]); limb("#41699c", 16, [186, 186], [196, 218], [176, 244]);
+    limb("#ffc83d", 11, [211, 232], [222, 236]); limb("#ffc83d", 11, [174, 250], [185, 255]);
+    limb("#ffffff", 25, [196, 146], [189, 176]);
+    g.fillStyle = "#c98d66"; g.beginPath(); g.arc(205, 122, 12, 0, 7); g.fill();
+    g.fillStyle = "#5a3620"; g.beginPath(); g.arc(201, 119, 13, 1.6, 6); g.fill();
+    limb("#5a3620", 7, [192, 126], [178, 146], [176, 164]);
+    // Blue at the bottom, with the words
+    g.fillStyle = "#1583cf"; g.fillRect(0, 384, 324, 168);
+    g.fillStyle = "#d8b06a"; g.fillRect(0, 380, 324, 7);
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#ffffff";
+    g.font = "42px 'Lilita One', 'Arial Black', sans-serif";
+    g.fillText("CHOCOLATE", 162, 430, 270); g.fillText("CHIP", 162, 474, 270);
+    // The red label, read from the bottom up
+    g.fillStyle = "#ffffff"; g.fillRect(24, 54, 92, 268);
+    g.fillStyle = "#d8232a"; g.fillRect(30, 60, 80, 256);
+    g.save();
+    g.translate(71, 188); g.rotate(-Math.PI / 2);
+    g.fillStyle = "#ffffff"; g.font = "76px 'Lilita One', 'Arial Black', sans-serif";
+    g.fillText("GIRTH", 0, 3, 236);
+    g.restore();
+    g.fillStyle = "#12406e"; g.font = "25px 'Lilita One', 'Arial Black', sans-serif";
+    g.fillText("ENERGY BAR", 84, 344, 138);
+    // The pressed ends
+    for (const y of [0, 516]) {
+      g.fillStyle = "#1583cf"; g.fillRect(0, y, 324, 36);
+      g.fillStyle = "rgba(255,255,255,.28)";
+      for (let k = 0; k < 4; k++) g.fillRect(0, y + 5 + k * 8, 324, 2.5);
+    }
     t.needsUpdate = true;
   };
   paint();
-  if (document.fonts) document.fonts.load("66px 'Lilita One'").then(paint, () => {});   // once more with the right letters
+  if (document.fonts) document.fonts.load("76px 'Lilita One'").then(paint, () => {});   // once more with the right letters
   return t;
 })();
 const snackMaterial = new THREE.MeshStandardMaterial({ map: snackTexture, roughness: 0.3, metalness: 0.15, emissive: "#ffffff", emissiveMap: snackTexture, emissiveIntensity: 0.22 });
@@ -369,7 +408,7 @@ function addSnackModels(section, group) {
     const { a, h } = s.at;
     s.model = new THREE.Mesh(snackShape, snackMaterial);
     s.model.castShadow = true;
-    s.home = place(a, trunkRadius(a, h + 26) + 19, h + 27);
+    s.home = place(a, trunkRadius(a, h + 34) + 19, h + 37);
     s.model.position.copy(s.home);
     group.add(s.model);
   }
@@ -381,7 +420,7 @@ function updateSnacks() {
     if (!eaten) {
       const beat = view.time * 2 + at.h;
       model.position.y = home.y + Math.sin(beat) * 2;
-      model.rotation.set(0, at.a + Math.sin(beat * 0.7) * 0.35, 0.16 + Math.sin(beat * 0.5) * 0.06, "YXZ");
+      model.rotation.set(0, at.a + Math.sin(beat * 0.7) * 0.35, -0.1 + Math.sin(beat * 0.5) * 0.06, "YXZ");
       continue;
     }
     // To her mouth, smaller with every bite

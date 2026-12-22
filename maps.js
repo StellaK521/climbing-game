@@ -13,7 +13,7 @@ let R = map.radius;            // how far the tree or the cliff comes out from i
 let PLATFORM_RAD = R + 92;     // and how far its platforms or ledges do
 
 function useMap(id) {
-  map = MAPS.find((m) => m.id === id && save.maps.includes(id)) || MAPS[0];
+  map = MAPS.find((m) => m.id === id && canClimb(id)) || MAPS[0];
   R = map.radius;
   PLATFORM_RAD = R + 92;
 }

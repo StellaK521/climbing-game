@@ -41,6 +41,8 @@ const SETTINGS = {
   dragonWarning: 2,        // seconds you can see it diving
   dragonCarry: 1.5,        // seconds it carries you before it drops you
 
+  freeMaps: true,          // true = every map is free to climb for now; false = maps have to be bought
+
   // The goats on the cliff
   goatsFromMetres: 9,      // none below this
   goatSeconds: 0.55,       // seconds on its rock before a goat pushes you off

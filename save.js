@@ -22,7 +22,7 @@ try {
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
   save.bests.cliff = whole(old.bests?.cliff, 1e6);
   if (Array.isArray(old.maps) && old.maps.includes("cliff")) save.maps.push("cliff");
-  if (save.maps.includes(old.map)) save.map = old.map;
+  if (canClimb(old.map)) save.map = old.map;
   save.muted = Boolean(old.muted);
   if (old.look) {
     save.look.skin = whole(old.look.skin, 5);
@@ -46,6 +46,11 @@ try {
     }
   }
 } catch (e) { /* nothing saved yet, or saving is turned off */ }
+
+// Is this map open? While maps are free, climbing one does not count as buying it.
+function canClimb(id) {
+  return save.maps.includes(id) || (SETTINGS.freeMaps && id === "cliff");
+}
 
 function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
