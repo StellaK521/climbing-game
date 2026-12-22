@@ -248,6 +248,9 @@ function releaseSpace() {
 
 // ---------- Every frame ----------
 
+// The last sliver of the bar is too small to see, so it counts as empty
+const wornOut = () => game.strength < maxStrength() * SETTINGS.emptyBar;
+
 // How long she can stay on a hold. Being tired and being high up both make it shorter.
 function secondsToHold() {
   const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
@@ -354,7 +357,7 @@ function land() {
     }
     eatSnack(p);
     // No strength left: her hand slips off. An energy bar on the hold saves her
-    if (game.strength <= 0) { fall("You ran out of strength!"); return; }
+    if (wornOut()) { fall("You ran out of strength!"); return; }
   }
   suggestTarget();
 }
@@ -480,7 +483,8 @@ function update(realDt) {
     }
   }
 
-  if (game.mode === "hold") {
+  if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
+  else if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) { game.holdLeft = 0; fall("You ran out of time!"); }
@@ -600,7 +604,7 @@ const strengthBar = document.querySelector("#strength i");
 function drawHud() {
   $("height").firstElementChild.textContent = heightMetres();
   const s = game.strength / maxStrength();
-  strengthBar.style.width = Math.round(s * 100) + "%";
+  strengthBar.style.width = (s < SETTINGS.emptyBar ? 0 : Math.round(s * 100)) + "%";
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0), dive = game.dragon && game.dragon.state === "dive";
   const weak = game.mode === "hold" && s < SETTINGS.weakWarning;

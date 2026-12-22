@@ -16,6 +16,7 @@ const SETTINGS = {
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
   weakWarning: 0.2,        // the warning shows when this much of the bar is left (0.2 = a fifth)
+  emptyBar: 0.03,          // the bar counts as empty when this much of it is left
 
   // Energy bars lie on some holds. Grab the hold to eat the bar.
   snackEnergy: 35,         // strength you get back from one
