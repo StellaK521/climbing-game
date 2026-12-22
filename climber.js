@@ -1047,7 +1047,7 @@ function updateBraids(step) {
       });
     }
     links.forEach((l, i) => {
-      l.at.y = Math.max(l.at.y, 4);   // the ground
+      l.at.y = Math.max(l.at.y, onSea() && game.mode === "fall" ? SEA : 4);   // the ground, or the water
       l.link.position.copy(l.at);
       if (i === 0) l.link.quaternion.copy(quaternion);
       else l.link.quaternion.setFromUnitVectors(DOWN, _dir.subVectors(l.at, links[i - 1].at).normalize()).multiply(_q.setFromAxisAngle(UP, body.turn));

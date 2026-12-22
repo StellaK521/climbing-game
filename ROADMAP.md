@@ -1,6 +1,6 @@
 # Climbing game roadmap
 
-The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and only its chalk bag is ready so far.
+The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and its chalk bag and new map are ready so far.
 
 You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
@@ -90,7 +90,7 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 
 ## Phase 4: New looks and a new map
 
-Make the climbers look better, and add a third map. The chalk bag is ready. The rest starts when Stella says so.
+Make the climbers look better, and add a third map. The chalk bag and the new map are ready. The rest starts when Stella says so.
 
 - [ ] Improved look of clothes on the character
 - [ ] Improved hairstyles
@@ -99,7 +99,7 @@ Make the climbers look better, and add a third map. The chalk bag is ready. The 
 - [x] A chalk bag that appears on your climber when you reach chalk level 1: turquoise, with a black rim and a black waist strap, based on Stella's picture
 - [x] Better chalk bags as you keep upgrading, with five chalk upgrades to reach each next one
 - [x] New chalk bag designs to buy in the shop, once you have the chalk bag
-- [ ] A new map
+- [x] A new map: the Shark cliff, in the sea, with a great white shark and giant seagulls
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
 

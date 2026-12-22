@@ -41,9 +41,13 @@ const TREE_SKY = [
 const CLIFF_SKY = [[0, "#2f86d6", "#d3e9f5", "#e6f1fb"], [60, "#2a7cd6", "#d8ecf8", "#e9f3fc"]]
   .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));   // the same from the clouds up
 
+// Pale and misty over the sea
+const SEA_SKY = [[0, "#6f9fc0", "#dfe7ea", "#e4ecf1"], [60, "#4d8fc6", "#dce8ef", "#e8f1f8"]]
+  .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));
+
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
 function setSky(metres) {
-  const SKY = onCliff() ? CLIFF_SKY : TREE_SKY;
+  const SKY = onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
   let i = 0;
   while (i < SKY.length - 2 && metres > SKY[i + 1][0]) i++;
   const t = clamp((metres - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
@@ -446,6 +450,13 @@ function updateCamera(dt) {
       _eye.x -= aside;
       quick = 7;
       fov = mix(60, 48, ground);
+      if (shark.on) {
+        // Close to the water, to look into its mouth
+        const { spot } = shark;
+        _eye.set(spot.x - aside * 0.5, SEA + 128, spot.z + 430 * narrow);
+        _look.set(spot.x - aside * 0.5, SEA + 62, spot.z);
+        quick = 5;
+      }
     } else if (mode === "swept") {
       // Step back, so the whole dragon fits
       _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);
@@ -476,7 +487,7 @@ function updateCamera(dt) {
   // Keep a clear view of the climber. See seeThrough() in models.js.
   _look.copy(c);
   rig.localToWorld(_look).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
-  const away = -_look.z, playing = mode !== "title";
+  const away = -_look.z, playing = mode !== "title" && !shark.on;
   _look.applyMatrix4(camera.projectionMatrix);
   renderer.getDrawingBufferSize(_size);
   spot.value.set((_look.x * 0.5 + 0.5) * _size.x, (_look.y * 0.5 + 0.5) * _size.y, _size.y * 0.3, playing ? away - 75 : -1);
@@ -499,6 +510,7 @@ function updateWorld(dt) {
   scene.fog.near = mix(420, 1200, clamp(metres / 60, 0, 1));
   scene.fog.far = mix(5200, 9500, clamp(metres / 60, 0, 1));
   if (onCliff()) { scene.fog.near = 1800; scene.fog.far = 15000; }   // clear mountain air
+  if (onSea()) { scene.fog.near = 1500; scene.fog.far = 11000; }
   const night = clamp((metres - 310) / 90, 0, 1);
 
   rig.position.set(axisX(view.h), 0, axisZ(view.h));
@@ -507,13 +519,13 @@ function updateWorld(dt) {
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set(onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.groundColor.set(onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
   skyLight.intensity = mix(1.75, 1.2, night);
   sun.color.set("#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
   sun.intensity = 3.1;
   sun.position.set(-620, view.h + 860, 760);
   sun.target.position.set(0, view.h + 60, 40);
-  if (onCliff()) {
+  if (onRock()) {
     // The shadows follow her across the wall
     sun.target.position.set(0, view.h + 60, R - 40);
     sun.position.set(-560, view.h + 940, R + 760);
@@ -526,10 +538,12 @@ function updateWorld(dt) {
   skyMaterial.uniforms.sunDir.value.set(-0.62, 0.42, -0.72).normalize().applyAxisAngle(_sun.set(0, 1, 0), view.cam);
 
   starMaterials.forEach((m, i) => { m.opacity = night * (i === 2 ? 0.75 + 0.25 * Math.sin(view.time * 2) : 0.9); });
-  forestLand.visible = metres < 320 && !onCliff();
+  forestLand.visible = metres < 320 && !onRock();
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
+  if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
+  if (onSea()) updateSea();
   waterTime.value = view.time;
-  beams.visible = metres < 60 && !onCliff();
+  beams.visible = metres < 60 && !onRock();
   if (beams.visible) {
     beamMaterial.opacity = 0.2 * (1 - metres / 60) * (0.85 + 0.15 * Math.sin(view.time * 0.5));
     for (const b of beams.children) b.rotation.set(0, view.cam, -0.42);
@@ -577,7 +591,7 @@ function updateWorld(dt) {
   }
 
   // Leaves drift down in the forest, sparks float in space
-  const leafy = metres < 120 && !onCliff(), sparks = metres > 330;
+  const leafy = metres < 120 && !onRock(), sparks = metres > 330;
   motes.visible = leafy || sparks;
   if (motes.visible) {
     for (let i = 0; i < motes.count; i++) {
