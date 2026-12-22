@@ -33,6 +33,18 @@ function onTail(y, root, tail) {
   return down < 0.4 ? [HAIR_BONES.face, to, down / 0.4 * 0.5] : [to, to + 1, down - link];
 }
 
+// Loose long hair moves with the head at the top, then with the back, and swings a little at the ends
+function onBack(y) {
+  const down = smooth((20 - y) / 9);
+  return down < 1 ? [HAIR_BONES.face, HAIR_BONES.chest, down] : [HAIR_BONES.chest, HAIR_BONES.sway, smooth((11 - y) / 12)];
+}
+// Under a jacket, long hair goes into the collar
+function intoCollar(q) {
+  if (q[1] >= 26) return;
+  const far = Math.hypot(q[0], q[2] - 0.5), most = mix(far, 5 + q[1] * 0.13, smooth((26 - q[1]) / 6));
+  if (far > most) { q[0] *= most / far; q[2] = 0.5 + (q[2] - 0.5) * (most / far); }
+}
+
 // The shape of a hair style on a body. "press" pushes spots under a hat and tells if the hat hides them.
 // "bulk" is how thick the top is: long hair lies on top of it, and is tucked in under a jacket.
 function strandShape(name, body, press, bulk) {
@@ -71,15 +83,11 @@ function strandShape(name, body, press, bulk) {
         hold = onTail(q[1], root, tail);
       } else if (swing === 3 && q[1] < 20) {
         const down = smooth((20 - q[1]) / 9);
-        hold = down < 1 ? [HAIR_BONES.face, HAIR_BONES.chest, down] : [HAIR_BONES.chest, HAIR_BONES.sway, smooth((11 - q[1]) / 12)];
+        hold = onBack(q[1]);
         const room = (1.3 + (card % 5) * 0.4 + bulk) * down;
         if (distance(...q) < room) onSkin(distance, q, room).forEach((v, k) => { q[k] = v; });
       }
-      if (swing === 3 && bulk && q[1] < 26) {
-        // Into the collar
-        const far = Math.hypot(q[0], q[2] - 0.5), most = mix(far, 5 + q[1] * 0.13, smooth((26 - q[1]) / 6));
-        if (far > most) { q[0] *= most / far; q[2] = 0.5 + (q[2] - 0.5) * (most / far); }
-      }
+      if (swing === 3 && bulk) intoCollar(q);
       const hidden = Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root));
       return { spot: V(...q), hold, hidden };
     });
@@ -109,6 +117,26 @@ function strandShape(name, body, press, bulk) {
 
 // Styles that are sculpted from a few smooth locks
 const isSculpted = (name) => Boolean(isStrands(name) && HAIR_DATA.styles[name].solid);
+// How far a spot of a loose lock is from what it lies on. What would be inside gets thin instead of flat, so the lock stays round on top.
+const lieOn = (far, room, thick = 2.5) => (far < room + thick ? room + thick * Math.exp((far - room - thick) / thick) : far);
+// Moves long hair back until it lies over the collar and the hood of a jacket. At one height all of it moves the same,
+// so the locks keep their shape.
+function overCollar(position, first, tail, back) {
+  const TOP = 24, ROWS = 50, inside = Array(ROWS).fill(99), spots = [];
+  tail.forEach((t, i) => { if (t === 3) spots.push((first + i) * 3); });
+  for (const i of spots) {
+    const x = position[i] / SIZE, row = Math.round(TOP - position[i + 1] / SIZE), z = position[i + 2] / SIZE;
+    if (Math.abs(x) < 6 && z > 2 && row >= 0 && row < ROWS) inside[row] = Math.min(inside[row], z);
+  }
+  const need = inside.map((z, row) => (z < 99 && row > 4 ? Math.max(0, backAt(back, TOP - row) + 0.4 - z) : 0));
+  const around = (list, far, sum) => list.map((_, i) => sum(list.slice(Math.max(0, i - far), i + far + 1)));
+  const even = (list) => around(list, 2, (l) => l.reduce((a, b) => a + b) / l.length);
+  const moves = even(even(around(need, 2, (l) => Math.max(...l))));
+  for (const i of spots) {
+    const row = clamp(TOP - position[i + 1] / SIZE, 0, ROWS - 1.01), r = Math.floor(row);
+    position[i + 2] += mix(moves[r], moves[r + 1], row - r) * smooth((position[i + 2] / SIZE + 1) / 5) * SIZE;
+  }
+}
 // How a spot moves when the head has another shape than the one the styles were made on. It goes along with the skin
 // around it, but not with every small bump, so the hair stays smooth.
 function headMover(body) {
@@ -116,19 +144,22 @@ function headMover(body) {
   const moved = Array.from(old, (v, i) => body.at[spots[i / 3 | 0] * 3 + (i % 3)] - v / 500);
   return (q) => {
     let all = 0, x = 0, y = 0, z = 0;
-    const high = Math.max(q[1], 19);
+    // High above the head it goes along with the skin under it
+    const high = Math.max(q[1], 19), over = Math.hypot(q[0] / 9, (q[1] - 26) / 9.5, (q[2] + 1) / 11), near = mix(1, 1 / Math.max(over, 1), smooth((q[1] - 32) / 3));
+    const x0 = q[0] * near, y0 = 26 + (high - 26) * near, z0 = -1 + (q[2] + 1) * near;
     for (let i = 0; i < old.length; i += 3) {
-      const far = (q[0] - old[i] / 500) ** 2 + (high - old[i + 1] / 500) ** 2 + (q[2] - old[i + 2] / 500) ** 2;
+      const far = (x0 - old[i] / 500) ** 2 + (y0 - old[i + 1] / 500) ** 2 + (z0 - old[i + 2] / 500) ** 2;
       if (far > REACH * REACH) continue;
       const w = (1 - far / (REACH * REACH)) ** 3;
       all += w;
       x += moved[i] * w; y += moved[i + 1] * w; z += moved[i + 2] * w;
     }
-    if (all) { q[0] += x / all; q[1] += y / all; q[2] += z / all; }
+    all += 0.05;   // so that it fades away from the head, and does not stop at once
+    q[0] += x / all; q[1] += y / all; q[2] += z / all;
   };
 }
-function sculptedShape(name, body, press) {
-  const { at, shade, tail, index, roots, cap } = strandParts(name), skin = body.at, move = headMover(body), q = [0, 0, 0];
+function sculptedShape(name, body, press, bulk, back) {
+  const { at, shade, tail, index, roots, cap } = strandParts(name), skin = body.at, move = headMover(body), distance = skinDistance(body), q = [0, 0, 0];
   const position = [], colour = [], bone = [], weight = [], hidden = [];
   const put = (light, [a, b, share]) => {
     position.push(...q.map((v) => v * SIZE));
@@ -143,13 +174,22 @@ function sculptedShape(name, body, press) {
     hidden.push(Boolean(press) && press([...q]));
     put(cap.shade, onFace);
   });
+  // A tail keeps its shape, and moves along with the spot where it is tied
+  const shifts = roots.map((root) => { const spot = [...root]; move(spot); return spot.map((v, k) => v - root[k]); });
   shade.forEach((light, i) => {
-    for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500;
-    move(q);
-    const root = roots[tail[i] - 1];
+    const root = roots[tail[i] - 1], shift = shifts[tail[i] - 1];
+    for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500 + (shift ? shift[k] : 0);
+    if (!root) move(q);
+    const hold = tail[i] === 3 ? onBack(q[1]) : root ? onTail(q[1], root, tail[i] - 1) : onFace;
     hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root)));
-    put(light / 200, root ? onTail(q[1], root, tail[i] - 1) : onFace);
+    if (tail[i] === 3 && q[1] < 23) {
+      // Loose locks lie on the shoulders, and over the collar and the back of a jacket
+      const down = smooth((17 - q[1]) / 6), far = distance(...q), behind = back ? smooth((q[2] + 1) / 5) : 0, on = mix(far, lieOn(far, 0.4 + bulk * (1 - behind)), down);
+      if (on - far > 0.01) onSkin(distance, q, on).forEach((v, k) => { q[k] = v; });
+    }
+    put(light / 200, hold);
   });
+  if (back) overCollar(position, cap.at.length, tail, back);
   const faces = [], add = (list, first) => {
     for (let i = 0; i < list.length; i += 3) {
       const [a, b, c] = [list[i] + first, list[i + 1] + first, list[i + 2] + first];

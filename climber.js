@@ -131,11 +131,11 @@ function makeModel() {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
-  // His underwear, which shows above his trousers
+  // His underwear, which shows above trousers that sag
   function wearUnder() {
     if (worn.under) worn.under.visible = false;
     worn.under = null;
-    if (shape.who !== "boy") return;
+    if (!worn.pants || worn.pants.userData.waist !== "sag") return;
     const key = "under" + shape.key;
     if (!made[key]) {
       const cut = fitUnderwear(shape), garment = makeShape(cut.parts, { ...cut, scale: SIZE });
@@ -214,6 +214,7 @@ function makeModel() {
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
+      if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
@@ -222,7 +223,7 @@ function makeModel() {
     const materials = strands ? [hairMaterials[strandKind] = hairMaterials[strandKind] || ownCopy(sculpted ? sculptedMaterial : strandMaterial(Boolean(style.dull)))] : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
     for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
     if (strands) {
-      const g = sculpted ? sculptedShape(name, shape, squeeze) : strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
+      const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0, worn.top && worn.top.userData.back), { roots } = strandParts(name);
       const still = new THREE.Matrix4(), rest = [still, still, still];
       tails.forEach((t, i) => {
         const r = roots[i] || [0, 14, 6];
@@ -292,13 +293,18 @@ function makeModel() {
   const worn = {};
   // Puts clothes on. Shapes are remembered, so changing back is quick.
   const made = {};
+  let shirtless = false;
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key : id;
+    const waist = waistFor(shape.who, item, shirtless);
+    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key + (slot === "pants" ? waist : "") : id;
     if (!made[key]) {
-      const g = GARMENTS[item.make]({ ...item, who: shape.who }, shape);
+      const g = GARMENTS[item.make]({ ...item, waist }, shape);
       let m;
-      if (!g) m = new THREE.Group();
+      if (!g) {
+        m = new THREE.Group();
+        m.userData.short = true;   // no shirt: nothing hides the top of the trousers
+      }
       else if (g.object) {
         m = g.object;
         m.scale.setScalar(SIZE);
@@ -306,6 +312,7 @@ function makeModel() {
         hatPlace.add(m);
       } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
+        g.waist = waist;
         const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
         drape(garment, figure, cut.hang);
@@ -313,7 +320,7 @@ function makeModel() {
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = slot === "pants" ? underTheTop(bend(garment, waistMaterial(ended))) : bend(garment, ended);
-        Object.assign(m.userData, { covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        Object.assign(m.userData, { waist, covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
@@ -323,6 +330,7 @@ function makeModel() {
   function wear(slot, id) {
     const item = clothesById(id);
     if (!item || item.slot !== slot) return;
+    if (slot === "top") shirtless = item.make === "none";
     const m = make(id);
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = m;
@@ -363,7 +371,7 @@ rig.add(model.root);
 function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
   model.setBuild(who, build);
   model.setLook({ skin: SKINS[skin], colour: HAIR_COLOURS[colour], hair });
-  for (const slot in wearing) if (slot !== "bag") model.wear(slot, wearing[slot]);
+  for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoes);
   model.hideCovered();
 }
@@ -673,8 +681,12 @@ function updateClimber(dt) {
     standFeet(s.x, at.h, s.z, dt);
     if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
+    } else if (mode === "title" && save.who === "boy" && (game.shopping || Math.sin(view.time * 0.9) <= 0.1)) {
+      // He lets his arms hang beside him
+      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 37 : -37), chest.p.y - 71, s.z + 9), 9, dt));
     } else if (mode === "title" && !game.shopping) {
-      follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
+      if (save.who === "boy") follow(hands[0], _w.set(chest.p.x - 37, chest.p.y - 71, s.z + 9), 9, dt);
+      else follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
       else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
@@ -1058,7 +1070,7 @@ function asClimber(c, act) {
 // Braids are chains: each link keeps moving, falls, and stays close to the one above it.
 // They lie on her back between the shoulder blades, and never touch her arms or each other.
 const LINK = 5.5 * SIZE;
-const _root = V(), _spine = V();
+const _root = V(), _spine = V(), _tied = V();
 const _flip = new THREE.Quaternion();
 
 const hairArms = SIDES.flatMap(() => [{ a: V(), b: V(), thick: 14.5 * SIZE }, { a: V(), b: V(), thick: 9.5 * SIZE }]);
@@ -1085,7 +1097,7 @@ function updateHair(step) {
     toBack(hands[k].position, lower.b);
   });
   const { bulk, back } = model.worn.top.userData;   // jackets are thicker, and hang straight down
-  const layOnBack = (at, { lie, high, room }) => {
+  const layOnBack = (at, { lie, high, room }, i) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
     if (high) {
@@ -1097,7 +1109,9 @@ function updateHair(step) {
       for (const arm of hairArms) liftOff(_spine, arm, 0.55);
     } else {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
-      const under = back ? Math.max(backAt(model.shape, y), backAt(back, y) - 0.4) : backAt(model.shape, y);
+      // Out over a collar or a hood little by little: when a link has to go further than it can reach, the braid folds
+      const reach = (_tied.z + i * LINK * 0.72) / SIZE - room;
+      const under = back ? Math.max(backAt(model.shape, y), Math.min(backAt(back, y) - 0.4, reach)) : backAt(model.shape, y);
       _spine.z = Math.max(_spine.z, (under + room) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
@@ -1115,6 +1129,7 @@ function updateHair(step) {
       });
     }
     links[0].at.copy(_root);
+    toBack(_root, _tied);
     if (step > 0) {
       for (const l of links.slice(1)) {
         _dir.subVectors(l.at, l.was).multiplyScalar(Math.pow(0.0001, step)).clampLength(0, 7);
@@ -1130,7 +1145,7 @@ function updateHair(step) {
         const above = links[i - 1].at;
         _dir.subVectors(l.at, above).setLength(LINK);
         l.at.copy(above).add(_dir);
-        layOnBack(l.at, t);
+        layOnBack(l.at, t, i);
       });
     }
     links.forEach((l, i) => {

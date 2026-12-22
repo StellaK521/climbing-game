@@ -430,6 +430,14 @@ rig.add(motes);
 const cam = { eye: new THREE.Vector3(0, 200, 700), look: new THREE.Vector3(0, 150, 0), fov: 50, shake: 0, orbit: 0, roll: 0, ready: false };
 const _size = new THREE.Vector2(), _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 
+// Close to one part of the climber in the shop on a phone: how far away the camera is, how high, and how high it looks.
+// Upright, the shop covers the bottom half of the screen, so it looks lower to have her above that.
+const CLOSE_UPS = {
+  pants: { upright: [390, 75, -30], side: [215, 80, 47] },
+  shoes: { upright: [235, 75, -36], side: [140, 65, 16] },
+  bag: { upright: [310, 105, 28], side: [160, 105, 88] },
+};
+
 function updateCamera(dt) {
   const { mode } = game, c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
   const narrow = clamp(1.05 / camera.aspect, 1, 1.75);   // step back in a narrow window
@@ -440,6 +448,12 @@ function updateCamera(dt) {
       _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
       _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
       if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
+      const close = CLOSE_UPS[closeUp()];
+      if (close) {
+        const [away, eyeH, lookH] = wide ? close.side : close.upright, aside = 0.45 * wide * away;
+        _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
+        _look.set(s.x + Math.cos(cam.orbit) * aside, lookH, s.z - Math.sin(cam.orbit) * aside);
+      }
     } else if (!wide && (touch.on || document.body.classList.contains("on-choose"))) {
       // On a narrow screen the choices cover the bottom half, so she stands above them. On a phone the title does too
       _eye.set(s.x, 120, s.z + 460);
