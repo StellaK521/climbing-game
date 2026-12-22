@@ -35,6 +35,23 @@ const onHead = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "head"
 const onHand = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "handLeft", "handRight"));
 const onFoot = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "footLeft", "footRight"));
 
+// Strong arms fold flat at the elbow. An extra bone that turns half as far as the forearm keeps them round there.
+const ELBOWS = ["elbowLeft", "elbowRight"];   // these come after LIMBS in the skeleton
+function roundElbows({ attributes: { skinIndex, skinWeight } }) {
+  ["Left", "Right"].forEach((side, s) => {
+    const upper = LIMBS.indexOf("arm" + side), lower = ["fore", "twist", "turn"].map((n) => LIMBS.indexOf(n + side)), elbow = LIMBS.length + s;
+    for (let i = 0; i < skinIndex.count; i++) {
+      const pull = [0, 1, 2, 3].map((k) => [skinIndex.array[i * 4 + k], skinWeight.array[i * 4 + k]]).filter((p) => p[1] > 0);
+      const sum = (which) => pull.reduce((t, p) => t + (which(p[0]) ? p[1] : 0), 0), a = sum((b) => b === upper), b = sum((b) => lower.includes(b)), both = Math.min(a, b);
+      if (both < 0.01) continue;
+      for (const p of pull) { if (p[0] === upper) p[1] *= 1 - both / a; else if (lower.includes(p[0])) p[1] *= 1 - both / b; }
+      pull.push([elbow, both * 2]);
+      const most = pull.sort((p, q) => q[1] - p[1]).slice(0, 4), total = most.reduce((t, p) => t + p[1], 0);
+      for (let k = 0; k < 4; k++) { skinIndex.array[i * 4 + k] = most[k] ? most[k][0] : 0; skinWeight.array[i * 4 + k] = most[k] ? most[k][1] / total : 0; }
+    }
+  });
+}
+
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped)
 const bodyShape = (() => {
   const made = {};
@@ -43,16 +60,21 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
-    const normal = new Float32Array(SPOTS * 3), a = V(), b = V(), c = V();
-    for (let i = 0; i < index.length; i += 3) {
-      const [p, q, r] = [from[index[i]], from[index[i + 1]], from[index[i + 2]]];
-      a.fromArray(at, p * 3);
-      b.fromArray(at, q * 3).sub(a);
-      c.fromArray(at, r * 3).sub(a);
-      b.cross(c);
-      for (const s of [p, q, r]) { normal[s * 3] += b.x; normal[s * 3 + 1] += b.y; normal[s * 3 + 2] += b.z; }
-    }
-    for (let i = 0; i < SPOTS; i++) a.fromArray(normal, i * 3).normalize().toArray(normal, i * 3);
+    const a = V(), b = V(), c = V();
+    const normalsOf = (at) => {
+      const normal = new Float32Array(SPOTS * 3);
+      for (let i = 0; i < index.length; i += 3) {
+        const [p, q, r] = [from[index[i]], from[index[i + 1]], from[index[i + 2]]];
+        a.fromArray(at, p * 3);
+        b.fromArray(at, q * 3).sub(a);
+        c.fromArray(at, r * 3).sub(a);
+        b.cross(c);
+        for (const s of [p, q, r]) { normal[s * 3] += b.x; normal[s * 3 + 1] += b.y; normal[s * 3 + 2] += b.z; }
+      }
+      for (let i = 0; i < SPOTS; i++) a.fromArray(normal, i * 3).normalize().toArray(normal, i * 3);
+      return normal;
+    };
+    const normal = normalsOf(at);
 
     const shade = unpack(Uint8Array, BODY_DATA.shade[sex][build]), n = from.length;
     const spread = (list, size, kind) => {
@@ -73,7 +95,16 @@ const bodyShape = (() => {
       for (let k = 0; k < 4; k++) pull[i + k] /= sum;
     }
     geometry.setAttribute("skinWeight", new THREE.BufferAttribute(pull, 4));
-    return (made[key] = { key, who, build, at, normal, geometry });
+    if (key === "boy3") roundElbows(geometry);
+    // The ripped guy's arms have other shapes when they are lifted: to the side (left arm, right arm), and up (left arm, right arm)
+    if (build === 3 && BODY_DATA.lifted[sex]) {
+      const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
+      const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale));
+      geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
+      geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
+      geometry.morphTargetsRelative = true;
+    }
+    return (made[key] = { key, who, build, at, normal, geometry, lifted: made[key + "lifted"] });
   };
 })();
 
@@ -230,8 +261,9 @@ function skinWeights(body) {
     if (!boxes.has(b)) boxes.set(b, []);
     boxes.get(b).push(i);
   }
-  body.weigh = (x, y, z) => {
-    const sums = new Float32Array(LIMBS.length), ownSide = y < -50;
+  // The spots around a place, and how much each of them counts
+  body.around = (x, y, z) => {
+    const ownSide = y < -50;
     let found = [];
     for (let r = 1; r < 6 && found.length < 8; r++) {
       found = [];
@@ -240,13 +272,38 @@ function skinWeights(body) {
       }
     }
     const far = found.map((s) => (at[s * 3] - x) ** 2 + (at[s * 3 + 1] - y) ** 2 + (at[s * 3 + 2] - z) ** 2), near = Math.min(...far);
-    found.forEach((s, i) => {
-      const w = Math.exp((near - far[i]) / (1.5 + near * 0.45));
-      if (w > 0.01) for (let k = 0; k < 4; k++) sums[bodyParts.bone[s * 4 + k]] += w * bodyParts.weight[s * 4 + k];
-    });
+    return found.map((s, i) => [s, Math.exp((near - far[i]) / (1.5 + near * 0.45))]).filter((p) => p[1] > 0.01);
+  };
+  body.weigh = (x, y, z) => {
+    const sums = new Float32Array(LIMBS.length);
+    for (const [s, w] of body.around(x, y, z)) for (let k = 0; k < 4; k++) sums[bodyParts.bone[s * 4 + k]] += w * bodyParts.weight[s * 4 + k];
     return [...sums].map((w, bone) => [bone, w]).filter((p) => p[1] > 0).sort((p, q) => q[1] - p[1]).slice(0, 4);
   };
   return body.weigh;
+}
+
+// A top changes with the arms in it: see "lifted" in bodyShape()
+function liftSleeves(garment, body) {
+  if (!body.lifted) return;
+  skinWeights(body);
+  roundElbows(garment);
+  const { rest, position, normal } = garment.attributes, n = position.count, moves = body.lifted.map(() => new Float32Array(n * 3));
+  for (let i = 0; i < n; i++) {
+    const x = rest.array[i * 3], y = rest.array[i * 3 + 1], z = rest.array[i * 3 + 2];
+    if (y < -30) continue;
+    const spots = body.around(x, y, z), sum = spots.reduce((t, p) => t + p[1], 0);
+    moves.forEach((move, j) => { for (const [s, w] of spots) for (let k = 0; k < 3; k++) move[i * 3 + k] += ((body.lifted[j][s * 3 + k] - body.at[s * 3 + k]) * w * SIZE) / sum; });
+  }
+  const g = new THREE.BufferGeometry(), normalsWith = (move) => {
+    g.setAttribute("position", new THREE.BufferAttribute(position.array.map((v, i) => v + (move ? move[i] : 0)), 3));
+    g.computeVertexNormals();
+    return g.attributes.normal.array.slice();
+  };
+  g.setIndex(garment.index);
+  const plain = normalsWith(), sides = (list) => [-1, 1].map((side) => new THREE.BufferAttribute(list.map((v, i) => (position.array[i - (i % 3)] * side > 0 ? v : 0)), 3));
+  garment.morphAttributes.position = moves.flatMap(sides);
+  garment.morphAttributes.normal = moves.flatMap((move) => sides(normalsWith(move).map((v, i) => v - plain[i])));
+  garment.morphTargetsRelative = true;
 }
 
 // Puts a spot on the skin, or a little above it
@@ -447,6 +504,7 @@ function fitTop(body, garment) {
   if (neck) garment = { ...garment, carve: [neck.hole] };
   const { close, sleeveless, parts, edge, rests } = garment, distance = skinDistance(body);
   const ease = garment.ease ?? (close ? 0.6 : 1.3), collar = Boolean(neck), past = 2;
+  const sloping = body.key === "boy3", lies = sloping ? 0.95 : 0.45;   // his shoulders slope up to the neck, so a top lies a little higher there and ends a little lower
   const bottom = Math.max(...parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]));
   const wide = parts.filter((p) => !p.fixed).map((p) => (p.cut && !p.b[0] ? { ...p, b: [0, p.b[1] - 14, p.b[2]] } : p)).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
   const reach = (x, y, z) => wide.reduce((d, p) => Math.min(d, partDistance(p, x, y, z * 0.5)), 1e9);   // a belly may stick out
@@ -457,14 +515,15 @@ function fitTop(body, garment) {
     if (sleeveless) d = Math.min(d, Math.hypot(Math.abs(x) - 20.2, (y - 2.6) / (y > 2.6 ? 4 : 1.35)) - (y > 2.6 ? 9.8 : 8.4 + 1.4 * smooth((y + 5) / 7.6)));
     if (edge) d = Math.min(d, edge(x, y, z));
     else if (!sleeveless) d = Math.min(d, Math.hypot(x, (y - 14.6) / 1.15) - 7.4);
+    if (sloping) d = Math.min(d, 11.2 - y);
     return holes.reduce((least, p) => Math.min(least, partDistance(p, x, y, z)), d);
   };
   const trimmed = !collar, hangs = hangingAround(body, garment.slope ?? (close ? 0.75 : 0.07), garment.across ?? (close ? 0.45 : 1));
   const around = (x, y, z, d) => {
-    let skin = distance(x, y, z) - (sleeveless ? mix(ease + 0.25 * smooth((y - 3) / 4), 0.45, smooth((y + 1) / 5) * smooth((Math.abs(x) - 7) / 3)) : ease);   // flat where the shoulders begin
+    let skin = distance(x, y, z) - (sleeveless ? mix(ease + 0.25 * smooth((y - 3) / 4), lies, smooth((y + 1) / 5) * smooth((Math.abs(x) - 7) / 3)) : ease);   // flat where the shoulders begin
     const low = smooth(((close ? -3 : 2) - y) / 5) * (1 - smooth((Math.abs(x) - 9) / 6) * smooth((y + 10) / 5));   // not on the arms
     if (low > 0) skin = mix(skin, (Math.hypot(x, z) - hangs(x, y, z)) * 0.93 - ease, low);
-    skin = Math.min(skin, distance(x, y, z) - 0.45);   // never inside the body
+    skin = Math.min(skin, distance(x, y, z) - (y > 2 ? lies : 0.45));   // never inside the body
     skin -= (close ? 1.1 : 1.9) * smooth((-y - 25) / 8);   // over the trousers
     if (skin < 4) skin = Math.max(skin, trimmed ? -trim(x, y, z) - past : Math.max(reach(x, y, z), bottom - y));
     skin = Math.max(skin, neck ? y - neck.top(z) : y - 12.5);
