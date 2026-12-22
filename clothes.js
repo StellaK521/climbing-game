@@ -1,6 +1,6 @@
 // The climber's clothes, hair and feet, and what the clothes shop sells.
 //
-// To add something to the shop, add a line to CLOTHES. only: "girl" sells it to the girl alone. "make" says which shape to use,
+// To add something to the shop, add a line to CLOTHES. only: "girl" sells it to the girl alone, and only: "boy" to the boy. "make" says which shape to use,
 // and the colours after it are given to that shape. "fabric" can pick another cloth from FABRICS in cloth.js. New shapes go in GARMENTS
 // (more of them are in more-clothes.js).
 //
@@ -190,11 +190,11 @@ Object.assign(PATTERNS, {
 
 // "scale" is how much bigger the shape was made than the measurements above. Hats and sunglasses are made at 1.
 // "print" is a picture on the front or the back of a top, or a list of them: see printCode.
-const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot, who = "girl" }) => {
+const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot, waist }) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
-  m.customProgramCacheKey = () => pattern + (slot === "pants" ? who : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide].join()).join("");
+  m.customProgramCacheKey = () => pattern + (slot === "pants" ? waist : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide].join()).join("");
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
     pictures.forEach((value, i) => { shader.uniforms["picture" + i] = { value }; });
@@ -216,7 +216,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
         ${cloth ? "float middle = vLeg.x, wide = max(vLeg.y, 0.01);" : "float middle = 0.0, wide = 9.8;"}
         float side = clamp((abs(p.x) - middle) / wide, -1.3, 1.3);
         float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
-        ${slot === "pants" ? `float lowered = ${(-33.6 - WAIST[who].y).toFixed(2)} - ${WAIST[who].back.toFixed(2)} * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
+        ${slot === "pants" && waist !== "normal" ? `float lowered = ${(-33.6 - WAIST[waist].y).toFixed(2)} - ${WAIST[waist].back.toFixed(2)} * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
         ${code}
         ${prints.map(printCode).join("")}
         diffuseColor.rgb = c;
@@ -284,7 +284,7 @@ const aroundCode = (picture) => `
 const BELT = 3.5;
 const beltCode = (picture) => `
         {
-          float up = p.y - (${WAIST.boy.y.toFixed(2)} + ${WAIST.boy.back.toFixed(2)} * clamp(p.z, -6.0, 14.0)) - ${(BAND - BELT).toFixed(2)};
+          float up = p.y - (${WAIST.sag.y.toFixed(2)} + ${WAIST.sag.back.toFixed(2)} * clamp(p.z, -6.0, 14.0)) - ${(BAND - BELT).toFixed(2)};
           vec4 ink = textureLod(${picture}, vec2(fract(atan(p.x, -p.z) / -1.570796 + 0.5), clamp(up / ${BELT.toFixed(2)}, 0.02, 0.98)), log2(max(length(fwidth(vRest)) * 38.0, 1.0)));
           c = mix(c, ink.rgb, step(0.0, up));
         }`;
@@ -544,10 +544,10 @@ const GARMENTS = {
   }),
 
   // Baggy cargo pants with a pocket on each leg, pulled in at the ankles
-  cargo: ({ color, dark, who }) => ({
+  cargo: ({ color, dark, waist }) => ({
     parts: [], cut: CUTS.cargo, hem: -107, crotch: -50, gathered: true, fabric: "cotton",
     hang: { slack: [0.04, 0.07], size: 10, most: 2.2 },
-    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants", who }),
+    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants", waist }),
   }),
 
   // Hats sit on the head: its middle is at y 32
@@ -609,11 +609,12 @@ const CLOTHES = [
   { id: "pants-navy", slot: "pants", name: "Navy flares", price: 50, make: "flare", pattern: "oneStripe", color: "#34476b", A: "#f1ede2", B: "#7fb4e6", C: "#24334f", only: "girl" },
   { id: "pants-stone", slot: "pants", name: "Stone trail pants", price: 50, make: "track", pattern: "trail", color: "#c9c0b2", A: "#8f877b", B: "#b8afa2", C: "#26262a" },
   { id: "pants-leopard", slot: "pants", name: "Leopard skate pants", price: 70, make: "skate", cut: "skate", pattern: "leopard", color: "#935528", A: "#17120f", B: "#4e301b", C: "#0d0a08" },
-  { id: "pants-camo", slot: "pants", name: "Camo cargos", price: 70, make: "skate", cut: "barrel", pattern: "camo", color: "#938676", A: "#5c5a60", B: "#28262a", C: "#1b1a1c", print: { draw: (g, w, h) => drawThighWords(g, w, h), size: [1024, 1024], front: true, low: -72, wide: 44 } },
+  { id: "pants-camo", slot: "pants", name: "Camo cargos", price: 70, make: "skate", sag: true, cut: "barrel", pattern: "camo", color: "#938676", A: "#5c5a60", B: "#28262a", C: "#1b1a1c", print: { draw: (g, w, h) => drawThighWords(g, w, h), size: [1024, 1024], front: true, low: -72, wide: 44 } },
   { id: "shorts-violet", slot: "pants", name: "Violet shorts", price: 35, make: "shorts", hem: -61, pattern: "zigzagBelt", color: "#41429a", A: "#1d1a20", B: "#2f3078", C: "#a58a63" },
   { id: "shorts-plum", slot: "pants", name: "Plum curve shorts", price: 45, make: "shorts", hem: -72, pattern: "curves", color: "#42262b", A: "#7d86ab", B: "#69696d", C: "#4c2329" },
   { id: "shorts-colour", slot: "pants", name: "Two-colour shorts", price: 45, make: "shorts", hem: -68, pattern: "twoColour", color: "#b03a24", A: "#8ba9c6", B: "#b79f7d", C: "#1c1c20" },
   { id: "top-tank", slot: "top", name: "White tank top", price: 0, make: "tank", color: "#fbfaf6" },
+  { id: "top-none", slot: "top", name: "Shirtless", price: 0, make: "none", only: "boy" },
   { id: "top-white", slot: "top", name: "White tee", price: 20, make: "tee", color: "#fbfaf5", trim: "#ece9e0" },
   { id: "top-keep", slot: "top", name: "Keep climbing tee", price: 40, make: "tee", color: "#dd9a3a", trim: "#cd8a2c", back: true, print: { draw: drawKeepClimbing } },
   { id: "top-blue", slot: "top", name: "Cobalt tee", price: 30, make: "fitted", color: "#1f62d6" },

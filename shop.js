@@ -18,7 +18,7 @@ let trying = null;   // something she is trying on but does not own yet
 // Boy or girl. The first time it is asked before anything else, and it can be changed in the shop.
 function chooseWho(who) {
   save.who = who;
-  // Some clothes are only for the girl: go back to the first outfit for those
+  // Some clothes are only for one of them: go back to the first outfit for those
   const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" };
   for (const slot in first) if (!canWear(clothesById(save.wearing[slot]), who)) save.wearing[slot] = first[slot];
   if (trying && !canWear(trying, who)) trying = null;
