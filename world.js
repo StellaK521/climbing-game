@@ -440,20 +440,34 @@ function updateCamera(dt) {
       _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
       _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
       if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
-    } else if (!wide && document.body.classList.contains("on-choose")) {
-      // On a narrow screen the choices cover the bottom half, so she stands above them
+    } else if (!wide && (touch.on || document.body.classList.contains("on-choose"))) {
+      // On a narrow screen the choices cover the bottom half, so she stands above them. On a phone the title does too
       _eye.set(s.x, 120, s.z + 460);
       _look.set(s.x, 12, s.z);
     } else {
       _eye.set(s.x - 70 * wide, 72, s.z + 340 * mix(1.35, 1, wide));
       _look.set(s.x - 78 * wide, 164, s.z);
+      if (touch.on && document.body.classList.contains("on-title")) { _eye.x = s.x - 205; _look.x = s.x - 205; }   // the title is in the middle there, so she stands beside it
     }
+  } else if (mode === "podium") {
+    // The results are on the left, or below in a narrow window
+    const { x, z } = podium.spot, wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1);
+    _eye.set(x - 125 * wide, 185, z + mix(850, 590 * Math.max(1, 1.75 / camera.aspect), wide));
+    _look.set(x - 125 * wide, mix(-45, 142, wide), z);
+    fov = mix(55, 48, wide);
+    quick = 3;
   } else {
     const t = game.target ? flat(game.target) : null;
     const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "getup";
     _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
     _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
+    if (touch.on && camera.aspect < 1 && mode !== "fall" && mode !== "swept") {
+      // On a phone held upright the buttons are at the bottom, so she is a bit higher in the picture, unless she looks far up
+      const up = rest ? 65 : 52 * (1 - clamp(((t ? t.h : 0) - view.h - 100) / 120, 0, 1));
+      _eye.y -= up;
+      _look.y -= up;
+    }
     if (mode === "dyno") { fov = 54; quick = 7; }
     if (mode === "fall" || mode === "getup") {
       // Follow her down, then watch her lie on the ground. The score goes on the left, so she is on the right.
@@ -479,13 +493,6 @@ function updateCamera(dt) {
       // Step back, so the whole dragon fits
       _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);
       _look.set(c.x * 0.8, view.h + 110, front);
-      quick = 3;
-    }
-    if (race.won && game.scored) {
-      // She hangs beside the score
-      const aside = clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 95;
-      _eye.x -= aside;
-      _look.x -= aside;
       quick = 3;
     }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
@@ -516,6 +523,7 @@ function updateCamera(dt) {
   _look.applyMatrix4(camera.projectionMatrix);
   renderer.getDrawingBufferSize(_size);
   spot.value.set((_look.x * 0.5 + 0.5) * _size.x, (_look.y * 0.5 + 0.5) * _size.y, _size.y * 0.3, playing ? away - 75 : -1);
+  closeBy.value = touch.on && camera.aspect < 1 ? away * 0.6 : 0;
 }
 // The camera's place is remembered from the tree's side, so move it when the tree turns
 function shiftCamera(dh) {
@@ -567,6 +575,7 @@ function updateWorld(dt) {
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
   if (onSea()) updateSea();
+  if (onRock()) hideBack();
   waterTime.value = view.time;
   beams.visible = metres < 60 && !onRock();
   if (beams.visible) {

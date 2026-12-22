@@ -209,6 +209,17 @@ function backAt(body, y) {
   return body.back[clamp(Math.round(18 - y), 0, 59)];
 }
 
+// The same for a jacket, whose cloth does not follow the skin
+function clothBack(spots) {
+  const back = Array(60).fill(0);
+  for (let i = 0; i < spots.length; i += 3) {
+    const at = Math.round(18 - spots[i + 1]);
+    if (Math.abs(spots[i]) > 11 || at < -1 || at > 60) continue;
+    for (let k = Math.max(at - 1, 0); k <= Math.min(at + 1, 59); k++) back[k] = Math.max(back[k], spots[i + 2]);
+  }
+  return { back };
+}
+
 // Cloth moves with the skin closest to it. Trouser legs only follow their own leg.
 function skinWeights(body) {
   if (body.weigh) return body.weigh;
@@ -318,10 +329,40 @@ function hangingAround(body, slope, across) {   // across: how much the cloth go
 
 // Makes a garment go around a body. Its own shape says where it is, like how long the sleeves are.
 // Trousers are tight around the waist, and hang from the hips. Close tops follow the skin, and loose ones hang from the chest.
+// The body a garment is cut for. T-shirts and jackets do not follow the bust: they are cut for a flatter chest,
+// and the skin under them is not drawn. BUST is how much of it still shows, 0 to 1.
+const BUST = 0.35;
+function bodyUnder(body, garment, slot) {
+  if (slot !== "top" || garment.sleeveless || body.who !== "girl") return body;
+  if (body.flatter) return body.flatter;
+  const distance = skinDistance(body), at = Float32Array.from(body.at), normal = Float32Array.from(body.normal);
+  // The front of the breastbone at every height. The chest curves back from there to the sides.
+  const bone = Array.from({ length: 32 }, (_, i) => { let z = -24; while (z < 0 && distance(0, 6 - i, z) > 0) z += 0.1; return z; });
+  const middle = (y) => { const i = clamp(6 - y, 0, 30.999), k = Math.floor(i); return mix(bone[k], bone[k + 1], i - k); };
+  for (let i = 0; i < SPOTS; i++) {
+    const x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2], flat = middle(y) + 0.02 * x * x;
+    const there = smooth((17 - Math.abs(x)) / 4) * smooth((3 - y) / 5) * smooth((y + 21) / 5);
+    if (there <= 0 || z > flat || onHead[i] > 0.6) continue;
+    const less = (1 - BUST) * there, nz = normal[i * 3 + 2];
+    at[i * 3 + 2] = mix(z, flat, less);
+    if (nz > -0.1) continue;
+    const across = mix(normal[i * 3] / -nz, 0.04 * x, less), up = mix(normal[i * 3 + 1] / -nz, (middle(y + 1) - middle(y - 1)) / 2, less), long = Math.hypot(across, up, 1);
+    [across, up, -1].forEach((v, k) => { normal[i * 3 + k] = v / long; });
+  }
+  return (body.flatter = { who: body.who, build: body.build, key: body.key, at, normal });
+}
+
 function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
 
+// How high trousers come: low on the hips, and a bit higher at the back. A bigger number makes them higher.
+// His sag, so his underwear shows: see underwear() in clothes.js. "back" is how much higher they are at the back.
+const WAIST = { girl: { y: -40, back: 0.26 }, boy: { y: -43.7, back: 0.14 } };
+const waistOf = (who) => { const { y, back } = WAIST[who]; return (z) => y + back * clamp(z, -6, 14); };
+// The body, but straight across the middle of the back, like cloth that is pulled tight there
+const acrossBack = (distance, x, y, z) => (z > 2 && Math.abs(x) < 5.5 ? Math.min(distance(x, y, z), distance(5.5, y, z), distance(-5.5, y, z)) : distance(x, y, z));
 function fitPants(body, garment) {
-  const { cut, close, hem = -108, crotch = -46, gathered } = garment, distance = skinDistance(body), ease = garment.ease ?? 0.7;
+  const sag = body.who === "boy" ? 2 : 0, waistAt = waistOf(body.who), WAIST_Y = WAIST[body.who].y;
+  const { cut, close, hem = -108, gathered } = garment, crotch = (garment.crotch ?? -46) - sag, distance = skinDistance(body), ease = garment.ease ?? 0.7;
   const leg = cut && legCut(body, cut), parts = garment.parts;
   const tube = (leg, side) => (x, y, z) => {
     const [inner, outer, middle, deep] = leg(y), wide = (outer - inner) / 2;
@@ -329,18 +370,18 @@ function fitPants(body, garment) {
   };
   if (leg) for (const side of [-1, 1]) parts.push({ shape: tube(leg, side), a: [side * 17, -46, 0], b: [side * 17, hem, 0], ra: 21 });
   const wave = (x, z) => (gathered ? 0 : 0.35 * Math.sin(Math.atan2(z, Math.abs(x) - 12) * 2 + (x > 0 ? 1 : 0)));
-  const trim = (x, y, z) => Math.min(y - hem - wave(x, z), -27.5 - y);
+  const trim = (x, y, z) => Math.min(y - hem - wave(x, z), waistAt(z) - y);
   const around = (x, y, z, d) => {
-    let skin = distance(x, y, z) - ease;
-    if (close) return Math.max(skin, hem - 2.5 - y, y + 25.5);
+    let skin = (sag ? mix(distance(x, y, z), acrossBack(distance, x, y, z), smooth((y - waistAt(z) + 7) / 4)) : distance(x, y, z)) - mix(sag ? 0.55 : 0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge, with room for underwear
+    if (close) return Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     // Down the leg the skin only matters where it is bigger than the cut
-    const loose = smooth((-38 - y) / 6);
-    skin = Math.max(skin, hem - 2.5 - y, y + 25.5);
+    const loose = smooth((WAIST_Y - y) / 6);
+    skin = Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     d = Math.max(d, hem - 2.5 - y);
     const k = clamp(0.5 + (0.5 * (d - skin)) / 3.5, 0, 1);
     return mix(skin, mix(d, skin, k) - 3.5 * k * (1 - k), loose);
   };
-  const held = (x, y) => smooth((-34 - y) / 14) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
+  const held = (x, y) => smooth((WAIST_Y - y) / 12) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
   return {
     ...garment, parts, around, trim, weigh: skinWeights(body), room: [6, 6, 8], step: close ? 1.05 : 1.2, blend: 2,
     limit: (x, y) => (y < crotch ? 0.7 - Math.abs(x) : -9),   // the legs stay apart
@@ -355,6 +396,18 @@ function fitPants(body, garment) {
       }
       return out;
     },
+  };
+}
+
+// The part of his underwear that shows above his trousers
+const BAND = 4.6;   // how far it comes above them
+function fitUnderwear(body) {
+  const distance = skinDistance(body), top = waistOf(body.who);
+  return {
+    parts: [{ a: [-10, -36, 0], b: [10, -46, 0], ra: 18 }],   // only says where it is
+    around: (x, y, z) => Math.max(acrossBack(distance, x, y, z) - 0.12, y - top(z) - BAND - 2, top(z) - 5 - y),
+    trim: (x, y, z) => Math.min(top(z) + BAND - y, y - top(z) + 3),
+    weigh: skinWeights(body), room: [6, 6, 8], step: 0.9,
   };
 }
 
@@ -392,7 +445,7 @@ function fitTop(body, garment) {
   const wide = parts.filter((p) => !p.fixed).map((p) => (p.cut && !p.b[0] ? { ...p, b: [0, p.b[1] - 14, p.b[2]] } : p)).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
   const reach = (x, y, z) => wide.reduce((d, p) => Math.min(d, partDistance(p, x, y, z * 0.5)), 1e9);   // a belly may stick out
   // Where the cloth ends. The shape goes on a little past that, so the end is a clean line on the skin.
-  const holes = sleeveless ? garment.carve || [] : [];
+  const fixed = parts.filter((p) => p.fixed), holes = sleeveless ? garment.carve || [] : [];
   const trim = (x, y, z) => {
     let d = Math.min((close ? 0 : 0.4) - reach(x, y, z), y - bottom);
     if (sleeveless) d = Math.min(d, Math.hypot(Math.abs(x) - 20.2, (y - 2.6) / (y > 2.6 ? 4 : 1.35)) - (y > 2.6 ? 9.8 : 8.4 + 1.4 * smooth((y + 5) / 7.6)));
@@ -409,7 +462,11 @@ function fitTop(body, garment) {
     skin -= (close ? 1.1 : 1.9) * smooth((-y - 25) / 8);   // over the trousers
     if (skin < 4) skin = Math.max(skin, trimmed ? -trim(x, y, z) - past : Math.max(reach(x, y, z), bottom - y));
     skin = Math.max(skin, neck ? y - neck.top(z) : y - 12.5);
-    if (close) return skin;
+    if (close) {
+      // A hood lies on top of a close sweatshirt
+      const hood = fixed.reduce((least, p) => Math.min(least, partDistance(p, x, y, z)), 1e9), k = clamp(0.5 + (hood - skin) / 4, 0, 1);
+      return mix(hood, skin, k) - 2 * k * (1 - k);
+    }
     const k = clamp(0.5 + (d - skin) / 5, 0, 1);
     d = mix(d, skin, k) - 2.5 * k * (1 - k);
     if (rests) d = mix(d, skin, smooth((y + 9) / 8));   // lies right on the shoulders, and hangs from there

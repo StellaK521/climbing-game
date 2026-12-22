@@ -326,18 +326,16 @@ function newRace() {
   Object.assign(race, { time: 0, won: false, rise: null });
   ragdoll.floor = null;
   confetti.bits.forEach((b) => { b.life = 0; });
+  closePodium();   // see podium.js
 }
 
-const raceClock = () => `${Math.floor(race.time / 60)}:${String(Math.floor(race.time % 60)).padStart(2, "0")}`;
+const raceClock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 function winRace() {
   race.won = true;
   throwConfetti(body.chest.p, 90);
   endGame("You won the race!");
   say("Finish!");
-  $("over").querySelector(".metres").innerHTML = `<b>${raceClock()}</b>`;   // the time counts, not the height
-  $("over").querySelector(".record").textContent = "Your time";
-  game.newBest = true;   // for the sound
 }
 
 function updateRace(dt) {
@@ -345,6 +343,7 @@ function updateRace(dt) {
   if (!race.won && game.moves) race.time += dt;
   updateTape(dt);
   updateConfetti(dt);
+  if (race.won) { if (game.overTime > 2.2) toPodium(); return; }
   if (game.mode !== "fall" || game.over) return;
   if (ragdoll.landed) game.landTime += dt;
   if (game.landTime < SETTINGS.raceLieSeconds) return;

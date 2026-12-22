@@ -10,11 +10,20 @@ const LEG = 33 * SIZE;   // length of each half of a leg
 const BONES = ["chest", "hips", "armLeft", "foreLeft", "armRight", "foreRight", "thighLeft", "shinLeft", "thighRight", "shinRight"];
 const SIDES = ["Left", "Right"];
 
+// A copy of a material that keeps its changes to the shader, for a climber with colours of their own
+function ownCopy(material) {
+  const m = material.clone();
+  m.onBeforeCompile = material.onBeforeCompile;
+  m.customProgramCacheKey = material.customProgramCacheKey;
+  return m;
+}
+
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // ---------- The 3D model ----------
 
-const model = (() => {
+// Every climber on the screen has a model of their own. "model" is the one being moved or drawn: see asClimber below.
+function makeModel() {
   const root = new THREE.Group();
   const bones = {}, starts = {
     chest: V(), hips: V(0, -36, 0),
@@ -101,12 +110,19 @@ const model = (() => {
   const hair = paint(HAIR_COLOURS[2], 0.55);
 
   // The body has a different shape for each build. Parts under clothes are left out.
-  let shape, skinColour = SKINS[2];
+  let shape, skinColour = SKINS[2], hem = 0;   // hem: where the top ends, and hides what is under it
+  const skins = {};
+  const underTheTop = (m) => { m.onBeforeRender = () => { underTop.value = hem; }; return m; };
   const skin = bend(undefined, undefined);
   function setBuild(who, build) {
     shape = bodyShape(who, build);
-    skin.geometry = shape.geometry;
-    skin.material = skinMaterial(who, build);
+    // Two climbers can have the same body, but not the same clothes or skin colour
+    if (!skins[shape.key]) {
+      const g = new THREE.BufferGeometry();
+      for (const name in shape.geometry.attributes) g.setAttribute(name, shape.geometry.attributes[name]);
+      skins[shape.key] = [g, ownCopy(skinMaterial(who, build))];
+    }
+    [skin.geometry, skin.material] = skins[shape.key];
     skin.material.color.set(skinColour).multiplyScalar(1.42);   // the pictures of the skin are a little dark, to leave room for light spots
     const { hat, eyes } = measureHead(shape);
     for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
@@ -115,18 +131,35 @@ const model = (() => {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
+  // His underwear, which shows above his trousers
+  function wearUnder() {
+    if (worn.under) worn.under.visible = false;
+    worn.under = null;
+    if (shape.who !== "boy") return;
+    const key = "under" + shape.key;
+    if (!made[key]) {
+      const cut = fitUnderwear(shape), garment = makeShape(cut.parts, { ...cut, scale: SIZE });
+      openEnds(garment);
+      drape(garment, shape, { held: () => 0 });   // it is tight
+      made[key] = underTheTop(bend(garment, waistMaterial(trimMaterial(clothMaterial(underwear(), "stretch")))));
+      made[key].userData.covers = coveredSpots(shape, garment, cut.trim);
+    }
+    worn.under = made[key];
+    worn.under.visible = true;
+  }
   function hideCovered() {
-    underTop.value = worn.top && worn.top.userData.short ? 0 : ((worn.top ? worn.top.userData.hem : -34) + 0.7) * SIZE;
-    const { from, index } = bodyParts, covers = [worn.top, worn.pants].map((m) => m && m.userData.covers).filter(Boolean);
+    wearUnder();
+    hem = worn.top && worn.top.userData.short ? 0 : ((worn.top ? worn.top.userData.hem : -34) + 0.7) * SIZE;
+    const { from, index } = bodyParts, covers = [worn.top, worn.pants, worn.under].map((m) => m && m.userData.covers).filter(Boolean);
     // The top of the head is left out under a hat
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
-      return y > (hat === "cap" ? 36 : hatEdge(z) + 0.8);
+      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + 0.8);
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
-    const hidden = (i) => (hat !== "none" && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
+    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
     const shown = [];
     for (let i = 0; i < index.length; i += 3) {
       if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
@@ -162,15 +195,10 @@ const model = (() => {
   }));
   root.add(sway);
   const hairBones = [face, bones.chest, sway, ...tails.flatMap((t) => t.links.map((l) => l.link))];
-  const strandHair = [0, 1].map((soft) => {
-    const m = new THREE.SkinnedMesh();
-    m.frustumCulled = false;
-    m.receiveShadow = true;
-    m.castShadow = !soft;
-    m.renderOrder = soft;
-    root.add(m);
-    return m;
-  });
+  const strandHair = new THREE.SkinnedMesh();
+  strandHair.frustumCulled = false;
+  strandHair.castShadow = strandHair.receiveShadow = true;
+  root.add(strandHair);
   // Long strands, for a bun
   const streaks = makeTexture(makeCanvas(128, 32, (g, size) => {
     for (let x = 0; x < size; x++) { g.fillStyle = `hsl(20 6% ${62 + 22 * Math.sin(x * 0.7) * Math.sin(x * 0.23) + 16 * Math.sin(x * 2.9 + 1)}%)`; g.fillRect(x, 0, 1, 32); }
@@ -179,8 +207,8 @@ const model = (() => {
   const bun = solid(face, new THREE.SphereGeometry(3.9, 28, 20), new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
   const knot = V();
   function fitHair() {
-    const name = style.shape || style.id, strands = isStrands(name), light = strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
-    const press = hat !== "none" && underHat(hat, style.knot);
+    const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
+    const press = coversHair(hat) && underHat(hat, style.knot);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
@@ -189,12 +217,12 @@ const model = (() => {
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
-    for (const m of strandHair) m.visible = strands;
-    const materials = strands ? strandMaterials(Boolean(style.dull)) : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
+    strandHair.visible = strands;
+    const strandKind = sculpted ? "locks" : style.dull ? "dull" : "strands";
+    const materials = strands ? [hairMaterials[strandKind] = hairMaterials[strandKind] || ownCopy(sculpted ? sculptedMaterial : strandMaterial(Boolean(style.dull)))] : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
     for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
     if (strands) {
-      const g = strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
-      if (strandHair[0].geometry) strandHair[0].geometry.dispose();
+      const g = sculpted ? sculptedShape(name, shape, squeeze) : strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
       const still = new THREE.Matrix4(), rest = [still, still, still];
       tails.forEach((t, i) => {
         const r = roots[i] || [0, 14, 6];
@@ -202,18 +230,16 @@ const model = (() => {
         t.links.forEach((l) => { l.ready = false; });
         t.links.forEach((l, k) => rest.push(new THREE.Matrix4().makeTranslation(-r[0] * SIZE, -r[1] * SIZE + k * LINK, -r[2] * SIZE)));
       });
-      const skeleton = new THREE.Skeleton(hairBones, rest);
-      strandHair.forEach((m, i) => {
-        if (m.skeleton) m.skeleton.dispose();
-        m.geometry = g;
-        m.material = materials[i];
-        m.bind(skeleton, new THREE.Matrix4());
-      });
+      if (strandHair.geometry) strandHair.geometry.dispose();
+      if (strandHair.skeleton) strandHair.skeleton.dispose();
+      strandHair.geometry = g;
+      [strandHair.material] = materials;
+      strandHair.bind(new THREE.Skeleton(hairBones, rest), still);
     } else {
       hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
       [hairMesh.material, wisps.material] = materials;
     }
-    bun.visible = style.id === "bun";
+    bun.visible = style.id === "bun" && !["frog", "bucket", "fur"].includes(hat);
     if (bun.visible) {
       // Where the hair is tied: the spot furthest back
       const { index, attributes: { position } } = headThing(name, shape);
@@ -221,6 +247,25 @@ const model = (() => {
       for (const i of index.array) if (position.getZ(i) > knot.z) knot.set(0, position.getY(i), position.getZ(i));
       bun.position.copy(knot).multiplyScalar(SIZE);
     }
+  }
+  // Puts the flower behind the ear, on top of the hair
+  const FLOWER_WAY = V(-0.96, 0.24, -0.12).normalize(), FLOWER_FACE = V(-0.74, 0.12, -0.66).normalize(), FLOWER_FROM = V(0, 32, 1);
+  function placeFlower() {
+    const { flower } = (worn.hat && worn.hat.userData) || {};
+    if (!flower || !shape || !(hairMesh.geometry || strandHair.geometry)) return;
+    const { scale, move } = measureHead(shape).hat, { position } = (strandHair.visible ? strandHair : hairMesh).geometry.attributes, spot = V(), skinFar = headReach(shape)(...FLOWER_WAY.toArray());
+    const far = [];
+    for (let i = 0; i < position.count; i++) {
+      spot.fromBufferAttribute(position, i);
+      if (strandHair.visible) spot.divideScalar(SIZE);
+      spot.set(...spot.toArray().map((v, k) => (v - move[k]) / scale[k])).sub(FLOWER_FROM);
+      const along = spot.dot(FLOWER_WAY);
+      if (along > 0 && spot.lengthSq() - along * along < 9) far.push(along);
+    }
+    far.sort((a, b) => b - a);
+    flower.position.copy(FLOWER_FROM).addScaledVector(FLOWER_WAY, Math.max(skinFar, far[Math.floor(far.length * 0.01)] || 0) + 1.9);
+    flower.quaternion.setFromUnitVectors(V(0, 0, -1), FLOWER_FACE);
+    flower.rotateZ(0.35);
   }
   function setLook(look) {
     skinColour = look.skin;
@@ -230,6 +275,7 @@ const model = (() => {
     bun.material.color.copy(hair.color).multiplyScalar(1.5);
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     fitHair();
+    placeFlower();
     tails.forEach((t) => {
       t.lie = style.tails === "two" || style.tails === "high" ? t.side : 0;
       t.high = style.tails === "high";
@@ -248,21 +294,26 @@ const model = (() => {
   const made = {};
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const fitted = slot === "top" || slot === "pants", key = fitted ? id + shape.key : id;
+    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key : id;
     if (!made[key]) {
-      const g = GARMENTS[item.make](item);
+      const g = GARMENTS[item.make]({ ...item, who: shape.who }, shape);
       let m;
       if (!g) m = new THREE.Group();
-      else if (fitted) {
+      else if (g.object) {
+        m = g.object;
+        m.scale.setScalar(SIZE);
+        if (g.flower) m.userData.flower = g.flower;
+        hatPlace.add(m);
+      } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
-        const cut = fitTo(shape, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
+        const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
-        drape(garment, shape, cut.hang);
+        drape(garment, figure, cut.hang);
         if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
-        m = bend(garment, slot === "pants" ? waistMaterial(ended) : ended);
-        Object.assign(m.userData, { covers: coveredSpots(shape, garment, cut.trim), bulk: g.bulk || 0, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        m = slot === "pants" ? underTheTop(bend(garment, waistMaterial(ended))) : bend(garment, ended);
+        Object.assign(m.userData, { covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
@@ -278,6 +329,7 @@ const model = (() => {
     worn[slot].visible = true;
     if (slot === "hat") hat = item.make;
     if (slot === "hat" || (slot === "top" && style.id === "waves")) fitHair();
+    placeFlower();
   }
   const shoesMade = {};
   let shoeLevel = 0;
@@ -303,16 +355,21 @@ const model = (() => {
     });
   }
   return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, setShoes, makeShoe };
-})();
+}
+let model = makeModel();
 rig.add(model.root);
 
-function dressClimber(wearing = save.wearing) {
-  const who = save.who || "girl", { look } = save;
-  model.setBuild(who, currentBuild());
-  model.setLook({ skin: SKINS[look.skin], colour: HAIR_COLOURS[look.colour], hair: look.hair[who] });
+// look: who, build, skin, colour, hair, shoes and wearing (the clothes)
+function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
+  model.setBuild(who, build);
+  model.setLook({ skin: SKINS[skin], colour: HAIR_COLOURS[colour], hair });
   for (const slot in wearing) if (slot !== "bag") model.wear(slot, wearing[slot]);
-  model.setShoes(shoePair());
+  model.setShoes(shoes);
   model.hideCovered();
+}
+function dressClimber(wearing = save.wearing) {
+  const who = save.who || "girl", { skin, colour, hair } = save.look;
+  dressModel({ who, build: currentBuild(), skin, colour, hair: hair[who], shoes: shoePair(), wearing });
   chalkBag.wear(wearing.bag);   // see chalk-bag.js
 }
 
@@ -320,11 +377,12 @@ function dressClimber(wearing = save.wearing) {
 
 // Places are seen from the camera's side: x is left or right, y is height, z is towards the camera
 const weight = () => ({ p: V(), v: V() });
-const body = {
+const makeBody = () => ({
   chest: weight(), hips: weight(),
   hands: [weight(), weight()], feet: [weight(), weight()],
   tilt: 0, turn: 0, offset: 17, oldHold: null, letGo: true,
-};
+});
+let body = makeBody();
 const allWeights = [body.chest, body.hips, ...body.hands, ...body.feet];
 // A foot that is on the tree has a "place", and is in the middle of a "step" while it moves there
 body.feet.forEach((f) => { f.step = f.place = null; });
@@ -801,7 +859,7 @@ const restShin = [V(-0.9, -33, 0).normalize(), V(0.9, -33, 0).normalize()];
 // "base" is how the chest or hips are turned, so that sleeves and trouser legs turn with them.
 // The bend turns towards the pole over a few frames, so elbows and knees never jump from one side to the other.
 const _rest = V(), _old = V();
-const bends = {};
+let bends = {};
 function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, length, base, step) {
   _dir.subVectors(end, start);
   let d = _dir.length() || 1;
@@ -847,17 +905,17 @@ function clearOf(at, a, b, space) {
 }
 
 let modelTime = 0;
-const headTurn = { x: 0, y: 0, roll: 0, back: 0 };
+let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
 const _push = V();
 
 function drawClimberModel() {
-  const { mode } = game, { bones, starts, head, hands, shoes } = model;
+  const { mode } = game, front = mode === "title" || mode === "podium", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
-  const facing = mode === "title" ? Math.PI + game.spinView : 0;   // she faces you on the title screen
+  const facing = front ? Math.PI + game.spinView : 0;   // she faces you on the title screen and the podium
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
-  if (mode === "title") body.turn = facing;
+  if (front) body.turn = facing;
   const walking = mode === "platform" && gait.deck;
   if (walking) body.turn = game.at.a - view.cam + gait.yaw;   // see walk.js
   const yaw = body.turn, turned = !walking && Math.cos(yaw) < 0 ? -1 : 1;
@@ -875,7 +933,7 @@ function drawClimberModel() {
   const twist = climbing ? clamp((body.hands[1].p.y - body.hands[0].p.y) * 0.0035, -0.35, 0.35) : 0;
   const chestLean = climbing ? -0.1 : mode === "platform" ? -0.28 * bentDown() : 0;
   bones.chest.position.copy(c);
-  const ease = mode === "title" ? 0 : step;
+  const ease = front ? 0 : step;
   _want.setFromUnitVectors(UP, _a);
   _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw + (walking ? gait.chestYaw : 0), twist * 0.55)));
   turnTo(bones.chest, _want, ease, 20);
@@ -920,7 +978,7 @@ function drawClimberModel() {
     _pole.set(0, 0, 1);
     if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
     if (walking) _pole.applyAxisAngle(UP, yaw);
-    if (mode === "title" && w.p.y > c.y) _pole.set(0, 0, -1);
+    if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
     turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), ease, 20);
@@ -941,20 +999,20 @@ function drawClimberModel() {
     _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
     if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
-    else if (mode === "platform" || mode === "title" || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
+    else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
     _e.order = "XYZ";
     turnTo(shoe, _want, ease, walking ? 60 : 14);
   });
 
   // Head: looks at the target, or at you
-  const t = game.target && game.mode !== "title" ? flat(game.target) : null;
+  const t = game.target && !front ? flat(game.target) : null;
   let lookY = 0, lookX = climbing ? 0.42 : 0.08;
   if (t && !(walking && gait.amount > 0.3)) {
     lookY = clamp((c.x - t.x) * 0.011, -0.6, 0.6);
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
-  if (mode === "title") { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (front) { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
   if (model.worn.top && model.worn.top.userData.collar) lookX = Math.max(lookX, -0.12);   // the chin stays above a high collar
   const k = 1 - Math.exp(-8 * step);
   headTurn.x += (lookX - headTurn.x) * k;
@@ -980,6 +1038,21 @@ function drawClimberModel() {
   head.updateMatrix();
   model.twistForearms();
   updateHair(step);
+}
+
+// Other climbers, such as the ones on the podium. Everything above works on "model" and "body", so those are lent to them for a moment.
+function makeClimber() {
+  const c = { model: makeModel(), body: makeBody(), bends: {}, headTurn: { x: 0, y: 0, roll: 0, back: 0 }, modelTime: 0 };
+  c.model.root.visible = false;
+  rig.add(c.model.root);
+  return c;
+}
+function asClimber(c, act) {
+  const own = { model, body, bends, headTurn, modelTime };
+  ({ model, body, bends, headTurn, modelTime } = c);
+  act();
+  c.modelTime = modelTime;
+  ({ model, body, bends, headTurn, modelTime } = own);
 }
 
 // Braids are chains: each link keeps moving, falls, and stays close to the one above it.
@@ -1011,7 +1084,7 @@ function updateHair(step) {
     lower.a.copy(upper.b);
     toBack(hands[k].position, lower.b);
   });
-  const { bulk } = model.worn.top.userData;   // jackets are thicker
+  const { bulk, back } = model.worn.top.userData;   // jackets are thicker, and hang straight down
   const layOnBack = (at, { lie, high, room }) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
@@ -1024,7 +1097,8 @@ function updateHair(step) {
       for (const arm of hairArms) liftOff(_spine, arm, 0.55);
     } else {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
-      _spine.z = Math.max(_spine.z, (backAt(model.shape, y) + room + bulk * 1.5) * SIZE + bentDown() * 9);
+      const under = back ? Math.max(backAt(model.shape, y), backAt(back, y) - 0.4) : backAt(model.shape, y);
+      _spine.z = Math.max(_spine.z, (under + room) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
     at.copy(_spine).applyQuaternion(quaternion).add(position);

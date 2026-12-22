@@ -76,11 +76,11 @@ function takePicture(source, from) {
     thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000), target: new THREE.WebGLRenderTarget(thumbSize, thumbSize, { samples: 4 }) };
   }
   const { stage, eye, target } = thumbStage;
-  const group = source.isGroup;   // a chalk bag, which has parts
+  const group = source.isGroup;   // a chalk bag or a hat, which has parts
   if (!source.geometry && !group) return "";
   const long = source.userData && source.userData.longSleeves;
   const m = long ? model.armsDown(source) : group ? source.clone() : new THREE.Mesh(source.geometry, source.material);
-  if (group) m.position.set(0, 0, 0);
+  if (group) { m.position.set(0, 0, 0); m.visible = true; }
   const box = group ? new THREE.Box3().setFromObject(m) : m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
   const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
@@ -359,7 +359,11 @@ $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
 // Drag to look at her from all sides
-let dragging = false;
-$("game").addEventListener("pointerdown", () => { dragging = true; });
+let dragging = false, dragX = 0;
+$("game").addEventListener("pointerdown", (e) => { dragging = true; dragX = e.clientX; });
 window.addEventListener("pointerup", () => { dragging = false; });
-window.addEventListener("pointermove", (e) => { if (dragging && game.shopping) cam.orbit -= e.movementX * 0.011; });
+window.addEventListener("pointercancel", () => { dragging = false; });
+window.addEventListener("pointermove", (e) => {
+  if (dragging && game.shopping) cam.orbit -= (e.clientX - dragX) * 0.011;
+  dragX = e.clientX;
+});
