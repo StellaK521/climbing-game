@@ -423,8 +423,15 @@ function updateClimber(dt) {
     chest.v.y -= 1150 * dt;
     chest.v.z += 60 * dt;
     chest.p.addScaledVector(chest.v, dt);
-    chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 34);
-    body.spin += dt * 1.5 * game.fallTurn * smooth(game.overTime * 2);
+    if (Math.abs(chest.p.x - flat({ a: 0, rad: 0, h: chest.p.y }).x) < R + 40) chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 34);
+    if (chest.p.y < 26) {
+      // The ground
+      if (chest.v.y < -200) { puff(_w.copy(chest.p), 16, { size: 34, speed: 170, colour: "#d8cfa8" }); sound.thud(); cam.shake = 8; }
+      chest.p.y = 26;
+      chest.v.set(0, 0, 0);
+      game.landed = true;
+    }
+    if (!game.landed) body.spin += dt * 1.5 * game.fallTurn * smooth(game.overTime * 2);
     const wave = Math.sin(view.time * 15), c = Math.cos(body.spin), s = Math.sin(body.spin);
     const around = (w, x, y, z, k) => {
       spring(w, _w.set(chest.p.x + x * c - y * s, chest.p.y + x * s + y * c, chest.p.z + z), 260, 14, dt);
@@ -436,12 +443,13 @@ function updateClimber(dt) {
     around(feet[0], -30, -108 + wave * 22, 26, 0.9);
     around(feet[1], 30, -104 - wave * 22, 14, 0.9);
   } else if (mode === "swept") {
-    const e = game.eagle;
-    _hang.set(e.x, e.h - 108, e.z);
+    // Hanging from the claws of the eagle or the dragon
+    const e = game.dragon || game.eagle, low = game.dragon ? DRAGON_HANG : 40;
+    _hang.set(e.x, e.h - low - 68, e.z);
     chest.v.set(e.dir * 220, 60, 0);
     chest.p.lerp(_hang, 1 - Math.exp(-16 * dt));
     hipsFollow(dt, 3, 80, 4);
-    hands.forEach((w, i) => glide(w, _w.set(e.x + (i ? 13 : -13), e.h - 40, e.z), 30, dt));
+    hands.forEach((w, i) => glide(w, _w.set(e.x + (i ? 13 : -13), e.h - low, e.z), 30, dt));
     dangleFeet(dt, true);
   }
 

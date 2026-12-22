@@ -433,10 +433,15 @@ function updateCamera(dt) {
     if (mode === "fall") {
       // Stay up here and watch her fall
       _eye.set(c.x * 0.3, view.h + 210, front + 430 * narrow);
-      _look.set(c.x * 0.5, Math.max(c.y, view.h - 520), front + 20);
+      _look.set(c.x * 0.85, Math.max(c.y, view.h - 520), mix(front, c.z, 0.8));
       quick = 3.4;
       fov = 58;
-    } else if (mode === "swept") _look.set(c.x * 0.5, view.h + 70, front);
+    } else if (mode === "swept") {
+      // Step back, so the whole dragon or eagle fits
+      _eye.set(c.x * 0.6, view.h + 40, front + (game.dragon ? 800 : 560) * narrow);
+      _look.set(c.x * 0.8, view.h + (game.dragon ? 110 : 70), front);
+      quick = 3;
+    }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
   }
   const k = cam.ready ? 1 - Math.exp(-quick * dt) : 1;

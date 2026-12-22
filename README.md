@@ -7,6 +7,7 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 - **W A S D** choose a hold (or a direction)
 - **Space** hold to aim, let go when the ring is green
 - If you miss, you fall
+- If you stay on a hold too long, a dragon takes you and drops you to the ground
 - Orange rings are dynos: big jumps to branches and large holds
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
@@ -27,7 +28,8 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 | `climber.js` | Her body and how she moves |
 | `models.js` | Shapes for bark, holds, leaves, planks and coins |
 | `world.js` | Camera, light, sky, forest, clouds and space |
-| `eagle.js` | The eagle |
+| `eagle.js` | The eagle, for staying on a platform too long |
+| `dragon.js` | The dragon, for staying on a hold too long |
 | `sound.js` | All sounds, made in code |
 | `save.js` | Coins and clothes remembered in the browser |
 | `style.css`, `index.html` | Buttons, menus and words |
