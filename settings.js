@@ -4,33 +4,45 @@
 const SETTINGS = {
   finishMetres: 0,         // 0 = the tree never ends; a number puts a finish platform there
   startMetres: 0,          // start higher to test the clouds (200) or space (420)
-  hardMetres: 500,         // the climb gets harder up to here, then grip time keeps shrinking
+  hardMetres: 500,         // the climb gets harder up to here
 
   // Strength (0 to 100). Less strength means less time on each hold.
-  holdSecondsStrong: 8,    // time on a hold with full strength
-  holdSecondsWeak: 2.4,    // time on a hold with no strength left
-  reachCost: 2.6,          // strength used by a simple reach
-  dynoCost: 4.5,           // strength used by a dyno
-  missCost: 8,             // extra strength lost by missing the target
+  holdSecondsStrong: 9,    // time on a hold with full strength
+  holdSecondsWeak: 3,      // time on a hold with no strength left
+  timeShrinkMetres: 300,   // the higher you are, the less time you get: half as much at this height
+  holdSecondsLeast: 1.5,   // but never less than this
+  reachCost: 2.7,          // strength used by a reach
+  dynoCost: 5.5,           // strength used by a dyno
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
-  restPerSecond: 13,       // strength that comes back each second on a platform
+  restPerSecond: 12,       // strength that comes back each second on a platform
 
   // Moves (40 = 1 metre)
-  reachDistance: 125,      // up to here a move is a reach, past it a dyno
+  reachDistance: 97,       // up to here a move is a reach, past it a dyno
   dynoDistance: 235,       // the farthest dyno
+  dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
   // The aim line. Farther targets make it swing wider and faster.
-  aimExtendSeconds: 0.3,   // time for the line to get to the target
-  aimSwing: 8,             // swing width for the closest target
-  aimSwingPerPixel: 0.24,  // extra swing width for extra distance
-  aimSpeed: 2.1,           // swing speed for the closest target
-  aimSpeedPerPixel: 0.0105,// extra swing speed for extra distance
+  aimExtendSeconds: 0.28,  // time for the line to get to the target
+  aimSwing: 9,             // swing width for the closest target
+  aimSwingPerUnit: 0.235,  // extra swing width for extra distance
+  aimSpeed: 2.3,           // swing speed for the closest target
+  aimSpeedPerUnit: 0.0098, // extra swing speed for extra distance
+  aimForgive: 0.06,        // letting go this many seconds after green still counts
 
   // The eagle (seconds on one platform)
-  eagleWarning: 5,
-  eagleStrike: 8.5,
+  eagleWarning: 5.5,
+  eagleStrike: 9,
 
   // Metres between resting platforms, at the bottom and at hardMetres
-  platformGapStart: 28,
-  platformGapEnd: 46,
+  platformGapStart: 24,
+  platformGapEnd: 42,
+
+  ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
+  ladderSpeed: 0.24,       // seconds for each rung
+
+  // Upgrades. Each level adds this much.
+  chalkPerLevel: 0.11,     // chalk: moves cost 11% less strength
+  shoesPerLevel: 0.12,     // shoes: hold on 12% longer
+  strengthPerLevel: 15,    // strength: 15 more strength
+  upgradePrices: [25, 60, 110, 180, 280],
 };

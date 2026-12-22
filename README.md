@@ -1,32 +1,36 @@
 # Girth Boss
 
-A 3D browser game about climbing one giant tree, from the forest floor to space. The climb never ends: see how high you get.
+A 3D climbing game in the browser. Climb one giant tree from the forest floor to space.
 
-## Play it
+**To play:** open `index.html`, or the play link.
 
-Download all the files into one folder, then double-click `index.html`.
+- **W A S D** choose a hold (or a direction)
+- **Space** hold to aim, let go when the ring is green
+- If you miss, you fall
+- Orange rings are dynos: big jumps to branches and large holds
+- Holds go all the way around the tree, and vines can be climbed too
+- Ladders: dyno to the lowest rung, then hold **W** to climb
+- The higher you are, the less time you can stay on each hold
+- Rest on platforms, but leave before the eagle comes
+- Coins buy clothes and upgrades
+- **M** turns the sound off, **R** starts again
 
-- **W A S D** (or arrow keys): choose a hold. Press the same key again for the next hold that way.
-- **Space**: hold it to aim, let go when the line turns green.
-- **R**: start again
+## Which file does what
 
-White rings are simple reaches. Orange rings are dynos: farther, and harder to aim.
+| File | What is in it |
+| --- | --- |
+| `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
+| `clothes.js` | Her look, and everything the clothes shop sells |
+| `shop.js` | The two shops |
+| `game.js` | The rules, keys, aiming and what is on the screen |
+| `tree.js` | Where holds, branches, platforms and coins go |
+| `climber.js` | Her body and how she moves |
+| `models.js` | Shapes for bark, holds, leaves, planks and coins |
+| `world.js` | Camera, light, sky, forest, clouds and space |
+| `eagle.js` | The eagle |
+| `sound.js` | All sounds, made in code |
+| `save.js` | Coins and clothes remembered in the browser |
+| `style.css`, `index.html` | Buttons, menus and words |
+| `shapes.js`, `textures.js`, `three.js` | Helpers. You will rarely need to change these. |
 
-## Files
-
-- `settings.js`: the numbers that decide how hard the game is. Start here!
-- `game.js`: the rules, keys, aiming, strength, eagle and on-screen text
-- `climber.js`: the climber's movement and look. Her colours are in `OUTFIT` near the top
-- `tree.js`: where the holds, branches and platforms go
-- `models.js`: the 3D shapes for the tree
-- `world.js`: camera, light, forest, clouds and space
-- `three.js`: the free 3D library Three.js (MIT licence, see `three-LICENSE.txt`). Don't edit this one
-- `index.html` and `style.css`: the web page around the game
-
-To test the clouds or space quickly, change `startMetres` in `settings.js` to 200 or 420.
-
-## Working together
-
-- Before you start, get the newest version of the files.
-- Tell each other which file you are changing, so you don't both edit the same one at once.
-- When you save (commit) on GitHub, write a short note saying what you changed.
+Three.js is free to use; its licence is in `three-LICENSE.txt`.

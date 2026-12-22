@@ -1,41 +1,42 @@
 // The 3D world around the tree: camera, light, sky, forest, mountains, clouds and space.
 
-const canvas3d = document.getElementById("world");
-const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("world"), antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog("#ffffff", 1300, 9500);
+scene.fog = new THREE.Fog("#ffffff", 700, 9000);
 scene.add(treeGroup);
 
 // Everything in this group turns around the tree with the camera:
 // inside it, x is left or right, y is height and z is towards the camera.
 const rig = new THREE.Group();
 scene.add(rig);
-const camera = new THREE.PerspectiveCamera(50, 1, 15, 15000);
+const camera = new THREE.PerspectiveCamera(50, 1, 12, 15000);
 rig.add(camera);
 
 const skyLight = new THREE.HemisphereLight("#ffffff", "#ffffff", 1.6);
 scene.add(skyLight);
-const sun = new THREE.DirectionalLight("#ffffff", 2.6);
+const sun = new THREE.DirectionalLight("#ffffff", 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -520, right: 520, top: 620, bottom: -620, near: 100, far: 2200 });
-sun.shadow.bias = -0.0008;
-sun.shadow.normalBias = 1.2;
-rig.add(sun, sun.target);
+Object.assign(sun.shadow.camera, { left: -520, right: 520, top: 560, bottom: -560, near: 100, far: 2400 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 1.6;
+sun.shadow.radius = 3;
+const backLight = new THREE.DirectionalLight("#bfe0ff", 1.1);   // a soft edge of light from behind
+rig.add(sun, sun.target, backLight, backLight.target);
 
 // ---------- Sky ----------
 
 // Colours by height in metres: [metres, top of the sky, bottom of the sky, light from the sky]
 const SKY = [
-  [0, "#4f9ed8", "#d9ecb8", "#e6f5d8"],
-  [50, "#3f97e0", "#cfeaf2", "#e6f3ff"],
-  [170, "#2f82dc", "#e2f2fb", "#eef6ff"],
-  [280, "#2a57b4", "#f6cdb4", "#ffe2d6"],
-  [360, "#141a5c", "#8a63b4", "#b6a4ee"],
-  [440, "#04050f", "#171336", "#8f92d8"],
+  [0, "#58a7cf", "#e8f0b4", "#eaf5cf"],
+  [45, "#3b95de", "#d6ecdf", "#e8f4f6"],
+  [170, "#2b7fdc", "#e4f3fb", "#eef6ff"],
+  [270, "#2c5cb8", "#ffcfae", "#ffe4d4"],
+  [350, "#161c63", "#a566b2", "#c3aaf0"],
+  [440, "#04050f", "#1a1440", "#979ae0"],
 ].map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]);
 
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
@@ -46,131 +47,217 @@ function setSky(metres) {
   ["top", "bottom", "light"].forEach((k, n) => skyNow[k].lerpColors(SKY[i][n + 1], SKY[i + 1][n + 1], t));
 }
 
-// Things that stay the same distance from the camera
-const far = new THREE.Group();
+const far = new THREE.Group();   // things that stay the same distance from the camera
 scene.add(far);
-
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(13000, 32, 24), new THREE.ShaderMaterial({
+const skyMaterial = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: skyNow.top }, bottom: { value: skyNow.bottom } },
-  vertexShader: "varying vec3 dir; void main() { dir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `uniform vec3 top; uniform vec3 bottom; varying vec3 dir;
+  uniforms: { top: { value: skyNow.top }, bottom: { value: skyNow.bottom }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 1 }, space: { value: 0 } },
+  vertexShader: "varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform float day; uniform float space; varying vec3 dir;
+    float bump(vec3 p) { return sin(p.x * 3.1 + sin(p.y * 2.3)) * sin(p.y * 2.7 + sin(p.z * 3.3)) * sin(p.z * 2.9 + sin(p.x * 2.1)); }
     void main() {
-      gl_FragColor = vec4(mix(bottom, top, smoothstep(0.0, 0.55, normalize(dir).y)), 1.0);
+      vec3 d = normalize(dir);
+      vec3 c = mix(bottom, top, smoothstep(0.0, 0.6, d.y));
+      float s = max(dot(d, sunDir), 0.0);
+      c += day * vec3(1.0, 0.86, 0.6) * (pow(s, 7.0) * 0.32 + pow(s, 260.0) * 0.9);
+      float cloud = smoothstep(0.02, 0.75, bump(d * 1.5) + 0.5 * bump(d * 3.7 + 2.0) + 0.25 * bump(d * 8.0));
+      c += space * cloud * mix(vec3(0.16, 0.05, 0.3), vec3(0.03, 0.16, 0.3), 0.5 + 0.5 * sin(d.x * 4.0 + d.y * 3.0));
+      gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`,
-}));
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(13000, 48, 32), skyMaterial);
 skyDome.renderOrder = -10;
 far.add(skyDome);
 
-const starMaterial = new THREE.PointsMaterial({ color: "#ffffff", size: 2.4, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false });
+const starMaterials = [1.5, 2.6, 3.8].map((size) => new THREE.PointsMaterial({ color: "#ffffff", size, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false }));
 {
-  const rnd = makeRandom(4), pos = [];
-  for (let i = 0; i < 1800; i++) {
-    const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
-    if (v.length() > 0.5) { i--; continue; }
-    v.setLength(12000);
-    pos.push(v.x, v.y, v.z);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  far.add(new THREE.Points(g, starMaterial));
+  const rnd = makeRandom(4);
+  starMaterials.forEach((material, k) => {
+    const pos = [];
+    while (pos.length < [4200, 1300, 260][k] * 3) {
+      const v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
+      if (v.length() < 0.5) pos.push(...v.setLength(12000).toArray());
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    far.add(new THREE.Points(g, material));
+  });
 }
 
-// ---------- Forest floor and mountains ----------
+// ---------- Forest and mountains ----------
 
 const forestLand = new THREE.Group();
 scene.add(forestLand);
+
+// Pictures of small plants
+function plantPicture(draw) {
+  const m = new THREE.MeshLambertMaterial({ map: makeTexture(makeCanvas(256, 256, draw)), alphaTest: 0.4, side: THREE.DoubleSide });
+  // Light both sides the same, so no plant has a black side
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+  };
+  return m;
+}
+const grassMaterial = plantPicture((g) => {
+  const rnd = makeRandom(8);
+  for (let i = 0; i < 46; i++) {
+    const x = 26 + rnd() * 204, lean = (x - 128) * 0.45 + rnd() * 50 - 25, tall = 110 + rnd() * 130;
+    g.fillStyle = `hsl(${82 + rnd() * 22},${44 + rnd() * 16}%,${26 + rnd() * 26}%)`;
+    g.beginPath();
+    g.moveTo(x - 5, 256);
+    g.quadraticCurveTo(x + lean * 0.2, 256 - tall * 0.6, x + lean, 256 - tall);
+    g.quadraticCurveTo(x + lean * 0.35 + 5, 256 - tall * 0.5, x + 6, 256);
+    g.fill();
+  }
+});
+const fernMaterial = plantPicture((g) => {
+  const rnd = makeRandom(9);
+  for (let f = 0; f < 9; f++) {
+    const lean = -1.25 + (f / 8) * 2.5, long = 190 - Math.abs(lean) * 28, light = 27 + rnd() * 17;
+    for (let i = 0; i < 26; i++) {
+      const t = i / 26, bend = lean * (0.35 + t * 0.8);
+      const x = 128 + Math.sin(bend) * long * t * 0.75, y = 250 - Math.cos(bend * 0.8) * long * t;
+      for (const s of [-1, 1]) leafPath(g, x + s * (1 - t) * 14, y - 3, 17 * (1 - t * 0.78), bend + s * 1.05, `hsl(${100 + rnd() * 14},46%,${light + t * 12}%)`, "rgba(210,240,140,.25)");
+    }
+  }
+});
+const flowerMaterial = plantPicture((g) => {
+  const rnd = makeRandom(12);
+  for (let i = 0; i < 9; i++) {
+    const x = 40 + rnd() * 176, y = 50 + rnd() * 110;
+    g.strokeStyle = "#4c8135";
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(128 + (x - 128) * 0.4, 256); g.quadraticCurveTo(x, 200, x, y); g.stroke();
+    leafPath(g, x + 9, y + 60, 16, 0.9, "#5d9640", "#7db650");
+    g.fillStyle = ["#fff6e0", "#ffd05c", "#f59ab5"][i % 3];
+    for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x + Math.cos(k * 1.047) * 12, y + Math.sin(k * 1.047) * 12, 10, 7, k * 1.047, 0, 7); g.fill(); }
+    g.fillStyle = "#d98a22";
+    g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
+  }
+});
+
 {
-  const rnd = makeRandom(21);
-  const o = new THREE.Object3D(), colour = new THREE.Color();
-  const put = (mesh, i, x, y, z, sx, sy = sx, sz = sx, turn = rnd() * 6.28) => {
+  const rnd = makeRandom(21), o = new THREE.Object3D(), colour = new THREE.Color();
+  const put = (mesh, i, x, y, z, sx, sy = sx, sz = sx, turn = rnd() * 6.28, tip = 0) => {
     o.position.set(x, y, z);
-    o.rotation.set(0, turn, 0);
+    o.rotation.set(tip, turn, 0);
     o.scale.set(sx, sy, sz);
     o.updateMatrix();
     mesh.setMatrixAt(i, o.matrix);
   };
 
-  const grassGround = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), new THREE.MeshLambertMaterial({ color: "#5c9440" }));
-  grassGround.rotation.x = -Math.PI / 2;
-  grassGround.receiveShadow = true;
-  forestLand.add(grassGround);
+  const floorTexture = makeTexture(makeCanvas(512, 512, (g, size) => {
+    g.fillStyle = "#6a8a44";
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 5200; i++) {
+      const x = rnd() * size, y = rnd() * size, brown = rnd() < 0.3;
+      g.fillStyle = brown ? `hsla(${30 + rnd() * 14},38%,${28 + rnd() * 24}%,.5)` : `hsla(${78 + rnd() * 30},38%,${26 + rnd() * 24}%,.5)`;
+      g.beginPath(); g.ellipse(x, y, 2 + rnd() * 7, 1.5 + rnd() * 3, rnd() * 3, 0, 7); g.fill();
+    }
+  }), true);
+  floorTexture.repeat.set(70, 70);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), new THREE.MeshLambertMaterial({ map: floorTexture }));
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  forestLand.add(floor);
 
   // Trees. The space close to the giant tree stays clear, because the camera moves there.
-  const makeBlob = (smooth) => {
-    const blob = new THREE.IcosahedronGeometry(1, smooth);
-    const bp = blob.attributes.position;
-    for (let i = 0; i < bp.count; i++) {
-      const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i);
-      const k = 1 + Math.sin(x * 5 + y * 3) * 0.07 + Math.sin(z * 6 - y * 4) * 0.07;
-      bp.setXYZ(i, x * k, y * k, z * k);
-    }
-    return blob;
-  };
-  const blob = makeBlob(3);
-  const TREES = 620, BLOBS = 4, NEAR = 130;   // near trees are rounder
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 7), new THREE.MeshLambertMaterial({ color: "#6d5038" }), TREES);
-  const crownMaterial = new THREE.MeshLambertMaterial();
-  const nearCrowns = new THREE.InstancedMesh(blob, crownMaterial, NEAR * BLOBS);
-  const farCrowns = new THREE.InstancedMesh(makeBlob(1), crownMaterial, (TREES - NEAR) * BLOBS);
+  const TREES = 560, NEAR = 90;
+  const trunkShape = new THREE.CylinderGeometry(0.62, 1.05, 1, 10, 5);
+  trunkShape.translate(0, 0.5, 0);
+  trunkShape.setAttribute("color", new THREE.Float32BufferAttribute(new Array(trunkShape.attributes.position.count * 3).fill(0.8), 3));
+  for (let i = 0; i < trunkShape.attributes.uv.count; i++) trunkShape.attributes.uv.setXY(i, trunkShape.attributes.uv.getX(i), trunkShape.attributes.uv.getY(i) * 3);
+  const trunks = new THREE.InstancedMesh(trunkShape, barkMaterial, TREES);
+  const leaves = [];
   for (let i = 0; i < TREES; i++) {
-    const a = i * 2.39996, d = 1420 + Math.pow(i / TREES, 0.8) * 7200 + rnd() * 160;
-    const tall = 620 + rnd() * 640, x = Math.sin(a) * d, z = Math.cos(a) * d;
-    put(trunks, i, x, tall / 2, z, 26 + rnd() * 20, tall, 26 + rnd() * 20);
-    for (let k = 0; k < BLOBS; k++) {
-      const size = 190 + rnd() * 130;
-      const crowns = i < NEAR ? nearCrowns : farCrowns;
-      const n = (i < NEAR ? i : i - NEAR) * BLOBS + k, side = rnd() * 6.28, out = k ? 130 + rnd() * 70 : 0;
-      put(crowns, n, x + Math.sin(side) * out, tall + (k ? rnd() * 160 - 130 : 90), z + Math.cos(side) * out, size, size * 0.78, size);
-      crowns.setColorAt(n, colour.setHSL(0.26 + rnd() * 0.07, 0.42 + rnd() * 0.12, 0.27 + rnd() * 0.13));
+    const a = i * 2.39996, d = 1180 + Math.pow(i / TREES, 0.78) * 7400 + rnd() * 170, close = i < NEAR;
+    const tall = 560 + rnd() * 720, x = Math.sin(a) * d, z = Math.cos(a) * d, wide = 24 + rnd() * 26;
+    put(trunks, i, x, -10, z, wide, tall + 40, wide);
+    const hue = 0.2 + rnd() * 0.09, bunches = close ? 5 : 3;
+    for (let k = 0; k < bunches; k++) {
+      const size = (close ? 165 : 215) + rnd() * 90, turn = rnd() * 6.28, out = k ? 110 + rnd() * 90 : 0;
+      leafBunch(leaves, new THREE.Vector3(x + Math.sin(turn) * out, tall + (k ? rnd() * 230 - 170 : 110), z + Math.cos(turn) * out), size, close ? 17 : 9, rnd, hue, 0.78);
     }
   }
-  forestLand.add(trunks, nearCrowns, farCrowns);
+  forestLand.add(trunks);
+  // In two halves, so the half behind the camera is skipped
+  for (const s of [-1, 1]) forestLand.add(makeLeaves(leaves.filter((l) => l.p.x * s > 0), false));
 
-  // Grass and bushes near the start
-  const blade = new THREE.ConeGeometry(1.5, 1, 4);
-  blade.translate(0, 0.5, 0);
-  const grass = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial(), 2600);
-  for (let i = 0; i < 2600; i++) {
-    const a = rnd() * 6.28, d = 125 + Math.pow(rnd(), 1.4) * 900;
-    put(grass, i, Math.sin(a) * d, 0, Math.cos(a) * d, 1, 9 + rnd() * 17, 1);
-    grass.setColorAt(i, colour.setHSL(0.26 + rnd() * 0.04, 0.45, 0.27 + rnd() * 0.1));
+  // Bushes, ferns, grass and flowers near the start
+  const bushes = [];
+  for (let i = 0; i < 90; i++) {
+    const a = rnd() * 6.28, d = 760 + rnd() * 1100, size = 40 + rnd() * 62;
+    if (Math.cos(a) > 0.55 && d < 1050) continue;
+    leafBunch(bushes, new THREE.Vector3(Math.sin(a) * d, size * 0.5, Math.cos(a) * d), size, 13, rnd, 0.24 + rnd() * 0.06);
   }
-  const shrubs = new THREE.InstancedMesh(blob, new THREE.MeshLambertMaterial(), 150);
-  for (let i = 0; i < 150; i++) {
-    const a = rnd() * 6.28, d = 1130 + rnd() * 900, size = 40 + rnd() * 70;
-    put(shrubs, i, Math.sin(a) * d, size * 0.3, Math.cos(a) * d, size, size * 0.8, size);
-    shrubs.setColorAt(i, colour.setHSL(0.27 + rnd() * 0.06, 0.45, 0.24 + rnd() * 0.12));
-  }
-  forestLand.add(grass, shrubs);
-
-  // Roots of the giant tree
-  for (let i = 0; i < 11; i++) {
-    const a = i * 0.571 + 0.28 + rnd() * 0.16, long = 95 + rnd() * 90;
-    if (Math.cos(a) > 0.86) continue;   // leave room to stand
-    const root = new THREE.Mesh(makeTube([
-      place(a, R - 24, 135 + rnd() * 50), place(a, R - 6, 62), place(a + 0.05, R + 26, 17),
-      place(a + 0.12, R + long * 0.65, 3), place(a + 0.1, R + long, -10)], 25, 9, 18, 9), barkMaterial);
-    root.castShadow = root.receiveShadow = true;
-    forestLand.add(root);
+  forestLand.add(makeLeaves(bushes, false));
+  const card = new THREE.PlaneGeometry(1, 1);
+  card.translate(0, 0.5, 0);
+  const up = card.attributes.normal;
+  for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
+  for (const [material, count, size, nearest, spreadOut, tall] of [[grassMaterial, 2600, 44, 300, 1500, 0.7], [fernMaterial, 330, 105, 330, 1300, 0.8], [flowerMaterial, 170, 48, 430, 700, 1]]) {
+    const m = new THREE.InstancedMesh(card, material, count);
+    for (let i = 0; i < count; i++) {
+      const pair = i >> 1, r = makeRandom(pair * 77 + count);
+      const a = r() * 6.28, d = nearest + Math.pow(r(), 1.2) * spreadOut, k = size * (0.7 + r() * 0.7);
+      put(m, i, Math.sin(a) * d, -2, Math.cos(a) * d, k, k * tall, k, r() * 3 + (i & 1) * 1.57);
+      m.setColorAt(i, colour.setHSL(0.2 + r() * 0.05, 0.3, 0.72 + r() * 0.22));
+    }
+    m.receiveShadow = true;
+    forestLand.add(m);
   }
 
-  // Two rings of mountains
-  for (const [d, tall, tone, seed] of [[8700, 1500, "#7f9fb4", 1], [7600, 900, "#7aa58a", 5]]) {
-    const pos = [], index = [], steps = 200;
+  // Three rows of mountains
+  for (const [d, tall, tone, snow, seed] of [[9000, 2300, "#8fb2c9", "#eaf4f6", 1], [8200, 1450, "#86aeb0", null, 5], [7400, 800, "#83ab82", null, 9]]) {
+    const pos = [], tones = [], index = [], steps = 260, c = new THREE.Color();
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * Math.PI * 2;
-      let h = 0.55;
-      for (const n of [3, 7, 13, 29]) h += Math.abs(Math.sin(a * n / 2 * 2 + seed * n)) * (0.9 / Math.sqrt(n)) - 0.2 / Math.sqrt(n);
-      const x = Math.sin(a) * d, z = Math.cos(a) * d;
-      pos.push(x, -50, z, x, Math.max(0.25, h) * tall, z);
-      if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+      let h = 0.16;
+      for (const n of [5, 11, 23, 47]) h += Math.abs(Math.sin((a * n) / 2 * 2 + seed * n)) * (0.78 / Math.sqrt(n));
+      const x = Math.sin(a) * d, z = Math.cos(a) * d, y = Math.max(0.16, h - 0.22) * tall;
+      pos.push(x, -50, z, x, y * 0.72, z, x, y, z);
+      c.set(tone).toArray(tones, tones.length);
+      c.set(tone).toArray(tones, tones.length);
+      c.set(snow && y > tall * 0.45 ? snow : tone).toArray(tones, tones.length);
+      if (i < steps) for (const k of [0, 1]) { const q = i * 3 + k; index.push(q, q + 1, q + 3, q + 1, q + 4, q + 3); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(tones, 3));
     g.setIndex(index);
-    forestLand.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: tone, side: THREE.DoubleSide })));
+    forestLand.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  }
+}
+
+// Beams of sunlight between the trees
+const beams = new THREE.Group();
+scene.add(beams);
+const beamMaterial = new THREE.MeshBasicMaterial({
+  color: "#fff0b8", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  map: makeTexture(makeCanvas(64, 256, (g) => {
+    const across = g.createLinearGradient(0, 0, 64, 0);
+    across.addColorStop(0, "rgba(255,255,255,0)");
+    across.addColorStop(0.5, "rgba(255,255,255,1)");
+    across.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = across;
+    g.fillRect(0, 0, 64, 256);
+    const down = g.createLinearGradient(0, 0, 0, 256);
+    down.addColorStop(0, "rgba(0,0,0,0)");
+    down.addColorStop(0.2, "rgba(0,0,0,1)");
+    down.addColorStop(1, "rgba(0,0,0,0)");
+    g.globalCompositeOperation = "destination-in";
+    g.fillStyle = down;
+    g.fillRect(0, 0, 64, 256);
+  })),
+});
+{
+  const rnd = makeRandom(31), shape = new THREE.PlaneGeometry(1, 1);
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(shape, beamMaterial), a = i * 0.785 + rnd() * 0.3, d = 520 + rnd() * 900;
+    m.position.set(Math.sin(a) * d, 480 + rnd() * 160, Math.cos(a) * d);
+    m.scale.set(90 + rnd() * 170, 1500, 1);
+    beams.add(m);
   }
 }
 
@@ -178,14 +265,14 @@ scene.add(forestLand);
 
 const cloudTextures = [1, 2, 3].map((seed) => makeTexture(makeCanvas(512, 256, (g) => {
   const rnd = makeRandom(seed * 77);
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 110; i++) {
     const t = rnd(), hump = Math.sin(t * Math.PI);
-    const r = 20 + hump * 42 * (0.5 + rnd() * 0.5);
-    const x = 75 + t * 362, y = 180 - hump * rnd() * 95;
-    const low = clamp((y - 90) / 110, 0, 1);
-    const tone = `${Math.round(255 - low * 38)},${Math.round(255 - low * 28)},${Math.round(255 - low * 12)}`;
-    const puff = g.createRadialGradient(x, y - r * 0.2, 0, x, y, r);
-    puff.addColorStop(0, `rgba(${tone},.8)`);
+    const r = 18 + hump * 42 * (0.45 + rnd() * 0.55);
+    const x = 75 + t * 362, y = 182 - hump * rnd() * 100;
+    const low = clamp((y - 88) / 105, 0, 1);
+    const tone = `${Math.round(255 - low * 52)},${Math.round(255 - low * 40)},${Math.round(255 - low * 18)}`;
+    const puff = g.createRadialGradient(x, y - r * 0.25, 0, x, y, r);
+    puff.addColorStop(0, `rgba(${tone},.85)`);
     puff.addColorStop(0.55, `rgba(${tone},.45)`);
     puff.addColorStop(1, `rgba(${tone},0)`);
     g.fillStyle = puff;
@@ -196,14 +283,13 @@ const cloudTextures = [1, 2, 3].map((seed) => makeTexture(makeCanvas(512, 256, (
 const clouds = [];
 {
   const rnd = makeRandom(99);
-  for (let i = 0; i < 150; i++) {
-    const near = i < 14;
+  for (let i = 0; i < 160; i++) {
+    const near = i < 12;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTextures[i % 3], transparent: true, depthWrite: false, fog: false }));
-    const size = near ? 420 + rnd() * 300 : 1100 + rnd() * 1900;
+    const size = near ? 460 + rnd() * 300 : 1100 + rnd() * 2000;
     s.scale.set(size, size * 0.5, 1);
-    const metres = near ? 150 + rnd() * 170 : 110 + Math.pow(rnd(), 0.8) * 230;
-    s.position.y = metres * PX;
-    clouds.push({ s, a: rnd() * 6.28, d: near ? 330 + rnd() * 330 : 1700 + rnd() * 5600, near, speed: 0.004 + rnd() * 0.01 });
+    s.position.y = (near ? 150 + rnd() * 170 : 95 + Math.pow(rnd(), 0.8) * 245) * PX;
+    clouds.push({ s, a: rnd() * 6.28, d: near ? 420 + rnd() * 330 : 1500 + rnd() * 5800, near, speed: 0.004 + rnd() * 0.01 });
     scene.add(s);
   }
 }
@@ -215,20 +301,20 @@ rig.add(space);
 const spaceLit = (o) => new THREE.MeshStandardMaterial({ fog: false, roughness: 1, ...o });
 
 const earth = new THREE.Mesh(new THREE.SphereGeometry(6000, 96, 64), spaceLit({
-  map: makeTexture(makeCanvas(1024, 512, (g, w, h) => {
+  map: makeTexture(makeCanvas(2048, 1024, (g, w, h) => {
     const rnd = makeRandom(12);
-    g.fillStyle = "#2a78bd";
+    g.fillStyle = "#1f6cb5";
     g.fillRect(0, 0, w, h);
-    for (const [count, colour, size] of [[230, "#4f9a55", 34], [70, "#b7a566", 20], [330, "rgba(255,255,255,.5)", 17]]) {
+    for (const [count, colours, size] of [[700, ["#3f8f4d", "#5aa457", "#7fae5c"], 40], [170, ["#c4ae70", "#a9935a"], 26], [1000, ["rgba(255,255,255,.42)", "rgba(255,255,255,.6)"], 22]]) {
       let x = 0, y = 0;
       for (let i = 0; i < count; i++) {
-        if (i % 12 === 0) { x = rnd() * w; y = rnd() * h; }
-        x += rnd() * 50 - 25; y += rnd() * 26 - 13;
-        g.fillStyle = colour;
-        for (const wrap of [-w, 0, w]) { g.beginPath(); g.ellipse(x + wrap, y, size * (0.4 + rnd()), size * 0.5, 0, 0, 7); g.fill(); }
+        if (i % 26 === 0) { x = rnd() * w; y = rnd() * h; }
+        x += rnd() * 62 - 31; y += rnd() * 34 - 17;
+        g.fillStyle = colours[i % colours.length];
+        for (const wrap of [-w, 0, w]) { g.beginPath(); g.ellipse(x + wrap, y, size * (0.4 + rnd()), size * (0.25 + rnd() * 0.3), rnd() - 0.5, 0, 7); g.fill(); }
       }
     }
-  })), emissive: "#1b3f66", emissiveIntensity: 0.6,
+  })), emissive: "#1b3f66", emissiveIntensity: 0.55,
 }));
 const airGlow = new THREE.Mesh(new THREE.SphereGeometry(6260, 96, 64), new THREE.ShaderMaterial({
   side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -239,103 +325,256 @@ earth.add(airGlow);
 space.add(earth);
 
 const planets = [];
-function addPlanet(radius, colour, side, metres, ringColour) {
-  const p = new THREE.Mesh(new THREE.SphereGeometry(radius, 40, 28), spaceLit({ color: colour, emissive: colour, emissiveIntensity: 0.16 }));
+function addPlanet(radius, colours, side, metres, ringColour) {
+  // Soft bands of colour around the planet
+  const map = makeTexture(makeCanvas(256, 128, (g) => {
+    for (let y = 0; y < 128; y++) {
+      const t = 0.5 + 0.5 * Math.sin(y * 0.17 + Math.sin(y * 0.41) * 1.3);
+      g.fillStyle = "#" + new THREE.Color(colours[0]).lerp(new THREE.Color(colours[1]), t).getHexString();
+      g.fillRect(0, y, 256, 1);
+    }
+  }));
+  const p = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 32), spaceLit({ map, emissive: colours[0], emissiveIntensity: 0.12 }));
   if (ringColour) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 1.35, radius * 2.1, 64),
-      new THREE.MeshBasicMaterial({ color: ringColour, side: THREE.DoubleSide, transparent: true, opacity: 0.75, fog: false }));
-    ring.rotation.set(1.25, 0.28, 0);
-    p.add(ring);
+    for (const [inner, outer, opacity] of [[1.32, 1.6, 0.55], [1.66, 2.05, 0.8], [2.1, 2.2, 0.4]]) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(radius * inner, radius * outer, 80),
+        new THREE.MeshBasicMaterial({ color: ringColour, side: THREE.DoubleSide, transparent: true, opacity, fog: false }));
+      ring.rotation.set(1.25, 0.28, 0);
+      p.add(ring);
+    }
   }
   planets.push({ p, side, metres });
   space.add(p);
 }
-addPlanet(330, "#d8d2e6", 0.36, 415);
-addPlanet(420, "#f0936f", -0.42, 470, "#ffdcae");
-addPlanet(260, "#58c7b8", 0.5, 560);
-addPlanet(520, "#8d6fe0", -0.5, 660, "#c9b6ff");
+addPlanet(330, ["#d8d2e6", "#a9a2c0"], 0.36, 412);
+addPlanet(430, ["#f2a27d", "#c9655a"], -0.42, 470, "#ffdcae");
+addPlanet(260, ["#7be0d0", "#2f9aa6"], 0.5, 560);
+addPlanet(540, ["#a78bf0", "#6a4fc4"], -0.5, 660, "#d9caff");
 
-const rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: "#8d8399", roughness: 1, flatShading: true, fog: false }), 46);
+const rockShape = makeShape([{ a: [0, 0, 0], ra: 0.8 }, { a: [0.5, 0.2, 0.1], ra: 0.5 }, { a: [-0.3, -0.4, 0.3], ra: 0.5 }], {
+  step: 0.14, blend: 0.3, ripple: (x, y, z) => wobble(x * 5, y * 5, z * 5) * 0.09,
+});
+const rocks = new THREE.InstancedMesh(rockShape, new THREE.MeshStandardMaterial({ color: "#8d8399", roughness: 1, fog: false }), 60);
 rocks.frustumCulled = false;
 scene.add(rocks);
 
+// ---------- Dust: chalk, leaves in the air, sparks from coins ----------
+
+const dustTexture = makeTexture(makeCanvas(64, 64, (g) => {
+  const c = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  c.addColorStop(0, "rgba(255,255,255,1)");
+  c.addColorStop(0.5, "rgba(255,255,255,.5)");
+  c.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = c;
+  g.fillRect(0, 0, 64, 64);
+}));
+const dust = Array.from({ length: 90 }, () => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTexture, transparent: true, depthWrite: false }));
+  s.visible = false;
+  rig.add(s);
+  return { s, v: new THREE.Vector3(), life: 0, long: 1, size: 1 };
+});
+let nextDust = 0;
+function puff(p, count, { colour = "#ffffff", size = 13, speed = 60, long = 0.8, opacity = 0.7, fall = 60 } = {}) {
+  for (let i = 0; i < count; i++) {
+    const d = dust[nextDust++ % dust.length];
+    d.s.position.copy(p).add(new THREE.Vector3(Math.random() * 12 - 6, Math.random() * 12 - 6, 6 + Math.random() * 6));
+    d.v.set(Math.random() * 2 - 1, Math.random() * 1.4 - 0.3, Math.random()).multiplyScalar(speed * (0.4 + Math.random()));
+    Object.assign(d, { life: long * (0.6 + Math.random() * 0.6), long, size: size * (0.6 + Math.random() * 0.8), opacity, fall });
+    d.s.material.color.set(colour);
+    d.s.visible = true;
+  }
+}
+function updateDust(dt) {
+  for (const d of dust) {
+    if (!d.s.visible) continue;
+    d.life -= dt;
+    if (d.life <= 0) { d.s.visible = false; continue; }
+    d.v.multiplyScalar(Math.exp(-2.4 * dt));
+    d.v.y -= d.fall * dt;
+    d.s.position.addScaledVector(d.v, dt);
+    const t = 1 - d.life / d.long;
+    d.s.scale.setScalar(d.size * (1 + Math.max(0, t) * 1.6));
+    d.s.material.opacity = d.opacity * clamp(d.life / d.long, 0, 1);
+  }
+}
+
+const motes = new THREE.InstancedMesh(new THREE.CircleGeometry(0.8, 6).scale(0.55, 1.1, 1), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), 46);
+motes.frustumCulled = false;
+rig.add(motes);
+
+// ---------- Camera ----------
+
+// "eye" is where the camera is and "look" is what it looks at, from the tree's side
+const cam = { eye: new THREE.Vector3(0, 200, 700), look: new THREE.Vector3(0, 150, 0), fov: 50, shake: 0, orbit: 0, roll: 0, ready: false };
+const _size = new THREE.Vector2(), _eye = new THREE.Vector3(), _look = new THREE.Vector3();
+
+function updateCamera(dt) {
+  const { mode } = game, c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
+  const narrow = clamp(1.05 / camera.aspect, 1, 1.75);   // step back in a narrow window
+  let fov = 48, quick = 5;
+  if (mode === "title") {
+    const s = flat(game.at), wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1);
+    if (game.shopping) {
+      _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
+      _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
+      if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
+    } else {
+      _eye.set(s.x - 70 * wide, 72, s.z + 340 * mix(1.35, 1, wide));
+      _look.set(s.x - 78 * wide, 164, s.z);
+    }
+  } else {
+    const t = game.target ? flat(game.target) : null;
+    const rest = mode === "platform" || mode === "won" || mode === "mantle";
+    _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
+    _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
+    if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
+    if (mode === "dyno") { fov = 54; quick = 7; }
+    if (mode === "fall") {
+      // Stay up here and watch her fall
+      _eye.set(c.x * 0.3, view.h + 210, front + 430 * narrow);
+      _look.set(c.x * 0.5, Math.max(c.y, view.h - 520), front + 20);
+      quick = 3.4;
+      fov = 58;
+    } else if (mode === "swept") _look.set(c.x * 0.5, view.h + 70, front);
+    if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
+  }
+  const k = cam.ready ? 1 - Math.exp(-quick * dt) : 1;
+  cam.ready = true;
+  cam.eye.lerp(_eye, k);
+  cam.look.lerp(_look, k);
+  cam.fov += (fov - cam.fov) * k;
+  cam.shake *= Math.exp(-7 * dt);
+  const roll = mode === "title" ? 0 : clamp(body.chest.v.x * -0.00006, -0.03, 0.03);
+  cam.roll += (roll - cam.roll) * k;
+  camera.position.copy(cam.eye);
+  camera.position.x += Math.sin(view.time * 61) * cam.shake;
+  camera.position.y += Math.sin(view.time * 53) * cam.shake;
+  if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+  _look.copy(cam.look);
+  rig.updateMatrixWorld(true);
+  camera.lookAt(rig.localToWorld(_look));
+  camera.rotateZ(cam.roll);
+  camera.updateMatrixWorld(true);
+
+  // Keep a clear view of the climber. See seeThrough() in models.js.
+  _look.copy(c);
+  rig.localToWorld(_look).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+  const away = -_look.z, playing = mode !== "title";
+  _look.applyMatrix4(camera.projectionMatrix);
+  renderer.getDrawingBufferSize(_size);
+  spot.value.set((_look.x * 0.5 + 0.5) * _size.x, (_look.y * 0.5 + 0.5) * _size.y, _size.y * 0.3, playing ? away - 75 : -1);
+}
+// The camera's place is remembered from the tree's side, so move it when the tree turns
+function shiftCamera(dh) {
+  cam.eye.y += dh;
+  cam.look.y += dh;
+}
+
 // ---------- Every frame ----------
 
-const helper = new THREE.Object3D();
+const helper = new THREE.Object3D(), _sun = new THREE.Vector3(), moteColour = new THREE.Color();
 
-function updateWorld() {
+function updateWorld(dt) {
   const metres = view.h / PX;
   setSky(metres);
   scene.fog.color.copy(skyNow.bottom);
-  const night = clamp((metres - 320) / 90, 0, 1);
+  scene.fog.near = mix(420, 1200, clamp(metres / 60, 0, 1));
+  scene.fog.far = mix(5200, 9500, clamp(metres / 60, 0, 1));
+  const night = clamp((metres - 310) / 90, 0, 1);
 
+  rig.position.set(axisX(view.h), 0, axisZ(view.h));
   rig.rotation.y = view.cam;
-  // Close to the climber on the title screen, then back to show the tree
-  const close = game.closeUp;
-  camera.position.set(0, view.h + mix(175, 62, close), R + mix(740, 400, close));
-  camera.lookAt(rig.localToWorld(new THREE.Vector3(0, view.h + mix(88, 62, close), R)));
-  rig.updateMatrixWorld(true);
+  updateCamera(dt);
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set("#6d7a4c").lerp(new THREE.Color("#4a3f86"), night);
-  skyLight.intensity = mix(1.7, 1.25, night);
-  sun.color.set("#fff0d2").lerp(new THREE.Color("#e9ecff"), night);
-  sun.position.set(-520, view.h + 900, 820);
+  skyLight.groundColor.set("#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.intensity = mix(1.75, 1.2, night);
+  sun.color.set("#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
+  sun.intensity = 3.1;
+  sun.position.set(-620, view.h + 860, 760);
   sun.target.position.set(0, view.h + 60, 40);
+  backLight.position.set(700, view.h + 380, -500);
+  backLight.target.position.set(0, view.h, 100);
+  skyMaterial.uniforms.day.value = 1 - night;
+  skyMaterial.uniforms.space.value = night;
+  // The sun you see is in the sky behind the tree
+  skyMaterial.uniforms.sunDir.value.set(-0.62, 0.42, -0.72).normalize().applyAxisAngle(_sun.set(0, 1, 0), view.cam);
 
-  starMaterial.opacity = night;
-  forestLand.visible = metres < 330;
+  starMaterials.forEach((m, i) => { m.opacity = night * (i === 2 ? 0.75 + 0.25 * Math.sin(view.time * 2) : 0.9); });
+  forestLand.visible = metres < 320;
+  beams.visible = metres < 60;
+  if (beams.visible) {
+    beamMaterial.opacity = 0.2 * (1 - metres / 60) * (0.85 + 0.15 * Math.sin(view.time * 0.5));
+    for (const b of beams.children) b.rotation.set(0, view.cam, -0.42);
+  }
 
   for (const c of clouds) {
     const a = c.a + view.time * c.speed;
     c.s.position.x = Math.sin(a) * c.d;
     c.s.position.z = Math.cos(a) * c.d;
-    const apart = Math.abs(c.s.position.y - view.h - 100);
-    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0);
-    // Close clouds fade in and out so they never hide the holds for long
-    c.s.material.opacity = c.near ? 0.34 * clamp(1.6 - apart / 420, 0, 1) : 0.95 * (1 - clamp((metres - 420) / 90, 0, 1));
-    c.s.material.color.set("#ffffff").lerp(skyNow.bottom, night * 0.65 + 0.06);
+    const apart = Math.abs(c.s.position.y - view.h - 60);
+    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0) && metres < 520;
+    // Close clouds are thin so they never hide the holds
+    c.s.material.opacity = c.near ? 0.26 * clamp(1.6 - apart / 420, 0, 1) : 0.95 * (1 - clamp((metres - 420) / 90, 0, 1));
+    c.s.material.color.set("#ffffff").lerp(skyNow.bottom, night * 0.62 + 0.08 + clamp((metres - 200) / 200, 0, 0.3));
   }
 
   space.visible = metres > 325;
   if (space.visible) {
     // The Earth rises into view as you leave the clouds, then slowly drops away
-    const away = 6480 + (1 - clamp((metres - 340) / 110, 0, 1)) * 2300 + Math.max(0, metres - 520) * 9;
-    earth.position.set(0, view.h - away, -1500);
+    const away = 6430 + (1 - clamp((metres - 340) / 110, 0, 1)) * 2300 + Math.max(0, metres - 520) * 9;
+    earth.position.set(0, view.h - away, -1700);
     earth.rotation.set(0.4, view.time * 0.008, 0.5);
     earth.visible = metres > 345;
     for (const { p, side, metres: m } of planets) {
       // Planets drift down as you climb and come round again
       const y = ((((m - metres) * 34 + 3000) % 9000) + 9000) % 9000 - 3000;
       p.position.set(side * 7600, view.h + y, -7200);
-      p.rotation.y = view.time * 0.03;
+      p.rotation.set(0.2, view.time * 0.03, 0.25);
       p.visible = metres > 350;
       p.scale.setScalar(clamp((metres - 350) / 50, 0.01, 1));
     }
   }
-  rocks.visible = metres > 390;
+  rocks.visible = metres > 385;
   if (rocks.visible) {
     for (let i = 0; i < rocks.count; i++) {
-      const a = i * 2.4 + view.time * 0.01, d = 1250 + ((i * 397) % 2300);
+      const a = i * 2.4 + view.time * 0.012, d = 1150 + ((i * 397) % 2400);
       const y = ((((i * 733 - view.h * 0.55) % 4200) + 4200) % 4200) - 2000;
       helper.position.set(Math.sin(a) * d, view.h + y, Math.cos(a) * d);
       helper.rotation.set(i + view.time * 0.12, i * 2 + view.time * 0.09, 0);
-      helper.scale.setScalar((9 + ((i * 53) % 46)) * clamp((metres - 390) / 30, 0, 1));
+      helper.scale.setScalar((9 + ((i * 53) % 50)) * clamp((metres - 385) / 30, 0, 1));
       helper.updateMatrix();
       rocks.setMatrixAt(i, helper.matrix);
     }
     rocks.instanceMatrix.needsUpdate = true;
   }
+
+  // Leaves drift down in the forest, sparks float in space
+  const leafy = metres < 120, sparks = metres > 330;
+  motes.visible = leafy || sparks;
+  if (motes.visible) {
+    for (let i = 0; i < motes.count; i++) {
+      const fall = leafy ? 26 + (i % 5) * 9 : -6 - (i % 5) * 3;
+      const y = ((((i * 137 - view.time * fall - view.h) % 760) + 760) % 760) - 330;
+      const x = ((i * 211) % 1500) - 750 + Math.sin(view.time * 0.7 + i) * 34;
+      helper.position.set(x, view.h + y, R + 60 + ((i * 89) % 380));
+      helper.rotation.set(view.time * (0.8 + (i % 4) * 0.3) + i, view.time * 0.6 + i * 2, i);
+      helper.scale.setScalar(leafy ? 5.5 + (i % 4) * 1.4 : 1.8);
+      helper.updateMatrix();
+      motes.setMatrixAt(i, helper.matrix);
+      motes.setColorAt(i, moteColour.set(leafy ? ["#a7c957", "#e9c46a", "#83a94c"][i % 3] : ["#bfe9ff", "#ffe9b0"][i % 2]));
+    }
+    motes.instanceMatrix.needsUpdate = motes.instanceColor.needsUpdate = true;
+  }
+  updateDust(dt);
   updateTreeModel();
 }
 
 // Turns a place seen from the camera's side into a place on the screen
 const screenHelper = new THREE.Vector3();
-// The middle of a hold as you see it: holds stick out from the bark
-const holdFace = (p) => flat(p.kind === "platform" || p.kind === "branch" ? p : { ...p, rad: R + 11 });
-
-function toScreen({ x, h, z }) {
-  screenHelper.set(x, h, z).applyMatrix4(rig.matrixWorld).project(camera);
+function toScreen({ x, y, z }) {
+  screenHelper.set(x, y, z).applyMatrix4(rig.matrixWorld).project(camera);
   return { x: (screenHelper.x + 1) * W / 2, y: (1 - screenHelper.y) * H / 2 };
 }

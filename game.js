@@ -1,29 +1,33 @@
-// The rules: keys, aiming, strength, the eagle, and the words on the screen.
+// The rules: keys, aiming, strength, coins, the eagle, and what is on the screen.
 
-const canvas = document.getElementById("game");
+const canvas = $("game");
 const ctx = canvas.getContext("2d");
 
-// The size of the drawing area for words and rings. H stays the same and W follows the window.
+// The size of the drawing area for rings and the aim line. H stays the same and W follows the window.
 const H = 854;
 let W = 480;
 
 const game = {
-  mode: "title",   // title, platform, hold, reach, dyno, fall, swept, won
-  over: false,
+  // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, swept, won
+  mode: "title",
+  shopping: false, spinView: 0,
+  over: false, overTime: 0,
   at: null,        // where the climber is
   prev: null,      // the hold before that
-  target: null,    // the hold picked with WASD
+  target: null,    // the hold she will go for next
   aim: null,       // the aim line, while Space is held
   move: null,      // the move being made
+  hand: 1,         // the hand holding on: 0 is left, 1 is right
   strength: 100,
   holdLeft: 1,     // part of the time on this hold that is left, 1 to 0
-  swing: 0,
-  best: 0,
-  closeUp: 1,      // 1 = camera close to the climber, 0 = normal
+  swing: 0, speed: 1, earned: 0, moves: 0,
 };
 
-const BEST_KEY = "girth-boss-best";
-try { game.best = Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { /* saving is turned off */ }
+function showScreen(name) {
+  document.body.className = "ready on-" + name;
+  $("purse").lastElementChild.textContent = save.coins;
+  $("best").textContent = save.best ? `Best climb: ${save.best}m` : "";
+}
 
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
   buildTree(seed);
@@ -33,22 +37,39 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     if (p.kind === "platform" && !p.top && p.h <= SETTINGS.startMetres * PX) start = p;
   }
   Object.assign(game, {
-    mode: "platform", over: false, at: start, prev: null, target: null, aim: null, move: null,
-    strength: 100, holdLeft: 1, swing: 0, highest: start.h, startH: start.h, bonus: 0, eagle: null,
-    message: "", messageTime: 0, reason: "", overTime: 0, lastDirection: "", newBest: false,
+    mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
+    hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
+    eagle: null, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   view.cam = start.camA;
-  view.h = start.h + 60;
-  resetClimber(start);
+  view.h = start.h + STAND - 20;
+  cam.ready = false;
+  placeClimber(start);
 }
 
-function say(text) {
-  game.message = text;
-  game.messageTime = 1.4;
+function startClimb() {
+  sound.start();
+  const fromTitle = game.mode === "title";
+  if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }
+  dressClimber();
+  game.mode = "platform";
+  game.shopping = false;
+  game.strength = maxStrength();
+  view.h = game.at.h + STAND - 20;
+  $("help").classList.remove("gone");
+  $("shade").className = "";
+  showScreen("play");
+  suggestTarget();
+}
+
+let toastTimer = 0;
+function say(words) {
+  $("toast").textContent = words;
+  $("toast").classList.add("show");
+  toastTimer = 1.3;
 }
 
 const heightMetres = () => Math.floor(game.highest / PX);
-const score = () => Math.floor((game.highest - game.startH) / PX) * 10 + game.bonus;
 
 // ---------- Keys ----------
 
@@ -61,31 +82,50 @@ const held = new Set();
 window.addEventListener("keydown", (e) => {
   if (e.code in DIRECTIONS || e.code === "Space") e.preventDefault();
   if (e.repeat) return;
+  sound.start();
   if (e.code in DIRECTIONS) {
     held.add(e.code);
     pickTarget(true);
   } else if (e.code === "Space") {
     pressSpace();
-  } else if (e.code === "KeyR" && game.mode !== "title") {
-    newGame();
-  }
+  } else if (e.code === "KeyM") toggleMute();
+  else if (e.code === "KeyR" && game.mode !== "title") startClimb();
+  else if (e.code === "Escape" && game.shopping) closeShop();
 });
 window.addEventListener("keyup", (e) => {
   held.delete(e.code);
-  if (e.code === "Space") releaseSpace();
+  if (e.code === "Space") { e.preventDefault(); releaseSpace(); }
 });
-window.addEventListener("blur", () => {
-  held.clear();
-  game.aim = null;
-});
+window.addEventListener("blur", () => { held.clear(); game.aim = null; });
+// Inside another page, keys only arrive after a click
+window.addEventListener("pointerdown", () => { window.focus(); sound.start(); });
+$("play").onclick = $("again").onclick = () => { document.activeElement.blur(); startClimb(); };
 
-// Inside another page, keys only arrive after a click. So a click also starts the game.
-window.addEventListener("pointerdown", () => {
-  window.focus();
-  if (game.mode === "title") newGame();
-});
+function toggleMute() {
+  save.muted = !save.muted;
+  storeSave();
+  sound.mute(save.muted);
+  drawMute();
+}
+function drawMute() {
+  $("mute").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>' +
+    (save.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/>') + "</svg>";
+}
+$("mute").onclick = () => { toggleMute(); document.activeElement.blur(); };
 
 const canMove = () => game.mode === "platform" || game.mode === "hold";
+
+// Holds in a direction, best first
+function holdsTowards(dx, dy, widest) {
+  const wanted = Math.atan2(dy, dx);
+  const from = flat(moveOrigin(game.at), game.at.camA, game.at.h);
+  return reachable(game.at).map((p) => {
+    const s = flat(p, game.at.camA, game.at.h);
+    let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
+    if (turn > Math.PI) turn = Math.PI * 2 - turn;
+    return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) };
+  }).filter((o) => o.turn < widest).sort((a, b) => a.cost - b.cost);
+}
 
 // Picks a hold in the direction of the held keys.
 // Pressing the same direction again goes to the next hold that way.
@@ -96,58 +136,40 @@ function pickTarget(pressed) {
   dx = Math.sign(dx);
   dy = Math.sign(dy);
   if (!dx && !dy) return;
-  const wanted = Math.atan2(dy, dx);
-  const from = flat(moveOrigin(game.at), game.at.camA);
-  const options = reachable(game.at).map((p) => {
-    const s = flat(p, game.at.camA);
-    let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
-    if (turn > Math.PI) turn = Math.PI * 2 - turn;
-    return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) };
-  }).filter((o) => o.turn < 1.05).sort((a, b) => a.cost - b.cost);
+  if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder
+  const options = holdsTowards(dx, dy, 1.05);
   if (!options.length) return;
   const direction = dx + "," + dy;
   const now = options.findIndex((o) => o.p === game.target);
   const again = pressed && direction === game.lastDirection && now >= 0;
   game.target = options[again ? (now + 1) % options.length : 0].p;
   game.lastDirection = direction;
+  if (pressed) sound.tick();
 }
+
+// After each move, the next hold up is picked for you. W A S D changes it.
+function suggestTarget() {
+  if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
+  const up = holdsTowards(0, -1, 1.45);
+  const easy = game.at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || up.find((o) => !isDyno(game.at, o.p));
+  game.target = (easy || up[0] || { p: null }).p;
+  game.lastDirection = "0,-1";
+  if (held.size) pickTarget(false);
+}
+
+// ---------- Aiming ----------
 
 function pressSpace() {
-  if (game.mode === "title") { newGame(); return; }
-  if (game.over) { if (game.overTime > 0.5) newGame(); return; }
-  if (!canMove()) return;
-  if (!game.target) { say("Pick a hold with W A S D first"); return; }
-  const flip = Math.random() < 0.5 ? -1 : 1;
-  game.aim = { t: 0, flip, distance: moveDistance(game.at, game.target), on: false };
-  updateAim(0);
-}
-
-function releaseSpace() {
-  const aim = game.aim;
-  if (!aim) return;
-  game.aim = null;
-  if (!canMove()) return;
-  if (aim.t < SETTINGS.aimExtendSeconds) return;   // let go before the line got there: no move
-
+  if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
+  if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
+  if (!canMove() || !game.target) return;
   const dyno = isDyno(game.at, game.target);
-  const cost = 1 + (game.at.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
-  if (!aim.on && !dyno) {
-    game.strength = Math.max(0, game.strength - SETTINGS.missCost);
-    say("Missed!");
-    return;
-  }
-  // A dyno that only just misses is still caught, but it costs extra
-  const barely = !aim.on && aim.off < game.target.r * 2;
-  game.move = {
-    to: game.target, from: game.at, t: 0, x0: climber.x, h0: climber.h, z0: climber.z,
-    seconds: dyno ? 0.36 + aim.distance * 0.0009 : 0.26,
-    caught: aim.on || barely,
+  const s = flat(game.at), e = flat(game.target);
+  game.aim = {
+    t: 0, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
+    hand: game.at.kind === "platform" ? (e.x > s.x ? 1 : 0) : 1 - game.hand, on: false, lastOn: -1,
   };
-  game.strength = Math.max(0, game.strength - (dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * cost - (barely ? SETTINGS.missCost : 0));
-  if (dyno && aim.on) { game.bonus += 50; say("Dyno! +50"); }
-  if (barely) say("Just caught it!");
-  game.mode = dyno ? "dyno" : "reach";
-  game.target = null;
+  updateAim(0);
 }
 
 // The end of the line loops through the middle of the target in a figure of eight.
@@ -157,158 +179,281 @@ function updateAim(dt) {
   const s = flat(moveOrigin(game.at)), e = flat(game.target);
   const d = Math.hypot(e.x - s.x, e.h - s.h) || 1;
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
-  const swing = SETTINGS.aimSwing + aim.distance * SETTINGS.aimSwingPerPixel;
-  const speed = SETTINGS.aimSpeed + aim.distance * SETTINGS.aimSpeedPerPixel;
-  const grow = clamp(aim.t / SETTINGS.aimExtendSeconds, 0, 1);
+  const swing = SETTINGS.aimSwing + aim.distance * SETTINGS.aimSwingPerUnit;
+  const speed = SETTINGS.aimSpeed + aim.distance * SETTINGS.aimSpeedPerUnit;
+  const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   const turn = Math.PI / 2 + Math.max(0, aim.t - SETTINGS.aimExtendSeconds) * speed;
   const side = Math.sin(turn) * swing * aim.flip, along = Math.sin(turn * 2) * swing * 0.45;
-  aim.from = { x: s.x, h: s.h, z: s.z + 14 };
-  aim.to = {
-    x: mix(s.x, e.x + ux * along - uh * side, grow),
-    h: mix(s.h, e.h + uh * along + ux * side, grow),
-    z: mix(s.z, e.z, grow) + 14,
-  };
-  aim.off = Math.hypot(aim.to.x - e.x, aim.to.h - e.h);
-  aim.on = grow === 1 && aim.off <= game.target.r;
+  aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
+  aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
+  aim.z = mix(s.z + 16, e.z + 18, grow);
+  const was = aim.on;
+  aim.on = aim.t >= SETTINGS.aimExtendSeconds && Math.hypot(aim.x - e.x, aim.h - e.h) <= game.target.r;
+  if (aim.on) aim.lastOn = aim.t;
+  if (aim.on && !was) sound.green();
+}
+
+// Where her free hand is while she aims a reach: it follows the end of the line
+function aimSpot(out) {
+  const { aim } = game;
+  return out.set(aim.x, aim.h + 3, game.target.kind === "platform" ? aim.z - 10 : barkZ(aim.x, aim.h) + 15);
+}
+
+function releaseSpace() {
+  const aim = game.aim;
+  if (!aim) return;
+  game.aim = null;
+  if (!canMove()) return;
+  if (aim.t < SETTINGS.aimExtendSeconds) return;   // let go before the line got there: no move
+
+  const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive && aim.lastOn > 0;
+  const to = game.target, from = game.at;
+  const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * moveCost() * (1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost);
+  game.strength = Math.max(0, game.strength - cost);
+  const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h, barkZ(aim.x, aim.h) + 14);
+  game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
+  if (aim.dyno) {
+    Object.assign(game.move, { distance: aim.distance, seconds: 0.44 + aim.distance * 0.0011, gravity: 950, start: body.chest.p.clone() });
+    game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80, barkZ(aim.x, aim.h) + 48);
+    game.mode = "dyno";
+    sound.jump();
+    puff(body.feet[0].p, 5, { colour: "#d9c4a4" });
+    puff(body.feet[1].p, 5, { colour: "#d9c4a4" });
+  } else {
+    game.move.seconds = 0.13;
+    game.mode = "reach";
+  }
+  game.target = null;
+  if (++game.moves === 4) $("help").classList.add("gone");
 }
 
 // ---------- Every frame ----------
 
-function land(p) {
+// How long she can stay on a hold. Being tired and being high up both make it shorter.
+function secondsToHold() {
+  const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
+  const high = 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
+  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime();
+}
+
+// On a ladder: hold W or S to go up or down. No aiming needed.
+function climbLadder() {
+  const { at } = game;
+  if (game.mode !== "hold" || at.kind !== "rung" || game.aim || game.swing > 0.8) return;
+  const up = held.has("KeyW") || held.has("ArrowUp"), down = held.has("KeyS") || held.has("ArrowDown");
+  const to = up ? at.up : down ? at.down : null;
+  if (!to) return;
+  const hand = to.hand;
+  game.move = { to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: false, seconds: SETTINGS.ladderSpeed, handFrom: body.hands[hand].p.clone() };
+  game.hand = 1 - hand;
+  game.target = null;
+  game.mode = "reach";
+}
+
+function takeCoin(c, n = 0) {
+  c.taken = true;
+  save.coins++;
+  game.earned++;
+  setTimeout(() => sound.coin(n), n * 90);
+  const s = flat(c);
+  puff(new THREE.Vector3(s.x, s.h, s.z), 4, { colour: "#ffd75e", size: 9, speed: 90 });
+  const purse = $("purse");
+  purse.lastElementChild.textContent = save.coins;
+  purse.classList.remove("bump");
+  void purse.offsetWidth;   // lets the bump play again
+  purse.classList.add("bump");
+}
+
+function collectCoins() {
+  if (game.over || game.mode === "title") return;
+  const hand = body.hands[game.move ? game.move.hand : game.hand].p, chest = body.chest.p;
+  for (const c of tree.coins) {
+    if (c.taken || Math.abs(c.h - chest.y) > 160) continue;
+    const s = flat(c);
+    if (Math.hypot(s.x - hand.x, s.h - hand.y) < 34 || Math.hypot(s.x - chest.x, s.h - chest.y) < 52) takeCoin(c);
+  }
+}
+
+function land() {
+  const { move } = game, p = move.to;
+  if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : "You missed the hold!", move); return; }
+  if (p.kind === "platform" && game.mode !== "mantle") {
+    // Hands are on the edge. Now climb up onto it.
+    sound.grab();
+    const c = body.chest.p;
+    Object.assign(move, { t: 0, seconds: 0.95, x0: c.x, y0: c.y, z0: c.z });
+    game.mode = "mantle";
+    return;
+  }
   game.prev = game.at;
   game.at = p;
   game.move = null;
   game.holdLeft = 1;
-  game.lastDirection = "";
-  climber.nextHand = 1 - climber.nextHand;
   game.highest = Math.max(game.highest, p.h);
   if (p.kind === "platform") {
     game.mode = p.top ? "won" : "platform";
-    if (p.top) endGame("You reached the top!");
+    game.hand = 1;
+    tree.coins.filter((c) => c.near === p && !c.taken).forEach((c, i) => takeCoin(c, i));
+    if (p.top) { endGame("You reached the top!"); return; }
   } else {
     game.mode = "hold";
+    game.hand = move.hand;
+    const g = gripPoint(p);
+    if (move.dyno) {
+      // The bigger the dyno, the wider and longer she swings from the hold
+      const far = clamp((move.distance - SETTINGS.reachDistance) / (SETTINGS.dynoDistance - SETTINGS.reachDistance), 0, 1);
+      const across = body.chest.v.x, dir = Math.abs(across) > 25 ? Math.sign(across) : move.hand ? 1 : -1;
+      game.swing = 1.1 + far * 1.5;
+      game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
+      game.speed = 0.12;      // the world stops for a blink as she catches it
+      cam.shake = 7;
+      say(p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
+      sound.bigGrab();
+      puff(g, 13, { size: 17, speed: 95 });
+      body.chest.v.multiplyScalar(0.75);
+    } else if (p.kind === "rung") sound.step();
+    else {
+      sound.grab();
+      puff(g, 4, { size: 11 });
+    }
   }
-  pickTarget(false);
+  suggestTarget();
 }
 
-function fall(reason) {
+function fall(reason, move) {
   game.mode = "fall";
   game.aim = game.target = game.move = null;
-  climber.vh = 60;
-  climber.spin = 0;
+  game.fallTurn = Math.random() < 0.5 ? -1 : 1;
+  const c = body.chest;
+  if (!move || !move.dyno) c.v.set(-40 * game.fallTurn, move ? 50 : -20, 120);
+  else { c.v.z = 90; c.v.y = Math.min(c.v.y, 30); }
+  for (const w of [body.hips, ...body.hands, ...body.feet]) w.v.copy(c.v);
+  body.spin = body.tilt * 0.4;
+  body.tilt = 0;
+  if (move) {
+    sound.miss();
+    puff(move.spot, 9, { colour: "#e8d9c0", size: 12, fall: 200 });
+  }
+  cam.shake = 5;
   endGame(reason);
 }
 
 function endGame(reason) {
   game.over = true;
   game.overTime = 0;
-  game.reason = reason;
-  if (heightMetres() > game.best) {
-    game.best = heightMetres();
-    game.newBest = true;
-    try { localStorage.setItem(BEST_KEY, game.best); } catch (e) { /* saving is turned off */ }
-  }
+  const metres = heightMetres(), best = metres > save.best;
+  if (best) save.best = metres;
+  save.runs++;
+  storeSave();
+  const box = $("over");
+  box.querySelector("h2").textContent = reason;
+  box.querySelector(".metres b").textContent = metres;
+  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.best}m`;
+  box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
+  best && metres > 0 ? sound.best() : sound.over();
 }
 
 function updateEagle(dt) {
   const p = game.at;
   if (game.mode === "platform" && !p.ground) {
+    const before = p.time;
     p.time += dt;   // kept for each platform, so hopping off and on again does not help
-    if (!game.eagle && p.time > SETTINGS.eagleStrike - 1.3) {
+    if (before < SETTINGS.eagleWarning && p.time >= SETTINGS.eagleWarning) sound.eagle();
+    if (!game.eagle && p.time > SETTINGS.eagleStrike - 1.6) {
       const dir = Math.random() < 0.5 ? 1 : -1;
-      game.eagle = { t: 0, dir, prey: p, x: -dir * 900, h: p.h + 420, z: 300 };
+      game.eagle = { t: 0, dir, prey: p, x: -dir * 1100, h: p.h + 620, z: 380 };
+      sound.eagle();
     }
   }
   const e = game.eagle;
   if (!e) return;
-  e.t += dt / 1.3;
+  e.t += dt / 1.6;
   if (e.t < 1) {
     // Swoop down from the side
-    const s = flat(e.prey);
-    e.x = mix(-e.dir * 760, s.x, e.t);
-    e.h = mix(e.prey.h + 430, e.prey.h + 178, Math.sqrt(e.t)) - Math.sin(e.t * 3.14) * 45;
-    e.z = mix(330, s.z + 6, e.t);
+    const s = flat(e.prey), t = e.t;
+    e.x = mix(-e.dir * 1050, s.x, t);
+    e.h = mix(e.prey.h + 640, e.prey.h + 238, Math.pow(t, 0.7)) - Math.sin(t * 3.14) * 40;
+    e.z = mix(360, s.z + 4, t);
   } else {
     if (!e.checked) {
       e.checked = true;
       if (game.mode === "platform" && game.at === e.prey) {
         game.mode = "swept";
         game.aim = game.target = null;
+        cam.shake = 9;
+        sound.jump();
         endGame("The eagle got you!");
       }
     }
-    e.x += e.dir * 360 * dt;
-    e.h += 190 * dt;
-    e.z += 60 * dt;
-    if (Math.abs(e.x) > 1300 && game.mode !== "swept") game.eagle = null;
+    e.x += e.dir * 430 * dt;
+    e.h += 210 * dt;
+    e.z += 70 * dt;
+    if (Math.abs(e.x) > 1900 && game.mode !== "swept") game.eagle = null;
   }
 }
 
-function update(dt) {
+function update(realDt) {
+  // Time slows for a moment on big catches
+  game.speed += (1 - game.speed) * (1 - Math.exp(-9 * realDt));
+  const dt = realDt * game.speed;
   view.time += dt;
-  if (game.mode === "title") { updateClimber(dt); return; }
-  game.closeUp *= Math.exp(-3.5 * dt);
-  game.messageTime -= dt;
+  toastTimer -= realDt;
+  if (toastTimer < 0) $("toast").classList.remove("show");
+  if (game.mode === "title") {
+    updateClimber(dt);
+    if (game.shopping && !dragging) cam.orbit += dt * 0.12;
+    return;
+  }
   game.swing = Math.max(0, game.swing - dt);
-  if (game.over) game.overTime += dt;
+
+  if (game.over) {
+    const before = game.overTime;
+    game.overTime += realDt;
+    if (before < 1.05 && game.overTime >= 1.05) showScreen("over");
+  }
 
   if (game.mode === "hold") {
-    const seconds = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
-    const extra = 1 + Math.max(0, game.at.h / PX - SETTINGS.hardMetres) / 1000;
-    game.holdLeft -= (dt / seconds) * extra;
+    game.holdLeft -= dt / secondsToHold();
+    if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) fall("Your grip gave out!");
   } else if (game.mode === "platform") {
-    game.strength = Math.min(100, game.strength + SETTINGS.restPerSecond * dt);
-  } else if (game.mode === "reach" || game.mode === "dyno") {
+    game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
+  } else if (game.move) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
   }
 
-  growTree(climber.h + 2000);
+  climbLadder();
+  growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move ? game.move.to : game.at;
-  const before = flat(focus);
-  view.cam += (focus.camA - view.cam) * (1 - Math.exp(-5 * dt));
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.at;
+  const before = flat(focus), oldH = view.h;
+  if (!game.over) {
+    view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
+    let goal = body.chest.p.y + 24;
+    if (game.mode === "platform") goal = game.at.h + STAND - 10;
+    view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
+  }
   const after = flat(focus);
   shiftClimber(after.x - before.x, after.z - before.z);
-  let goal = climber.h - 40;
-  if (game.mode === "fall") goal = Math.max(goal, game.at.h - 260);
-  if (game.mode === "swept") goal = game.at.h + 60;
-  view.h += (goal - view.h) * (1 - Math.exp(-4.5 * dt));
+  shiftCamera(view.h - oldH);
 
   updateEagle(dt);
   if (game.aim) updateAim(dt);
   updateClimber(dt);
-
-  if (game.move && game.move.t >= 1) {
-    if (game.move.caught) {
-      if (game.mode === "dyno") game.swing = 0.55;
-      land(game.move.to);
-    } else {
-      fall("You missed the dyno!");
-    }
-  }
+  collectCoins();
+  if (game.move && game.move.t >= 1) land();
+  sound.update(view.h / PX, game.mode === "fall");
 }
 
 // ---------- Drawing ----------
 
-const FONT = "'Segoe UI', system-ui, sans-serif";
-
-function text(words, x, y, size, colour, align = "center", weight = 700) {
-  ctx.font = `${weight} ${size}px ${FONT}`;
-  ctx.textAlign = align;
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = colour;
-  ctx.fillText(words, x, y);
-}
-
-function panel(x, y, w, h) {
-  ctx.fillStyle = "rgba(18,24,18,.68)";
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 10);
-  ctx.fill();
-}
+const spotOf = (p) => {
+  const s = flat(p);
+  return toScreen({ x: s.x, y: s.h, z: p.kind === "platform" || p.kind === "branch" ? s.z : barkZ(s.x, s.h) + 14 });
+};
+const unitSize = () => 1.42 * clamp(camera.aspect / 1.05, 0.62, 1);   // how big one unit looks near the climber
 
 function ring(x, y, r, colour, width, dash) {
   ctx.strokeStyle = colour;
@@ -321,152 +466,86 @@ function ring(x, y, r, colour, width, dash) {
 
 function drawTargets() {
   if (!canMove()) return;
+  const size = unitSize();
   for (const p of reachable(game.at)) {
-    if (p === game.target) continue;
-    const s = toScreen(holdFace(p));
-    ring(s.x, s.y, p.r * ZOOM + 6, isDyno(game.at, p) ? "rgba(255,190,80,.75)" : "rgba(255,250,225,.75)", 2, [3, 5]);
+    if (p === game.target || p.h < game.at.h - 60) continue;
+    const s = spotOf(p);
+    ring(s.x, s.y, p.r * size + 4, isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
   if (!game.target) return;
-  const s = toScreen(holdFace(game.target)), dyno = isDyno(game.at, game.target);
-  const on = game.aim && game.aim.on;
-  const colour = on ? "#57e86b" : dyno ? "#ffb13d" : "#fffbe6";
+  const s = spotOf(game.target), dyno = isDyno(game.at, game.target), on = game.aim && game.aim.on;
+  const colour = on ? "#7dff5a" : dyno ? "#ffa53c" : "#fffbe6";
+  const r = game.target.r * size + 4 + (game.aim ? 0 : Math.sin(view.time * 6) * 1.6);
   if (on) {
-    ctx.fillStyle = "rgba(87,232,107,.35)";
-    ctx.beginPath(); ctx.arc(s.x, s.y, game.target.r * ZOOM + 5, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(125,255,90,.38)";
+    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fill();
   }
-  ring(s.x, s.y, game.target.r * ZOOM + 5, "rgba(20,14,8,.6)", 6);
-  ring(s.x, s.y, game.target.r * ZOOM + 5, colour, 3.5);
+  ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
+  ring(s.x, s.y, r, colour, 4.5);
   if (dyno && !game.aim) {
-    panel(s.x - 27, s.y - 50, 54, 20);
-    text("DYNO", s.x, s.y - 40, 13, colour);
+    ctx.font = "26px 'Lilita One', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 6;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#3a2317";
+    const word = game.target.kind === "rung" ? "LADDER" : "DYNO";
+    ctx.strokeText(word, s.x, s.y - r - 11);
+    ctx.fillStyle = colour;
+    ctx.fillText(word, s.x, s.y - r - 11);
   }
 }
 
 function drawAimLine() {
   const aim = game.aim;
   if (!aim) return;
-  const colour = aim.on ? "#57e86b" : "#ffffff";
-  const a = toScreen(aim.from), b = toScreen(aim.to);
-  const count = Math.max(2, Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 13));
+  const from = flat(moveOrigin(game.at));
+  const a = toScreen({ x: from.x, y: from.h, z: from.z + 18 }), b = toScreen({ x: aim.x, y: aim.h, z: aim.z });
+  const colour = aim.on ? "#7dff5a" : "#ffffff";
+  const count = Math.max(2, Math.floor(Math.hypot(b.x - a.x, b.y - a.y) / 15));
+  ctx.strokeStyle = "rgba(40,20,8,.7)";
+  ctx.lineWidth = 2.5;
+  ctx.fillStyle = colour;
   for (let i = 1; i <= count; i++) {
     const t = i / count, last = i === count;
-    ctx.fillStyle = colour;
-    ctx.strokeStyle = "rgba(20,14,8,.75)";
-    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 8 : 3.6, 0, 7);
+    ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 10 : 3 + t * 2, 0, 7);
     ctx.stroke();
     ctx.fill();
   }
 }
 
-function drawGripRing() {
+function drawGrip() {
   if (game.mode !== "hold") return;
-  const s = toScreen(holdFace(game.at)), left = game.holdLeft;
-  const colour = left > 0.5 ? "#f4f1df" : left > 0.25 ? "#ffb13d" : "#ff4b3a";
+  const s = spotOf(game.at), left = clamp(game.holdLeft, 0, 1);
   ctx.lineCap = "round";
-  ctx.strokeStyle = "rgba(20,14,8,.55)";
-  ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.arc(s.x, s.y, 31, 0, 7); ctx.stroke();
-  ctx.strokeStyle = colour;
-  ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.arc(s.x, s.y, 31, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * clamp(left, 0, 1)); ctx.stroke();
+  ring(s.x, s.y, 38, "rgba(40,20,8,.5)", 11);
+  ctx.strokeStyle = left > 0.5 ? "#fff6df" : left > 0.3 ? "#ffb13d" : "#ff4b30";
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(s.x, s.y, 38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
+  ctx.lineCap = "butt";
 }
 
-function key(label, x, y, w) {
-  ctx.strokeStyle = "#e9e4d0";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 11, w, 22, 5); ctx.stroke();
-  text(label, x, y + 1, 12, "#fffbe6");
-}
-
+const strengthBar = document.querySelector("#strength i");
 function drawHud() {
-  // Height and score
-  panel(W / 2 - 80, 14, 160, 62);
-  text(`${heightMetres()}m`, W / 2, 35, 22, "#fffbe6");
-  text(`Score: ${score().toLocaleString("en-US")}`, W / 2, 59, 14, "#ffd98a");
-
-  // Controls and strength
-  const x = W / 2 - 240;
-  panel(x + 70, H - 104, 340, 92);
-  ["W", "A", "S", "D"].forEach((k, i) => key(k, x + 96 + i * 26, H - 84, 22));
-  text("choose", x + 194, H - 83, 13, "#fffbe6", "left", 600);
-  key("SPACE", x + 283, H - 84, 54);
-  text("hold to aim", x + 317, H - 83, 13, "#fffbe6", "left", 600);
-  text("Let go when the line turns green", W / 2, H - 58, 13, "#a9efb0", "center", 600);
-  text("STRENGTH", x + 92, H - 30, 13, "#fffbe6", "left");
-  ctx.fillStyle = "rgba(255,255,255,.18)";
-  ctx.beginPath(); ctx.roundRect(x + 170, H - 37, 218, 14, 7); ctx.fill();
-  const s = game.strength / 100;
-  if (s > 0.01) {
-    ctx.fillStyle = s > 0.5 ? "#8fd45a" : s > 0.25 ? "#ffb13d" : "#ff4b3a";
-    ctx.beginPath(); ctx.roundRect(x + 170, H - 37, Math.max(14, 218 * s), 14, 7); ctx.fill();
-  }
-
-  if (game.mode === "platform" && !game.at.ground && game.at.time > SETTINGS.eagleWarning) {
-    ctx.fillStyle = Math.sin(view.time * 12) > 0 ? "#e13a28" : "#a82417";
-    ctx.beginPath(); ctx.roundRect(W / 2 - 128, 96, 256, 38, 10); ctx.fill();
-    text("Eagle coming! Keep climbing!", W / 2, 116, 16, "#fff");
-  } else if (game.messageTime > 0 && !game.over) {
-    panel(W / 2 - 125, 98, 250, 34);
-    text(game.message, W / 2, 116, 16, "#fffbe6");
-  }
+  $("height").firstElementChild.textContent = heightMetres();
+  const s = game.strength / maxStrength();
+  strengthBar.style.width = Math.round(s * 100) + "%";
+  strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
+  $("warning").classList.toggle("show", game.mode === "platform" && !game.at.ground && game.at.time > SETTINGS.eagleWarning);
+  $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 
-function drawTitle() {
-    ctx.shadowColor = "rgba(10,25,10,.8)";
-  ctx.shadowBlur = 14;
-  text("GIRTH BOSS", W / 2, 92, 66, "#fffbe6", "center", 800);
-  text("Climb the giant tree, up to space and beyond", W / 2, 146, 19, "#ffe9b8", "center", 700);
-  ctx.shadowBlur = 0;
-  // Beside the tree if there is room, else at the bottom
-  const beside = W > 1130;
-  const x = beside ? W / 2 + 375 : W / 2, y = beside ? 330 : H - 290;
-  panel(x - 180, y, 360, 212);
-  const lines = [
-    "Choose a hold with W A S D.",
-    "Press the same key again for the next one.",
-    "Hold SPACE to aim. Let go on green.",
-    "Orange rings are dynos: far, fast, risky.",
-    "Your grip runs out, so keep moving.",
-    "Rest on platforms, but watch for the eagle!",
-  ];
-  lines.forEach((l, i) => text(l, x, y + 24 + i * 33, 16, "#fffbe6", "center", 600));
-  if (Math.sin(view.time * 4) > -0.5) text("Click or press SPACE to start", W / 2, H - 62, 26, "#8df29b");
-  if (game.best) text(`Best climb: ${game.best}m`, W / 2, H - 26, 16, "#ffe2a0", "center", 600);
-}
-
-function drawGameOver() {
-  const t = clamp((game.overTime - 0.5) * 2.5, 0, 1);
-  if (t <= 0) return;
-  ctx.globalAlpha = t;
-  ctx.fillStyle = "rgba(10,14,20,.5)";
-  ctx.fillRect(0, 0, W, H);
-  panel(W / 2 - 190, 270, 380, 250);
-  text(game.reason, W / 2, 315, 27, game.mode === "won" ? "#8df29b" : "#fffbe6", "center", 800);
-  text(`${heightMetres()}m`, W / 2, 374, 52, "#ffbf4d", "center", 800);
-  text(`Score: ${score().toLocaleString("en-US")}`, W / 2, 420, 18, "#fffbe6");
-  text(game.newBest ? "New best climb!" : `Best climb: ${game.best}m`, W / 2, 448, 16, "#ffe2a0", "center", 600);
-  text("Press SPACE to climb again", W / 2, 490, 18, "#8df29b");
-  ctx.globalAlpha = 1;
-}
-
-// How big things on the tree look: screen size of one unit
-const ZOOM = 1.2;
-
-function draw() {
-  updateWorld();
+function draw(dt = 1 / 60) {
+  updateWorld(dt);
   drawClimberModel();
   drawEagleModel();
   renderer.render(scene, camera);
-
   ctx.clearRect(0, 0, W, H);
-  if (game.mode === "title") { drawTitle(); return; }
+  if (game.mode === "title") return;
   drawTargets();
-  drawGripRing();
+  drawGrip();
   drawAimLine();
   drawHud();
-  if (game.over) drawGameOver();
 }
 
 // On slower computers the 3D picture is made less sharp until the game runs smoothly
@@ -474,9 +553,9 @@ let detail = 1;
 let slowTime = 0;
 function checkSpeed(seconds) {
   if (seconds > 0.25) return;   // the tab was in the background
-  slowTime = clamp(slowTime + (seconds > 0.03 ? seconds : -seconds), 0, 2);
-  if (slowTime < 2 || detail < 0.5) return;
-  detail *= 0.75;
+  slowTime = clamp(slowTime + (seconds > 0.027 ? seconds : -seconds), 0, 1.5);
+  if (slowTime < 1.5 || detail < 0.45) return;
+  detail *= 0.78;
   slowTime = 0;
   resize();
 }
@@ -498,15 +577,18 @@ resize();
 
 newGame();
 game.mode = "title";
+dressClimber();
+drawMute();
+showScreen("title");
 
 let lastTime = performance.now();
 function loop(now) {
+  checkSpeed((now - lastTime) / 1000);
   // Long pauses (another tab was open) count as one short frame
   const dt = clamp((now - lastTime) / 1000, 0, 0.05);
-  checkSpeed((now - lastTime) / 1000);
   lastTime = now;
   update(dt);
-  draw();
+  draw(dt);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

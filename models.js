@@ -1,4 +1,4 @@
-// 3D shapes for the tree: bark, holds, branches, leaves, vines and platforms.
+// 3D shapes for the tree: bark, holds, branches, leaves, vines, platforms and coins.
 // Every shape here is made by code, so there are no model files to load.
 
 function makeCanvas(w, h, draw) {
@@ -17,326 +17,513 @@ function makeTexture(canvas, repeat) {
   return t;
 }
 
-// ---------- Bark ----------
-
-const BARK_TALL = 660;   // the bark pattern repeats after this height
-
-const barkCanvas = makeCanvas(1024, 1024, (g, size) => {
-  const rnd = makeRandom(7);
-  g.fillStyle = "#8a5f3f";
-  g.fillRect(0, 0, size, size);
-
-  // Each line runs the full height and ends where it began, so the picture repeats
-  function line(x0, wobble, colour, width) {
-    const waves = [1, 2, 5].map((n) => [n, rnd() * 6.28, rnd()]);
-    for (const wrap of [-size, 0, size]) {
-      g.beginPath();
-      for (let y = 0; y <= size; y += 8) {
-        let x = x0 + wrap;
-        for (const [n, phase, w] of waves) x += Math.sin((y / size) * 6.2832 * n + phase) * wobble * w / Math.sqrt(n);
-        g.lineTo(x, y);
-      }
-      g.strokeStyle = colour;
-      g.lineWidth = width;
-      g.stroke();
+// Branches and leaves between the camera and the climber fade out, so you can always see her.
+// spot is where she is on the screen, how big the clear circle is, and how far away she is.
+const spot = { value: new THREE.Vector4(0, 0, 0, 0) };
+function seeThrough(shader) {
+  shader.uniforms.spot = spot;
+  shader.fragmentShader = ("uniform vec4 spot;\n" + shader.fragmentShader).replace("#include <map_fragment>", `
+    if (vViewPosition.z < spot.w) {
+      float clear = smoothstep(spot.z, spot.z * 0.55, distance(gl_FragCoord.xy, spot.xy));
+      if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < clear) discard;
     }
-  }
-  const tones = ["rgba(170,120,78,.4)", "rgba(104,66,40,.4)", "rgba(196,146,98,.28)", "rgba(120,96,60,.35)"];
-  for (let i = 0; i < 170; i++) line(rnd() * size, 12, tones[i % 4], 4 + rnd() * 12);
-  for (let i = 0; i < 90; i++) line(rnd() * size, 15, "rgba(48,27,15,.7)", 1.5 + rnd() * 4);
-  for (let i = 0; i < 50; i++) line(rnd() * size, 15, "rgba(226,178,122,.3)", 1 + rnd() * 1.8);
-  for (let i = 0; i < 420; i++) {
-    const x = rnd() * size, y = rnd() * size;
-    g.strokeStyle = "rgba(45,25,14,.5)";
-    g.lineWidth = 1 + rnd() * 2;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + 8, y + rnd() * 10 - 5, x + 10 + rnd() * 14, y + rnd() * 12 - 6);
-    g.stroke();
-  }
-  for (let i = 0; i < 220; i++) {
-    g.fillStyle = `rgba(${95 + rnd() * 40},${130 + rnd() * 30},60,.14)`;
-    g.beginPath();
-    g.ellipse(30 + rnd() * 960, 30 + rnd() * 960, 4 + rnd() * 14, 6 + rnd() * 20, 0, 0, 7);
-    g.fill();
-  }
-});
-const barkTexture = makeTexture(barkCanvas, true);
-const barkMaterial = new THREE.MeshStandardMaterial({ map: barkTexture, bumpMap: barkTexture, bumpScale: 5, roughness: 0.95 });
-
-// The trunk is not a perfect tube: this is how far it bulges at each spot
-function trunkRadius(a, h) {
-  const t = (h / BARK_TALL) * Math.PI * 2;
-  const bend = Math.sin(t) * 0.9 + Math.sin(t * 2 + 1) * 0.5;
-  return R - 3 + Math.sin(a * 7 + bend) * 2.4 + Math.sin(a * 13 - bend * 1.6 + 2) * 2.4 +
-    Math.pow(Math.abs(Math.sin(a * 11 + bend * 1.3)), 3) * 3 + Math.sin(t * 3 + a * 2) * 1.6;
+    #include <map_fragment>`);
 }
 
-function makeTrunkPiece() {
-  const around = 132, up = 44;
-  const pos = [], uv = [], index = [], normal = [];
-  const point = (a, h) => new THREE.Vector3(Math.sin(a) * trunkRadius(a, h), h, Math.cos(a) * trunkRadius(a, h));
+// ---------- Bark ----------
+
+function loadPicture(data, isColour) {
+  const t = new THREE.TextureLoader().load(data);
+  if (isColour) t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+const barkMaterial = new THREE.MeshStandardMaterial({
+  map: loadPicture(BARK_PICTURES.color, true), normalMap: loadPicture(BARK_PICTURES.bumps, false),
+  normalScale: new THREE.Vector2(1.35, 1.35), roughness: 0.92, vertexColors: true,
+});
+barkMaterial.onBeforeCompile = seeThrough;
+const BARK_TALL = 420;     // the bark picture repeats after this height
+const BARK_AROUND = 2;     // and this many times around the trunk
+
+// A place on the tree as a real 3D position
+const place = (a, rad, h) => new THREE.Vector3(axisX(h) + Math.sin(a) * rad, h, axisZ(h) + Math.cos(a) * rad);
+
+function makeTrunk(from, to) {
+  const around = 128, up = Math.max(2, Math.ceil((to - from) / 24));
+  const pos = [], uv = [], index = [], normal = [], colour = [];
+  const at = (a, h) => place(a, trunkRadius(a, h), h);
   for (let j = 0; j <= up; j++) {
+    const h = mix(from, to, j / up);
     for (let i = 0; i <= around; i++) {
-      const a = (i / around) * Math.PI * 2, h = (j / up) * BARK_TALL;
-      const p = point(a, h);
-      const n = point(a + 0.01, h).sub(point(a - 0.01, h)).cross(point(a, h + 1).sub(point(a, h - 1))).normalize();
+      const a = (i / around) * Math.PI * 2;
+      const p = at(a, h);
+      const n = at(a + 0.02, h).sub(at(a - 0.02, h)).cross(at(a, h + 3).sub(at(a, h - 3))).normalize();
       pos.push(p.x, p.y, p.z);
       normal.push(n.x, n.y, n.z);
-      uv.push(i / around, j / up);
+      uv.push((i / around) * BARK_AROUND, h / BARK_TALL);
+      const moss = clamp(1 - h / 230, 0, 1) * (0.5 + 0.5 * Math.sin(a * 6 + h * 0.03));
+      const deep = clamp((trunkRadius(a, h) - R + 16) / 22, 0, 1);   // grooves are darker
+      const light = mix(0.7, 1.12, deep);
+      colour.push(light * mix(1, 0.8, moss), light * mix(1, 1.08, moss), light * mix(1, 0.6, moss));
       if (i < around && j < up) {
         const k = j * (around + 1) + i, l = k + around + 1;
         index.push(k, k + 1, l, k + 1, l + 1, l);
       }
     }
   }
+  return meshData(pos, normal, uv, colour, index);
+}
+
+function meshData(pos, normal, uv, colour, index) {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  if (uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  if (colour) g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
   g.setIndex(index);
   return g;
 }
 
-// A bent tube that gets thinner, for branches, roots and vines
-function makeTube(points, startWidth, endWidth, steps, sides) {
+// A bent tube that gets thinner, for branches and vines
+function makeTube(points, startWidth, endWidth, steps, sides, flare = 0) {
   const curve = new THREE.CatmullRomCurve3(points);
   const g = new THREE.TubeGeometry(curve, steps, 1, sides, false);
-  const p = g.attributes.position, n = g.attributes.normal;
+  const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, colour = [];
+  const long = curve.getLength();
   for (let i = 0; i <= steps; i++) {
-    const width = mix(startWidth, endWidth, Math.pow(i / steps, 0.7));
+    const t = i / steps;
+    const width = mix(startWidth, endWidth, Math.pow(t, 0.75)) + flare * Math.exp(-t * 9);
     for (let j = 0; j <= sides; j++) {
       const k = i * (sides + 1) + j;
-      p.setXYZ(k, p.getX(k) + n.getX(k) * (width - 1), p.getY(k) + n.getY(k) * (width - 1), p.getZ(k) + n.getZ(k) * (width - 1));
+      const w = width * (1 + Math.sin(j * 2.4 + i * 0.35) * 0.07) - 1;
+      p.setXYZ(k, p.getX(k) + n.getX(k) * w, p.getY(k) + n.getY(k) * w, p.getZ(k) + n.getZ(k) * w);
+      uv.setXY(k, (j / sides) * Math.max(0.12, startWidth / 95), (t * long) / BARK_TALL);
+      const light = 0.72 + 0.38 * clamp(n.getY(k) * 0.5 + 0.5, 0, 1);
+      colour.push(light, light, light);
     }
   }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
   return g;
 }
 
-// ---------- Shapes that are used many times ----------
+// ---------- Leaves ----------
 
-const place = (a, rad, h) => new THREE.Vector3(Math.sin(a) * rad, h, Math.cos(a) * rad);
+function leafPath(g, x, y, size, turn, colour, shine) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.beginPath();
+  g.moveTo(0, -size);
+  g.bezierCurveTo(size * 0.62, -size * 0.55, size * 0.56, size * 0.45, 0, size);
+  g.bezierCurveTo(-size * 0.56, size * 0.45, -size * 0.62, -size * 0.55, 0, -size);
+  g.fillStyle = colour;
+  g.fill();
+  g.strokeStyle = shine;
+  g.lineWidth = size * 0.07;
+  g.beginPath();
+  g.moveTo(0, -size * 0.8);
+  g.lineTo(0, size * 0.95);
+  for (const s of [-1, 1]) for (const k of [-0.35, 0.05, 0.42]) { g.moveTo(0, size * (k + 0.2)); g.lineTo(s * size * 0.34, size * (k - 0.08)); }
+  g.stroke();
+  g.restore();
+}
 
-// A knob of wood with a dimple in the middle, like a cut-off branch
-const knobShape = new THREE.LatheGeometry(
-  [[1.35, -9], [1.12, -2], [1, 5], [0.82, 9.5], [0.62, 10.5], [0.42, 8], [0.28, 4.4], [0, 4]].map(([x, y]) => new THREE.Vector2(x * 13, y)), 18);
-knobShape.rotateX(Math.PI / 2);
-const knobMaterial = new THREE.MeshStandardMaterial({ color: "#d9a066", roughness: 0.75 });
-const bigKnobMaterial = new THREE.MeshStandardMaterial({ color: "#eab271", roughness: 0.7 });
-const knobCore = new THREE.CircleGeometry(4.6, 14);
-const knobCoreMaterial = new THREE.MeshStandardMaterial({ color: "#5a3520", roughness: 1 });
+// A picture of a clump of leaves, dark behind and bright in front
+const clumpTexture = makeTexture(makeCanvas(512, 512, (g, size) => {
+  const rnd = makeRandom(18);
+  for (let i = 0; i < 230; i++) {
+    const t = i / 230, a = rnd() * 6.28, d = Math.pow(rnd(), 0.6) * 205;
+    const l = 26 + t * 34 + rnd() * 10;
+    leafPath(g, size / 2 + Math.cos(a) * d, size / 2 + Math.sin(a) * d * 0.94, 23 + rnd() * 17, a + 1.57 + rnd() * 1.6 - 0.8,
+      `hsl(${84 + rnd() * 22},${46 + rnd() * 14}%,${l}%)`, `hsla(76,60%,${l + 14}%,.55)`);
+  }
+}));
 
-const leafShape = new THREE.BufferGeometry();
-leafShape.setAttribute("position", new THREE.Float32BufferAttribute([
-  0, -1, 0, 0.5, 0.1, 0.18, 0, 0.1, 0, 0, -1, 0, 0, 0.1, 0, -0.5, 0.1, 0.18,
-  0, 1.1, 0, 0, 0.1, 0, 0.5, 0.1, 0.18, 0, 1.1, 0, -0.5, 0.1, 0.18, 0, 0.1, 0], 3));
-leafShape.computeVertexNormals();
 const leafTime = { value: 0 };
-const leafMaterial = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-leafMaterial.onBeforeCompile = (shader) => {
-  // Leaves flutter a little, each at its own moment
-  shader.uniforms.time = leafTime;
-  shader.vertexShader = "uniform float time;\n" + shader.vertexShader.replace("#include <begin_vertex>",
-    `#include <begin_vertex>
-     float moment = instanceMatrix[3].x * 0.05 + instanceMatrix[3].y * 0.031;
-     transformed.z += sin(time * 1.7 + moment) * 0.22 * position.y;
-     transformed.x += sin(time * 1.1 + moment * 1.7) * 0.12;`);
-};
-const bushShape = new THREE.IcosahedronGeometry(1, 2);
-const bushMaterial = new THREE.MeshLambertMaterial({ color: "#458a38" });
-const vineMaterial = new THREE.MeshStandardMaterial({ color: "#6b7a35", roughness: 0.9 });
 
-// One plank is a slice of a ring
-const PLANK_ANGLE = 0.125;
+// Leaf cards always face the camera, and are lit as if they were round.
+function faceCamera(material, lit) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.time = leafTime;
+    shader.vertexShader = ("attribute vec3 outward;\nuniform float time;\n" + shader.vertexShader)
+      .replace("#include <beginnormal_vertex>", "vec3 objectNormal = outward;")
+      .replace("#include <begin_vertex>", "vec3 transformed = vec3(0.0);")
+      .replace("#include <project_vertex>", `#include <project_vertex>
+        vec3 seed = instanceMatrix[3].xyz;
+        float big = length(instanceMatrix[0].xyz);
+        float turn = seed.x * 0.37 + seed.y * 0.21 + sin(time * 0.9 + seed.x * 0.02 + seed.y * 0.013) * 0.07;
+        vec2 corner = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xy * big;
+        corner.x += sin(time * 1.3 + seed.y * 0.03) * big * 0.018;
+        mvPosition.xy += corner;
+        gl_Position = projectionMatrix * mvPosition;`);
+    if (lit) seeThrough(shader);
+    else shader.vertexShader = shader.vertexShader.replace("vec3 objectNormal = outward;", "");
+  };
+  return material;
+}
+const leafMaterial = faceCamera(new THREE.MeshLambertMaterial({ map: clumpTexture, alphaTest: 0.42, side: THREE.DoubleSide }), true);
+const leafShadow = faceCamera(new THREE.MeshDepthMaterial({ map: clumpTexture, alphaTest: 0.42 }), false);
+const leafCard = new THREE.PlaneGeometry(1, 1);
+
+// leaves: a list of { p: place, size, out: direction, colour }
+function makeLeaves(leaves, shadow) {
+  const card = new THREE.BufferGeometry();
+  card.setAttribute("position", leafCard.attributes.position);
+  card.setAttribute("uv", leafCard.attributes.uv);
+  card.setAttribute("normal", leafCard.attributes.normal);
+  card.setIndex(leafCard.index);
+  const out = new Float32Array(leaves.length * 3);
+  const mesh = new THREE.InstancedMesh(card, leafMaterial, Math.max(1, leaves.length));
+  const m = new THREE.Matrix4();
+  leaves.forEach((l, i) => {
+    m.makeScale(l.size, l.size, l.size).setPosition(l.p);
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, l.colour);
+    l.out.toArray(out, i * 3);
+  });
+  card.setAttribute("outward", new THREE.InstancedBufferAttribute(out, 3));
+  mesh.count = leaves.length;
+  mesh.castShadow = shadow;
+  mesh.customDepthMaterial = leafShadow;
+  return mesh;
+}
+
+// Fills a round bunch with leaf cards
+function leafBunch(list, centre, size, cards, rnd, hue = 0.25, flat = 0.75) {
+  for (let i = 0; i < cards; i++) {
+    const y = 1 - (2 * (i + 0.5)) / cards, a = i * 2.39996 + rnd() * 0.6, r = Math.sqrt(1 - y * y);
+    const out = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    const p = out.clone().multiplyScalar(size * (0.5 + rnd() * 0.34));
+    p.y *= flat;
+    const light = 0.62 + 0.3 * (y * 0.5 + 0.5) + rnd() * 0.14;
+    list.push({ p: p.add(centre), size: size * (0.95 + rnd() * 0.4), out, colour: new THREE.Color().setHSL(hue + rnd() * 0.05 - 0.025, 0.42, light) });
+  }
+}
+
+// ---------- Holds ----------
+
+const wobble = (x, y, z) => Math.sin(x * 0.8 + y * 0.5) * 0.5 + Math.sin(y * 0.9 - z * 0.7) * 0.5 + Math.sin(x * 1.7 + z * 1.3) * 0.25;
+// Wood colours with white chalk where hands have been
+function holdPaint(light, dark, chalk) {
+  const a = new THREE.Color(light), b = new THREE.Color(dark), white = new THREE.Color("#fffdf6");
+  return (x, y, z, up) => {
+    const t = clamp(0.5 + wobble(x * 0.7, y * 1.3, z) * 0.5, 0, 1);
+    const c = a.clone().lerp(b, t * 0.65);
+    return c.lerp(white, clamp((up - 0.25) * 1.3 + wobble(x * 1.5, y, z * 1.4) * 0.35, 0, 1) * chalk);
+  };
+}
+
+// z points out of the bark and y is up
+const HOLD_SHAPES = {
+  small: [
+    { // a knot in the wood
+      parts: [{ a: [0, 0, 2], ra: 13, squash: [1.05, 0.85, 0.72] }, { a: [0, 4, 5], b: [0, 4, 6], ra: 9, squash: [1.25, 0.6, 0.8] }],
+      carve: [{ a: [0, -1.5, 13.5], ra: 4.6, squash: [1.2, 0.9, 1] }],
+      paint: holdPaint("#b9835a", "#7a4e31", 0.8),
+    },
+    { // the stub of a broken branch
+      parts: [{ a: [0, -1, -5], b: [1.5, 4, 14], ra: 9.5, rb: 7.4, cut: true }, { a: [0, -3, -3], ra: 13, squash: [1, 1, 0.6] }],
+      paint: (x, y, z, up) => (z > 12.4 ? (Math.sin(Math.hypot(x - 1.5, y - 4) * 2.6) > 0.2 ? "#e9c793" : "#cfa169") : holdPaint("#a87650", "#6a442c", 0.7)(x, y, z, up)),
+    },
+    { // shelf mushrooms
+      parts: [{ a: [0, 3, 3], ra: 13.5, squash: [1.12, 0.34, 0.95] }, { a: [6, -7, 1], ra: 8.5, squash: [1.1, 0.34, 0.95] }, { a: [-6, -6, 0], ra: 7, squash: [1.1, 0.4, 0.9] }],
+      paint: (x, y, z, up) => {
+        const rim = Math.hypot(x, z) + Math.sin(x) * 0.3;
+        return up < -0.2 ? "#f6e6c6" : new THREE.Color(rim > 11.5 ? "#f7dcae" : Math.sin(rim * 1.5) > 0 ? "#dc8a45" : "#c26c31").lerp(new THREE.Color("#fffdf6"), clamp(up, 0, 1) * 0.32);
+      },
+    },
+    { // a thick flake of bark
+      parts: [{ box: [0, 0, 1], size: [13, 6, 5] }, { a: [-8, 4, 5], b: [9, 5.5, 6], ra: 4.4 }],
+      paint: holdPaint("#a97b57", "#5f3e29", 0.85),
+    },
+  ],
+  big: [
+    { // a round burl
+      parts: [{ a: [0, 0, 2], ra: 20, squash: [1.1, 0.9, 0.78] }, { a: [-8, 6, 7], ra: 10 }, { a: [9, 5, 6], ra: 9.4 }, { a: [1, -8, 6], ra: 9 }],
+      paint: holdPaint("#cf9561", "#8a5835", 0.85),
+    },
+    { // a big knot
+      parts: [{ a: [0, 0, 2], ra: 21, squash: [1.05, 0.9, 0.72] }, { a: [0, 8, 7], b: [0, 8, 9], ra: 12, squash: [1.35, 0.55, 0.8] }],
+      carve: [{ a: [0, -3, 20], ra: 8.5, squash: [1.25, 0.9, 1] }],
+      paint: holdPaint("#cb905c", "#80512f", 0.85),
+    },
+  ],
+};
+for (const kind in HOLD_SHAPES) {
+  HOLD_SHAPES[kind] = HOLD_SHAPES[kind].map((s) => makeShape(s.parts, {
+    step: 1.7, blend: 5, ripple: (x, y, z) => wobble(x * 0.6, y * 0.6, z * 0.6) * 0.8 + wobble(x * 1.9, y * 0.5, z * 1.9) * 0.3, ...s,
+  }));
+}
+const holdMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const vineMaterial = new THREE.MeshStandardMaterial({ color: "#7f9a3e", roughness: 0.85 });
+// A loop of vine to grab
+const vineKnotMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+const vineKnot = makeShape([
+  { a: [-11, -4, 1], b: [0, 3, 6], ra: 4.4 }, { a: [0, 3, 6], b: [11, -3, 1], ra: 4.4 },
+  { a: [-8, 4, 2], b: [9, 5, 3], ra: 3.8 }, { a: [0, -8, 1], b: [0, 9, 1], ra: 5.4 },
+], { step: 1.5, blend: 2.4, paint: holdPaint("#a5bd55", "#66802f", 0.55) });
+
+// ---------- Platforms ----------
+
+const woodTexture = makeTexture(makeCanvas(256, 256, (g, size) => {
+  const rnd = makeRandom(3);
+  g.fillStyle = "#c99763";
+  g.fillRect(0, 0, size, size);
+  for (let i = 0; i < 150; i++) {
+    const x = rnd() * size;
+    g.strokeStyle = rnd() < 0.5 ? `rgba(110,66,34,${0.1 + rnd() * 0.28})` : `rgba(238,196,140,${rnd() * 0.3})`;
+    g.lineWidth = 0.8 + rnd() * 2.6;
+    g.beginPath();
+    for (let y = 0; y <= size; y += 16) g.lineTo(x + Math.sin((y / size) * 6.283 + i) * 5, y);
+    g.stroke();
+  }
+}), true);
+const PLANK_ANGLE = 0.118;
 const plankShape = (() => {
-  const s = new THREE.Shape(), half = PLANK_ANGLE / 2 - 0.004;
-  const inner = R - 8, outer = PLATFORM_RAD;
+  const s = new THREE.Shape(), half = PLANK_ANGLE / 2 - 0.0045, inner = R - 14, outer = PLATFORM_RAD;
   s.moveTo(-Math.sin(half) * inner, Math.cos(half) * inner);
   s.lineTo(-Math.sin(half) * outer, Math.cos(half) * outer);
   s.lineTo(Math.sin(half) * outer, Math.cos(half) * outer);
   s.lineTo(Math.sin(half) * inner, Math.cos(half) * inner);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 7, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 1.2, bevelSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: 8, bevelEnabled: true, bevelSize: 0.9, bevelThickness: 1.4, bevelSegments: 2 });
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 90, uv.getY(i) / 200);
   g.rotateX(Math.PI / 2);   // now flat, with its top at height 0
-  g.translate(0, -1.2, 0);
+  g.translate(0, -1.4, 0);
   return g;
 })();
-const plankMaterial = new THREE.MeshStandardMaterial({ roughness: 0.85 });
-const postShape = new THREE.CylinderGeometry(4.5, 4.5, 1, 8);
-const postMaterial = new THREE.MeshStandardMaterial({ color: "#8a5a35", roughness: 0.9 });
+const plankMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.82 });
+const postShape = new THREE.CylinderGeometry(6, 6.6, 1, 10);
+const postMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, color: "#a7815f", roughness: 0.9 });
+const rungShape = new THREE.CylinderGeometry(3.9, 3.9, 56, 10).rotateZ(Math.PI / 2);
+const ropeMaterial = new THREE.MeshStandardMaterial({ color: "#d8c08e", roughness: 1 });
+const ropeShape = new THREE.TorusGeometry(7.4, 1.9, 8, 16);
+
+// ---------- Coins ----------
+
+const coinShape = (() => {
+  const g = new THREE.CylinderGeometry(9.5, 9.5, 2.6, 28);
+  g.rotateX(Math.PI / 2);
+  return g;
+})();
+const coinRim = new THREE.TorusGeometry(9.3, 1.7, 10, 30);
+const coinLeaf = makeShape([{ a: [0, -4.4, 0], b: [0, 3.6, 0], ra: 1.2, rb: 3, squash: [1.15, 1, 0.8] }], { step: 0.6, blend: 1 });
+const coinMaterial = new THREE.MeshStandardMaterial({ color: "#ffc62e", roughness: 0.28, metalness: 0.35, emissive: "#b06a00", emissiveIntensity: 0.55 });
+const coinDark = new THREE.MeshStandardMaterial({ color: "#ffe486", roughness: 0.25, metalness: 0.3, emissive: "#c98500", emissiveIntensity: 0.55 });
+
+function makeCoin() {
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(coinShape, coinMaterial), new THREE.Mesh(coinRim, coinDark), new THREE.Mesh(coinLeaf, coinDark));
+  g.children[2].scale.set(1, 1, 1);
+  return g;
+}
 
 // ---------- One section of tree ----------
 
 const treeGroup = new THREE.Group();
 
-const vineAngle = (h) => h * 0.0042 + Math.sin(h * 0.011) * 0.35;
-
 function makeSectionModel(section) {
   const group = new THREE.Group();
   const own = [];     // shapes only used here, thrown away later
-  const leaves = [];  // [position, size]
-  const bushes = [];
+  const leaves = [];
   const rnd = makeRandom(Math.floor(section.to));
   const spread = () => rnd() * 2 - 1;
 
-  function add(shape, material, shadow = true) {
+  function add(shape, material, mine) {
     const m = new THREE.Mesh(shape, material);
-    m.castShadow = shadow;
-    m.receiveShadow = true;
+    m.castShadow = m.receiveShadow = true;
+    if (mine) own.push(shape);
     group.add(m);
     return m;
   }
 
-  function leafClump(centre, size) {
-    bushes.push([centre, size * 0.66]);
-    for (let i = 0; i < 170; i++) {
-      const d = new THREE.Vector3(spread(), spread() * 0.8, spread()).normalize().multiplyScalar(size * (0.68 + rnd() * 0.4));
-      d.y *= 0.72;
-      leaves.push([d.add(centre), 8 + rnd() * 5]);
-    }
+  const bottom = section.from === 0 ? -40 : section.from;
+  add(makeTrunk(bottom, section.to), barkMaterial, true);
+
+  // Many copies of one shape are drawn together, which is much faster
+  const copies = new Map(), o = new THREE.Object3D();
+  function copy(shape, material, position, a, tilt = 0, size = 1) {
+    if (!copies.has(shape)) copies.set(shape, { material, list: [] });
+    o.position.copy(position);
+    o.rotation.set(0, a, tilt, "YXZ");
+    o.scale.setScalar(size);
+    o.updateMatrix();
+    copies.get(shape).list.push(o.matrix.clone());
   }
 
   for (const p of section.points) {
     if (p.kind === "platform") makePlatform(p, add, group);
-    else if (p.kind !== "branch") {
-      const size = p.kind === "big" ? 1.5 : 1;
-      const knob = add(knobShape, p.kind === "big" ? bigKnobMaterial : knobMaterial);
-      knob.position.copy(place(p.a, R + 4, p.h));
-      knob.rotation.set(0, p.a, 0);
-      knob.rotateZ(p.turn);
-      knob.scale.set(size * 1.12, size * 0.92, size * 1.15);
-      const core = add(knobCore, knobCoreMaterial, false);
-      core.position.copy(place(p.a, R + 4 + 5.6 * size, p.h));
-      core.rotation.y = p.a;
-      core.scale.setScalar(size);
+    else if (p.kind === "vine") {
+      copy(vineKnot, vineKnotMaterial, place(p.a, trunkRadius(p.a, p.h) + 5, p.h), p.a, p.turn * 0.1);
+    } else if (p.kind === "small" || p.kind === "big") {
+      const shapes = HOLD_SHAPES[p.kind];
+      copy(shapes[p.look % shapes.length], holdMaterial, place(p.a, trunkRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6);
+    } else if (p.kind === "branch") {
+      const stub = add(HOLD_SHAPES.big[0], holdMaterial);
+      stub.position.copy(place(p.a, p.rad, p.h - 1));
+      stub.scale.set(0.8, 0.72, 0.8);
     }
   }
 
   for (const b of section.branches) {
-    // The curve passes through height b.h where the climber grabs it
-    const rise = (rad) => b.rise * (Math.pow((rad - 80) / b.length, 1.5) - Math.pow(80 / b.length, 1.5));
+    const base = R - 30, hue = 0.23 + rnd() * 0.05;
+    const rise = (rad) => b.rise * Math.pow(Math.max(0, rad - base) / b.length, 1.6) + Math.sin(rad * 0.02 + b.seed) * 7;
+    const lift = b.grab ? -10 - rise(R + 62) : 0;   // so that it passes under the hand
     const points = [];
-    for (let i = 0; i <= 6; i++) {
-      const rad = 80 + (b.length * i) / 6;
-      points.push(place(b.a + Math.sin(i * 1.1 + b.seed) * 0.05 * (i > 3 ? 1.6 : 0.4), rad, b.h - 9 + rise(rad)));
+    for (let i = 0; i <= 7; i++) {
+      const rad = base + (b.length * i) / 7;
+      points.push(place(b.a + Math.sin(i * 0.9 + b.seed) * (b.grab ? 0.035 : 0.11) * (i > 1 ? 1 : 0), rad, b.h + lift + rise(rad)));
     }
-    const shape = makeTube(points, 17, 3.5, 22, 9);
-    own.push(shape);
-    const uv = shape.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * 0.2, uv.getX(i) * 0.4);
-    add(shape, barkMaterial);
-    // A twig, then leaves
-    const from = points[4], to = from.clone().add(new THREE.Vector3(spread() * 50, 45 + rnd() * 25, spread() * 50));
-    const twig = makeTube([from, from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, -7, 0)), to], 5, 1.5, 8, 6);
-    own.push(twig);
-    add(twig, barkMaterial);
-    leafClump(points[6].clone(), 44 + rnd() * 14);
-    leafClump(to.clone(), 32 + rnd() * 10);
-    if (rnd() < 0.6) leafClump(points[5].clone().add(new THREE.Vector3(spread() * 26, -24, spread() * 26)), 28);
+    add(makeTube(points, b.thick, b.thick * 0.24, 26, 11, b.thick * 0.9), barkMaterial, true);
+    // Smaller branches, with a bunch of leaves at each end
+    const ends = [[points[7], 1]];
+    const count = b.grab ? 1 : 3;
+    for (let i = 0; i < count; i++) {
+      const from = points[b.grab ? 5 : 3 + i];
+      const out = from.clone().sub(points[2]).normalize();
+      const to = from.clone().addScaledVector(out, 40 + rnd() * 50).add(new THREE.Vector3(spread() * 80, 55 + rnd() * 60, spread() * 80));
+      const mid = from.clone().lerp(to, 0.5).add(new THREE.Vector3(0, -14, 0));
+      add(makeTube([from, mid, to], b.thick * 0.36, 2.2, 10, 7), barkMaterial, true);
+      ends.push([to, 0.85]);
+    }
+    for (const [p, size] of ends) {
+      const r = (b.grab ? 44 : 74) * size * (0.85 + rnd() * 0.35);
+      leafBunch(leaves, p.clone().add(new THREE.Vector3(0, r * 0.2, 0)), r, b.grab ? 26 : 34, rnd, hue);
+      if (!b.grab) leafBunch(leaves, p.clone().add(new THREE.Vector3(spread() * r, -r * 0.35, spread() * r)), r * 0.62, 18, rnd, hue);
+    }
   }
 
-  // Two vines wind around the trunk
-  for (const [offset, width] of [[0, 4.2], [0.28, 2.6]]) {
+  // Vines: one winds around the trunk with a thin one beside it, and some hang down. All can be climbed.
+  const vines = [
+    { angle: vinePlace, from: section.from - 6, to: section.to + 14, width: 7.5 },
+    { angle: (h) => vinePlace(h) + 0.13 + Math.sin(h * 0.03) * 0.09, from: section.from - 6, to: section.to + 14, width: 3 },
+    ...section.vines.map((v) => ({ angle: v.swing, from: v.from, to: v.to, width: 7, hangs: true })),
+  ];
+  for (const v of vines) {
     const points = [];
-    for (let h = section.from - 6; h <= section.to + 14; h += 20) {
-      const a = vineAngle(h) + offset + Math.sin(h * 0.03 + offset * 9) * 0.12;
-      points.push(place(a, trunkRadius(a, h) + 1.5, h));
+    for (let h = v.from; h < v.to + 20; h += 26) {
+      const y = Math.min(h, v.to), a = v.angle(y);
+      points.push(place(a, trunkRadius(a, y) + (v.hangs && y === v.to ? -6 : 4), y));
     }
-    const shape = makeTube(points, width, width, points.length * 2, 6);
-    own.push(shape);
-    add(shape, vineMaterial);
-  }
-  for (let h = section.from; h < section.to; h += 13) {
-    const a = vineAngle(h) + spread() * 0.3;
-    leaves.push([place(a, R + 7 + rnd() * 4, h), 7 + rnd() * 4]);
+    add(makeTube(points, v.hangs ? 4 : v.width, v.width, points.length * 2, 8), vineMaterial, true);
+    if (v.width < 5) continue;
+    for (let h = v.from + 10; h < v.to; h += 24) {
+      const s = rnd() < 0.5 ? -1 : 1, a = v.angle(h) + s * (0.09 + rnd() * 0.09), out = new THREE.Vector3(Math.sin(a), 0.25, Math.cos(a));
+      leaves.push({ p: place(a, trunkRadius(a, h) + 7, h), size: 21 + rnd() * 13, out, colour: new THREE.Color().setHSL(0.26, 0.45, 0.76 + rnd() * 0.2) });
+    }
   }
 
-  const greens = ["#3f8a35", "#57a53f", "#79bd4c", "#9ccf57", "#2f7432"].map((c) => new THREE.Color(c));
-  const leafMesh = new THREE.InstancedMesh(leafShape, leafMaterial, leaves.length);
-  const o = new THREE.Object3D();
-  leaves.forEach(([p, size], i) => {
-    o.position.copy(p);
-    o.rotation.set(rnd() * 6.28, rnd() * 6.28, rnd() * 6.28);
-    o.scale.setScalar(size);
-    o.updateMatrix();
-    leafMesh.setMatrixAt(i, o.matrix);
-    leafMesh.setColorAt(i, greens[Math.floor(rnd() * greens.length)]);
-  });
-  leafMesh.castShadow = leafMesh.receiveShadow = true;
-  const bushMesh = new THREE.InstancedMesh(bushShape, bushMaterial, Math.max(1, bushes.length));
-  bushMesh.count = bushes.length;
-  bushes.forEach(([p, size], i) => {
-    o.position.copy(p);
-    o.rotation.set(0, 0, 0);
-    o.scale.set(size, size * 0.72, size);
-    o.updateMatrix();
-    bushMesh.setMatrixAt(i, o.matrix);
-  });
-  group.add(leafMesh, bushMesh);
-  group.userData = { own, instanced: [leafMesh, bushMesh] };
+  for (const l of section.ladders) {
+    const rail = (s) => {
+      const points = [];
+      for (let h = l.from - 26; h <= l.to + 40; h += 22) points.push(place(l.a + s * 0.155, trunkRadius(l.a, h) + 17, h));
+      add(makeTube(points, 4.6, 4.6, points.length * 2, 8), postMaterial, true);
+    };
+    rail(-1);
+    rail(1);
+    for (const r of l.rungs) copy(rungShape, postMaterial, place(l.a, trunkRadius(l.a, r.h) + 18, r.h), l.a, (rnd() - 0.5) * 0.08);
+  }
+
+  for (const [shape, { material, list }] of copies) {
+    const m = new THREE.InstancedMesh(shape, material, list.length);
+    list.forEach((matrix, i) => m.setMatrixAt(i, matrix));
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  }
+
+  // Moss and small plants on the bark
+  for (let i = 0; i < 9; i++) {
+    const h = mix(section.from, section.to, rnd()), a = rnd() * 6.28;
+    if (section.points.some((p) => Math.abs(p.h - h) < 60 && Math.cos(p.a - a) > 0.93)) continue;
+    const out = new THREE.Vector3(Math.sin(a), 0.5, Math.cos(a));
+    for (let k = 0; k < 3; k++) leaves.push({ p: place(a + spread() * 0.08, trunkRadius(a, h) + 4, h + spread() * 14), size: 20 + rnd() * 14, out, colour: new THREE.Color().setHSL(0.22, 0.45, 0.66) });
+  }
+  const leafMesh = makeLeaves(leaves, true);
+  group.add(leafMesh);
+
+  for (const c of section.coins) {
+    c.model = makeCoin();
+    c.model.position.copy(place(c.a, c.rad, c.h));
+    c.model.rotation.y = c.a;
+    group.add(c.model);
+  }
+
+  group.userData = { own, leafMesh };
   treeGroup.add(group);
   return group;
 }
 
 function makePlatform(p, add, group) {
-  const count = Math.round((p.half * 2) / PLANK_ANGLE);
-  const step = (p.half * 2) / count;
+  const count = Math.round(p.wide / PLANK_ANGLE), step = p.wide / count;
   const planks = new THREE.InstancedMesh(plankShape, plankMaterial, count);
-  const o = new THREE.Object3D();
-  const colour = new THREE.Color();
-  const rnd = makeRandom(p.seed);
+  const o = new THREE.Object3D(), colour = new THREE.Color(), rnd = makeRandom(p.seed);
+  // The planks start at the edge of the gap she climbs through
+  const angle = (t) => p.hole + p.side * (0.19 + t * p.wide);
+  const centre = place(0, 0, p.h);
   for (let i = 0; i < count; i++) {
-    o.position.set(0, p.h + rnd() * 1.2 - 0.6, 0);
-    o.rotation.y = p.a - p.half + (i + 0.5) * step;
-    const size = 1 + rnd() * 0.035;
-    o.scale.set(size, 1, size);
+    o.position.set(centre.x, p.h + rnd() * 1.6 - 0.8, centre.z);
+    o.rotation.set(0, angle((i + 0.5) / count), 0);
+    const size = 1 + rnd() * 0.05;
+    o.scale.set(size * (step / PLANK_ANGLE), 1, size);
     o.updateMatrix();
     planks.setMatrixAt(i, o.matrix);
-    planks.setColorAt(i, colour.set("#d39a5f").offsetHSL(0, 0, rnd() * 0.14 - 0.08));
+    planks.setColorAt(i, colour.setHSL(0.075 + rnd() * 0.02, 0.25, 0.68 + rnd() * 0.24));
   }
   planks.castShadow = planks.receiveShadow = true;
   group.add(planks);
 
-  const posts = Math.max(2, Math.round(p.half * 2 / 0.7));
+  const posts = Math.max(2, Math.round(p.wide / 0.72));
+  const up = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < posts; i++) {
-    const a = p.a - p.half + ((i + 0.5) / posts) * p.half * 2;
-    const low = place(a, R - 2, p.h - 66), high = place(a, PLATFORM_RAD - 16, p.h - 9);
+    const a = angle((i + 0.4) / posts);
+    const low = place(a, R - 8, p.h - 86), high = place(a, PLATFORM_RAD - 18, p.h - 10);
     const post = add(postShape, postMaterial);
+    const along = high.clone().sub(low);
     post.position.copy(low).lerp(high, 0.5);
-    post.scale.y = low.distanceTo(high) + 6;
-    post.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), high.sub(low).normalize());
+    post.scale.y = along.length() + 8;
+    post.quaternion.setFromUnitVectors(up, along.normalize());
+    for (const t of [0.8, 0.86]) {
+      const rope = add(ropeShape, ropeMaterial);
+      rope.position.copy(low).lerp(high, t);
+      rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), along);
+    }
   }
 
   if (p.top) {
     // The flag on the finish platform
     const pole = add(postShape, new THREE.MeshStandardMaterial({ color: "#f2ecdc" }));
-    pole.scale.set(0.5, 130, 0.5);
-    pole.position.copy(place(p.a + 0.7, R + 45, p.h + 65));
-    const flag = add(new THREE.BoxGeometry(52, 32, 2), new THREE.MeshStandardMaterial({ color: "#f2683c" }));
-    flag.position.copy(place(p.a + 0.7, R + 45, p.h + 112)).add(place(p.a + Math.PI / 2, 27, 0));
+    pole.scale.set(0.5, 180, 0.5);
+    pole.position.copy(place(p.a + 0.35 * p.side, R + 45, p.h + 90));
+    const flag = add(new THREE.BoxGeometry(70, 42, 2), new THREE.MeshStandardMaterial({ color: "#f2683c" }));
+    flag.position.copy(place(p.a + 0.35 * p.side, R + 45, p.h + 158));
     flag.rotation.y = p.a;
+    flag.translateX(36);
   }
 }
 
 function removeSectionModel(section) {
   treeGroup.remove(section.model);
   section.model.userData.own.forEach((g) => g.dispose());
+  section.model.userData.leafMesh.geometry.dispose();
   section.model.traverse((m) => { if (m.isInstancedMesh) m.dispose(); });
-}
-
-// Trunk pieces are moved up as you climb, so a few are enough for an endless tree
-const trunkPieces = [];
-{
-  const shape = makeTrunkPiece();
-  for (let i = 0; i < 5; i++) {
-    const m = new THREE.Mesh(shape, barkMaterial);
-    m.castShadow = m.receiveShadow = true;
-    trunkPieces.push(m);
-    treeGroup.add(m);
-  }
 }
 
 function updateTreeModel() {
   leafTime.value = view.time;
-  const first = Math.floor(view.h / BARK_TALL) - 2;
-  trunkPieces.forEach((m, i) => { m.position.y = (first + i) * BARK_TALL; });
+  for (const c of tree.coins) {
+    if (!c.model) continue;
+    if (c.taken) {
+      // Fly up and shrink
+      c.gone = (c.gone || 0) + 1 / 60;
+      c.model.position.y += 3;
+      c.model.rotation.y += 0.5;
+      c.model.scale.setScalar(Math.max(0.01, 1 + c.gone * 2 - c.gone * 7 * c.gone));
+      c.model.visible = c.gone < 0.5;
+    } else {
+      c.model.rotation.y = c.a + view.time * 2.2 + c.h * 0.02;
+      c.model.position.y = c.h + Math.sin(view.time * 2.4 + c.h) * 2.5;
+    }
+  }
 }

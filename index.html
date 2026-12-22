@@ -4,21 +4,72 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Girth Boss</title>
-  <meta name="claude:search" content="A 3D browser climbing game. You pick holds on an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms before an eagle comes. The view goes from a forest through clouds into space. An endless climber or arcade game.">
+  <meta name="claude:search" content="A 3D browser climbing game. You pick holds, vines and ladders all around an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms before an eagle comes. Coins buy clothes and upgrades for the climber. The view goes from a forest through clouds into space. An endless climber or arcade game.">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <!-- The 3D world, with the words and aim line drawn on top -->
+<body class="on-title">
+  <!-- The 3D world, with the rings and aim line drawn on top -->
   <canvas id="world"></canvas>
   <canvas id="game"></canvas>
+  <div id="shade"></div>
+  <div id="loading">Growing the tree…</div>
+
+  <!-- While climbing -->
+  <div id="hud">
+    <div id="height"><b>0</b>m</div>
+    <div id="toast"></div>
+    <div id="warning">Eagle coming! Keep climbing!</div>
+    <div id="strength"><span>Strength</span><div class="bar"><i></i></div></div>
+    <div id="help"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> choose a hold</span><span><kbd class="wide">Space</kbd> hold to aim, let go on green</span></div>
+  </div>
+
+  <div id="purse"><i class="coin"></i><b>0</b></div>
+  <button id="mute" title="Sound on or off (M)"></button>
+
+  <!-- Start screen -->
+  <div id="title">
+    <h1>Girth<br>Boss</h1>
+    <p>One giant tree. No top.</p>
+    <button id="play" class="big">Climb <small>Space</small></button>
+    <div class="row"><button id="open-clothes">Clothes</button><button id="open-upgrades">Upgrades</button></div>
+    <p id="best"></p>
+  </div>
+
+  <!-- After a fall -->
+  <div id="over">
+    <h2></h2>
+    <div class="metres"><b></b>m</div>
+    <p class="record"></p>
+    <p class="earned"></p>
+    <button id="again" class="big">Climb again <small>Space</small></button>
+    <div class="row"><button id="over-clothes">Clothes</button><button id="over-upgrades">Upgrades</button></div>
+  </div>
+
+  <!-- Shops -->
+  <div id="shop">
+    <header>
+      <button class="tab" data-tab="clothes">Clothes</button>
+      <button class="tab" data-tab="upgrades">Upgrades</button>
+      <button id="close" title="Back">Done</button>
+    </header>
+    <div id="goods"></div>
+  </div>
 
   <!-- The order matters: later files use things from earlier ones -->
   <script src="three.js"></script>
+  <script src="textures.js"></script>
   <script src="settings.js"></script>
+  <script src="save.js"></script>
   <script src="tree.js"></script>
+  <script src="shapes.js"></script>
+  <script src="clothes.js"></script>
   <script src="models.js"></script>
   <script src="world.js"></script>
+  <script src="sound.js"></script>
   <script src="climber.js"></script>
+  <script src="eagle.js"></script>
+  <script src="shop.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
