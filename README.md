@@ -12,7 +12,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Some platforms have a treasure chest. Stand next to it and press **E** to open it and get a boost
   - **Chalk**: for 5 seconds of climbing, moves cost no strength and you can stay on holds twice as long
   - **Magnet**: for 5 seconds of climbing, coins near you fly to you
-  - **Trampoline**: the chest turns into a trampoline. Step on it, or press **E**, and it throws you up about five holds
+  - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
 - Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb

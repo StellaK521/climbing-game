@@ -1,4 +1,4 @@
-// The game only plays real recordings, from recordings.js. For now that is one: hitting the ground.
+// The game only plays real recordings, from recordings.js. For now those are hitting the ground, and the trampoline.
 // The other files also say when other sounds could play, such as sound.grab() or sound.coin().
 // Those stay silent until there is a recording for them.
 
@@ -21,22 +21,24 @@ const sound = (() => {
     }
   }
 
-  let last = null;
+  const last = {};
   function play(name, loud = 1) {
     if (!ready[name]) return;
-    if (last) last.stop();   // the same sound never plays on top of itself
+    if (last[name]) last[name].stop();   // the same sound never plays on top of itself
     const s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = ready[name];
     g.gain.value = loud;
     s.connect(g).connect(out);
     s.start();
-    last = s;
+    last[name] = s;
   }
 
   const sounds = {
     start,
     mute(on) { if (out) out.gain.value = on ? 0 : 1; },
     splat() { play("ground"); },   // once in every fall, see ragdoll.js
+    poof() { play("poof", 0.6); },
+    boing() { play("boing", 0.75); },
   };
   return new Proxy(sounds, { get: (all, name) => all[name] || (() => {}) });
 })();

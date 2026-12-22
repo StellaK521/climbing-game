@@ -96,7 +96,7 @@ window.addEventListener("keydown", (e) => {
     pickTarget(true);
   } else if (e.code === "Space") {
     pressSpace();
-  } else if (e.code === "KeyE") useChest();
+  } else if (e.code === "KeyE") openChest();
   else if (e.code === "KeyM") toggleMute();
   else if (e.code === "KeyR" && game.mode !== "title") startClimb();
   else if (e.code === "Escape" && game.shopping) closeShop();
@@ -179,6 +179,8 @@ function pressSpace() {
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || game.opening || game.bounce) return;
+  const chest = chestHere();
+  if (chest && chest.trampoline) { stepOn(chest); return; }   // beside a trampoline, Space jumps on it
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
   if (game.walk.aimNext || !game.target) return;
   const dyno = isDyno(game.at, game.target);
@@ -529,7 +531,8 @@ function ring(x, y, r, colour, width, dash) {
 }
 
 function drawTargets() {
-  if (!canMove() || game.bounce) return;
+  const chest = chestHere();
+  if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
   for (const p of reachable(game.at)) {
     if (p === game.target || p.h < game.at.h - 60) continue;
