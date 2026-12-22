@@ -447,6 +447,7 @@ function updateCamera(dt) {
     } else {
       _eye.set(s.x - 70 * wide, 72, s.z + 340 * mix(1.35, 1, wide));
       _look.set(s.x - 78 * wide, 164, s.z);
+      if (touch.on && document.body.classList.contains("on-title")) { _eye.x = s.x - 205; _look.x = s.x - 205; }   // the title is in the middle there, so she stands beside it
     }
   } else {
     const t = game.target ? flat(game.target) : null;
@@ -456,7 +457,7 @@ function updateCamera(dt) {
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
     if (touch.on && camera.aspect < 1 && mode !== "fall" && mode !== "swept") {
       // On a phone held upright the buttons are at the bottom, so she is a bit higher in the picture, unless she looks far up
-      const up = rest ? 55 : 45 * (1 - clamp(((t ? t.h : 0) - view.h - 100) / 120, 0, 1));
+      const up = rest ? 65 : 52 * (1 - clamp(((t ? t.h : 0) - view.h - 100) / 120, 0, 1));
       _eye.y -= up;
       _look.y -= up;
     }
