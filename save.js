@@ -61,5 +61,6 @@ function storeSave() {
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + save.upgrades.strength * SETTINGS.dynoPerLevel;
 const maxStrength = () => 100 + save.upgrades.strength * SETTINGS.strengthPerLevel;
+const restSpeed = () => SETTINGS.restPerSecond + save.upgrades.strength * SETTINGS.restPerLevel;
 const moveCost = () => 1 - save.upgrades.chalk * SETTINGS.chalkPerLevel;
 const gripTime = () => (save.upgrades.shoes ? 1 + (save.upgrades.shoes - 1) * SETTINGS.shoesPerLevel : SETTINGS.barefootGrip);

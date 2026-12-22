@@ -70,6 +70,7 @@ const SETTINGS = {
   shoesPerLevel: 0.16,     // shoes: every pair after the first holds on 16% longer
   strengthPerLevel: 15,    // strength: 15 more strength
   dynoPerLevel: 18,        // strength: dynos reach this much farther
+  restPerLevel: 5,         // strength: this much more comes back each second on a platform
   upgradePrices: [15, 50, 110, 180, 280],
   shoePrices: [15, 60, 140, 280],   // one for each pair of shoes
 };
