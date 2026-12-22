@@ -66,14 +66,14 @@ function drawMountains(g, w, h) {
   g.globalCompositeOperation = "source-over";
 }
 
-// A Hungarian vizsla that sits and looks to the side, with "Gurthy Murphy" below it
+// A Hungarian vizsla that sits and looks to the side
 function drawVizsla(g, size) {
   const k = size / 1024, coat = "#b05c2c", light = "#d08347", dark = "#7d3b1b", deep = "#4e2210";
   g.scale(k, k);
   g.lineJoin = g.lineCap = "round";
   g.save();
-  g.translate(196, 6);
-  g.scale(1.1, 1.1);
+  g.translate(7, -28);
+  g.scale(1.45, 1.45);
   const shape = (colour, path) => { const p = new Path2D(path); g.fillStyle = colour; g.fill(p); return p; };
   // Soft light or shade inside a shape
   const inside = (p, spots) => {
@@ -125,12 +125,18 @@ function drawVizsla(g, size) {
   inside(ear, [["#b86733", 288, 130, 26, 60, -0.2], [deep, 322, 220, 34, 70, 0.1], [deep, 256, 170, 14, 80, -0.2]]);
   line(dark, 4, "M262 84 C250 90 244 108 246 126 C250 164 262 206 274 240");
   g.restore();
+}
 
-  g.fillStyle = "#f3efd9";
+// "Gurthy" with "Murphy" below it
+function drawGurthyMurphy(g, size) {
+  g.scale(size / 1024, size / 1024);
+  g.fillStyle = g.strokeStyle = "#f3efd9";
   g.textAlign = "center";
-  g.font = "italic 900 108px Georgia, 'Times New Roman', serif";
-  g.fillText("Gurthy Murphy", 512, 914, 860);
-  g.strokeStyle = g.fillStyle;
-  g.lineWidth = 3;
-  g.strokeText("Gurthy Murphy", 512, 914, 860);
+  g.lineJoin = "round";
+  g.lineWidth = 6;
+  g.font = "italic 900 270px Georgia, 'Times New Roman', serif";
+  for (const [word, y] of [["Gurthy", 440], ["Murphy", 720]]) {
+    g.fillText(word, 512, y, 960);
+    g.strokeText(word, 512, y, 960);
+  }
 }
