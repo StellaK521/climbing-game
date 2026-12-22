@@ -1,6 +1,6 @@
 # Girth Boss
 
-A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or buy the second map: a cliff with mountain goats.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the two other maps: a cliff with mountain goats, and a cliff in the sea with a great white shark.
 
 **To play:** open `index.html`, or the play link.
 
@@ -23,14 +23,16 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Rest on platforms to get your strength back, faster with every strength upgrade. But if you stay too long, a dragon takes you and drops you to the ground
 - From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
 - Energy bars lie on some holds. Grab the hold to get strength back
-- **Maps** in the shop: the cliff costs 200 coins, once, but it is free for now
+- **Maps** in the shop: the goat cliff costs 200 coins and the shark cliff 300, once, but both are free for now
   (`freeMaps` in `settings.js`)
-- On the cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
+- On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
+- Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
+- On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades. Every 5 shoe upgrades get you the next pair, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
-- **M** turns the sound off, **R** starts again
+- The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
 
 ## Which file does what
 
@@ -47,6 +49,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
+| `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
+| `shark.js` | The great white shark, and splashes |
+| `gulls.js` | The giant seagulls |
 | `boosts.js` | Opening chests, and the boosts inside them |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |
