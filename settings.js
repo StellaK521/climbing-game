@@ -2,14 +2,6 @@
 // This is the easiest file to play with: change a number, save, refresh the page.
 
 const SETTINGS = {
-  // Saving progress in an online account, with Supabase. Without a url and a key, progress is only kept in the browser.
-  // Both are in the Supabase project under Connect. Only the publishable key may go here: never a secret or service_role key.
-  online: {
-    url: "",               // like https://abcdefgh.supabase.co
-    key: "",               // like sb_publishable_...
-    google: false,         // true = players can log in with Google, once that is set up in Supabase
-  },
-
   finishMetres: 0,         // 0 = the tree never ends; a number puts a finish platform there
   startMetres: 0,          // start higher to test the clouds (200) or space (420)
   hardMetres: 500,         // the climb gets harder up to here

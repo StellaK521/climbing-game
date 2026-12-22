@@ -1,5 +1,5 @@
-// What the game remembers between visits, kept in this browser:
-// coins, best climb, upgrades, boosts, and clothes. online.js keeps a copy in the player's account.
+// What the game remembers between visits, kept in this browser only:
+// coins, best climb, upgrades, boosts, and clothes.
 
 // Upgrades are counted in small steps. A big level is a new build, a new pair of shoes, or a chalk level.
 const STEPS = SETTINGS.stepsPerLevel;
@@ -11,7 +11,7 @@ const shoePair = () => (save.upgrades.shoes ? Math.max(1, bigLevel("shoes")) : 0
 const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 
 const SAVE_KEY = "girth-boss-2";
-const newSave = () => ({
+const save = {
   who: null,   // "girl" or "boy", once chosen
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "short" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
@@ -23,12 +23,9 @@ const newSave = () => ({
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
-});
-const save = newSave();
-
-// Fills in what was remembered. It also understands saves from older versions of the game.
-function readSave(old) {
-  Object.assign(save, newSave());
+};
+try {
+  const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
   for (const id of ["cliff", "sea"]) {
@@ -72,8 +69,7 @@ function readSave(old) {
       else if (!start.includes(id) && !save.owned.includes(id)) save.owned.push(id);
     }
   }
-}
-try { readSave(JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { /* nothing saved yet, or saving is turned off */ }
+} catch (e) { /* nothing saved yet, or saving is turned off */ }
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
@@ -89,9 +85,7 @@ const currentBuild = () => save.build ?? BUILDS.findLastIndex((_, i) => buildOpe
 
 function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
-  afterSave();
 }
-let afterSave = () => {};   // online.js uses this to save to the account too
 
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + save.upgrades.strength * SETTINGS.dynoPerStep + (bigLevel("strength") ? SETTINGS.dynoNotFat : 0);
