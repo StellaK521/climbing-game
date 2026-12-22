@@ -27,6 +27,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | --- | --- |
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
 | `clothes.js` | How the girl and the boy look, and everything the clothes shop sells |
+| `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `maps.js` | The maps, their names and prices |

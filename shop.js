@@ -74,8 +74,9 @@ function takePicture(source, from) {
   }
   const { stage, eye, target } = thumbStage;
   if (!source.geometry) return "";
-  const m = new THREE.Mesh(source.geometry, source.material), box = source.geometry.boundingBox || (source.geometry.computeBoundingBox(), source.geometry.boundingBox);
-  const middle = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
+  const long = source.userData && source.userData.longSleeves;
+  const m = long ? model.armsDown(source) : new THREE.Mesh(source.geometry, source.material), box = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+  const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
   eye.updateProjectionMatrix();
   eye.position.copy(middle).add(from);
