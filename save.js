@@ -9,14 +9,20 @@ const SAVE_KEY = "girth-boss-2";
 const save = {
   who: null,   // "girl" or "boy", once chosen
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "short" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
-  coins: 0, best: 0, runs: 0, muted: false,
+  coins: 0, runs: 0, muted: false,
+  bests: { tree: 0, cliff: 0 },   // the best climb on each map, in metres
+  map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   upgrades: { chalk: 0, shoes: 0, strength: 0 },
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" },
 };
 try {
   const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
-  for (const k of ["coins", "best", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
+  for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
+  save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
+  save.bests.cliff = whole(old.bests?.cliff, 1e6);
+  if (Array.isArray(old.maps) && old.maps.includes("cliff")) save.maps.push("cliff");
+  if (save.maps.includes(old.map)) save.map = old.map;
   save.muted = Boolean(old.muted);
   if (old.look) {
     save.look.skin = whole(old.look.skin, 5);

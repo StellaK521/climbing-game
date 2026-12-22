@@ -37,6 +37,10 @@ const SETTINGS = {
   dragonWarning: 2,        // seconds you can see it diving
   dragonCarry: 1.5,        // seconds it carries you before it drops you
 
+  // The goats on the cliff
+  goatsFromMetres: 9,      // none below this
+  goatSeconds: 0.55,       // seconds on its rock before a goat pushes you off
+
   // Metres between resting platforms, at the bottom and at hardMetres
   platformGapStart: 24,
   platformGapEnd: 42,

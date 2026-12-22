@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Girth Boss</title>
-  <meta name="claude:search" content="A 3D browser climbing game. You pick holds, vines and ladders all around an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms that go all the way around the tree. Stay too long on one and a dragon carries you off. Coins buy clothes and upgrades for the climber. The view goes from a forest through clouds into space. An endless climber or arcade game.">
+  <meta name="claude:search" content="A 3D browser climbing game. You pick holds, vines and ladders all around an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms that go all the way around the tree. Stay too long on one and a dragon carries you off. Coins buy clothes and upgrades for the climber. A second map, bought with coins, is a cliff with mountain goats that knock you off. The view goes from a forest through clouds into space. An endless climber or arcade game.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -14,7 +14,7 @@
   <canvas id="game"></canvas>
   <div id="shade"></div>
   <div id="cloud"></div>
-  <div id="loading">Growing the tree…</div>
+  <div id="loading">Loading…</div>
 
   <!-- While climbing -->
   <div id="hud">
@@ -31,9 +31,9 @@
   <!-- Start screen -->
   <div id="title">
     <h1>Girth<br>Boss</h1>
-    <p>One giant tree. No top.</p>
+    <p id="map-words"></p>
     <button id="play" class="big">Climb <small>Space</small></button>
-    <div class="row"><button id="open-clothes">Clothes</button><button id="open-upgrades">Upgrades</button></div>
+    <div class="row"><button id="open-maps">Maps</button><button id="open-clothes">Clothes</button><button id="open-upgrades">Upgrades</button></div>
     <p id="best"></p>
   </div>
 
@@ -52,13 +52,14 @@
     <p class="record"></p>
     <p class="earned"></p>
     <button id="again" class="big">Climb again <small>Space</small></button>
-    <div class="row"><button id="over-clothes">Clothes</button><button id="over-upgrades">Upgrades</button></div>
+    <div class="row"><button id="over-maps">Maps</button><button id="over-clothes">Clothes</button><button id="over-upgrades">Upgrades</button></div>
   </div>
 
   <!-- Shops -->
   <div id="turn">Drag to turn</div>
   <div id="shop">
     <header>
+      <button class="tab" data-tab="maps">Maps</button>
       <button class="tab" data-tab="clothes">Clothes</button>
       <button class="tab" data-tab="upgrades">Upgrades</button>
       <button id="close" title="Back">Done</button>
@@ -71,11 +72,15 @@
   <script src="textures.js"></script>
   <script src="settings.js"></script>
   <script src="save.js"></script>
+  <script src="map-pictures.js"></script>
+  <script src="maps.js"></script>
   <script src="tree.js"></script>
   <script src="shapes.js"></script>
   <script src="clothes.js"></script>
   <script src="models.js"></script>
   <script src="world.js"></script>
+  <script src="cliff.js"></script>
+  <script src="goats.js"></script>
   <script src="sound.js"></script>
   <script src="climber.js"></script>
   <script src="walk.js"></script>
