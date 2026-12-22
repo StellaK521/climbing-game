@@ -21,6 +21,7 @@ const around = (a, count, y) => bumps((a / (Math.PI * 2)) * count, y, count, tru
 
 // How far the rock comes out at each spot: big blocks, cracks between them, and layers
 function cliffRadius(a, h) {
+  if (onSea()) return seaRadius(a, h);
   const big = around(a, 17, h / 300), tilt = h + around(a, 11, h / 500 + 40) * 90;
   const crack = 1 - Math.abs(Math.sin(a * 7 + around(a, 22, h / 230 + 80) * 1.9));
   const layer = tilt / 118 - Math.floor(tilt / 118);
@@ -107,7 +108,7 @@ function planCliff() {
     !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
   // Goats, each on its own flat rock
-  const herd = clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
+  const herd = onSea() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
   const steps = route.filter((p) => p.h > SETTINGS.goatsFromMetres * PX);
   for (let tries = 0; tries < 400 && goats.length < herd * 4 && steps.length; tries++) {
     // The first ones stand close to the route, and the others anywhere
@@ -203,7 +204,8 @@ function getCliffParts() {
 }
 
 // The colour laid over the rock picture: dark cracks, rusty streaks, and moss near the ground
-function rockTint(a, h, radius, out) {
+function rockTint(a, h, radius, out, up) {
+  if (onSea()) { seaTint(a, h, radius, out, up); return; }
   const deep = clamp((radius - R + 24) / 36, 0, 1), light = mix(0.62, 1.1, deep);
   const rust = smooth(around(a, 39, h / 420 + 20) * 1.6 - 0.1), moss = clamp(1 - h / 260, 0, 1) * (0.5 + 0.5 * around(a, 59, h / 60 + 60));
   const cold = smooth((h / PX - 45) / 90) * smooth(around(a, 50, h / 50 + 90) * 2.2);   // snow in the cracks higher up
@@ -212,8 +214,8 @@ function rockTint(a, h, radius, out) {
 
 function makeWall(from, to) {
   // The first and the last corner of each row are the same place, where the wall closes
-  const wide = 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
-  const up = Math.max(2, Math.ceil((to - from) / 11)), pos = [], normal = [], uv = [], colour = [], index = [];
+  const wide = onSea() ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
+  const up = Math.max(2, Math.ceil((to - from) / (onSea() ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
   // Every spot once, with one extra row below and above, so that each spot knows its neighbours
   const spots = [], out = [];
   for (let j = -1; j <= up + 1; j++) {
@@ -231,7 +233,7 @@ function makeWall(from, to) {
       pos.push(p.x, p.y, p.z);
       normal.push(across.x, across.y, across.z);
       uv.push((i / (wide - 1)) * 11, h / 330);
-      rockTint(angles[i], h, out[at], colour);
+      rockTint(angles[i], h, out[at], colour, across.y);
       if (i < wide - 1 && j < up) {
         const k = j * wide + i, l = k + wide;
         index.push(k, k + 1, l, k + 1, l + 1, l);
@@ -242,15 +244,15 @@ function makeWall(from, to) {
 }
 
 // A shelf of rock with grass on top
-function makeLedge(d) {
+function makeLedge(d, most = PLATFORM_RAD) {
   const rnd = makeRandom(d.seed), steps = Math.max(6, Math.round(((d.hi - d.lo) * R) / 16)), rings = [];
   for (let i = 0; i <= steps; i++) {
     const a = mix(d.lo, d.hi, i / steps), end = i === 0 || i === steps ? 1 : 0, rough = () => rnd() * 2 - 1;
-    const inner = cliffRadius(a, d.h) - 14, outer = PLATFORM_RAD + rough() * 7 - end * 10;
-    rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [R + 38 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
+    const inner = d === START_ROCK.deck ? R - 80 : cliffRadius(a, d.h) - 14, outer = most + rough() * 7 - end * 10;
+    rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [most - 54 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
       .map(([rad, y]) => place(a, rad, d.h + y)));
   }
-  const pos = [], colour = [], uv = [], grass = [0.62, 0.86, 0.42], stone = [1, 0.95, 0.88];
+  const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : [0.62, 0.86, 0.42], stone = [1, 0.95, 0.88];
   const corner = (p, tint) => { pos.push(p.x, p.y, p.z); colour.push(...tint); uv.push((p.x + p.z) / 200, (p.y + p.z * 0.6) / 200); };
   const face = (p, q, r, tint) => { corner(p, tint); corner(q, tint); corner(r, tint); };
   for (let i = 0; i < steps; i++) {
@@ -261,6 +263,7 @@ function makeLedge(d) {
       face(r, q, s, tint);
     }
   }
+  if (d === START_ROCK.deck) for (let i = 0; i < steps; i++) { face(rings[i][5], rings[i][0], rings[i + 1][5], stone); face(rings[i + 1][5], rings[i][0], rings[i + 1][0], stone); }   // its back, for when the cliff is not there
   for (let k = 1; k < 5; k++) { face(rings[0][0], rings[0][k + 1], rings[0][k], stone); face(rings[steps][0], rings[steps][k], rings[steps][k + 1], stone); }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
@@ -271,14 +274,14 @@ function makeLedge(d) {
 }
 
 function makeCliffModel(section) {
-  const group = new THREE.Group(), own = [], { rock, small, big, perch } = getCliffParts(), rnd = makeRandom(Math.floor(section.to));
+  const group = new THREE.Group(), own = [], { rock, small, big, perch } = onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
   const add = (shape) => {
     const m = new THREE.Mesh(shape, rock);
     m.castShadow = m.receiveShadow = true;
     own.push(shape);
     group.add(m);
   };
-  add(makeWall(section.from === 0 ? -40 : section.from, section.to));
+  add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to));
   for (const d of section.platforms) add(makeLedge(d));
   for (const d of section.platforms) if (d.chest) addChest(d, group);
 

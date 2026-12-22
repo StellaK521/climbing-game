@@ -33,6 +33,7 @@ function showScreen(name) {
 
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
   quake.stop();
+  shark.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
   let start = tree.points.find((p) => p.ground);
@@ -112,17 +113,29 @@ window.addEventListener("blur", () => { held.clear(); game.aim = null; });
 window.addEventListener("pointerdown", () => { window.focus(); sound.start(); });
 $("play").onclick = $("again").onclick = () => { document.activeElement.blur(); startClimb(); };
 
-function toggleMute() {
-  save.muted = !save.muted;
+// Two switches: sound effects, and background noise. M turns both on or off.
+function setSounds(effects, background) {
+  Object.assign(save.sounds, { effects, background });
   storeSave();
-  sound.mute(save.muted);
+  sound.mute();
   drawMute();
 }
+const toggleMute = () => { const on = !save.sounds.effects && !save.sounds.background; setSounds(on, on); };
 function drawMute() {
+  const { effects, background } = save.sounds;
   $("mute").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>' +
-    (save.muted ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 9a4 4 0 010 6M19.5 6.5a8 8 0 010 11"/>') + "</svg>";
+    (!effects && !background ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 9a4 4 0 010 6' + (effects && background ? 'M19.5 6.5a8 8 0 010 11' : '') + '"/>') + "</svg>";
+  for (const b of $("sounds").children) b.setAttribute("aria-checked", save.sounds[b.dataset.sound]);
 }
-$("mute").onclick = () => { toggleMute(); document.activeElement.blur(); };
+$("mute").onclick = () => { $("sounds").classList.toggle("show"); document.activeElement.blur(); };
+for (const b of $("sounds").children) {
+  b.onclick = () => {
+    const now = { ...save.sounds, [b.dataset.sound]: !save.sounds[b.dataset.sound] };
+    setSounds(now.effects, now.background);
+    b.blur();
+  };
+}
+window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
 
 const canMove = () => game.mode === "platform" || game.mode === "hold";
 
@@ -164,7 +177,7 @@ function suggestTarget() {
   if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
   const up = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat);
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
-  const { at } = game, ends = onCliff() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
+  const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
   const goal = ends.reduce((best, end) => (!best || far(at, end) < far(at, best) ? end : best), null);
   if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
@@ -471,6 +484,7 @@ function update(realDt) {
   if (toastTimer < 0) $("toast").classList.remove("show");
   if (game.mode === "title") {
     updateClimber(dt);
+    sound.update();
     return;
   }
   game.swing = Math.max(0, game.swing - dt);
@@ -479,8 +493,8 @@ function update(realDt) {
     game.overTime += realDt;
     if (game.landed) game.landTime += realDt;
     if (game.mode === "fall") skipLongFall();
-    // The score comes up once she lies on the ground
-    if (!game.scored && (game.mode === "fall" ? game.landTime > 1.3 || game.overTime > 9 : game.overTime > 1.05)) {
+    // The score comes up once she lies on the ground, or the shark is gone
+    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : game.overTime > 1.05)) {
       game.scored = true;
       showScreen("over");
       game.newBest ? sound.best() : sound.over();
@@ -512,7 +526,7 @@ function update(realDt) {
     let goal = body.chest.p.y + 38;
     if (game.mode === "platform") goal = game.at.h + STAND - 10;
     view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
-  } else if (game.mode === "fall") view.h += (body.chest.p.y + 24 - view.h) * (1 - Math.exp(-9 * dt));
+  } else if (game.mode === "fall") view.h += ((onSea() && ragdoll.landed ? SEA : body.chest.p.y) + 24 - view.h) * (1 - Math.exp(-9 * dt));
   shiftClimber(oldCam, oldH);
   shiftCamera(view.h - oldH);
 
@@ -520,6 +534,7 @@ function update(realDt) {
   updateGoats(dt);
   if (game.aim) updateAim(dt);
   updateClimber(dt);
+  shark.update(dt);
   collectCoins();
   if (game.move && game.move.t >= 1) land();
   sound.update(view.h / PX);

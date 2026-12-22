@@ -32,7 +32,7 @@ function axisZ(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 +
 
 // How thick the trunk is at each spot: ridges, bulges, and wide roots at the bottom
 function trunkRadius(a, h) {
-  if (onCliff()) return cliffRadius(a, h);
+  if (onRock()) return cliffRadius(a, h);
   const bend = Math.sin(h * 0.0075) * 0.9 + Math.sin(h * 0.0031 + 1) * 0.8;
   let r = R - 5 + Math.sin(a * 5 + bend) * 5 + Math.sin(a * 9 - bend * 1.7 + 2) * 3.2 + Math.sin(h * 0.017 + Math.sin(a * 3) * 2) * 2.6;
   if (h < 420) {
@@ -79,7 +79,7 @@ function buildTree(seed) {
   growTree(2000);
 }
 
-const planNext = () => (onCliff() ? planCliff() : planSection());
+const planNext = () => (onRock() ? planCliff() : planSection());
 
 // Adds more tree until it is at least this high, and takes away what is far below.
 // The game calls this all the time, so the tree never runs out.
@@ -366,7 +366,7 @@ function addSection() {
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
   tree.goats.push(...section.goats);
   tree.top = section.to;
-  section.model = onCliff() ? makeCliffModel(section) : makeSectionModel(section);
+  section.model = onRock() ? makeCliffModel(section) : makeSectionModel(section);
   tree.sections.push(section);
 }
 

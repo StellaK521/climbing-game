@@ -89,7 +89,7 @@ function stepRagdoll() {
       // Drift out from the tree, clear of the platforms
       const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
       if (ragdoll.slide) { j.p.x += (x / out) * 1900 * dt * dt; j.p.z += (z / out) * 1900 * dt * dt; }
-      if (out < R + 180 && j.p.y > 260) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
+      if (out < R + (onSea() ? 290 : 180) && (j.p.y > 260 || onSea())) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
     }
   }
 
@@ -115,8 +115,8 @@ function stepRagdoll() {
       j.p.z = a.z + (z / out) * bark;
       j.was.lerp(j.p, 0.02);
     }
-    // The wind keeps her above the bank, so she never lands in the lake
-    const drift = onCliff() ? out - R - 170 : 0;
+    // The wind keeps her above the bank, so she never lands in the lake, and falls beside the sea cliff
+    const drift = onRock() ? out - R - (onSea() ? 330 : 170) : 0;
     if (drift > 0) {
       const pull = Math.min(drift, 200) * 0.006;
       j.was.x += (j.p.x - j.was.x) * 0.03;
@@ -128,6 +128,19 @@ function stepRagdoll() {
     if (deck && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
       if (!ragdoll.slide) { ragdoll.slide = true; sound.brush(); }
       j.p.y = j.was.y = deck.h + j.wide;
+    }
+    if (onSea()) {
+      if (onStartRock(angle, out) && j.p.y < j.wide && j.p.y > -20) {
+        ragdoll.slide = true;   // the rock at the bottom: she slides off into the water
+        j.p.y = j.was.y = j.wide;
+      } else if (j.p.y < SEA) {
+        // The water stops her, and she floats
+        const speed = (j.was.y - j.p.y) / dt;
+        if (speed > hardest) { hardest = speed; where = j.p; }
+        j.was.lerp(j.p, 0.05);
+        j.p.y += (1170 + (SEA - j.p.y) * 15) * dt * dt;
+      }
+      continue;
     }
     // The ground stops her, rubs, and gives back a very small bounce
     if (j.p.y < j.wide) {
@@ -144,14 +157,15 @@ function stepRagdoll() {
     const hard = clamp(hardest / 900, 0.15, 1);
     if (!ragdoll.landed) {
       sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
-      if (currentBuild() === 0) quake.start(where, hard);   // fat
+      if (onSea()) { splash.start(where.x, where.z, currentBuild() === 0 ? 2.2 : 1.3); shark.start(where); }   // see shark.js
+      else if (currentBuild() === 0) quake.start(where, hard);   // fat
     }
     ragdoll.landed = true;
     ragdoll.hits++;
     ragdoll.lastHit = ragdoll.time;
     game.landed = true;
     cam.shake = Math.max(cam.shake, 13 * hard);
-    puff(where, Math.round(4 + 12 * hard), { size: 15 + 22 * hard, speed: 60 + 130 * hard, colour: "#cfc49a" });
+    if (!onSea()) puff(where, Math.round(4 + 12 * hard), { size: 15 + 22 * hard, speed: 60 + 130 * hard, colour: "#cfc49a" });
   }
 }
 

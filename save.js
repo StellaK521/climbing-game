@@ -12,8 +12,9 @@ const SAVE_KEY = "girth-boss-2";
 const save = {
   who: null,   // "girl" or "boy", once chosen
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "short" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
-  coins: 0, runs: 0, muted: false,
-  bests: { tree: 0, cliff: 0 },   // the best climb on each map, in metres
+  coins: 0, runs: 0,
+  sounds: { effects: true, background: true },   // the two switches under the sound button
+  bests: { tree: 0, cliff: 0, sea: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS,   // how many steps each upgrade has, and the steps in a big level
@@ -25,10 +26,12 @@ try {
   const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
-  save.bests.cliff = whole(old.bests?.cliff, 1e6);
-  if (Array.isArray(old.maps) && old.maps.includes("cliff")) save.maps.push("cliff");
+  for (const id of ["cliff", "sea"]) {
+    save.bests[id] = whole(old.bests?.[id], 1e6);
+    if (Array.isArray(old.maps) && old.maps.includes(id)) save.maps.push(id);
+  }
   if (canClimb(old.map)) save.map = old.map;
-  save.muted = Boolean(old.muted);
+  for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (old.look) {
     save.look.skin = whole(old.look.skin, 6);
@@ -65,7 +68,7 @@ try {
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
-  return save.maps.includes(id) || (SETTINGS.freeMaps && id === "cliff");
+  return save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea"].includes(id));
 }
 
 // How the climber looks. More strength opens more builds, and the player can pick any that are open.

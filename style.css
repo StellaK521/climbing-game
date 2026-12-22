@@ -111,6 +111,15 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 @keyframes bump { 50% { transform: scale(1.16); } }
 #mute { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; padding: 0; background: var(--panel); color: var(--cream); box-shadow: none; display: grid; place-items: center; }
 #mute svg { width: 23px; }
+#sounds { display: none; position: fixed; z-index: 3; top: 70px; right: 18px; width: 250px; padding: 8px; border-radius: 20px; background: var(--panel); }
+#sounds.show { display: grid; gap: 4px; }
+#sounds button { display: flex; justify-content: space-between; align-items: center; min-width: 0; padding: 10px 12px; font-size: 17px; background: none; color: var(--cream); box-shadow: none; }
+#sounds button:hover { background: rgba(255, 246, 223, .1); }
+#sounds i { position: relative; width: 46px; height: 26px; border-radius: 13px; background: rgba(255, 246, 223, .25); transition: background .15s; }
+#sounds i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--cream); transition: left .15s; }
+#sounds [aria-checked="true"] i { background: #7fd04f; }
+#sounds [aria-checked="true"] i::after { left: 23px; }
+.shoot, .shoot #game { cursor: crosshair; }
 
 /* After a fall */
 #over { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 90vw); padding: 28px; border-radius: 28px; background: var(--panel); text-align: center; animation: drop .35s; }
@@ -121,8 +130,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .metres b { font-size: 96px; font-weight: 400; }
 #over p { margin: 4px 0; }
 #over .earned { margin-bottom: 20px; }
-#over .row { justify-content: center; gap: 7px; }
-#over .row button { padding-left: 13px; padding-right: 13px; }
+#over .row { justify-content: center; }
 
 @media (min-width: 900px) { #over { left: 29%; } }
 

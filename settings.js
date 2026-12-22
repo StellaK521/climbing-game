@@ -55,6 +55,13 @@ const SETTINGS = {
   goatsFromMetres: 9,      // none below this
   goatSeconds: 0.8,        // seconds a goat needs to turn around and kick you off
 
+  // The giant seagulls on the sea cliff
+  gullsFromMetres: 8,      // none below this
+  gullEvery: 14,           // seconds of hanging on holds between them, more or less
+  gullSeconds: 2.6,        // seconds until one reaches you, near the water
+  gullSecondsLeast: 1.8,   // and at 200 metres
+  gullCoins: 5,            // what you get for hitting one
+
   // Metres between resting platforms, at the bottom and at hardMetres
   platformGapStart: 24,
   platformGapEnd: 42,

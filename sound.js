@@ -1,11 +1,11 @@
 // The game only plays the sounds from recordings.js. For now those are getting a hold, climbing
-// a ladder, hitting the ground, and the trampoline.
+// a ladder, hitting the ground, the trampoline, the seagulls, the shark, and the sea in the background.
 // The wind while you fall is made here, because it has to follow the fall.
 // The other files also say when other sounds could play, such as sound.goat() or sound.coin().
 // Those stay silent until there is a sound for them.
 
 const sound = (() => {
-  let ctx = null, out = null, wind = null;
+  let ctx = null, out = null, wind = null, sea = null;   // out is for the sound effects
   const ready = {};   // the recordings, once the browser has unpacked them
 
   // Browsers only allow sound after a click or key press, so nothing starts before that
@@ -15,15 +15,25 @@ const sound = (() => {
     if (!Audio) return;
     try { ctx = new Audio(); } catch (e) { ctx = null; return; }
     out = ctx.createGain();
-    out.gain.value = save.muted ? 0 : 1;
+    out.gain.value = save.sounds.effects ? 1 : 0;
     out.connect(ctx.destination);
     wind = makeWind();
     // Quiet while another tab is open, because the game stands still then
     document.addEventListener("visibilitychange", () => { document.hidden ? ctx.suspend() : ctx.resume(); });
     for (const name in RECORDINGS) {
       const file = Uint8Array.from(atob(RECORDINGS[name]), (c) => c.charCodeAt(0));
-      ctx.decodeAudioData(file.buffer, (buffer) => { ready[name] = buffer; }, () => {});
+      ctx.decodeAudioData(file.buffer, (buffer) => { ready[name] = buffer; if (name === "sea") sea = makeSeaSound(buffer); }, () => {});
     }
+  }
+
+  // The sea goes on and on. The recording holds a bit more than one round, so that the jump back cannot be heard.
+  function makeSeaSound(buffer) {
+    const source = ctx.createBufferSource(), loud = ctx.createGain();
+    Object.assign(source, { buffer, loop: true, loopStart: 0.2, loopEnd: 6.05 });
+    loud.gain.value = 0;
+    source.connect(loud).connect(ctx.destination);
+    source.start(0, 0.2);
+    return loud;
   }
 
   // Air rushing past: soft, low noise. No bright hiss in it, because that sounds like a waterfall.
@@ -52,6 +62,8 @@ const sound = (() => {
 
   // Runs every frame. The wind gets stronger the longer she falls, comes in gusts, and stops when she lands.
   function update() {
+    // The sea gets softer the higher she is
+    if (sea) sea.gain.setTargetAtTime(onSea() && save.sounds.background ? mix(0.42, 0.1, clamp(view.h / PX / 120, 0, 1)) * clamp((320 - view.h / PX) / 60, 0, 1) : 0, ctx.currentTime, 0.25);
     if (!wind) return;
     const falling = game.mode === "fall" && !ragdoll.landed, t = game.overTime, now = ctx.currentTime;
     const gust = 0.5 + 0.3 * Math.sin(t * 5.3 + 1) + 0.2 * Math.sin(t * 11.9);
@@ -83,11 +95,14 @@ const sound = (() => {
 
   const sounds = {
     start, update,
-    mute(on) { if (out) out.gain.value = on ? 0 : 1; },
+    mute() { if (out) out.gain.value = save.sounds.effects ? 1 : 0; update(); },
     grab() { next("grab", 4, 0.75); },
     dynoGrab() { next("grab", 4, 1); },
     rung(loud = 0.65) { next("rung", 3, loud); },
     splat() { play("ground"); },   // once in every fall, see ragdoll.js
+    gull() { play("gull", 0.7); },
+    gullStop() { if (last.gull) { last.gull.stop(ctx.currentTime + 0.05); delete last.gull; } },
+    shark() { play("shark"); },
     poof() { play("poof", 0.6); },
     boing() { play("boing", 0.75); },
   };
