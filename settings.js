@@ -29,6 +29,10 @@ const SETTINGS = {
   aimSpeedPerUnit: 0.0098, // extra swing speed for extra distance
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
+  // The dragon comes if you stay on a hold too long
+  dragonWarning: 1.5,      // seconds you can see it coming
+  dragonCarry: 1.5,        // seconds it carries you before it drops you
+
   // The eagle (seconds on one platform)
   eagleWarning: 5.5,
   eagleStrike: 9,

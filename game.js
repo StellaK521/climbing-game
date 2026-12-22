@@ -1,4 +1,4 @@
-// The rules: keys, aiming, strength, coins, the eagle, and what is on the screen.
+// The rules: keys, aiming, strength, coins, the eagle, the dragon, and what is on the screen.
 
 const canvas = $("game");
 const ctx = canvas.getContext("2d");
@@ -39,7 +39,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   Object.assign(game, {
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
-    eagle: null, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
+    eagle: null, dragon: null, landed: false, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
@@ -266,7 +266,7 @@ function takeCoin(c, n = 0) {
 }
 
 function collectCoins() {
-  if (game.over || game.mode === "title") return;
+  if (game.over || game.mode === "title" || game.mode === "swept") return;
   const hand = body.hands[game.move ? game.move.hand : game.hand].p, chest = body.chest.p;
   for (const c of tree.coins) {
     if (c.taken || Math.abs(c.h - chest.y) > 160) continue;
@@ -416,7 +416,7 @@ function update(realDt) {
   if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
-    if (game.holdLeft <= 0) fall("Your grip gave out!");
+    game.holdLeft = Math.max(0, game.holdLeft);   // at 0 the dragon takes her: see dragon.js
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
   } else if (game.move) {
@@ -440,6 +440,7 @@ function update(realDt) {
   shiftCamera(view.h - oldH);
 
   updateEagle(dt);
+  updateDragon(dt);
   if (game.aim) updateAim(dt);
   updateClimber(dt);
   collectCoins();
@@ -531,7 +532,10 @@ function drawHud() {
   const s = game.strength / maxStrength();
   strengthBar.style.width = Math.round(s * 100) + "%";
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
-  $("warning").classList.toggle("show", game.mode === "platform" && !game.at.ground && game.at.time > SETTINGS.eagleWarning);
+  const eagle = game.mode === "platform" && !game.at.ground && game.at.time > SETTINGS.eagleWarning;
+  const dragon = game.mode === "hold" && game.dragon && game.dragon.state === "dive";
+  if (eagle || dragon) $("warning").textContent = dragon ? "Dragon! Move!" : "Eagle coming! Keep climbing!";
+  $("warning").classList.toggle("show", Boolean(eagle || dragon));
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 
@@ -539,6 +543,7 @@ function draw(dt = 1 / 60) {
   updateWorld(dt);
   drawClimberModel();
   drawEagleModel();
+  drawDragonModel();
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "title") return;
