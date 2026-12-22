@@ -217,6 +217,11 @@ function updateWalk(dt) {
     up += aim.dyno ? -44 * load : 7 * load;
     if (!aim.dyno) _hang.z = mix(_hang.z, barkZ(s.x, at.h + 120) + 32, load * 0.8);
   }
+  // Down to a chest to open it, with both hands on the lid
+  const bent = bentDown();
+  up -= 47 * bent;
+  _hang.x -= Math.sin(yaw) * 12 * bent;
+  _hang.z -= Math.cos(yaw) * 12 * bent;
   _hang.y = chest.p.y;
   spring(chest, _hang, 230, 28, dt);
   chest.p.y += (at.h + up - chest.p.y) * (1 - Math.exp(-(aim ? 12 : 40) * dt));
@@ -226,6 +231,11 @@ function updateWalk(dt) {
   hips.v.set(0, 0, 0);
 
   if (aim) return;
+  if (bent > 0.05) {
+    const box = game.opening.chest, lift = smooth((game.opening.t - 0.32) / 0.3), lid = flat({ a: box.a, rad: box.rad + mix(16, 2, lift), h: at.h + mix(26, 50, lift) });
+    hands.forEach((w, i) => follow(w, _w.set(lid.x + rx * (i ? 13 : -13), lid.h, lid.z + rz * (i ? 13 : -13)), 14, dt));
+    return;
+  }
   // Arms swing like pendulums, each with the leg on the other side. Elbows bend more in front.
   hands.forEach((w, i) => {
     const side = i ? 1 : -1, swing = -Math.cos((footPhase(i) - 0.03) * Math.PI * 2);

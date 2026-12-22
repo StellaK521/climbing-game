@@ -109,6 +109,13 @@ const sound = (() => {
       [440, 587, 880].forEach((f, i) => tone("triangle", f, f * 1.02, 0.2, 0.18, 0.12 + i * 0.08));
     },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
+    chest() {
+      hiss("bandpass", 420, 900, 0.3, 0.5, 6);
+      tone("triangle", 120, 190, 0.26, 0.3);
+      [784, 988, 1175, 1568].forEach((f, i) => tone("sine", f, f, 0.3, 0.13, 0.25 + i * 0.07));
+    },
+    boost() { hiss("highpass", 2600, 5200, 0.35, 0.3); [523, 784, 1046].forEach((f, i) => tone("triangle", f, f * 1.03, 0.24, 0.2, i * 0.06)); },
+    boostEnd() { tone("triangle", 520, 300, 0.25, 0.14); },
     no() { tone("square", 160, 120, 0.16, 0.08); },
     dragon() { tone("sawtooth", 150, 62, 0.75, 0.3); tone("sawtooth", 97, 45, 0.85, 0.32, 0.03); hiss("bandpass", 1100, 260, 0.8, 0.7, 0.8); },
     goat(loud = 1) {

@@ -44,6 +44,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
+  clearBoosts();
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
   cam.ready = false;
@@ -95,7 +96,8 @@ window.addEventListener("keydown", (e) => {
     pickTarget(true);
   } else if (e.code === "Space") {
     pressSpace();
-  } else if (e.code === "KeyM") toggleMute();
+  } else if (e.code === "KeyE") openChest();
+  else if (e.code === "KeyM") toggleMute();
   else if (e.code === "KeyR" && game.mode !== "title") startClimb();
   else if (e.code === "Escape" && game.shopping) closeShop();
 });
@@ -176,7 +178,7 @@ function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
-  if (!canMove()) return;
+  if (!canMove() || game.opening) return;
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
   if (game.walk.aimNext || !game.target) return;
   const dyno = isDyno(game.at, game.target);
@@ -228,7 +230,7 @@ function releaseSpace() {
   const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive && aim.lastOn > 0;
   const to = game.target, from = game.at;
   const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * moveCost() * (1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost);
-  game.strength = Math.max(0, game.strength - cost);
+  if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
   const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h, barkZ(aim.x, aim.h) + 14);
   game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
   if (aim.dyno) {
@@ -250,7 +252,7 @@ function releaseSpace() {
 function secondsToHold() {
   const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
   const high = 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
-  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime();
+  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1);
 }
 
 // On a ladder: hold W or S to go up or down. No aiming needed.
@@ -414,9 +416,9 @@ function walk(dt) {
   game.walk.moved = 0;   // how far around the tree she went in this frame
   if (game.mode !== "platform") { game.walk.dir = game.walk.speed = 0; return; }
   const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
-  let dir = game.aim ? 0 : right - left;
+  let dir = game.aim ? 0 : game.opening ? towardsChest() : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
-  if (!dir && overGap && !game.aim) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  if (!dir && overGap && !game.aim && !game.opening) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
   // Roots, or the ends of a ledge, are in the way of going further
   const [least, most] = at.ground ? [-68 / R, 68 / R] : at.deck.ledge ? [at.deck.lo + 26 / R, at.deck.hi - 26 / R] : [-Infinity, Infinity];
   if (dir > 0 ? at.a >= most : at.a <= least) dir = 0;
@@ -480,6 +482,7 @@ function update(realDt) {
   }
 
   climbLadder();
+  updateBoosts(dt);
   walk(dt);
   growTree(view.h + 2400);
 
@@ -576,6 +579,7 @@ function drawGrip() {
   const s = spotOf(game.at), left = clamp(game.holdLeft, 0, 1);
   ctx.lineCap = "round";
   ring(s.x, s.y, 38, "rgba(40,20,8,.5)", 11);
+  if (boosted("chalk")) ring(s.x, s.y, 38, "rgba(255,255,255,.55)", 17);
   ctx.strokeStyle = left > 0.5 ? "#fff6df" : left > 0.3 ? "#ffb13d" : "#ff4b30";
   ctx.lineWidth = 7;
   ctx.beginPath(); ctx.arc(s.x, s.y, 38, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); ctx.stroke();
@@ -599,12 +603,14 @@ function draw(dt = 1 / 60) {
   drawClimberModel();
   drawDragonModel();
   drawGoats();
+  drawChests();
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "title") return;
   drawTargets();
   drawGrip();
   drawAimLine();
+  drawBoosts();
   drawHud();
 }
 
