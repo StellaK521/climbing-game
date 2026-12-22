@@ -334,7 +334,7 @@ function addSection() {
 
   // Take out extra places that lead nowhere, working down from the top
   if (tree.next) tree.platforms.push(...tree.next.platforms);
-  const goesUp = (p, points) => points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.dynoDistance));
+  const goesUp = (p, points) => points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.dynoDistance, 0));   // 0: the way up never needs a dyno to a small hold
   let above = tree.next ? tree.next.points : [];
   for (const p of [...above].reverse()) {
     if (p.extra && !p.up && p.h < tree.next.to - 200 && !goesUp(p, above)) above = above.filter((q) => q !== p);
@@ -381,18 +381,20 @@ function moveDistance(from, to) {
   return Math.hypot(e.x - s.x, e.h - s.h);
 }
 
+const isSmall = (p) => p.kind === "small" || p.kind === "vine";
 const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance;
 
-// Can p be reached from here? Dynos only go to big things, and "far" is the longest one:
-// strength upgrades make it longer, but the tree is planned so that you never need them.
-function canReach(from, p, far = dynoReach()) {
+// Can p be reached from here? "far" is the longest dyno: strength upgrades make it longer, but the tree is planned
+// so that you never need them. "farSmall" is the longest dyno to a small hold or a vine.
+function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDistance) {
   const highest = from.kind === "platform" ? far + 165 : far + 5;
   if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > far + 5) return false;
   if (Math.cos(p.a - from.camA) < 0.25 || Math.abs(Math.sin(p.a - from.camA)) * R > far + 100) return false;
   if (p.kind === "platform" && p.h < from.h) return false;
   if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
   const d = moveDistance(from, p);
-  if (d > SETTINGS.reachDistance && (p.kind === "small" || p.kind === "vine" || p.kind === "platform" || d > far)) return false;
+  const farthest = p.kind === "platform" ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
+  if (d > SETTINGS.reachDistance && d > farthest) return false;
   // No going through the planks of a platform
   return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
     coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h))));

@@ -30,6 +30,7 @@ const SETTINGS = {
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
   dynoDistance: 165,       // the farthest dyno when you start out fat
+  smallDynoDistance: 165,  // the farthest dyno to a small hold or a vine: everything this close can be grabbed
   dynoNotFat: 70,          // from chubby on, dynos go this much farther
   fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
