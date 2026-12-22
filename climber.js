@@ -658,8 +658,12 @@ function updateClimber(dt) {
     standFeet(s.x, at.h, s.z, dt);
     if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
+    } else if (mode === "title" && save.who === "boy" && (game.shopping || Math.sin(view.time * 0.9) <= 0.1)) {
+      // He lets his arms hang beside him
+      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 37 : -37), chest.p.y - 71, s.z + 9), 9, dt));
     } else if (mode === "title" && !game.shopping) {
-      follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
+      if (save.who === "boy") follow(hands[0], _w.set(chest.p.x - 37, chest.p.y - 71, s.z + 9), 9, dt);
+      else follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
       else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
