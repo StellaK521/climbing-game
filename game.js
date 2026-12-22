@@ -399,7 +399,7 @@ function skipLongFall() {
     view.h += down;
     shiftClimber(view.cam, oldH);
     shiftCamera(down);
-    model.braids.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
+    model.tails.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
     $("cloud").classList.remove("show");
     game.skip = 3;
   }

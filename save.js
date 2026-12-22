@@ -34,6 +34,9 @@ try {
     save.look.skin = whole(old.look.skin, 6);
     save.look.colour = whole(old.look.colour, 8);
     Object.assign(save.look.hair, old.look.hair);
+    // Styles that are gone became the new one that is most like them
+    const now = { long: "waves", curly: "afro" }, { hair } = save.look;
+    for (const who in hair) hair[who] = now[hair[who]] || hair[who];
   }
   for (const k in save.upgrades) {
     let had = whole(old.upgrades?.[k], 1e3);

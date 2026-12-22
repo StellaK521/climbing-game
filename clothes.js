@@ -8,7 +8,7 @@
 // Shoulders are at y 4, hips at y -42, knees at y -75 and ankles at y -108.
 
 const LOOK = {
-  eyes: "#4b3120", hairTies: "#f0803c",
+  eyes: "#4b3120",
 };
 
 const both = (make) => [-1, 1].flatMap((s) => make(s, s < 0 ? "Left" : "Right"));
@@ -636,21 +636,28 @@ const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26", "#3a2117"];
 const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
 
-// The shapes and pictures of these are in body-data.js.
-// "tails" are the parts that swing: two braids, or one ponytail. "knot" is hair that is tied at the back.
+// The styles are made of strands (hair-data.js), except the last three (body-data.js).
+// "tails" are the parts that swing: "one" down the middle of the back, "two" beside each other, or "high" on the sides.
+// "room" is how far their middle stays from the back. "knot" is hair that is tied at the back. "dull" hair does not shine.
 const HAIRS = [
-  { id: "braids", name: "Braids", tails: "braids" },
-  { id: "ponytail", name: "Ponytail", tails: "ponytail", knot: true },
-  { id: "bun", name: "Bun", shape: "ponytail", knot: true },
-  { id: "long", name: "Long" },
-  { id: "curly", name: "Curly" },
+  { id: "braids", name: "Braids", tails: "two" },
+  { id: "braid", name: "Single braid", tails: "one", room: 3 },
+  { id: "ponytail", name: "Ponytail", tails: "one", room: 3.6, knot: true },
+  { id: "pigtails", name: "Pigtails", tails: "high", room: 2.6 },
+  { id: "waves", name: "Long waves" },
+  { id: "curtains", name: "Curtains" },
+  { id: "curls", name: "Curly top" },
+  { id: "cornrows", name: "Cornrows" },
+  { id: "afro", name: "Afro", dull: true },
+  { id: "bun", name: "Bun", shape: "tied", knot: true },
   { id: "short", name: "Short" },
   { id: "buzz", name: "Buzz cut" },
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
+const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hatEdge(z));
 const underHat = (hat, knot) => (x, y, z) => {
-  const below = (hat === "cap" ? 32.2 : hatEdge(z)) + 0.4 - y, back = knot ? smooth((z - 8) / 3) : 0;
+  const below = brimAt(hat, z) + 0.4 - y, back = knot ? smooth((z - 8) / 3) : 0;
   return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };
 

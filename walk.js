@@ -176,8 +176,8 @@ function updateWalk(dt) {
   const { at, aim } = game, { chest, hips, hands, feet } = body, { speed, moved } = game.walk;
   if (gait.deck !== at.deck || !feet[0].now) startWalking(at);
   for (const w of [chest, hips, ...hands]) carry(w, moved, at.rad - gait.rad, at.h);
-  // Most of the air moves along with her braids, so they hang down her back and do not stream behind her
-  for (const { links } of model.braids) for (const l of links) for (const p of [l.at, l.was]) carry({ p, v: _none }, moved * 0.75, (at.rad - gait.rad) * 0.75, at.h);
+  // Most of the air moves along with her hair, so they hang down her back and do not stream behind her
+  for (const { links } of model.tails) for (const l of links) for (const p of [l.at, l.was]) carry({ p, v: _none }, moved * 0.75, (at.rad - gait.rad) * 0.75, at.h);
   gait.rad = at.rad;
 
   // Turn to face the way she goes, then back to the trunk
