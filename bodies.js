@@ -209,6 +209,17 @@ function backAt(body, y) {
   return body.back[clamp(Math.round(18 - y), 0, 59)];
 }
 
+// The same for a jacket, whose cloth does not follow the skin
+function clothBack(spots) {
+  const back = Array(60).fill(0);
+  for (let i = 0; i < spots.length; i += 3) {
+    const at = Math.round(18 - spots[i + 1]);
+    if (Math.abs(spots[i]) > 11 || at < -1 || at > 60) continue;
+    for (let k = Math.max(at - 1, 0); k <= Math.min(at + 1, 59); k++) back[k] = Math.max(back[k], spots[i + 2]);
+  }
+  return { back };
+}
+
 // Cloth moves with the skin closest to it. Trouser legs only follow their own leg.
 function skinWeights(body) {
   if (body.weigh) return body.weigh;
