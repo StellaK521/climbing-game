@@ -53,7 +53,7 @@ function startRagdoll(velocity) {
     J["knee" + s].p.copy(bones["shin" + s].position);
     J["foot" + s].p.copy(shoes[i].position);
   });
-  J.head.p.copy(head.position).add(new THREE.Vector3(0, 13 * SIZE, 0).applyQuaternion(head.quaternion));
+  J.head.p.copy(head.position).add(new THREE.Vector3(0, 9 * SIZE, 0).applyQuaternion(head.quaternion));
 
   const turn = new THREE.Vector3(1.6 + Math.random() * 1.6, Math.random() * 1.6 - 0.8, game.fallTurn * (1.2 + Math.random() * 1.4));
   for (const j of allJoints) {
@@ -210,7 +210,7 @@ function drawRagdoll() {
     shoes[i].position.copy(J["foot" + s].p);
     shoes[i].quaternion.copy(bones["shin" + s].quaternion);
   });
-  head.position.set(0, 20 * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(bones.chest.position);
+  head.position.set(0, NECK * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(bones.chest.position);
   _to.subVectors(J.head.p, head.position).normalize();
   head.quaternion.setFromUnitVectors(up, _to).multiply(bones.chest.quaternion);
   head.updateMatrix();

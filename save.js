@@ -12,6 +12,7 @@ const save = {
   coins: 0, runs: 0, muted: false,
   bests: { tree: 0, cliff: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
+  build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 },
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
@@ -33,6 +34,7 @@ try {
   }
   for (const k in save.upgrades) save.upgrades[k] = whole(old.upgrades?.[k], pricesFor(k).length);
   if (old.upgrades?.shoes > 4 && pricesFor("shoes").length === 4) save.coins += 280;   // there were five pairs once
+  if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;
   if (old.who === "girl" || old.who === "boy") {
     save.who = old.who;
     if (Array.isArray(old.owned)) save.owned = [...new Set([...save.owned, ...old.owned])];
@@ -53,6 +55,13 @@ try {
 function canClimb(id) {
   return save.maps.includes(id) || (SETTINGS.freeMaps && id === "cliff");
 }
+
+// How the climber looks. More strength opens more builds, and the player can pick any that are open.
+const BUILDS = ["Fat", "Chubby", "Fit", "Ripped"];
+function buildOpen(i) {
+  return save.upgrades.strength >= SETTINGS.buildStrength[i];
+}
+const currentBuild = () => save.build ?? SETTINGS.buildStrength.findLastIndex((_, i) => buildOpen(i));
 
 function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }

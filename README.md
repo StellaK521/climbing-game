@@ -25,7 +25,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - On the cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
-- You start out chubby. Strength upgrades make you leaner, with abs and muscles
+- There are four builds: fat, chubby, fit and ripped. You start out fat, and strength levels 1, 3 and 5 open the next ones. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
 - **M** turns the sound off, **R** starts again
 
@@ -34,7 +34,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | File | What is in it |
 | --- | --- |
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
-| `clothes.js` | How the girl and the boy look, and everything the clothes shop sells |
+| `body-data.js` | The eight bodies (four builds for the girl and four for the boy), faces and hair, made from [MakeHuman](https://github.com/makehumancommunity/makehuman) models. These are CC0: free to use |
+| `bodies.js` | Turns that data into bodies, and fits hair and clothes to them |
+| `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |

@@ -138,9 +138,9 @@ const smallFolds = (x, y, z) => Math.sin(y * 0.42 + Math.abs(x) * 0.3 + Math.sin
 const sleevelessTop = (item, edge) => ({
   sleeveless: true, close: true,
   parts: [
-    { a: [-6, 1, 0.4], b: [6, 1, 0.4], ra: 11.6, squash: [1, 1, 0.8], bone: "chest" },
-    { a: [-4.5, -13, 0.4], b: [4.5, -13, 0.4], ra: 11.6, squash: [1, 1, 0.78], bone: "chest" },
-    { a: [0, -18, 0.6], b: [0, -34.5, 0.6], ra: 14.6, rb: 16.2, squash: [1, 1, 0.74], bone: "hips", cut: true },
+    { a: [-6, 1, 0.4], b: [6, 1, 0.4], ra: 11.6, squash: [1, 1, 0.8] },
+    { a: [-4.5, -13, 0.4], b: [4.5, -13, 0.4], ra: 11.6, squash: [1, 1, 0.78] },
+    { a: [0, -18, 0.6], b: [0, -34.5, 0.6], ra: 14.6, rb: 16.2, squash: [1, 1, 0.74], cut: true },
   ],
   edge, blend: 5, step: 0.95, ripple: smallFolds,
   material: patternMaterial(item),
@@ -169,7 +169,7 @@ Object.assign(GARMENTS, {
         { a: [s * 2.8, 5.8, 8], b: [s * 2.6, 0, 9], ra: 0.95 },
       ]),
       { a: [0, 5.4, 7.9], b: [0, -5, 9], ra: 2.2, rb: 4, squash: [1, 1, 0.4] },
-    ].map((p) => ({ ...p, bone: "chest" }));
+    ].map((p) => ({ ...p }));
     return { ...top, blend: 4, step: 0.85 };
   },
 
@@ -181,18 +181,18 @@ Object.assign(GARMENTS, {
   jacket: (item) => ({
     bulk: item.hood ? 4 : 3, longSleeves: true,
     parts: [
-      { a: [-6.6, 0, 0.4], b: [6.6, 0, 0.4], ra: 11, squash: [1, 0.9, 0.8], bone: "chest" },
-      { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 12, squash: [1, 1, 0.8], bone: "chest" },
-      { a: [0, -18, 0.6], b: [0, -36, 0.6], ra: 15.8, rb: 16.4, squash: [1, 1, 0.76], bone: "hips", cut: true },
-      ...both((s, name) => [
-        { a: [s * 11, 2.6, 0], b: [s * 45, 3.9, 0], ra: 6.9, rb: 5.5, bone: "arm" + name },
-        { a: [s * 47, 4, 0], b: [s * 75.5, 4, 0], ra: 5.6, rb: 4, bone: "fore" + name, cut: true },
+      { a: [-6.6, 0, 0.4], b: [6.6, 0, 0.4], ra: 11, squash: [1, 0.9, 0.8] },
+      { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 12, squash: [1, 1, 0.8] },
+      { a: [0, -18, 0.6], b: [0, -36, 0.6], ra: 15.8, rb: 16.4, squash: [1, 1, 0.76], cut: true },
+      ...both((s) => [
+        { a: [s * 11, 2.6, 0], b: [s * 45, 3.9, 0], ra: 6.9, rb: 5.5 },
+        { a: [s * 47, 4, 0], b: [s * 75.5, 4, 0], ra: 5.6, rb: 4, cut: true },
       ]),
-      { a: [0, 7, 0.9], b: [0, 22, -0.2], ra: 7.6, rb: 11.5, bone: "chest", cut: true, fixed: true },
+      { a: [0, 7, 0.9], b: [0, 22, -0.2], ra: 7.6, rb: 11.5, cut: true, fixed: true },
       ...(item.hood ? [
-        ...both((s) => [{ a: [s * 9.4, 9.4, 1], b: [s * 6, 9.4, 8.6], ra: 1.8, rb: 2.6, bone: "chest", fixed: true }]),
-        { a: [-5, 9, 9.8], b: [5, 9, 9.8], ra: 2.9, rb: 2.9, bone: "chest", fixed: true },
-        { a: [0, 6, 10], b: [0, -2, 10], ra: 4.4, rb: 3, squash: [1.9, 1, 0.8], bone: "chest", fixed: true },
+        ...both((s) => [{ a: [s * 9.4, 9.4, 1], b: [s * 6, 9.4, 8.6], ra: 1.8, rb: 2.6, fixed: true }]),
+        { a: [-5, 9, 9.8], b: [5, 9, 9.8], ra: 2.9, rb: 2.9, fixed: true },
+        { a: [0, 6, 10], b: [0, -2, 10], ra: 4.4, rb: 3, squash: [1.9, 1, 0.8], fixed: true },
       ] : []),
     ],
     carve: [{ a: [0, 9, 0.9], b: [0, 26, -0.4], ra: 6.2, rb: 9.9 }],

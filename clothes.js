@@ -351,8 +351,8 @@ function knitMaterial({ knit, color, ink, cuff = color }) {
 }
 
 const HIPS = [
-  { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 11, squash: [1, 0.7, 0.82], bone: "hips" },
-  { a: [-6.5, -43, 0.8], b: [6.5, -43, 0.8], ra: 12.3, squash: [1, 1, 0.9], bone: "hips" },
+  { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 11, squash: [1, 0.7, 0.82] },
+  { a: [-6.5, -43, 0.8], b: [6.5, -43, 0.8], ra: 12.3, squash: [1, 1, 0.9] },
 ];
 const clothFolds = (loose, cuffAt) => (x, y, z) => {
   const around = Math.atan2(z, Math.abs(x) - 12);
@@ -366,9 +366,9 @@ const GARMENTS = {
   tank: ({ color, trim = color }) => ({
     sleeveless: true, close: true,
     parts: [
-      { a: [-6, 1, 0.4], b: [6, 1, 0.4], ra: 11.6, squash: [1, 1, 0.8], bone: "chest" },
-      { a: [-4.5, -13, 0.4], b: [4.5, -13, 0.4], ra: 11.6, squash: [1, 1, 0.78], bone: "chest" },
-      { a: [0, -18, 0.6], b: [0, -35.5, 0.6], ra: 14.6, rb: 16.4, squash: [1, 1, 0.74], bone: "hips", cut: true },
+      { a: [-6, 1, 0.4], b: [6, 1, 0.4], ra: 11.6, squash: [1, 1, 0.8] },
+      { a: [-4.5, -13, 0.4], b: [4.5, -13, 0.4], ra: 11.6, squash: [1, 1, 0.78] },
+      { a: [0, -18, 0.6], b: [0, -35.5, 0.6], ra: 14.6, rb: 16.4, squash: [1, 1, 0.74], cut: true },
     ],
     carve: [
       { a: [0, 13.5, -5], b: [0, 15, 6], ra: 7.4, squash: [0.95, 1.35, 1] },
@@ -386,10 +386,10 @@ const GARMENTS = {
 
   // A short top with thin straps that meet at the back
   strappy: ({ color, trim }) => ({
-    sleeveless: true, short: true,
+    sleeveless: true, short: true, close: true,
     parts: [
-      { a: [-6, 0, 0.4], b: [6, 0, 0.4], ra: 11.5, squash: [1, 1, 0.8], bone: "chest" },
-      { a: [0, -2, 0.4], b: [0, -15.5, 0.4], ra: 16.4, rb: 15.6, squash: [1, 1, 0.62], bone: "chest", cut: true },
+      { a: [-6, 0, 0.4], b: [6, 0, 0.4], ra: 11.5, squash: [1, 1, 0.8] },
+      { a: [0, -2, 0.4], b: [0, -15.5, 0.4], ra: 16.4, rb: 15.6, squash: [1, 1, 0.62], cut: true },
     ],
     carve: [
       { box: [0, 14, 0], size: [30, 11.6, 30] },
@@ -403,7 +403,7 @@ const GARMENTS = {
         { a: [s * 3, 5.6, 8.2], b: [s * 0.8, 0.4, 9.2], ra: 1 },
       ]),
       { a: [0, 0.8, 9], b: [0, -4, 9], ra: 2, rb: 4, squash: [1, 1, 0.4] },
-    ].map((p) => ({ ...p, bone: "chest" })),
+    ].map((p) => ({ ...p })),
     blend: 3, step: 0.8,
     paint: (x, y) => (y < -13.6 ? trim : color),
   }),
@@ -412,10 +412,10 @@ const GARMENTS = {
   fitted: ({ color }) => ({
     close: true,
     parts: [
-      { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 11.4, squash: [1, 1, 0.77], bone: "chest" },
-      { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 11.6, squash: [1, 1, 0.79], bone: "chest" },
-      { a: [0, -18, 0.6], b: [0, -33.5, 0.6], ra: 14.8, rb: 16, squash: [1, 1, 0.74], bone: "hips", cut: true },
-      ...both((s, name) => [{ a: [s * 12, 3.6, 0], b: [s * 30, 3, 0], ra: 7.2, rb: 7.2, bone: "arm" + name, cut: true }]),
+      { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 11.4, squash: [1, 1, 0.77] },
+      { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 11.6, squash: [1, 1, 0.79] },
+      { a: [0, -18, 0.6], b: [0, -33.5, 0.6], ra: 14.8, rb: 16, squash: [1, 1, 0.74], cut: true },
+      ...both((s) => [{ a: [s * 12, 3.6, 0], b: [s * 30, 3, 0], ra: 7.2, rb: 7.2, cut: true }]),
     ],
     blend: 5.5, step: 1.1,
     ripple: (x, y, z) => Math.sin(y * 0.42 + Math.abs(x) * 0.3 + Math.sin(x * 0.21 + z * 0.3) * 1.6) * 0.4 * smooth((-y - 12) / 16),
@@ -425,11 +425,11 @@ const GARMENTS = {
   // Close at the hips and wide at the feet
   flare: (item) => ({
     parts: [
-      { a: [-4.2, -32, 0.2], b: [4.2, -32, 0.2], ra: 10.8, squash: [1, 0.6, 0.8], bone: "hips" },
-      { a: [-6, -42, 1.4], b: [6, -42, 1.4], ra: 11.2, squash: [1, 1, 0.9], bone: "hips" },
-      ...both((s, name) => [
-        { a: [s * 8.6, -46, 0.6], b: [s * 10.4, -75, 0], ra: 9.4, rb: 7.8, bone: "thigh" + name },
-        { a: [s * 10.4, -75, 0], b: [s * 11.4, -107, 0.4], ra: 7.8, rb: 10, bone: "shin" + name, cut: true },
+      { a: [-4.2, -32, 0.2], b: [4.2, -32, 0.2], ra: 10.8, squash: [1, 0.6, 0.8] },
+      { a: [-6, -42, 1.4], b: [6, -42, 1.4], ra: 11.2, squash: [1, 1, 0.9] },
+      ...both((s) => [
+        { a: [s * 8.6, -46, 0.6], b: [s * 10.4, -75, 0], ra: 9.4, rb: 7.8 },
+        { a: [s * 10.4, -75, 0], b: [s * 11.4, -107, 0.4], ra: 7.8, rb: 10, cut: true },
       ]),
     ],
     blend: 2.6, step: 1.1,
@@ -439,20 +439,21 @@ const GARMENTS = {
 
   // Skinny jeans
   skinny: (item) => ({
+    close: true,
     parts: [
-      { a: [-4.2, -32, 0.2], b: [4.2, -32, 0.2], ra: 10.6, squash: [1, 0.6, 0.8], bone: "hips" },
-      { a: [-6, -42, 1.4], b: [6, -42, 1.4], ra: 11, squash: [1, 1, 0.9], bone: "hips" },
-      ...both((s, name) => [
-        { a: [s * 8.3, -46, 0.6], b: [s * 9.6, -75, 0], ra: 8.9, rb: 6.1, bone: "thigh" + name },
-        { a: [s * 9.6, -75, 0], b: [s * 10, -88, 0.9], ra: 6.1, rb: 5.9, bone: "shin" + name },
-        { a: [s * 10, -88, 0.9], b: [s * 10.4, -105, 0.3], ra: 5.9, rb: 4.5, bone: "shin" + name, cut: true },
+      { a: [-4.2, -32, 0.2], b: [4.2, -32, 0.2], ra: 10.6, squash: [1, 0.6, 0.8] },
+      { a: [-6, -42, 1.4], b: [6, -42, 1.4], ra: 11, squash: [1, 1, 0.9] },
+      ...both((s) => [
+        { a: [s * 8.3, -46, 0.6], b: [s * 9.6, -75, 0], ra: 8.9, rb: 6.1 },
+        { a: [s * 9.6, -75, 0], b: [s * 10, -88, 0.9], ra: 6.1, rb: 5.9 },
+        { a: [s * 10, -88, 0.9], b: [s * 10.4, -105, 0.3], ra: 5.9, rb: 4.5, cut: true },
       ]),
     ],
     blend: 2.6, step: 1.05,
     ripple: (x, y, z) => {
       // Small creases behind the knees and at the ankles
       const around = Math.atan2(z, Math.abs(x) - 9.5);
-      return (Math.exp(-(((y + 75) / 6) ** 2)) + smooth((-y - 95) / 8)) * Math.sin(y * 1.5 + around) * 0.22;
+      return (Math.exp(-(((y + 75) / 6) ** 2)) + smooth((-y - 95) / 8)) * Math.sin(y * 1.5 + around) * 0.12;
     },
     material: patternMaterial(item),
   }),
@@ -461,9 +462,9 @@ const GARMENTS = {
   track: (item) => ({
     parts: [
       ...HIPS,
-      ...both((s, name) => [
-        { a: [s * 9.4, -46, 0.6], b: [s * 12.6, -74, 0], ra: 10.8, rb: 10.6, bone: "thigh" + name },
-        { a: [s * 12.6, -76, 0], b: [s * 12, -106.5, 0.4], ra: 10.6, rb: 9.6, bone: "shin" + name, cut: true },
+      ...both((s) => [
+        { a: [s * 9.4, -46, 0.6], b: [s * 12.6, -74, 0], ra: 10.8, rb: 10.6 },
+        { a: [s * 12.6, -76, 0], b: [s * 12, -106.5, 0.4], ra: 10.6, rb: 9.6, cut: true },
       ]),
     ],
     blend: 2.6, step: 1.15,
@@ -475,10 +476,10 @@ const GARMENTS = {
   balloon: (item) => ({
     parts: [
       ...HIPS,
-      ...both((s, name) => [
-        { a: [s * 9.9, -46, 0.6], b: [s * 14, -74, 0], ra: 10.8, rb: 11, bone: "thigh" + name },
-        { a: [s * 14, -76, 0], b: [s * 14, -95, 0.8], ra: 11, rb: 11.6, bone: "shin" + name },
-        { a: [s * 14, -95, 0.8], b: [s * 11.4, -106, 0.6], ra: 11.2, rb: 5.6, bone: "shin" + name },
+      ...both((s) => [
+        { a: [s * 9.9, -46, 0.6], b: [s * 14, -74, 0], ra: 10.8, rb: 11 },
+        { a: [s * 14, -76, 0], b: [s * 14, -95, 0.8], ra: 11, rb: 11.6 },
+        { a: [s * 14, -95, 0.8], b: [s * 11.4, -106, 0.6], ra: 11.2, rb: 5.6 },
       ]),
     ],
     blend: 2.6, step: 1.15,
@@ -490,9 +491,9 @@ const GARMENTS = {
   shorts: (item) => ({
     bareLegs: true,
     parts: [
-      { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 10.4, squash: [1, 0.7, 0.8], bone: "hips" },
-      { a: [-6, -43, 0.9], b: [6, -43, 0.9], ra: 11.9, squash: [1, 1, 0.9], bone: "hips" },
-      ...both((s, name) => [{ a: [s * 10, -49, 0.6], b: [s * 13.4, item.hem, 0.4], ra: 10.6, rb: 11.7, bone: "thigh" + name, cut: true }]),
+      { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 10.4, squash: [1, 0.7, 0.8] },
+      { a: [-6, -43, 0.9], b: [6, -43, 0.9], ra: 11.9, squash: [1, 1, 0.9] },
+      ...both((s) => [{ a: [s * 10, -49, 0.6], b: [s * 13.4, item.hem, 0.4], ra: 10.6, rb: 11.7, cut: true }]),
     ],
     carve: both((s) => [{ a: [s * 13.1, item.hem + 6, 0.4], b: [s * 13.5, item.hem - 6, 0.4], ra: 8.4, rb: 9 }]),
     blend: 2.6, step: 1,
@@ -503,10 +504,10 @@ const GARMENTS = {
   // A loose T-shirt
   tee: ({ color, trim = color, stripe, print }) => ({
     parts: [
-      { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 11.6, squash: [1, 1, 0.76], bone: "chest" },
-      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 12.2, squash: [1, 1, 0.8], bone: "chest" },
-      { a: [0, -20, 0.6], b: [0, -34, 0.6], ra: 16.4, rb: 17.4, squash: [1, 1, 0.74], bone: "hips", cut: true },
-      ...both((s, name) => [{ a: [s * 12, 3.6, 0], b: [s * 33, 2.6, 0], ra: 7.6, rb: 9, squash: [1, 1, 0.94], bone: "arm" + name, cut: true }]),
+      { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 11.6, squash: [1, 1, 0.76] },
+      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 12.2, squash: [1, 1, 0.8] },
+      { a: [0, -20, 0.6], b: [0, -34, 0.6], ra: 16.4, rb: 17.4, squash: [1, 1, 0.74], cut: true },
+      ...both((s) => [{ a: [s * 12, 3.6, 0], b: [s * 33, 2.6, 0], ra: 7.6, rb: 9, squash: [1, 1, 0.94], cut: true }]),
     ],
     blend: 6,
     material: print && printMaterial(print),
@@ -518,14 +519,14 @@ const GARMENTS = {
   // Baggy cargo pants, pulled in at the ankles
   cargo: ({ color, dark }) => ({
     parts: [
-      { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 11, squash: [1, 0.7, 0.82], bone: "hips" },
-      { a: [-6.5, -43, 1.2], b: [6.5, -43, 1.2], ra: 12.6, squash: [1, 1, 0.92], bone: "hips" },
-      ...both((s, name) => [
-        { a: [s * 9.4, -46, 0.6], b: [s * 12.6, -74, 0], ra: 10.6, rb: 10.4, bone: "thigh" + name },
-        { a: [s * 12.6, -76, 0], b: [s * 12.8, -97, 0.8], ra: 10.4, rb: 10.8, bone: "shin" + name },
-        { a: [s * 12.8, -97, 0.8], b: [s * 11.6, -106.5, 0.6], ra: 10.4, rb: 5.6, bone: "shin" + name },
-        { box: [s * 21.4, -64, 0.5], size: [1, 7, 5.6], bone: "thigh" + name },
-        { box: [s * 21.9, -57.6, 0.5], size: [1.1, 1.4, 6.2], bone: "thigh" + name },
+      { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 11, squash: [1, 0.7, 0.82] },
+      { a: [-6.5, -43, 1.2], b: [6.5, -43, 1.2], ra: 12.6, squash: [1, 1, 0.92] },
+      ...both((s) => [
+        { a: [s * 9.4, -46, 0.6], b: [s * 12.6, -74, 0], ra: 10.6, rb: 10.4 },
+        { a: [s * 12.6, -76, 0], b: [s * 12.8, -97, 0.8], ra: 10.4, rb: 10.8 },
+        { a: [s * 12.8, -97, 0.8], b: [s * 11.6, -106.5, 0.6], ra: 10.4, rb: 5.6 },
+        { box: [s * 21.4, -64, 0.5], size: [1, 7, 5.6] },
+        { box: [s * 21.9, -57.6, 0.5], size: [1.1, 1.4, 6.2] },
       ]),
     ],
     blend: 2.6,
@@ -577,53 +578,13 @@ const GARMENTS = {
   }),
 };
 
-// Climbers start out chubby. m is how strong they are, from 0 to 1: with more strength the belly goes
-// and muscles come. Clothes are cut to fit, so these change the shapes above.
-
-// Six bumps on the front of the belly, from the middle strength levels on
-const abs = (m, x, y, z, top = -9) => {
-  const strong = smooth((m - 0.35) / 0.5);
-  if (!strong || z > 0) return 0;
-  const inside = smooth((8.6 - Math.abs(x)) / 2.4) * smooth((top - y) / 3) * smooth((y + 34) / 3);
-  const rows = Math.pow(Math.abs(Math.sin(((y + 10.5) / 7.2) * Math.PI)), 0.6), line = 1 - Math.exp(-((x / 1.1) ** 2));
-  return strong * inside * (0.55 - 1.5 * rows * line);
+// Six bumps on the front of the belly: the six pack of the strongest build shows through a close top
+const abs = (x, y, z) => {
+  if (z > 0) return 0;
+  const inside = smooth((7 - Math.abs(x)) / 2) * smooth((-13 - y) / 2) * smooth((y + 33) / 3);
+  const rows = Math.pow(Math.abs(Math.sin(((y + 14) / 5.4) * Math.PI)), 0.6), line = 1 - Math.exp(-((x / 1) ** 2));
+  return 0.75 * inside * (0.55 - 1.4 * rows * line);
 };
-
-// The first three parts of a top are the chest, the middle and the bottom. A boy's top falls straight from the chest.
-function fitTop(g, boy, m) {
-  let [chest, middle, bottom, ...sleeves] = g.parts;
-  const soft = 1 - m, wider = (squash, more) => [squash[0], squash[1], squash[2] + more];
-  chest = { ...chest, ra: chest.ra + soft * (boy ? 0.5 : 0.9), a: [chest.a[0] - m * 2, ...chest.a.slice(1)], b: [chest.b[0] + m * 2, ...chest.b.slice(1)] };
-  if (!bottom) middle = { ...middle, ra: middle.ra + soft * 1.8, rb: middle.rb + soft * 3.4, squash: wider(middle.squash, soft * 0.17) };
-  else {
-    middle = { ...middle, ra: middle.ra + soft * 2.4 };
-    bottom = { ...bottom, a: [0, bottom.a[1], bottom.a[2] - soft * 1.6], b: [0, bottom.b[1], bottom.b[2] - soft], ra: bottom.ra + soft * 4.2 - m * 0.8, rb: bottom.rb + soft * 3, squash: wider(bottom.squash, soft * 0.17) };
-    if (boy) {
-      chest.squash = [1, 1, chest.squash[2] * 0.9];
-      middle = { a: [0, -2, 0.5], b: [0, -15, 0.6 - soft], ra: bottom.ra - 2.2 - soft * 1.4, rb: bottom.ra - 0.9, squash: bottom.squash, bone: "chest" };
-    }
-  }
-  sleeves = sleeves.map((p) => (p.fixed ? p : { ...p, ra: p.ra + m * 1.8 + soft, rb: p.rb + m * 1.5 + soft }));
-  // Straps
-  const lift = (p) => [p[0], p[1] + 0.7 + m * 0.4 + soft * 0.4, p[2] * (1.05 + m * 0.02 + soft * 0.06)];
-  const more = g.more && g.more.map((p) => ({ ...p, a: lift(p.a), b: lift(p.b), ra: p.ra + 0.3 + m * 0.4, rb: p.rb && p.rb + 0.3 + m * 0.4 }));
-  const { ripple } = g, thin = g.close ? 0.8 : 0;   // abs show through a close top
-  return {
-    ...g, more, parts: [chest, middle, bottom, ...sleeves].filter(Boolean), blend: boy ? Math.min(g.blend, 3.4) : g.blend,
-    ripple: thin ? (x, y, z) => ripple(x, y, z) * (1 - m * 0.7) + thin * abs(m, x, y, z) : ripple,
-  };
-}
-function fitPants(g, m) {
-  const soft = 1 - m;
-  const parts = g.parts.map((p) => {
-    if (p.bone === "hips") return { ...p, ra: p.ra + soft * 2.6 };
-    if (p.box) return { ...p, box: [p.box[0] + Math.sign(p.box[0]) * soft, p.box[1], p.box[2]] };
-    const grow = (r, x, more) => Math.min(r + soft * more, Math.max(r, Math.abs(x) - 2));   // but keep the legs apart
-    const thigh = p.bone.startsWith("thigh");
-    return { ...p, ra: thigh ? p.ra + soft * 1.9 : grow(p.ra, p.a[0], 1.3), rb: grow(p.rb, p.b[0], thigh ? 1.3 : 0.7) };
-  });
-  return { ...g, parts };
-}
 
 const CLOTHES = [
   { id: "pants-jeans", slot: "pants", name: "Skinny jeans", price: 0, make: "skinny", pattern: "denim", color: "#3d5f8f", A: "#7c9fc9", B: "#2b466f", C: "#d9a45c" },
@@ -669,145 +630,22 @@ const CLOTHES = [
 const canWear = (item, who) => !item.only || item.only === who;
 const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 
-// ---------- The body, for wherever clothes do not cover it ----------
-
-// m is how strong the climber is, from 0 to 1, and soft is what is left of the chubbiness
-// Under long sleeves only the wrists are left of the arms, so that they can't poke through.
-const BODY = (m, covered, soft = 1 - m) => ({
-  parts: [
-    { a: [0, 8, 0.8], b: [0, 21, 0], ra: 5 + m * 1.4 + soft, rb: 4.7 + m * 0.6 + soft * 0.6, bone: "chest" },
-    ...both((s, name) => covered ? [{ a: [s * 70, 4, 0], b: [s * 78, 4, 0], ra: 3.2 + m * 0.3 + soft * 0.3, rb: 2.8 + m * 0.3 + soft * 0.3, bone: "fore" + name }] : [
-      { a: [s * 24, 4, 0], b: [s * 46, 4, 0], ra: 4.9 + m + soft * 1.9, rb: 4.2 + m * 0.5 + soft * 1.1, bone: "arm" + name },
-      { a: [s * 28, 4, 0], b: [s * 37, 4, 0], ra: 4 + m * 3.3, rb: 3.6 + m * 2.8, bone: "arm" + name },
-      { a: [s * 47, 4, 0], b: [s * 56, 4, 0], ra: 4.3 + m * 0.8 + soft, rb: 4.4 + m * 1.9 + soft * 1.1, bone: "fore" + name },
-      { a: [s * 56, 4, 0], b: [s * 78, 4, 0], ra: 4.4 + m * 1.9 + soft * 1.1, rb: 2.8 + m * 0.3 + soft * 0.3, bone: "fore" + name },
-    ]),
-    ...both((s, name) => [{ a: [s * 10.3, -95, 0.2], b: [s * 10.5, -109, 0.4], ra: 3.8 + soft * 0.5, rb: 3.3, bone: "shin" + name }]),
-  ],
-  blend: 3,
-});
-
-// Shoulders and chest, shown with tops that have no sleeves
-const SHOULDERS = (m, boy, soft = 1 - m) => ({
-  parts: [
-    { a: [-6.6, 0.4, 0.4], b: [6.6, 0.4, 0.4], ra: 10.6 + soft * 0.4, squash: [1, 1, boy ? 0.69 : 0.76], bone: "chest" },
-    { a: [0, 5, 0.6], b: [0, 14, 0.4], ra: 6.6 + m * 0.4 + soft * 0.4, rb: 4.8 + m * 0.7 + soft * 0.8, bone: "chest" },
-    ...both((s, name) => [
-      { a: [s * (14.4 + m * 2.6), 3.2, 0], b: [s * (20 + m), 3.9, 0], ra: 6.2 + m * 0.9 + soft * 0.5, rb: 5.3 + m * 2.6 + soft * 1.6, bone: "arm" + name },
-      { a: [s * (20 + m), 3.9, 0], b: [s * 38, 4, 0], ra: 5.3 + m * 2 + soft * 1.6, rb: 3 + m * 1.6 + soft, bone: "arm" + name },
-    ]),
-  ],
-  blend: 5,
-});
-
-// The belly, shown with short tops
-const MIDDLE = (m, soft = 1 - m) => ({
-  parts: [
-    { a: [0, -9, 0.4], b: [0, -20, 0.4 - soft * 1.4], ra: 13.8 + soft * 1.4, rb: 12 + soft * 4.2, squash: [1, 1, 0.64 + soft * 0.14], bone: "chest" },
-    { a: [0, -20, 0.4 - soft * 1.4], b: [0, -33, -0.2 - soft], ra: 12 + soft * 4.2, rb: 10.4 + soft * 3.2, squash: [1, 1, 0.66 + soft * 0.16], bone: "hips" },
-  ],
-  blend: 5,
-  ripple: (x, y, z) => abs(m, x, y, z, -15.5) + (z < 0 ? 0.9 * Math.exp(-(x * x + (y + 25) ** 2) / 1.6) : 0),   // and a belly button
-});
-
-// Whole legs, shown with shorts
-const LEGS = (m, soft = 1 - m) => ({
-  parts: both((s, name) => [
-    { a: [s * (8.4 + soft * 1.3), -47, 0.6], b: [s * (9.6 + soft * 0.4), -74, 0], ra: 8.2 + m * 0.8 + soft * 1.4, rb: 5.5 + m * 0.8 + soft * 1.3, bone: "thigh" + name },
-    { a: [s * 9.6, -75, -0.4], ra: 5.5 + soft, bone: "shin" + name },
-    { a: [s * 9.7, -78, 0.2], b: [s * 10, -87, 1.4], ra: 4.9 + m + soft * 1.2, rb: 5.3 + m * 1.7 + soft * 1.2, bone: "shin" + name },
-    { a: [s * 10, -87, 1.4], b: [s * 10.4, -107, 0.4], ra: 5.3 + m * 1.7 + soft * 1.2, rb: 3.4 + soft * 0.4, bone: "shin" + name },
-  ]),
-  blend: 3,
-});
-
-const HEAD = (boy, m, soft = 1 - m) => ({
-  parts: [
-    { a: [0, 32.4, 1], ra: 10.8, squash: [0.95, 1.02, 1.02] },
-    { a: [0, 26.4, -2.8], ra: 7.6, squash: [0.98, 0.95, 0.98] },
-    { a: [0, 21.6, -5.6], ra: 3 },
-    { a: [0, 20.6, -2.6], ra: 3 + soft * 2.4 },   // under the chin
-    ...(boy ? both((s) => [{ a: [s * 3.6, 22.6, -3.4], ra: 3.6 }]) : []),
-    { a: [0, 30.4, -9.2], b: [0, 27.6, -10.6], ra: 0.8, rb: 1.15 },
-    { a: [0, 20, 1], b: [0, 26, 1], ra: 4.8 },
-    ...both((s) => [
-      { a: [s * (5.4 + soft * 0.9), 27 - soft * 0.8, -5.4 + soft], ra: 3.6 + soft * 1.1 },   // cheeks
-      { a: [s * 10.3, 29.4, 1], ra: 2.4, squash: [0.5, 1, 0.7] },
-    ]),
-  ],
-  blend: 3.2,
-  step: 0.62,
-  paint: (x, y, z) => {
-    const cheek = Math.exp(-(((Math.abs(x) - 5.6) / 2.3) ** 2 + ((y - 26.8) / 1.9) ** 2)) * (z < 0 ? 0.65 : 0);
-    return new THREE.Color("#ffffff").lerp(new THREE.Color("#f2c4b4"), cheek * (boy ? 0.5 : 1));   // laid over the skin colour
-  },
-});
-
 // ---------- Hair and skin ----------
 // These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
 
 const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26"];
 const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
-const strand = (dark) => new THREE.Color("#ffffff").lerp(new THREE.Color("#7d6a62"), dark);
 
-// Hair that is parted in the middle and combed to the back
-const combed = (more = [], carve = []) => ({
-  parts: [
-    { a: [0, 33.4, 1.9], ra: 11.9, squash: [0.97, 1.03, 1.04] },
-    ...both((s) => [{ a: [s * 9.4, 31, -1.6], b: [s * 9.2, 25.4, 3], ra: 2.5, rb: 2 }]),
-    ...more,
-  ],
-  carve: [{ a: [0, 25, -13], ra: 11.6, squash: [0.86, 1.14, 0.95] }, ...carve],
-  blend: 3,
-  ripple: (x, y, z) => {
-    const part = Math.exp(-((x / 0.75) ** 2)) * 1.15 * smooth((y - 25) / 6);
-    return part + Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4) * 0.24;
-  },
-  paint: (x, y, z) => strand((0.5 + 0.5 * Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4)) * 0.55 + (Math.abs(x) < 0.6 ? 0.4 : 0)),
-});
-const curls = (x, y, z) => Math.sin(x * 1.15 + Math.sin(y * 0.8) * 1.2) * Math.sin(y * 1.15 + Math.sin(z * 0.8) * 1.2) * Math.sin(z * 1.15 + Math.sin(x * 0.8) * 1.2);
-
-// "tails" are the parts that swing: two braids, or one ponytail
+// The shapes and pictures of these are in body-data.js.
+// "tails" are the parts that swing: two braids, or one ponytail. "knot" is hair that is tied at the back.
 const HAIRS = [
-  { id: "braids", name: "Braids", tails: "braids", ...combed(both((s) => [{ a: [s * 6.6, 26, 8], ra: 5.6 }, { a: [s * 7.2, 21, 9.6], ra: 4.2 }]), [{ box: [0, 14, -6], size: [30, 7, 9] }]) },
-  { id: "ponytail", name: "Ponytail", tails: "ponytail", knot: true, ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 27, 11], b: [0, 27, 13.4], ra: 4, rb: 2.4 }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
-  { id: "bun", name: "Bun", knot: true, ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 25.5, 14.4], ra: 5, squash: [1.1, 1, 0.9] }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
-  { id: "long", name: "Long", ...combed([
-    { a: [0, 27, 6], b: [0, 9, 12.6], ra: 8, rb: 6, squash: [1.35, 1, 0.62] },
-    ...both((s) => [{ a: [s * 9, 27, 4], b: [s * 9.6, 10, 9.6], ra: 3.6, rb: 2.6 }]),
-  ]) },
-  {
-    id: "curly", name: "Curly",
-    parts: [
-      { a: [0, 35, 3], ra: 13.2, squash: [1, 0.98, 1] },
-      ...both((s) => [{ a: [s * 9.6, 29, 3.4], ra: 5.4 }, { a: [s * 7, 24.6, 8], ra: 5 }, { a: [s * 5, 43, -4], ra: 4.4 }]),
-    ],
-    carve: [{ a: [0, 25.2, -13.4], ra: 11.8, squash: [0.9, 1.12, 0.98] }, { box: [0, 9, 0], size: [30, 9, 30] }],
-    blend: 3,
-    ripple: (x, y, z) => curls(x, y, z) * 1.5,
-    paint: (x, y, z) => strand(clamp(0.35 + curls(x, y, z) * 1.1, 0, 1)),
-  },
-  {
-    // Longer and messy on top
-    id: "short", name: "Short",
-    parts: [
-      { a: [0, 33.6, 2], ra: 11.5, squash: [0.96, 1.02, 1.02] },
-      ...[[-6, 42, -4], [-1, 44, -5.4], [4.6, 43, -4.6], [-7.5, 41.5, 3], [0, 45, 2], [7, 42, 3], [-3, 42.6, 8], [4, 42.4, 8]].map(([x, y, z], i) => (
-        { a: [x, y - 3, z], b: [x + 2.4 + (i % 2), y + 1.4, z - 3.4], ra: 4.3, rb: 1.5 })),
-      ...both((s) => [{ a: [s * 9.7, 32, -1.6], b: [s * 9.7, 27, -0.8], ra: 1.9, rb: 1.1 }]),
-    ],
-    carve: [{ a: [0, 25.4, -13], ra: 11.6, squash: [0.88, 1.18, 0.95] }, { box: [0, 12, 0], size: [30, 9.5, 30] }],
-    blend: 2.2,
-    ripple: (x, y, z) => Math.sin(x * 1.5 + z * 0.9 + y * 0.4) * 0.26,
-    paint: (x, y, z) => strand((0.5 + 0.5 * Math.sin(x * 1.5 + z * 0.9 + y * 0.4)) * 0.5 + (y < 31 ? 0.35 : 0)),
-  },
-  {
-    id: "buzz", name: "Buzz cut",
-    parts: [{ a: [0, 32.6, 1.7], ra: 11.2, squash: [0.96, 1.01, 1.02] }],
-    carve: [{ a: [0, 25, -13], ra: 11.6, squash: [0.9, 1.2, 0.95] }, { box: [0, 12, 0], size: [30, 10.4, 30] }],
-    ripple: (x, y, z) => Math.sin(x * 4) * Math.sin(y * 4) * Math.sin(z * 4) * 0.12,
-    paint: () => strand(0.45),
-  },
+  { id: "braids", name: "Braids", tails: "braids" },
+  { id: "ponytail", name: "Ponytail", tails: "ponytail", knot: true },
+  { id: "bun", name: "Bun", shape: "ponytail", knot: true },
+  { id: "long", name: "Long" },
+  { id: "curly", name: "Curly" },
+  { id: "short", name: "Short" },
+  { id: "buzz", name: "Buzz cut" },
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
@@ -815,38 +653,6 @@ const underHat = (hat, knot) => (x, y, z) => {
   const below = (hat === "cap" ? 32.2 : hatEdge(z)) + 0.4 - y, back = knot ? smooth((z - 8) / 3) : 0;
   return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };
-
-// Half-closed, ready to grab. The wrist is at 0, fingers point up and the palm faces -z.
-const handShape = (s) => ({
-  parts: [
-    { a: [-1.6, 4.4, 0], b: [1.6, 4.4, 0], ra: 3, squash: [1, 1.25, 0.66] },
-    { a: [0, -1, 0], b: [0, 3, 0], ra: 2.7, rb: 2.8 },
-    ...[-3.1, -1.05, 1, 3].flatMap((x, i) => {
-      const long = [3.4, 4.1, 3.9, 3.1][i];
-      return [
-        { a: [x, 7.4, 0], b: [x * 1.06, 7.4 + long, -1.1], ra: 1.12, rb: 1.02 },
-        { a: [x * 1.06, 7.4 + long, -1.1], b: [x * 1.06, 7.7 + long, -4.2], ra: 1.02, rb: 0.9 },
-      ];
-    }),
-    { a: [-s * 3, 3, -0.6], b: [-s * 5.6, 6.4, -2.4], ra: 1.4, rb: 1.2 },
-    { a: [-s * 5.6, 6.4, -2.4], b: [-s * 5.2, 9, -3.8], ra: 1.2, rb: 1 },
-  ],
-  blend: 0.9,
-  step: 0.5,
-});
-
-// A bare foot. s is -1 for the left foot and 1 for the right.
-const footShape = (s) => ({
-  parts: [
-    { a: [0, 5, 0.6], b: [0, 0, 1.6], ra: 3.4, rb: 3.7 },
-    { a: [0, -2, 2.6], b: [0, -2.4, -6], ra: 3.9, rb: 3.6, squash: [1, 0.9, 1] },
-    { a: [-s * 0.6, -3.4, -6], b: [s * 0.8, -4, -8.6], ra: 3.9, rb: 3.4, squash: [1.15, 0.72, 1] },
-    ...[[-3.5, 1.75, -13.2], [-1, 1.25, -13], [0.9, 1.15, -12.4], [2.6, 1.05, -11.6], [4.1, 0.95, -10.5]].map(([x, r, z]) => (
-      { a: [s * x * 0.9, -4.4, -8.4], b: [s * x, -4.9, z], ra: r, rb: r })),
-  ],
-  blend: 1.1,
-  step: 0.5,
-});
 
 // Climbing shoes. Level 0 is barefoot, so level 1 is the first pair. To add a better
 // pair, add a picture to SHOE_PICTURES and a price to shoePrices in settings.js.

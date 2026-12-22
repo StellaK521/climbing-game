@@ -26,7 +26,42 @@ const model = (() => {
     starts[name].multiplyScalar(SIZE);
     root.add(bones[name]);
   }
-  const skeleton = new THREE.Skeleton(BONES.map((n) => bones[n]), BONES.map((n) => new THREE.Matrix4().makeTranslation(starts[n]).invert()));
+  // The head, hands and feet are placed as groups, and move the skin like bones do.
+  // Each forearm has two more bones, so that it twists along its length when the hand turns.
+  const head = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], shoes = [new THREE.Group(), new THREE.Group()];
+  root.add(head, ...hands, ...shoes);
+  const handRest = [-1, 1].map((s) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 0, s), V(s, 0, 0), V(0, 1, 0))));
+  bones.head = head;
+  starts.head = V(0, NECK * SIZE);
+  SIDES.forEach((name, i) => {
+    const s = i ? 1 : -1;
+    bones["hand" + name] = hands[i];
+    bones["foot" + name] = shoes[i];
+    starts["hand" + name] = V(s * 77.5, 4).multiplyScalar(SIZE);
+    starts["foot" + name] = V(s * 10.5, -108).multiplyScalar(SIZE);
+    for (const part of ["twist", "turn"]) {
+      root.add(bones[part + name] = new THREE.Bone());
+      starts[part + name] = starts["fore" + name];
+    }
+  });
+  const restOf = (n) => new THREE.Matrix4().compose(starts[n], n.startsWith("hand") ? handRest[n === "handLeft" ? 0 : 1] : new THREE.Quaternion(), V(1, 1, 1));
+  const skeleton = new THREE.Skeleton(LIMBS.map((n) => bones[n]), LIMBS.map((n) => restOf(n).invert()));
+  // Shares the turn of each hand out along the forearm
+  const _way = V(), _turn = new THREE.Quaternion(), _part = new THREE.Quaternion();
+  function twistForearms() {
+    SIDES.forEach((name, i) => {
+      const fore = bones["fore" + name];
+      _way.set(i ? 1 : -1, 0, 0).applyQuaternion(fore.quaternion);
+      _turn.copy(fore.quaternion).multiply(handRest[i]).invert().premultiply(hands[i].quaternion);
+      let angle = 2 * Math.atan2(_turn.x * _way.x + _turn.y * _way.y + _turn.z * _way.z, _turn.w);
+      if (angle > Math.PI) angle -= Math.PI * 2;
+      if (angle < -Math.PI) angle += Math.PI * 2;
+      [["twist", 0.35], ["turn", 0.75]].forEach(([part, share]) => {
+        bones[part + name].position.copy(fore.position);
+        bones[part + name].quaternion.copy(_part.setFromAxisAngle(_way, angle * share)).multiply(fore.quaternion);
+      });
+    });
+  }
 
   function bend(shape, material) {
     const m = new THREE.SkinnedMesh(shape, material);
@@ -38,16 +73,17 @@ const model = (() => {
   }
   // A copy of a top with its arms hanging down, for its picture in the shop
   function armsDown({ geometry, material }) {
-    const m = new THREE.SkinnedMesh(geometry, material);
-    const posed = Object.fromEntries(BONES.map((n) => [n, new THREE.Bone()]));
-    for (const n of BONES) {
-      const upper = n.startsWith("fore") && n.replace("fore", "arm");
+    const m = new THREE.SkinnedMesh(geometry, material), posed = {};
+    for (const n of LIMBS) {
+      const side = n.endsWith("Left") ? "Left" : "Right", upper = /^(fore|hand|twist|turn)/.test(n) && "arm" + side;
+      posed[n] = new THREE.Bone();
       posed[n].position.copy(starts[n]);
       if (upper) posed[n].position.sub(starts[upper]);
+      if (n.startsWith("hand")) posed[n].quaternion.copy(handRest[side === "Left" ? 0 : 1]);
       (upper ? posed[upper] : m).add(posed[n]);
       if (n.startsWith("arm")) posed[n].rotation.z = n === "armLeft" ? 1.2 : -1.2;
     }
-    m.bind(new THREE.Skeleton(BONES.map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
+    m.bind(new THREE.Skeleton(LIMBS.map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
     m.updateMatrixWorld(true);
     m.computeBoundingBox();
     return m;
@@ -63,79 +99,111 @@ const model = (() => {
   const paint = (color, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness });
   const painted = (roughness) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
   const ball = new THREE.SphereGeometry(1, 22, 16);
-  const skin = paint(SKINS[2], 0.62), faceSkin = painted(0.6), lips = paint(SKINS[2], 0.5);
-  const hair = paint(HAIR_COLOURS[2], 0.55), hairDark = paint(HAIR_COLOURS[2], 0.6), strands = painted(0.55);
+  const hair = paint(HAIR_COLOURS[2], 0.55), hairDark = paint(HAIR_COLOURS[2], 0.6);
 
-  const flesh = (def) => makeShape(def.parts, { ...def, step: 1.2, scale: SIZE, bones: BONES });
-  // The rest of the body is made again for every level of strength
-  let boy = false, muscle = 0;
-  const builds = {};
-  let build;
-  const [body, shoulders, legs, middle] = [0, 1, 2, 3].map(() => bend(undefined, skin));
-  function setBuild(who, strength) {
-    boy = who === "boy";
-    muscle = strength / SETTINGS.upgradePrices.length;
-    const key = strength + who;
-    builds[key] = builds[key] || [flesh(BODY(muscle)), flesh(SHOULDERS(muscle, boy)), flesh(LEGS(muscle)), flesh(MIDDLE(muscle)), one(HEAD(boy, muscle)), flesh(BODY(muscle, true))];
-    [body, shoulders, legs, middle, heads[who].children[0]].forEach((m, i) => { m.geometry = builds[key][i]; });
-    build = builds[key];
+  // The body has a different shape for each build. Parts under clothes are left out.
+  let shape, skinColour = SKINS[2];
+  const skin = bend(undefined, undefined);
+  function setBuild(who, build) {
+    shape = bodyShape(who, build);
+    skin.geometry = shape.geometry;
+    skin.material = skinMaterial(who, build);
+    skin.material.color.set(skinColour).multiplyScalar(1.42);   // the pictures of the skin are a little dark, to leave room for light spots
+    const { hat, eyes } = measureHead(shape);
+    for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
+    eyeballs.geometry = headThing("eyes", shape);
+    lashes.geometry = headThing("lashes", shape);
+    brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
+    brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
-
-  // Head. It turns around the top of the neck.
-  const head = new THREE.Group();
-  root.add(head);
-  const face = new THREE.Group();
-  face.position.y = -20 * SIZE;
-  head.add(face);
-  const one = (def) => makeShape(def.parts, def);
-  function makeHead(boy) {
-    const g = new THREE.Group();
-    face.add(g);
-    solid(g, undefined, faceSkin).receiveShadow = false;
-    const smile = solid(g, new THREE.TorusGeometry(3.6, boy ? 0.4 : 0.5, 8, 18, 1.15), lips, 0, 26.7, -9.9, 0.9, 0.9, 0.8);
-    smile.rotation.set(0.12, 0, -Math.PI / 2 - 0.575);
-    const lash = new THREE.TorusGeometry(2.25, boy ? 0.24 : 0.4, 8, 18, 2.5);
-    for (const s of [-1, 1]) {
-      solid(g, ball, paint("#ffffff", 0.25), s * 4, 29.7, -8.35, 2.15, 1.75, 1.5);
-      solid(g, ball, paint(LOOK.eyes, 0.2), s * 3.85, 29.7, -9.3, 1.3, 1.4, 0.75);
-      solid(g, ball, paint("#130c08", 0.1), s * 3.82, 29.7, -9.75, 0.7, 0.8, 0.45);
-      solid(g, ball, new THREE.MeshBasicMaterial({ color: "#ffffff" }), s * 3.82 - 0.5, 30.4, -10.05, 0.32);
-      const l = solid(g, lash, paint("#2a1710", 0.6), s * 4, 29.4, -9.1, 1, 0.92, 1);
-      l.rotation.set(0.12, s * -0.2, 0.32);
-      const brow = solid(g, new THREE.CapsuleGeometry(boy ? 0.72 : 0.5, 3.4, 4, 10), hairDark, s * 4.3, boy ? 33 : 33.4, -9.3);
-      brow.rotation.set(0, s * -0.25, Math.PI / 2 + s * 0.12);
+  function hideCovered() {
+    underTop.value = worn.top && worn.top.userData.short ? 0 : ((worn.top ? worn.top.userData.hem : -34) + 0.7) * SIZE;
+    const { from, index } = bodyParts, covers = [worn.top, worn.pants].map((m) => m && m.userData.covers).filter(Boolean);
+    // The top of the head is left out under a hat
+    const { scale, move } = measureHead(shape).hat, { at } = shape;
+    const inHat = (i) => {
+      const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
+      return y > (hat === "cap" ? 36 : hatEdge(z) + 0.8);
+    };
+    const hidden = (i) => (hat !== "none" && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || (shoeLevel && onFoot[i] > 0.35);
+    const shown = [];
+    for (let i = 0; i < index.length; i += 3) {
+      if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
     }
-    return g;
-  }
-  const heads = {};
-  function setWho(who) {
-    heads[who] = heads[who] || makeHead(who === "boy");
-    for (const k in heads) heads[k].visible = k === who;
+    skin.geometry.setIndex(shown);
   }
 
-  // Hair. Each style is made twice: with and without a hat on top.
-  const hairs = {};
+  // The face. It turns around the top of the neck.
+  const face = new THREE.Group(), hatPlace = new THREE.Group(), eyesPlace = new THREE.Group();
+  face.position.y = -NECK * SIZE;
+  head.add(face);
+  face.add(hatPlace, eyesPlace);
+  const soft = (name, more) => new THREE.MeshStandardMaterial({ map: pictureOf(name), side: THREE.DoubleSide, roughness: 0.6, ...more });
+  const eyeballs = solid(face, undefined, soft("eyes", { roughness: 0.15, alphaTest: 0.5, side: THREE.FrontSide }));
+  const brows = solid(face, undefined, soft("brows", { transparent: true, depthWrite: false }));
+  const lashes = solid(face, undefined, soft("lashes", { transparent: true, depthWrite: false, color: "#2a2020" }));
+  for (const m of [eyeballs, brows, lashes]) m.castShadow = m.receiveShadow = false;
+
+  // Hair. Under a hat it is pressed flat.
   let style = HAIRS[0], hat = "none";   // which kind of hat is on
+  const strands = {};
+  const hairMesh = solid(face, undefined, undefined), wisps = solid(face, undefined, undefined);   // wisps are the soft edge of the hair
+  wisps.renderOrder = 1;
+  wisps.castShadow = false;
+  const hanging = [bend(undefined, undefined), bend(undefined, undefined)];   // the same two for long hair, which bends
+  hanging[1].renderOrder = 1;
+  hanging[1].castShadow = false;
+  // Long strands, for a bun or a ponytail
+  const streaks = makeTexture(makeCanvas(128, 32, (g, size) => {
+    for (let x = 0; x < size; x++) { g.fillStyle = `hsl(20 6% ${62 + 22 * Math.sin(x * 0.7) * Math.sin(x * 0.23) + 16 * Math.sin(x * 2.9 + 1)}%)`; g.fillRect(x, 0, 1, 32); }
+  }));
+  // A bun, tied where the ponytail starts
+  const bun = solid(face, new THREE.SphereGeometry(3.9, 28, 20), new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
+  const knot = V();
   function fitHair() {
-    const key = style.id + hat;
-    hairs[key] = hairs[key] || solid(face, one({ step: 0.62, ...style, limit: hat === "none" ? undefined : underHat(hat, style.knot) }), strands);
-    for (const k in hairs) hairs[k].visible = k === key;
+    const name = style.shape || style.id, fit = measureHead(shape).hat;
+    const press = hat !== "none" && underHat(hat, style.knot);
+    const squeeze = press && ((q) => {
+      const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p));
+      const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
+      p.forEach((v, k) => { q[k] = (middle[k] + (v - middle[k]) * (1 - out / far)) * fit.scale[k] + fit.move[k]; });
+    });
+    const dull = name === "curly" && { roughness: 1 };
+    strands[name] = strands[name] || [soft(name, { alphaTest: 0.5, ...dull }), soft(name, { ...dull, alphaTest: 0.02, transparent: true, depthWrite: false })];
+    hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
+    [hairMesh.material, wisps.material] = strands[name];
+    const long = name === "long";
+    if (hanging[0].geometry) hanging[0].geometry.dispose();
+    if (long) hanging[0].geometry = hanging[1].geometry = hangingHair(shape, hairMesh.geometry, 3.4, worn.top && worn.top.userData.bulk);
+    hanging.forEach((m, i) => { m.visible = long; m.material = strands[name][i]; });
+    hairMesh.visible = wisps.visible = !long;
+    for (const m of strands[name]) m.color.copy(hair.color).multiplyScalar(1.5);
+    bun.visible = style.id === "bun";
+    if (style.knot) {
+      // Where the hair is tied: the spot furthest back
+      const { index, attributes: { position } } = headThing(name, shape);
+      knot.set(0, 0, 0);
+      for (const i of index.array) if (position.getZ(i) > knot.z) knot.set(0, position.getY(i), position.getZ(i));
+      bun.position.copy(knot).multiplyScalar(SIZE);
+    }
   }
   function setLook(look) {
-    skin.color.set(look.skin);
-    faceSkin.color.copy(skin.color);
-    lips.color.copy(skin.color).lerp(new THREE.Color("#a33f48"), 0.5);
+    skinColour = look.skin;
+    skin.material.color.set(skinColour).multiplyScalar(1.42);
     hair.color.set(look.colour);
-    strands.color.copy(hair.color);
     hairDark.color.copy(hair.color).multiplyScalar(0.55);
+    brows.material.color.copy(hair.color).multiplyScalar(0.8);
+    bun.material.color.copy(hair.color).multiplyScalar(1.5);
+    tail.material.color.copy(bun.material.color);
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     fitHair();
+    tail.visible = style.tails === "ponytail";
     braids.forEach((b, i) => {
       const pony = style.tails === "ponytail";
-      b.root.set(...(pony ? [0, 7, 14.6] : [b.side * 6.4, -1.5, 12]));
+      b.root.set(...(pony ? [0, knot.y - NECK - 1, knot.z - 1.2] : [b.side * 5, 1.5, 7.5]));
       b.lie = pony ? 0 : b.side;   // a ponytail lies down the middle of her back
       b.links.forEach(({ link }) => {
-        link.visible = pony ? i === 0 : style.tails === "braids";
+        link.visible = style.tails === "braids" || (pony && i === 0);
         link.children[0].visible = !pony;
         link.children[1].visible = pony;
       });
@@ -150,32 +218,43 @@ const model = (() => {
       link.add(plait, tail);
       if (i < 9) {
         for (const k of [-1, 1]) {
-          const p = solid(plait, ball, (i + (k > 0)) % 2 ? hair : hairDark, k * size * 0.42, 0, 0, size * 0.72, size * 1.12, size * 0.8);
+          const p = solid(plait, ball, (i + (k > 0)) % 2 ? hair : hairDark, k * size * 0.3, 0, 0, size * 0.5, size * 1.05, size * 0.56);
           p.rotation.z = k * 0.62;
         }
-      } else if (i === 9) solid(plait, ball, paint(LOOK.hairTies, 0.5), 0, 1.2, 0, 2.7, 1.8, 2.7);
-      else solid(plait, ball, hair, 0, 0.6, 0, 2.5, 5, 2.2);
-      const thick = i ? 4.9 * Math.pow(Math.sin(Math.PI * (0.24 + i * 0.068)), 0.8) + 0.4 : 0;
-      if (i) solid(tail, ball, hair, 0, 0, 0, thick, 6.4, thick * 0.8);
-      else solid(tail, ball, paint(LOOK.hairTies, 0.5), 0, 0, 0, 3, 3, 1.8);
+      } else if (i === 9) solid(plait, ball, paint(LOOK.hairTies, 0.5), 0, 1.2, 0, 1.9, 1.3, 1.9);
+      else solid(plait, ball, hair, 0, 0.6, 0, 1.7, 4.4, 1.5);
+      if (!i) solid(tail, ball, paint(LOOK.hairTies, 0.5), 0, 0.4, 0, 2.1, 1.3, 2.1);
       root.add(link);
       return { link, at: V(), was: V(), ready: false };
     }),
   }));
 
-  const hands = [-1, 1].map((s) => {
-    const g = new THREE.Group(), shape = handShape(s);
-    solid(g, makeShape(shape.parts, shape), skin);
-    root.add(g);
-    return g;
-  });
-  const shoes = [0, 1].map(() => {
-    const g = new THREE.Group();
+  // The ponytail: one long shape that bends with the links of the first braid
+  const tail = (() => {
+    const { links } = braids[0], around = 18, long = links.length - 1, g = new THREE.CylinderGeometry(1, 1, long, around, long * 4), p = g.attributes.position;
+    const which = [], weight = [];
+    for (let i = 0; i < p.count; i++) {
+      const at = clamp(long / 2 - p.getY(i), 0, long), t = at / long, link = Math.min(Math.floor(at), long - 1);
+      const thick = (0.9 + 3 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.55) * (1 - t * 0.35)) * SIZE;
+      p.setXYZ(i, p.getX(i) * thick, -at * 5.5 * SIZE, p.getZ(i) * thick * 0.75);
+      which.push(link, link + 1, 0, 0);
+      weight.push(1 - at + link, at - link, 0, 0);
+    }
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(which, 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
+    g.computeVertexNormals();
+    const m = new THREE.SkinnedMesh(g, new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
+    m.bind(new THREE.Skeleton(links.map((l) => l.link), links.map((_, i) => new THREE.Matrix4().makeTranslation(0, i * 5.5 * SIZE, 0))), new THREE.Matrix4());
+    m.frustumCulled = false;
+    m.castShadow = m.receiveShadow = true;
+    root.add(m);
+    return m;
+  })();
+
+  shoes.forEach((g) => {
     g.add(new THREE.Mesh(undefined, painted(0.6)));
     g.children[0].scale.setScalar(SIZE);
     g.children[0].castShadow = g.children[0].receiveShadow = true;
-    root.add(g);
-    return g;
   });
 
   const worn = {};
@@ -183,18 +262,17 @@ const model = (() => {
   const made = {};
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const key = slot === "top" || slot === "pants" ? [id, boy, muscle].join() : id;
+    const fitted = slot === "top" || slot === "pants", key = fitted ? id + shape.key : id;
     if (!made[key]) {
-      let g = GARMENTS[item.make](item), m;
-      if (slot === "top") g = fitTop(g, boy, muscle);
-      if (slot === "pants") g = fitPants(g, muscle);
+      const g = GARMENTS[item.make](item);
+      let m;
       if (!g) m = new THREE.Group();
-      else if (slot === "hat" || slot === "eyes") {
-        m = solid(face, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
-      } else {
-        m = bend(makeShape(g.parts, { step: 1.25, ...g, scale: SIZE, bones: BONES }), g.material || painted(0.88));
-        Object.assign(m.userData, { sleeveless: Boolean(g.sleeveless), short: Boolean(g.short), bareLegs: Boolean(g.bareLegs), bulk: g.bulk || 0, longSleeves: Boolean(g.longSleeves) });
-      }
+      else if (fitted) {
+        if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) * 0.3 + abs(x, y, z); }
+        const cut = fitTo(shape, g, slot), garment = makeShape(g.parts, { step: 1.25, ...cut, scale: SIZE }), cloth = g.material || painted(0.88);
+        m = bend(garment, slot === "pants" ? waistMaterial(cut.trim ? trimMaterial(cloth) : cloth) : cut.trim ? trimMaterial(cloth) : cloth);
+        Object.assign(m.userData, { covers: coveredSpots(shape, garment, cut.trim), bulk: g.bulk || 0, short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+      } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
     }
@@ -207,37 +285,36 @@ const model = (() => {
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = m;
     worn[slot].visible = true;
-    if (slot === "hat") { hat = item.make; fitHair(); }
-    if (slot === "pants") legs.visible = worn.pants.userData.bareLegs;
-    if (slot === "top") {
-      body.geometry = build[worn.top.userData.longSleeves ? 5 : 0];
-      shoulders.visible = worn.top.userData.sleeveless;
-      middle.visible = worn.top.userData.short;
-    }
+    if (slot === "hat") hat = item.make;
+    if (slot === "hat" || (slot === "top" && style.id === "long")) fitHair();
   }
   const shoesMade = {};
-  function makeShoe(level, side) {
-    const key = level || (side ? "right" : "left");
-    if (!shoesMade[key]) {
-      const s = level ? shoeShape(level) : footShape(side ? 1 : -1);
-      shoesMade[key] = { geometry: makeShape(s.parts, s), material: s.material || skin };
+  let shoeLevel = 0;
+  function makeShoe(level) {
+    if (!shoesMade[level]) {
+      const s = shoeShape(level);
+      shoesMade[level] = { geometry: makeShape(s.parts, s), material: s.material };
     }
-    return shoesMade[key];
+    return shoesMade[level];
   }
   function setShoes(level) {
-    shoes.forEach((g, i) => Object.assign(g.children[0], makeShoe(level, i)));
+    shoeLevel = level;
+    for (const g of shoes) {
+      g.children[0].visible = level > 0;   // or barefoot
+      if (level) Object.assign(g.children[0], makeShoe(level));
+    }
   }
-  return { make, worn, armsDown, setWho, setBuild, setLook, root, bones, starts, head, hands, shoes, braids, wear, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, setLook, root, bones, starts, head, hands, shoes, braids, wear, setShoes, makeShoe };
 })();
 rig.add(model.root);
 
 function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { look } = save;
-  model.setWho(who);
-  model.setBuild(who, save.upgrades.strength);
+  model.setBuild(who, currentBuild());
   model.setLook({ skin: SKINS[look.skin], colour: HAIR_COLOURS[look.colour], hair: look.hair[who] });
   for (const slot in wearing) model.wear(slot, wearing[slot]);
   model.setShoes(save.upgrades.shoes);
+  model.hideCovered();
 }
 
 // ---------- How she moves ----------
@@ -748,6 +825,7 @@ function drawClimberModel() {
 
   if (mode === "fall" && ragdoll.on) {
     drawRagdoll();
+    model.twistForearms();
     updateBraids(step);
     return;
   }
@@ -841,11 +919,11 @@ function drawClimberModel() {
   const k = 1 - Math.exp(-8 * step);
   headTurn.x += (lookX - headTurn.x) * k;
   headTurn.y += (lookY - headTurn.y) * k;
-  head.position.set(0, 20 * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(c);
+  head.position.set(0, NECK * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(c);
   // Her head leans away from an arm that comes close
   _push.set(0, 0, 0);
   if (climbing) {
-    _mid.set(0, 14, 1.9).multiplyScalar(SIZE).applyQuaternion(bones.chest.quaternion).add(head.position);
+    _mid.set(0, 9, -3).multiplyScalar(SIZE).applyQuaternion(bones.chest.quaternion).add(head.position);
     SIDES.forEach((name, i) => {
       const elbow = bones["fore" + name].position;
       _old.copy(_mid);
@@ -860,6 +938,7 @@ function drawClimberModel() {
   head.quaternion.copy(bones.chest.quaternion).multiply(_q.setFromEuler(_e.set(headTurn.back, 0, headTurn.roll))).multiply(_q.setFromEuler(_e.set(headTurn.x, headTurn.y, 0, "YXZ")));
   _e.order = "XYZ";
   head.updateMatrix();
+  model.twistForearms();
   updateBraids(step);
 }
 
@@ -895,8 +974,8 @@ function updateBraids(step) {
   const layOnBack = (at, side) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
-    _spine.x = side ? side * clamp(_spine.x * side, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x, -5 * SIZE, 5 * SIZE);
-    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)) + bulk, smooth((22 - y) / 14)) * SIZE + bentDown() * 9);
+    _spine.x = side ? side * clamp(_spine.x * side, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
+    _spine.z = Math.max(_spine.z, (backAt(model.shape, y) + 2.6 + bulk) * SIZE + bentDown() * 9);
     for (const arm of braidArms) liftOff(_spine, arm);
     at.copy(_spine).applyQuaternion(quaternion).add(position);
   };
