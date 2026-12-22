@@ -26,7 +26,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
 - You start out chubby. Strength upgrades make you leaner, with abs and muscles
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
-- **M** turns the sound off, **R** starts again
+- **R** starts again
 
 ## Which file does what
 
@@ -49,7 +49,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `world.js` | Camera, light, sky, forest, clouds and space |
 | `dragon.js` | The dragon, for staying on a platform too long |
-| `sound.js` | All sounds, made in code |
+| `sound.js` | The place for sounds. The game is silent for now |
 | `save.js` | Coins and clothes remembered in the browser |
 | `style.css`, `index.html` | Buttons, menus and words |
 | `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
