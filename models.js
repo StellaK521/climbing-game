@@ -460,6 +460,78 @@ function addCoinModels(section, group) {
   }
 }
 
+// ---------- Chests ----------
+
+// Everything is measured from the middle of the bottom, with the front towards z. The lid is a part of
+// its own that turns around the hinge at the back, so that a chest can open.
+const chestWood = new THREE.MeshStandardMaterial({ map: woodTexture, color: "#b9743c", roughness: 0.75 });
+const chestGold = new THREE.MeshStandardMaterial({ color: "#f0b429", roughness: 0.32, metalness: 0.45, emissive: "#7a4600", emissiveIntensity: 0.4 });
+const chestDark = new THREE.MeshStandardMaterial({ color: "#3a2415", roughness: 0.9 });
+
+// The rounded top of the lid: half a tube, "more" thicker than the wood
+function lidShape(wide, more) {
+  const s = new THREE.Shape(), deep = CHEST.deep / 2 + more, high = 13 + more;
+  s.moveTo(-deep, 0);
+  for (let i = 0; i <= 20; i++) s.lineTo(-Math.cos((i / 20) * Math.PI) * deep, 3 + Math.sin((i / 20) * Math.PI) * high);
+  s.lineTo(deep, 0);
+  const g = new THREE.ExtrudeGeometry(s, { depth: wide, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 0.7, bevelSegments: 2, curveSegments: 1 });
+  g.translate(0, 0, -wide / 2);
+  g.rotateY(-Math.PI / 2);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getY(i) + p.getZ(i)) / 60, p.getX(i) / 90);   // grain from side to side
+  return g;
+}
+
+function chestBox(wide, high, deep, x, y, z) {
+  const s = new THREE.Shape(), w = wide / 2 - 0.8, d = deep / 2 - 0.8;
+  s.moveTo(-w, -d);
+  s.lineTo(w, -d);
+  s.lineTo(w, d);
+  s.lineTo(-w, d);
+  const g = new THREE.ExtrudeGeometry(s, { depth: high - 1.6, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 2 });
+  g.rotateX(-Math.PI / 2);
+  g.translate(x, y + 0.8, z);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (p.getY(i) + p.getZ(i)) / 60, p.getX(i) / 90);
+  return g;
+}
+
+const chestParts = (() => {
+  const { wide, deep, high } = CHEST, bands = [-17, 17];
+  return {
+    body: [
+      [chestBox(wide, high, deep, 0, 2, 0), chestWood],
+      [chestBox(wide + 2.4, 3.4, deep + 2.4, 0, 0, 0), chestDark],
+      ...bands.map((x) => [chestBox(6, high + 0.4, deep + 2.2, x, 1.8, 0), chestGold]),
+      [chestBox(wide + 1.6, 3, deep + 1.6, 0, high - 1, 0), chestGold],
+    ],
+    lid: [
+      [lidShape(wide, 0), chestWood],
+      ...bands.map((x) => [lidShape(5, 1.1).translate(x, 0, 0), chestGold]),
+      [chestBox(10, 11, 3, 0, -6, deep / 2 + 1.6), chestGold],
+      [new THREE.CylinderGeometry(1.7, 1.7, 1, 14).rotateX(Math.PI / 2).translate(0, 0.6, deep / 2 + 3), chestDark],
+      [chestBox(1.6, 4, 1, 0, -4, deep / 2 + 2.9), chestDark],
+    ],
+  };
+})();
+
+function addChest(deck, group) {
+  const chest = new THREE.Group(), lid = new THREE.Group();
+  const part = (into) => ([shape, material]) => {
+    const m = new THREE.Mesh(shape, material);
+    m.castShadow = m.receiveShadow = true;
+    into.add(m);
+  };
+  chestParts.body.forEach(part(chest));
+  chestParts.lid.forEach(part(lid));
+  lid.children.forEach((m) => { m.position.z = CHEST.deep / 2; });
+  lid.position.set(0, CHEST.high + 2, -CHEST.deep / 2);
+  chest.add(lid);
+  chest.position.copy(place(deck.chest.a, deck.chest.rad, deck.h));
+  chest.rotation.y = deck.chest.a;
+  group.add(chest);
+}
+
 function makePlatform(p, add, group) {
   const count = Math.round((Math.PI * 2) / PLANK_ANGLE), step = (Math.PI * 2) / count;
   const o = new THREE.Object3D(), colour = new THREE.Color(), rnd = makeRandom(p.seed);
@@ -495,6 +567,8 @@ function makePlatform(p, add, group) {
       rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), along);
     }
   }
+
+  if (p.chest) addChest(p, group);
 
   if (p.top) {
     // The flag on the finish platform

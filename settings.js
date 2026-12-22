@@ -45,6 +45,7 @@ const SETTINGS = {
   platformGapStart: 24,
   platformGapEnd: 42,
 
+  chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
 

@@ -54,7 +54,7 @@ function alongStep({ from, to, push, lift }, t) {
 // Which way to face to follow the path. It bends out around the gaps.
 function alongPath(at, dir) {
   if (!dir) return 0;
-  const out = (walkRad(at.deck, at.a + dir * 0.07) - walkRad(at.deck, at.a - dir * 0.02)) / (0.09 * at.rad);
+  const out = (walkRad(at.deck, at.a + (dir * 13) / at.rad) - walkRad(at.deck, at.a - (dir * 4) / at.rad)) / 17;
   return -dir * (Math.PI / 2 + Math.atan(out) * 0.8);
 }
 

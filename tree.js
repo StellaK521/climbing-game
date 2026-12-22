@@ -71,7 +71,7 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0 };
+  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [] };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   tree.points.push(ground);
   tree.last = ground;
@@ -110,8 +110,24 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // Is this side of the tree covered by the planks?
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
 const coveredBy = (deck, a, extra = 0) => (deck.ledge ? a > deck.lo - (extra * 150) / R && a < deck.hi + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
-// How far out you walk: near the trunk, but around the outside of the gaps
-const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.ledge ? R + 46 : R + 42 + 32 * smooth((0.46 - gapNear(deck, a)) / 0.27));
+const chestNear = (deck, a) => (deck.chest ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
+// How far out you walk: near the trunk, but around the outside of the gaps and of a chest
+const walkRad = (deck, a) => (deck.ground ? R + 70 : mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
+
+// Some platforms and ledges have a chest at the back, in one of these spots. Chests have their own random
+// numbers, so they do not change the rest of the tree.
+const CHEST = { wide: 50, deep: 32, high: 21 };
+function planChest(deck, spots) {
+  const luck = makeRandom(deck.seed + 7), last = tree.chests;
+  let chest = luck() < SETTINGS.chestChance;
+  if (last.length === 3 && last.every((c) => c === last[0])) chest = !last[0];   // at most three the same in a row
+  // Not where the bark or the rock sticks out, because you walk past in front of it
+  const places = spots.map((a) => ({ a, rad: CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, deck.h + y)))) }))
+    .filter((p) => p.rad < R + 30);
+  chest = chest && !deck.top && places.length > 0;
+  tree.chests = [...last, chest].slice(-3);
+  if (chest) deck.chest = places[Math.floor(luck() * places.length)];
+}
 
 // The two vines that wind around the whole trunk
 const vineAngle = (h) => h * 0.0034 + Math.sin(h * 0.009) * 0.35 + 0.75;
@@ -212,12 +228,16 @@ function planSection() {
     while (moveDistance(hold, way) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
   }
   for (let i = 0; i < GAPS; i++) coins.push({ a: cur.camA + (i + 0.5) * apart, h: deck.h + 112, rad: R + 50, near: true });
+  // Halfway between two gaps, and away from the vines
+  planChest(deck, deck.gaps.map((_, i) => cur.camA + (i + 0.5) * apart)
+    .filter((a) => [0, 15, 30].every((up) => Math.abs(turnBetween(vinePlace(deck.h + up) + 0.06, a)) > 0.44)));
 
   // Branches just for looks, to the sides and behind
   for (let h = from.h + (from.ground ? 420 : 190); h < platform.h - 110; h += between(170, 320)) {
     const near = points.reduce((best, p) => (Math.abs(p.h - h) < Math.abs(best.h - h) ? p : best));
     const a = near.camA + side() * between(1.45, 2.7);
-    const blocked = points.some((p) => (p.kind === "branch" && Math.abs(p.h - h) < 130) || barkDistance(p, a, h) < 110) ||
+    const blocked = (!from.ground && h < from.h + 240) ||   // not in the way of someone walking below
+      points.some((p) => (p.kind === "branch" && Math.abs(p.h - h) < 130) || barkDistance(p, a, h) < 110) ||
       platforms.some((p) => Math.abs(p.h - h) < 150 && coveredBy(p, a, 0.4));
     if (!blocked) addBranch(a, h, false);
   }
