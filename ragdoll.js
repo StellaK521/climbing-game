@@ -89,7 +89,7 @@ function stepRagdoll() {
       // Drift out from the tree, clear of the platforms
       const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
       if (ragdoll.slide) { j.p.x += (x / out) * 1900 * dt * dt; j.p.z += (z / out) * 1900 * dt * dt; }
-      if (out < 330 && j.p.y > 260) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
+      if (out < R + 180 && j.p.y > 260) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
     }
   }
 
@@ -108,14 +108,15 @@ function stepRagdoll() {
   for (const j of allJoints) {
     // The trunk and its roots
     const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
-    const bark = out < R + 260 ? trunkRadius(Math.atan2(x, z) + view.cam, Math.max(0, j.p.y)) + j.wide : 0;
+    const angle = Math.atan2(x, z) + view.cam;
+    const bark = out < R + 260 ? trunkRadius(angle, Math.max(0, j.p.y)) + j.wide : 0;
     if (out < bark) {
       j.p.x = a.x + (x / out) * bark;
       j.p.z = a.z + (z / out) * bark;
       j.was.lerp(j.p, 0.02);
     }
     // Planks are solid too: she lands on them, and slides off the edge
-    if (deck && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
+    if (deck && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
       if (!ragdoll.slide) { ragdoll.slide = true; sound.thud(0.35); }
       j.p.y = j.was.y = deck.h + j.wide;
     }

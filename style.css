@@ -136,6 +136,15 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .item em { font-style: normal; font-size: 15px; color: var(--sun); }
 .item.on em { color: var(--leaf); }
 .item.poor em { color: #ff9b85; }
+.map { display: grid; grid-template-columns: 170px 1fr; gap: 3px 16px; align-content: start; width: 100%; margin-bottom: 12px; padding: 12px; text-align: left; background: rgba(255, 246, 223, .1); color: var(--cream); box-shadow: none; border: 3px solid transparent; }
+.map:hover { background: rgba(255, 246, 223, .2); }
+.map.on { border-color: var(--leaf); }
+.map .view { grid-row: 1 / span 5; height: 128px; border-radius: 10px; background: center / cover no-repeat; }
+.map b { font: 400 25px "Lilita One", sans-serif; }
+.map p { margin: 0; font-size: 15px; line-height: 1.35; }
+.map em { font-style: normal; color: var(--sun); }
+.map.on em { color: var(--leaf); }
+.map.poor em { color: #ff9b85; }
 .upgrade { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 17px; margin-bottom: 12px; border-radius: 17px; background: rgba(255, 246, 223, .1); }
 .upgrade b { font: 400 25px "Lilita One", sans-serif; }
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }

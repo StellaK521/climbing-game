@@ -1,4 +1,4 @@
-// The clothes shop and the upgrade shop.
+// The clothes shop, the upgrade shop, and the maps.
 
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
@@ -165,6 +165,22 @@ function buyUpgrade(id) {
   drawShop();
 }
 
+// Climb this map from now on. The first time, it has to be bought.
+function pickMap(m) {
+  if (!save.maps.includes(m.id)) {
+    if (!pay(m.price)) return;
+    save.maps.push(m.id);
+  } else if (map === m) return;
+  else sound.tick();
+  save.map = m.id;
+  storeSave();
+  useMap(m.id);
+  newGame();
+  game.mode = "title";
+  game.shopping = true;
+  drawShop();
+}
+
 // Puts what is being tried on back on, after a change of climber
 const pickedAgain = () => dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
 
@@ -186,6 +202,20 @@ function drawShop() {
     e.append(" " + amount);
   };
 
+  if (shopTab === "maps") {
+    for (const m of MAPS) {
+      const owned = save.maps.includes(m.id), b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
+      make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
+      make("b", "", m.name, b);
+      make("p", "", m.text, b);
+      if (save.bests[m.id]) make("p", "", `Best climb: ${save.bests[m.id]}m`, b);
+      if (map === m) make("em", "", "You climb this one", b);
+      else if (owned) make("em", "", "Click to climb this one", b);
+      else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
+      b.onclick = () => pickMap(m);
+    }
+    return;
+  }
   if (shopTab === "clothes") {
     const names = make("div", "shelves");
     for (const [id, name] of SHELVES) {
@@ -234,7 +264,7 @@ function drawShop() {
 
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
-for (const [id, tab] of [["open-clothes", "clothes"], ["over-clothes", "clothes"], ["open-upgrades", "upgrades"], ["over-upgrades", "upgrades"]]) {
+for (const [id, tab] of [["open-maps", "maps"], ["over-maps", "maps"], ["open-clothes", "clothes"], ["over-clothes", "clothes"], ["open-upgrades", "upgrades"], ["over-upgrades", "upgrades"]]) {
   $(id).onclick = () => { sound.start(); openShop(tab); };
 }
 

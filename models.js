@@ -444,16 +444,20 @@ function makeSectionModel(section) {
   const leafMesh = makeLeaves(leaves, true);
   group.add(leafMesh);
 
+  addCoinModels(section, group);
+
+  group.userData = { own, leafMesh };
+  treeGroup.add(group);
+  return group;
+}
+
+function addCoinModels(section, group) {
   for (const c of section.coins) {
     c.model = makeCoin();
     c.model.position.copy(place(c.a, c.rad, c.h));
     c.model.rotation.y = c.a;
     group.add(c.model);
   }
-
-  group.userData = { own, leafMesh };
-  treeGroup.add(group);
-  return group;
 }
 
 function makePlatform(p, add, group) {
@@ -507,7 +511,7 @@ function makePlatform(p, add, group) {
 function removeSectionModel(section) {
   treeGroup.remove(section.model);
   section.model.userData.own.forEach((g) => g.dispose());
-  section.model.userData.leafMesh.geometry.dispose();
+  if (section.model.userData.leafMesh) section.model.userData.leafMesh.geometry.dispose();
   section.model.traverse((m) => { if (m.isInstancedMesh) m.dispose(); });
 }
 

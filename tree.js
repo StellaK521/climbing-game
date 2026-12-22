@@ -1,5 +1,5 @@
 // The tree: where the holds, branches, platforms and coins are. Nothing is drawn here.
-// The 3D shapes are made in models.js.
+// The 3D shapes are made in models.js. The cliff uses this file too, with its own plan from cliff.js.
 //
 // Places on the tree use three numbers:
 //   a   = angle around the trunk
@@ -7,8 +7,6 @@
 //   rad = distance from the middle of the trunk
 
 const PX = 40;       // units in a metre
-const R = 150;       // trunk radius
-const PLATFORM_RAD = R + 92;
 const STAND = 143;   // chest height above a platform when standing
 
 // Which side of the tree the camera is on, how high it is, and the time
@@ -29,11 +27,12 @@ const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // The trunk is not straight: this is how far its middle has wandered at each height
-function axisX(h) { return smooth(h / 900) * (Math.sin(h * 0.0019) * 70 + Math.sin(h * 0.0047 + 1) * 20); }
-function axisZ(h) { return smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
+function axisX(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0019) * 70 + Math.sin(h * 0.0047 + 1) * 20); }
+function axisZ(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
 
 // How thick the trunk is at each spot: ridges, bulges, and wide roots at the bottom
 function trunkRadius(a, h) {
+  if (onCliff()) return cliffRadius(a, h);
   const bend = Math.sin(h * 0.0075) * 0.9 + Math.sin(h * 0.0031 + 1) * 0.8;
   let r = R - 5 + Math.sin(a * 5 + bend) * 5 + Math.sin(a * 9 - bend * 1.7 + 2) * 3.2 + Math.sin(h * 0.017 + Math.sin(a * 3) * 2) * 2.6;
   if (h < 420) {
@@ -72,13 +71,15 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], rnd: makeRandom(seed), last: null, next: null, top: 0 };
+  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0 };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   tree.points.push(ground);
   tree.last = ground;
-  tree.next = planSection();
+  tree.next = planNext();
   growTree(2000);
 }
+
+const planNext = () => (onCliff() ? planCliff() : planSection());
 
 // Adds more tree until it is at least this high, and takes away what is far below.
 // The game calls this all the time, so the tree never runs out.
@@ -93,6 +94,7 @@ function growTree(h) {
     tree.points = tree.points.filter(above);
     tree.coins = tree.coins.filter(above);
     tree.platforms = tree.platforms.filter(above);
+    tree.goats = tree.goats.filter((g) => above(g.rock));
   }
 }
 
@@ -106,9 +108,10 @@ const barkDistance = (p, a, h) => Math.hypot(turnBetween(p.a, a) * R, p.h - h);
 const GAP = 0.19;   // half as wide as a gap
 const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math.abs(turnBetween(g, a))), 9);
 // Is this side of the tree covered by the planks?
-const coveredBy = (deck, a, extra = 0) => gapNear(deck, a) > GAP - extra;
+// A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
+const coveredBy = (deck, a, extra = 0) => (deck.ledge ? a > deck.lo - (extra * 150) / R && a < deck.hi + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
 // How far out you walk: near the trunk, but around the outside of the gaps
-const walkRad = (deck, a) => (deck.ground ? R + 70 : R + 42 + 32 * smooth((0.46 - gapNear(deck, a)) / 0.27));
+const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.ledge ? R + 46 : R + 42 + 32 * smooth((0.46 - gapNear(deck, a)) / 0.27));
 
 // The two vines that wind around the whole trunk
 const vineAngle = (h) => h * 0.0034 + Math.sin(h * 0.009) * 0.35 + 0.75;
@@ -289,17 +292,18 @@ function addSection() {
   const section = tree.next;
   const last = tree.last;
   tree.platforms.push(...section.platforms);
-  tree.next = last.top ? null : planSection();
+  tree.next = last.top ? null : planNext();
 
   // Take out extra places that lead nowhere, working down from the top
   if (tree.next) tree.platforms.push(...tree.next.platforms);
+  const goesUp = (p, points) => reachable(p, points).some((q) => q.h > p.h + 12 && !q.goat);
   let above = tree.next ? tree.next.points : [];
   for (const p of [...above].reverse()) {
-    if (p.extra && !p.up && p.h < tree.next.to - 200 && !reachable(p, above).some((q) => q.h > p.h + 12)) above = above.filter((q) => q !== p);
+    if (p.extra && !p.up && p.h < tree.next.to - 200 && !goesUp(p, above)) above = above.filter((q) => q !== p);
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
   const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && reachable(q, [rung]).length);
-  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || reachable(p, all).some((q) => q.h > p.h + 12);
+  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || goesUp(p, all);
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));
     all = all.filter((p) => !gone(p));
@@ -317,8 +321,10 @@ function addSection() {
   if (tree.next) tree.platforms = tree.platforms.filter((p) => !tree.next.platforms.includes(p));
   tree.points.push(...section.points);
   tree.coins.push(...section.coins);
+  section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
+  tree.goats.push(...section.goats);
   tree.top = section.to;
-  section.model = makeSectionModel(section);
+  section.model = onCliff() ? makeCliffModel(section) : makeSectionModel(section);
   tree.sections.push(section);
 }
 

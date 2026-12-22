@@ -290,6 +290,7 @@ function gripPoint(p, out = V()) {
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
+  if (p.goat) return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 27);
   return out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
 }
 // Where the chest hangs under a hold: low enough for a nearly straight arm
@@ -345,7 +346,7 @@ function findFoothold(i, x, y, floor, crouch) {
   const s = i ? 1 : -1, hips = body.hips.p, other = body.feet[1 - i].place;
   let best = null, least = 36;
   for (const p of tree.points) {
-    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || Math.cos(p.a - view.cam) < 0.3) continue;
+    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || p.goat || Math.cos(p.a - view.cam) < 0.3) continue;
     const f = flat(p), across = (f.x - hips.x) * s, down = hips.y - f.h;
     if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 - crouch * 32 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
     if (other && other.hold === p && p.kind !== "rung") continue;

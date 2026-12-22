@@ -30,7 +30,7 @@ rig.add(sun, sun.target, backLight, backLight.target);
 // ---------- Sky ----------
 
 // Colours by height in metres: [metres, top of the sky, bottom of the sky, light from the sky]
-const SKY = [
+const TREE_SKY = [
   [0, "#58a7cf", "#e8f0b4", "#eaf5cf"],
   [45, "#3b95de", "#d6ecdf", "#e8f4f6"],
   [170, "#2b7fdc", "#e4f3fb", "#eef6ff"],
@@ -38,9 +38,12 @@ const SKY = [
   [350, "#161c63", "#a566b2", "#c3aaf0"],
   [440, "#04050f", "#1a1440", "#979ae0"],
 ].map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]);
+const CLIFF_SKY = [[0, "#2f86d6", "#d3e9f5", "#e6f1fb"], [60, "#2a7cd6", "#d8ecf8", "#e9f3fc"]]
+  .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));   // the same from the clouds up
 
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
 function setSky(metres) {
+  const SKY = onCliff() ? CLIFF_SKY : TREE_SKY;
   let i = 0;
   while (i < SKY.length - 2 && metres > SKY[i + 1][0]) i++;
   const t = clamp((metres - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
@@ -492,6 +495,7 @@ function updateWorld(dt) {
   scene.fog.color.copy(skyNow.bottom);
   scene.fog.near = mix(420, 1200, clamp(metres / 60, 0, 1));
   scene.fog.far = mix(5200, 9500, clamp(metres / 60, 0, 1));
+  if (onCliff()) { scene.fog.near = 1800; scene.fog.far = 15000; }   // clear mountain air
   const night = clamp((metres - 310) / 90, 0, 1);
 
   rig.position.set(axisX(view.h), 0, axisZ(view.h));
@@ -500,12 +504,17 @@ function updateWorld(dt) {
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set("#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.groundColor.set(onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
   skyLight.intensity = mix(1.75, 1.2, night);
   sun.color.set("#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
   sun.intensity = 3.1;
   sun.position.set(-620, view.h + 860, 760);
   sun.target.position.set(0, view.h + 60, 40);
+  if (onCliff()) {
+    // The shadows follow her across the wall
+    sun.target.position.set(0, view.h + 60, R - 40);
+    sun.position.set(-560, view.h + 940, R + 760);
+  }
   backLight.position.set(700, view.h + 380, -500);
   backLight.target.position.set(0, view.h, 100);
   skyMaterial.uniforms.day.value = 1 - night;
@@ -514,8 +523,9 @@ function updateWorld(dt) {
   skyMaterial.uniforms.sunDir.value.set(-0.62, 0.42, -0.72).normalize().applyAxisAngle(_sun.set(0, 1, 0), view.cam);
 
   starMaterials.forEach((m, i) => { m.opacity = night * (i === 2 ? 0.75 + 0.25 * Math.sin(view.time * 2) : 0.9); });
-  forestLand.visible = metres < 320;
-  beams.visible = metres < 60;
+  forestLand.visible = metres < 320 && !onCliff();
+  if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
+  beams.visible = metres < 60 && !onCliff();
   if (beams.visible) {
     beamMaterial.opacity = 0.2 * (1 - metres / 60) * (0.85 + 0.15 * Math.sin(view.time * 0.5));
     for (const b of beams.children) b.rotation.set(0, view.cam, -0.42);
@@ -563,7 +573,7 @@ function updateWorld(dt) {
   }
 
   // Leaves drift down in the forest, sparks float in space
-  const leafy = metres < 120, sparks = metres > 330;
+  const leafy = metres < 120 && !onCliff(), sparks = metres > 330;
   motes.visible = leafy || sparks;
   if (motes.visible) {
     for (let i = 0; i < motes.count; i++) {

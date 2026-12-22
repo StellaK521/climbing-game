@@ -1,6 +1,6 @@
 # Girth Boss
 
-A 3D climbing game in the browser. Climb one giant tree from the forest floor to space.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or buy the second map: a cliff with mountain goats.
 
 **To play:** open `index.html`, or the play link.
 
@@ -14,6 +14,8 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
 - Rest on platforms, but if you stay too long, a dragon takes you and drops you to the ground
+- **Maps** on the start screen: the cliff costs 200 coins, once
+- On the cliff, stay off the flat rocks where goats stand (red rings). They knock you off
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
 - You start out chubby. Strength upgrades make you leaner, with abs and muscles
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
@@ -25,8 +27,11 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 | --- | --- |
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
 | `clothes.js` | How the girl and the boy look, and everything the clothes shop sells |
-| `shop.js` | The two shops |
+| `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
+| `maps.js` | The maps, their names and prices |
+| `cliff.js` | The cliff: where everything goes, its shapes, and the mountains around it |
+| `goats.js` | The mountain goats |
 | `tree.js` | Where holds, branches, platforms and coins go |
 | `climber.js` | The climber's body and how it moves |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
@@ -37,6 +42,6 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 | `sound.js` | All sounds, made in code |
 | `save.js` | Coins and clothes remembered in the browser |
 | `style.css`, `index.html` | Buttons, menus and words |
-| `shapes.js`, `textures.js`, `three.js` | Helpers. You will rarely need to change these. |
+| `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
 
 Three.js is free to use; its licence is in `three-LICENSE.txt`.

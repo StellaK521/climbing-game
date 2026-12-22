@@ -26,7 +26,8 @@ const game = {
 function showScreen(name) {
   document.body.className = "ready on-" + name;
   $("purse").lastElementChild.textContent = save.coins;
-  $("best").textContent = save.best ? `Best climb: ${save.best}m` : "";
+  $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
+  $("map-words").textContent = map.words;
 }
 
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
@@ -157,7 +158,7 @@ function pickTarget(pressed) {
 // After each move, the next hold up is picked for you. W A S D changes it.
 function suggestTarget() {
   if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
-  const up = holdsTowards(0, -1, 1.45);
+  const up = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat);
   const easy = game.at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || up.find((o) => !isDyno(game.at, o.p));
   game.target = (easy || up[0] || { p: null }).p;
   game.lastDirection = "0,-1";
@@ -372,14 +373,14 @@ function skipLongFall() {
 function endGame(reason) {
   game.over = true;
   game.overTime = 0;
-  const metres = heightMetres(), best = metres > save.best;
-  if (best) save.best = metres;
+  const metres = heightMetres(), best = metres > save.bests[map.id];
+  if (best) save.bests[map.id] = metres;
   save.runs++;
   storeSave();
   const box = $("over");
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres b").textContent = metres;
-  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.best}m`;
+  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[map.id]}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
 }
@@ -393,7 +394,9 @@ function walk(dt) {
   let dir = game.aim ? 0 : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
   if (!dir && overGap && !game.aim) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
-  if (at.ground && dir * at.a >= 0.45) dir = 0;   // roots are in the way of going further
+  // Roots, or the ends of a ledge, are in the way of going further
+  const [least, most] = at.ground ? [-68 / R, 68 / R] : at.deck.ledge ? [at.deck.lo + 26 / R, at.deck.hi - 26 / R] : [-Infinity, Infinity];
+  if (dir > 0 ? at.a >= most : at.a <= least) dir = 0;
   game.walk.dir = dir;
   if (dir) { game.walk.last = dir; game.walked = true; }
   // She speeds up and slows down over a step or so
@@ -402,7 +405,7 @@ function walk(dt) {
   if (game.walk.speed) {
     const before = at.a;
     at.a += (game.walk.speed * dt) / at.rad;
-    if (at.ground) at.a = clamp(at.a, -0.45, 0.45);
+    at.a = clamp(at.a, least, most);
     game.walk.moved = at.a - before;
     at.camA = at.a;
     at.rad = walkRad(at.deck, at.a);
@@ -468,6 +471,7 @@ function update(realDt) {
   shiftCamera(view.h - oldH);
 
   updateDragon(dt);
+  updateGoats(dt);
   if (game.aim) updateAim(dt);
   updateClimber(dt);
   collectCoins();
@@ -498,11 +502,11 @@ function drawTargets() {
   for (const p of reachable(game.at)) {
     if (p === game.target || p.h < game.at.h - 60) continue;
     const s = spotOf(p);
-    ring(s.x, s.y, p.r * size + 4, isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
+    ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
   if (!game.target) return;
   const s = spotOf(game.target), dyno = isDyno(game.at, game.target), on = game.aim && game.aim.on;
-  const colour = on ? "#7dff5a" : dyno ? "#ffa53c" : "#fffbe6";
+  const { goat } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : "#fffbe6";
   const r = game.target.r * size + 4 + (game.aim ? 0 : Math.sin(view.time * 6) * 1.6);
   if (on) {
     ctx.fillStyle = "rgba(125,255,90,.38)";
@@ -510,13 +514,13 @@ function drawTargets() {
   }
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
-  if (dyno && !game.aim) {
+  if ((dyno || goat) && !game.aim) {
     ctx.font = "26px 'Lilita One', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#3a2317";
-    const word = game.target.kind === "rung" ? "LADDER" : "DYNO";
+    const word = goat ? "GOAT!" : game.target.kind === "rung" ? "LADDER" : "DYNO";
     ctx.strokeText(word, s.x, s.y - r - 11);
     ctx.fillStyle = colour;
     ctx.fillText(word, s.x, s.y - r - 11);
@@ -569,6 +573,7 @@ function draw(dt = 1 / 60) {
   updateWorld(dt);
   drawClimberModel();
   drawDragonModel();
+  drawGoats();
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "title") return;
@@ -605,6 +610,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
+useMap(save.map);
 newGame();
 game.mode = "title";
 drawMute();

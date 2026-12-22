@@ -107,6 +107,10 @@ const sound = (() => {
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
     no() { tone("square", 160, 120, 0.16, 0.08); },
     dragon() { tone("sawtooth", 150, 62, 0.75, 0.3); tone("sawtooth", 97, 45, 0.85, 0.32, 0.03); hiss("bandpass", 1100, 260, 0.8, 0.7, 0.8); },
+    goat(loud = 1) {
+      const f = 370 + Math.random() * 90;
+      for (let i = 0; i < 7; i++) tone("sawtooth", f * (i % 2 ? 0.9 : 1.04) * (1 - i * 0.02), f * (i % 2 ? 1 : 0.92) * (1 - i * 0.02), 0.085, 0.13 * loud * (1 - i * 0.09), i * 0.068);
+    },
     // Hitting the ground: a deep drop, a knock that small speakers can play too, and a short crunch of grass
     thud(hard = 1) {
       tone("sine", 150, 42, 0.2 + 0.18 * hard, 1.3 * hard);
