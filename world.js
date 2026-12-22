@@ -558,6 +558,7 @@ function updateWorld(dt) {
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
   if (onSea()) updateSea();
+  if (onRock()) hideBack();
   waterTime.value = view.time;
   beams.visible = metres < 60 && !onRock();
   if (beams.visible) {
