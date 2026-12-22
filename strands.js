@@ -1,5 +1,5 @@
-// Hair made of strands. Each style in hair-data.js is a few hundred curves, and every curve becomes
-// a flat ribbon with a picture of strands on it, or a round strand of a braid. This is how the hair cards of
+// Hair made of a few smooth locks (see sculptedShape), or of strands. A style made of strands is a few hundred curves
+// in hair-data.js, and every curve becomes a flat ribbon with a picture of strands on it, or a round strand of a braid. This is how the hair cards of
 // MPFB2 (https://github.com/makehumancommunity/mpfb2) work too. Every spot follows the skin, so the hair fits any head.
 
 const isStrands = (name) => name in HAIR_DATA.styles;
@@ -12,6 +12,12 @@ const strandParts = (() => {
   const parts = {};
   return (name) => {
     const d = HAIR_DATA.styles[name];
+    if (d.solid && !parts[name]) {
+      parts[name] = {
+        at: unpack(Int16Array, d.at), shade: unpack(Uint8Array, d.shade), tail: unpack(Uint8Array, d.tail), index: unpack(Uint16Array, d.index), roots: d.roots,
+        cap: { at: unpack(Uint16Array, d.cap.at), index: unpack(Uint16Array, d.cap.index), shade: d.cap.shade },
+      };
+    }
     return (parts[name] = parts[name] || {
       at: unpack(Uint16Array, d.at), off: unpack(Int16Array, d.off), out: unpack(Int8Array, d.out), wide: unpack(Uint8Array, d.wide), shade: unpack(Uint8Array, d.shade),
       count: unpack(Uint8Array, d.count), kind: unpack(Uint8Array, d.kind), roots: d.roots,
@@ -19,6 +25,13 @@ const strandParts = (() => {
     });
   };
 })();
+
+// Along a tail, each spot follows the two closest links
+function onTail(y, root, tail) {
+  const down = clamp((root[1] - y) * SIZE / LINK, 0, TAIL_LINKS - 1.001), link = Math.floor(down), to = HAIR_BONES.tails[tail] + link;
+  if (!down) return [HAIR_BONES.face, HAIR_BONES.face, 0];
+  return down < 0.4 ? [HAIR_BONES.face, to, down / 0.4 * 0.5] : [to, to + 1, down - link];
+}
 
 // The shape of a hair style on a body. "press" pushes spots under a hat and tells if the hat hides them.
 // "bulk" is how thick the top is: long hair lies on top of it, and is tucked in under a jacket.
@@ -55,9 +68,7 @@ function strandShape(name, body, press, bulk) {
       for (let k = 0; k < 3; k++) q[k] = at[p.at[j] * 3 + k] + p.off[j * 3 + k] / 500;
       let hold = onFace;
       if (root) {
-        // Along a tail, each spot follows the two closest links
-        const down = clamp((root[1] - q[1]) * SIZE / LINK, 0, TAIL_LINKS - 1.001), link = Math.floor(down), to = HAIR_BONES.tails[tail] + link;
-        if (down) hold = down < 0.4 ? [HAIR_BONES.face, to, down / 0.4 * 0.5] : [to, to + 1, down - link];
+        hold = onTail(q[1], root, tail);
       } else if (swing === 3 && q[1] < 20) {
         const down = smooth((20 - q[1]) / 9);
         hold = down < 1 ? [HAIR_BONES.face, HAIR_BONES.chest, down] : [HAIR_BONES.chest, HAIR_BONES.sway, smooth((11 - q[1]) / 12)];
@@ -96,12 +107,70 @@ function strandShape(name, body, press, bulk) {
   return g;
 }
 
-// Two copies of the same shape: the strands themselves, and their soft edges
-const strandMaterials = (() => {
-  const made = {};
-  return (dull) => {
-    const picture = pictureOf("strands");
-    return (made[dull] = made[dull] || [{ alphaTest: 0.45 }, { alphaTest: 0.02, transparent: true, depthWrite: false }].map((more) =>
-      new THREE.MeshStandardMaterial({ map: picture, bumpMap: picture, bumpScale: 1.5, side: THREE.DoubleSide, vertexColors: true, roughness: dull ? 0.95 : 0.6, ...more })));
+// Styles that are sculpted from a few smooth locks
+const isSculpted = (name) => Boolean(isStrands(name) && HAIR_DATA.styles[name].solid);
+// How a spot moves when the head has another shape than the one the styles were made on. It goes along with the skin
+// around it, but not with every small bump, so the hair stays smooth.
+function headMover(body) {
+  const { at, from } = HAIR_DATA.anchors, spots = unpack(Uint16Array, at), old = unpack(Int16Array, from), REACH = 7;
+  const moved = Array.from(old, (v, i) => body.at[spots[i / 3 | 0] * 3 + (i % 3)] - v / 500);
+  return (q) => {
+    let all = 0, x = 0, y = 0, z = 0;
+    const high = Math.max(q[1], 19);
+    for (let i = 0; i < old.length; i += 3) {
+      const far = (q[0] - old[i] / 500) ** 2 + (high - old[i + 1] / 500) ** 2 + (q[2] - old[i + 2] / 500) ** 2;
+      if (far > REACH * REACH) continue;
+      const w = (1 - far / (REACH * REACH)) ** 3;
+      all += w;
+      x += moved[i] * w; y += moved[i + 1] * w; z += moved[i + 2] * w;
+    }
+    if (all) { q[0] += x / all; q[1] += y / all; q[2] += z / all; }
   };
+}
+function sculptedShape(name, body, press) {
+  const { at, shade, tail, index, roots, cap } = strandParts(name), skin = body.at, move = headMover(body), q = [0, 0, 0];
+  const position = [], colour = [], bone = [], weight = [], hidden = [];
+  const put = (light, [a, b, share]) => {
+    position.push(...q.map((v) => v * SIZE));
+    colour.push(light, light, light);
+    bone.push(a, b, 0, 0);
+    weight.push(1 - share, share, 0, 0);
+  };
+  const onFace = [HAIR_BONES.face, HAIR_BONES.face, 0];
+  // The scalp under the locks. It stays on the skin under a hat, and is only left out where the hat hides it.
+  cap.at.forEach((s) => {
+    for (let k = 0; k < 3; k++) q[k] = skin[s * 3 + k] + body.normal[s * 3 + k] * 0.15;
+    hidden.push(Boolean(press) && press([...q]));
+    put(cap.shade, onFace);
+  });
+  shade.forEach((light, i) => {
+    for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500;
+    move(q);
+    const root = roots[tail[i] - 1];
+    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root)));
+    put(light / 200, root ? onTail(q[1], root, tail[i] - 1) : onFace);
+  });
+  const faces = [], add = (list, first) => {
+    for (let i = 0; i < list.length; i += 3) {
+      const [a, b, c] = [list[i] + first, list[i + 1] + first, list[i + 2] + first];
+      if (!(hidden[a] && hidden[b] && hidden[c])) faces.push(a, b, c);
+    }
+  };
+  add(cap.index, 0);
+  add(index, cap.at.length);
+  const g = new THREE.BufferGeometry();
+  for (const [key, list, size] of [["position", position, 3], ["color", colour, 3], ["skinWeight", weight, 4]]) g.setAttribute(key, new THREE.Float32BufferAttribute(list, size));
+  g.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(bone, 4));
+  g.setIndex(faces);
+  g.computeVertexNormals();
+  return g;
+}
+const sculptedMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+
+// The soft edges come from the smoothing of the screen (alphaToCoverage), so that the hair is only drawn once
+const strandMaterial = (() => {
+  const made = {};
+  return (dull) => (made[dull] = made[dull] || new THREE.MeshStandardMaterial({
+    map: pictureOf("strands"), side: THREE.DoubleSide, vertexColors: true, roughness: dull ? 0.95 : 0.6, alphaTest: 0.3, alphaToCoverage: true,
+  }));
 })();

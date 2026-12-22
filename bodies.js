@@ -209,6 +209,17 @@ function backAt(body, y) {
   return body.back[clamp(Math.round(18 - y), 0, 59)];
 }
 
+// The same for a jacket, whose cloth does not follow the skin
+function clothBack(spots) {
+  const back = Array(60).fill(0);
+  for (let i = 0; i < spots.length; i += 3) {
+    const at = Math.round(18 - spots[i + 1]);
+    if (Math.abs(spots[i]) > 11 || at < -1 || at > 60) continue;
+    for (let k = Math.max(at - 1, 0); k <= Math.min(at + 1, 59); k++) back[k] = Math.max(back[k], spots[i + 2]);
+  }
+  return { back };
+}
+
 // Cloth moves with the skin closest to it. Trouser legs only follow their own leg.
 function skinWeights(body) {
   if (body.weigh) return body.weigh;
@@ -318,6 +329,29 @@ function hangingAround(body, slope, across) {   // across: how much the cloth go
 
 // Makes a garment go around a body. Its own shape says where it is, like how long the sleeves are.
 // Trousers are tight around the waist, and hang from the hips. Close tops follow the skin, and loose ones hang from the chest.
+// The body a garment is cut for. T-shirts and jackets do not follow the bust: they are cut for a flatter chest,
+// and the skin under them is not drawn. BUST is how much of it still shows, 0 to 1.
+const BUST = 0.35;
+function bodyUnder(body, garment, slot) {
+  if (slot !== "top" || garment.sleeveless || body.who !== "girl") return body;
+  if (body.flatter) return body.flatter;
+  const distance = skinDistance(body), at = Float32Array.from(body.at), normal = Float32Array.from(body.normal);
+  // The front of the breastbone at every height. The chest curves back from there to the sides.
+  const bone = Array.from({ length: 32 }, (_, i) => { let z = -24; while (z < 0 && distance(0, 6 - i, z) > 0) z += 0.1; return z; });
+  const middle = (y) => { const i = clamp(6 - y, 0, 30.999), k = Math.floor(i); return mix(bone[k], bone[k + 1], i - k); };
+  for (let i = 0; i < SPOTS; i++) {
+    const x = at[i * 3], y = at[i * 3 + 1], z = at[i * 3 + 2], flat = middle(y) + 0.02 * x * x;
+    const there = smooth((17 - Math.abs(x)) / 4) * smooth((3 - y) / 5) * smooth((y + 21) / 5);
+    if (there <= 0 || z > flat || onHead[i] > 0.6) continue;
+    const less = (1 - BUST) * there, nz = normal[i * 3 + 2];
+    at[i * 3 + 2] = mix(z, flat, less);
+    if (nz > -0.1) continue;
+    const across = mix(normal[i * 3] / -nz, 0.04 * x, less), up = mix(normal[i * 3 + 1] / -nz, (middle(y + 1) - middle(y - 1)) / 2, less), long = Math.hypot(across, up, 1);
+    [across, up, -1].forEach((v, k) => { normal[i * 3 + k] = v / long; });
+  }
+  return (body.flatter = { who: body.who, build: body.build, key: body.key, at, normal });
+}
+
 function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
 
 function fitPants(body, garment) {
