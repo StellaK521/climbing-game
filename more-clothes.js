@@ -54,6 +54,19 @@ Object.assign(PATTERNS, {
     c = line(c, B, p.y + 31.6, 0.15);
     c = over(c, C, 1.6 - edge);
     c = line(c, B, edge - 1.7, 0.14);`,
+  // Dark shoulders and side panels, with a pale seam around each of them
+  yoke: `
+    float ax = abs(p.x);
+    float shoulder = min(p.y - 7.6 + (ax - 6.0) * 0.4 - 0.02 * p.z * p.z * step(p.z, 0.0), 23.0 - ax);
+    float flank = min(min(1.0 + min((-9.0 - p.y) * 0.14, 2.6) - abs(p.z - 0.8) * (p.z > 0.8 ? 1.6 : 1.0), ax - 7.0), 20.0 - ax);
+    float dark = max(shoulder, flank);
+    c = over(c, A, dark);
+    c = line(c, B, abs(dark) - 0.05, 0.2);
+    if (p.y > -7.0) c = line(c, B, ax - 16.0 - (4.0 - p.y) * 0.1, 0.17);
+    c = over(c, C, 1.5 - edge);
+    c = line(c, B, edge - 1.6, 0.18);
+    c = line(c, B, ax - 71.0, 0.2);
+    c = line(c, B, p.y + 34.6, 0.2);`,
   // A shell jacket: dark over the chest, the hood and the forearms, with a zip and two slanted pockets
   ridge: `
     float ax = abs(p.x);
@@ -143,6 +156,15 @@ const sleevelessTop = (item, edge) => ({
   material: patternMaterial(item),
 });
 
+// Tops that skim the body: they come back in below the chest, with a little room and small folds
+const SLIM = { close: true, ease: 1, slope: 0.5, blend: 5.5, step: 0.95, hang: { slack: [0.03, 0.02], size: 7, most: 1, ease: 0.6 } };
+const slimParts = (bottom, sleeve) => [
+  { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 10.8, squash: [1, 1, 0.77] },
+  { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 11.2, squash: [1, 1, 0.79] },
+  { a: [0, -18, 0.6], b: [0, bottom, 0.6], ra: 14.6, rb: 15.6, squash: [1, 1, 0.74], cut: true },
+  ...both((s) => sleeve.map((p) => ({ ...p, a: [s * p.a, 3.2, 0], b: [s * p.b, 3.6, 0] }))),
+];
+
 Object.assign(GARMENTS, {
   zipTop: (item) => sleevelessTop(item, (x, y) => Math.min(Math.hypot(x / 1.15, y - 14.4) - 8.4, armhole(x, y, 20.4, 8))),
 
@@ -172,6 +194,16 @@ Object.assign(GARMENTS, {
 
   // A loose T-shirt made from panels
   panelTee: (item) => ({ ...GARMENTS.tee(item), edge: (x, y) => Math.hypot(x, (y - 15) / 1.1) - 6.9, step: 1.1, material: patternMaterial(item) }),
+
+  // A T-shirt that is neither tight nor wide
+  slimTee: ({ color, trim = color, print }) => ({ ...GARMENTS.tee({ color, trim }), ...SLIM, parts: slimParts(-37, [{ a: 12, b: 32, ra: 5.8, rb: 6.2, cut: true }]), material: patternMaterial({ pattern: "tee", color, A: trim, print }) }),
+  // The same with long sleeves
+  longTop: (item) => ({
+    ...SLIM, longSleeves: true, fabric: "jersey",
+    edge: (x, y) => Math.hypot(x, (y - 14.6) / 1.12) - 7,
+    parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.6 }, { a: 45, b: 74, ra: 3.6, rb: 2.6, cut: true }]),
+    material: patternMaterial(item),
+  }),
 
   // A smooth jacket that follows the arms, with a straight body and a collar that stands up under the chin.
   // A hood can hang down the back.

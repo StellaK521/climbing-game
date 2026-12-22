@@ -191,8 +191,8 @@ Object.assign(PATTERNS, {
 // "print" is a picture on the front or the back of a top: see printCode.
 const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print }) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness });
-  const code = PATTERNS[pattern], cloth = scale !== 1, picture = print && makeTexture(makeCanvas(512, 512, print.draw));
-  m.customProgramCacheKey = () => pattern + (print ? "print" + Boolean(print.front) : "");
+  const code = PATTERNS[pattern], cloth = scale !== 1, picture = print && makeTexture(makeCanvas(...(print.size || [512, 512]), (g, w, h) => print.draw(g, w, h)), Boolean(print.around));
+  m.customProgramCacheKey = () => pattern + (print ? "print" + Boolean(print.front) + Boolean(print.around) + (print.low || 0) : "");
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
     if (print) shader.uniforms.picture = { value: picture };
@@ -267,9 +267,19 @@ function drawKeepClimbing(g, size) {
   g.font = "900 64px 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
   g.fillText("KEEP CLIMBING", 0, 494, 480);
 }
+// A strip that goes all the way around the chest, and on across the sleeves as if the arms hang down
+const aroundCode = `
+        {
+          float onArm = smoothstep(14.0, 17.0, abs(p.x)) * smoothstep(-9.0, -5.0, p.y);
+          vec2 strip = vec2(atan(p.x, -p.z) / -6.28319 + 0.5, (p.y + 19.0) / 21.0);
+          vec2 arm = vec2(sign(p.x) * (0.27 - p.z * 0.011) * -1.0 + 0.5, (18.0 - (abs(p.x) - 14.0) * 1.08) / 21.0);
+          strip = mix(strip, arm, step(0.5, onArm));
+          vec4 ink = textureLod(picture, vec2(strip.x, clamp(strip.y, 0.0, 1.0)), log2(max(length(fwidth(vRest)) * 13.0, 1.0)));
+          if (strip.y > 0.0 && strip.y < 1.0) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.9);
+        }`;
 // Puts a picture on a top, on the back or the front
-const printCode = ({ front }) => `
-        vec2 spotOnShirt = vec2(p.x / ${front ? "-26.0" : "29.0"} + 0.5, (p.y + 30.0) / 29.0);
+const printCode = ({ front, around, low = -30 }) => around ? aroundCode : `
+        vec2 spotOnShirt = vec2(p.x / ${front ? "-26.0" : "29.0"} + 0.5, (p.y - (${low.toFixed(1)})) / 29.0);
         vec4 ink = texture2D(picture, clamp(spotOnShirt, 0.0, 1.0));
         if (${front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.96);`;
 
@@ -483,14 +493,14 @@ const GARMENTS = {
     ripple: gathers(0.7), material: patternMaterial(item),
   }),
 
-  // A loose T-shirt
+  // A loose T-shirt that lies on the shoulders
   tee: ({ color, trim = color, print }) => ({
-    fabric: "jersey", ease: 0.9, slope: 0.18,
-    hang: { slack: [0.03, 0.045], size: 10, most: 1.4, ease: 0.6 },
+    fabric: "jersey", rests: true, ease: 0.7, slope: 0.4, across: 0.75,
+    hang: { slack: [0.025, 0.035], size: 10, most: 1.1, ease: 0.6 },
     parts: [
       { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 10.6, squash: [1, 1, 0.76] },
-      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 11.2, squash: [1, 1, 0.78] },
-      { a: [0, -20, 0.6], b: [0, -38.5, 0.6], ra: 14.7, rb: 15.4, squash: [1, 1, 0.74], cut: true },
+      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 10.2, squash: [1, 1, 0.76] },
+      { a: [0, -20, 0.6], b: [0, -38.5, 0.6], ra: 13.4, rb: 14.2, squash: [1, 1, 0.74], cut: true },
       ...both((s) => [{ a: [s * 12, 2.6, 0], b: [s * 36, 1.4, 0], ra: 6.4, rb: 9.2, squash: [1, 1, 0.94], cut: true }]),
     ],
     blend: 6,
@@ -571,6 +581,8 @@ const CLOTHES = [
   { id: "top-mustard", slot: "top", name: "Mustard tank", price: 25, make: "tank", color: "#a67f1c", trim: "#8a6614", only: "girl" },
   { id: "top-bosses", slot: "top", name: "Girth Bosses tee", price: 40, make: "tee", color: "#fbfaf5", trim: "#ece9e0", print: { draw: drawGirthBosses, front: true } },
   { id: "top-greens", slot: "top", name: "Two-green tee", price: 35, make: "panelTee", pattern: "twoGreens", color: "#7f8a1c", A: "#bcc277", B: "#d3d79a", C: "#6c7517" },
+  { id: "top-mountain", slot: "top", name: "Mountain tee", price: 50, make: "slimTee", color: "#cfcabb", trim: "#c4bfaf", print: { draw: (g, w, h) => drawMountains(g, w, h), size: [2048, 512], around: true } },
+  { id: "top-murphy", slot: "top", name: "Gurthy Murphy top", price: 100, make: "longTop", back: true, pattern: "yoke", color: "#6c9a37", A: "#3c4048", B: "#dfe6c6", C: "#5f8a2e", print: { draw: (g, size) => drawVizsla(g, size), size: [1024, 1024], low: -24.5 } },
   { id: "top-zip", slot: "top", name: "Forest zip top", price: 40, make: "zipTop", pattern: "zipTop", color: "#3b4238", A: "#f0efe4", B: "#f0b23c", C: "#8d949b", only: "girl" },
   { id: "top-lime", slot: "top", name: "Lime wrap top", price: 40, make: "wrapTop", pattern: "wrapTop", color: "#8bab24", A: "#6f8c18", B: "#f1f3ea", C: "#2f5a3a", only: "girl" },
   { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },

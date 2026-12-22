@@ -147,7 +147,8 @@ function holdsTowards(dx, dy, widest) {
     const s = flat(p, game.at.camA, game.at.h);
     let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
     if (turn > Math.PI) turn = Math.PI * 2 - turn;
-    return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) };
+    const hard = isSmall(p) && isDyno(game.at, p) ? 1.5 : 1;   // dynos to small holds come after the easier moves
+    return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) * hard };
   }).filter((o) => o.turn < widest).sort((a, b) => a.cost - b.cost);
 }
 
@@ -162,7 +163,8 @@ function pickTarget(pressed) {
   if (!dx && !dy) return;
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
   if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder
-  const options = holdsTowards(dx, dy, 1.05);
+  // On a platform A and D walk, so W and S also go through the holds to the sides
+  const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
   if (!options.length) return;
   const direction = dx + "," + dy;
   const now = options.findIndex((o) => o.p === game.target);
@@ -182,7 +184,8 @@ function suggestTarget() {
   const goal = ends.reduce((best, end) => (!best || far(at, end) < far(at, best) ? end : best), null);
   if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
   const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.h > at.h + 12) || steps[0];
-  game.target = (easy || up[0] || { p: null }).p;
+  const jump = up.find((o) => !isSmall(o.p)) || up[0];   // with no easy step, rather a big hold or a branch
+  game.target = (easy || jump || { p: null }).p;
   game.lastDirection = "0,-1";
   if (held.size) pickTarget(false);
 }
@@ -562,7 +565,7 @@ function drawTargets() {
   if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
   for (const p of reachable(game.at)) {
-    if (p === game.target || p.h < game.at.h - 60) continue;
+    if (p === game.target || (p.h < game.at.h - 60 && moveDistance(game.at, p) > SETTINGS.smallDynoDistance)) continue;   // far below: no ring
     const s = spotOf(p);
     ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }

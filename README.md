@@ -14,7 +14,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Magnet**: for 5 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. More boosts to buy are coming later
-- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade. A fat climber cannot jump far
+- Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength upgrade. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
@@ -46,6 +46,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `strands.js` | Turns those strands, or a few smooth locks, into hair that fits any head, goes under hats and swings |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
+| `prints.js` | The pictures printed on tops: the mountains, and the vizsla with "Gurthy Murphy" |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `maps.js` | The maps, their names and prices |
