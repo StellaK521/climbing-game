@@ -51,6 +51,9 @@ button:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
 h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: var(--cream); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); }
 #title p { margin: 22px 0 24px; font-size: 21px; text-shadow: 0 2px 8px rgba(20, 10, 0, .8); }
 #title #best { font-size: 17px; margin: 20px 0 0; color: var(--sun); }
+#title #account { margin: 14px 0 0; font-size: 16px; }
+#title #account:empty { display: none; }
+#account button { padding: 7px 14px; font-size: 15px; margin-right: 8px; }
 
 /* Boy or girl */
 #choose { display: none; position: fixed; left: max(5vw, 24px); top: 50%; transform: translateY(-50%); }
@@ -64,7 +67,7 @@ h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: va
 .choices button { min-width: 0; padding: 7px 12px; font-size: 15px; }
 .choices .dot { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
 .choices .on { outline: 3px solid #9be564; outline-offset: 1px; }
-#chosen { margin-top: 20px; }
+#chosen { margin: 20px 10px 0 0; }
 [data-who] { font-size: 23px; padding: 14px 32px; border: 4px solid transparent; }
 [data-who].on { border-color: var(--leaf); background: #fff; }
 .shelves { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding: 2px 2px 8px; background: #2b1a11; }

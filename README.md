@@ -71,7 +71,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `sound.js` | Plays the recorded sounds |
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
+| `online.js` | Keeps a copy of that in an online account, and logs in with Google. Off until `online` in `settings.js` is filled in |
+| `supabase/setup.sql` | Makes the table for those copies in Supabase. Run it there once |
 | `style.css`, `index.html` | Buttons, menus and words |
-| `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
+| `shapes.js`, `textures.js`, `map-pictures.js`, `three.js`, `supabase.js` | Helpers. You will rarely need to change these. |
 
-Three.js is free to use; its licence is in `three-LICENSE.txt`.
+Three.js is free to use; its licence is in `three-LICENSE.txt`. So is the Supabase library (version 2.121.0), with its licence in `supabase-LICENSE.txt`.
