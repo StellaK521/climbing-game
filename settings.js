@@ -72,5 +72,6 @@ const SETTINGS = {
   dynoPerLevel: 18,        // strength: dynos reach this much farther
   restPerLevel: 5,         // strength: this much more comes back each second on a platform
   upgradePrices: [15, 50, 110, 180, 280],
+  buildStrength: [0, 1, 3, 5],   // strength upgrades needed for each build: fat, chubby, fit, ripped
   shoePrices: [15, 60, 140, 280],   // one for each pair of shoes
 };

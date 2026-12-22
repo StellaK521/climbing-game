@@ -162,6 +162,13 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
 .upgrade button { grid-column: 2; grid-row: 1 / span 3; min-width: 98px; background: var(--sun); }
 .upgrade button.poor { background: rgba(255, 246, 223, .2); color: var(--cream); }
+.upgrade .builds { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.upgrade .builds button { grid-column: auto; grid-row: auto; min-width: 0; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; background: rgba(255, 246, 223, .12); color: var(--cream); font-size: 16px; }
+.upgrade .builds button.on { background: var(--sun); color: #3a2114; }
+.upgrade .builds i { width: 60px; height: 96px; background: center / contain no-repeat; }
+.upgrade .builds .on i { filter: brightness(0.25) sepia(1); }
+.upgrade .builds .locked { opacity: .5; cursor: not-allowed; }
+.upgrade .builds em { font-size: 13px; font-style: normal; }
 .equip { grid-template-columns: 56px 1fr auto; padding: 10px 14px; margin-bottom: 9px; border: 3px solid transparent; }
 .equip.on { border-color: var(--leaf); }
 .equip .icon { grid-row: 1 / span 2; }

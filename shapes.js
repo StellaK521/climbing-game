@@ -6,7 +6,6 @@
 //   { a: [x,y,z], ra }                   a ball
 //   { box: [x,y,z], size: [x,y,z] }      a soft box
 // and can also have:
-//   bone     which bone moves it (a name from BONES in climber.js)
 //   squash   [x,y,z] to stretch or flatten it
 //   cut      true for a flat end at b, like the end of a sleeve
 
@@ -43,8 +42,10 @@ function partDistance(part, x, y, z) {
 // ripple(x,y,z) = folds in cloth, carve = parts to take away, more = parts added after that,
 // limit(x,y,z) = a distance the shape may not come out of, paint(x,y,z) = colour,
 // edge(x,y,z) = how far a spot is from an opening, like a neckline: below 0 is cut away, and patterns can use it for trim,
-// scale = final size, bones = names in order for a shape that bends
-function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], limit, edge, paint, scale = 1, bones } = {}) {
+// scale = final size,
+// around(x,y,z,d) = changes the shape to go around a body, weigh(x,y,z) = which bones move a spot, room = space for that around the parts,
+// trim(x,y,z) = where the cloth ends, like at a neckline: below 0 is not drawn. It gives a smoother line than edge (see bodies.js)
+function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], limit, edge, paint, scale = 1, around, weigh, trim, room = [0, 0, 0] } = {}) {
   const field = (x, y, z) => {
     let d = 1e9;
     for (const p of parts) {
@@ -54,10 +55,11 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
       const k = 0.5 + 0.5 * (d - e) / blend;
       d = d + (e - d) * k - blend * k * (1 - k);
     }
+    if (around) d = around(x, y, z, d);
     if (d < 6 && ripple) d += ripple(x, y, z);
     for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
     if (limit) d = Math.max(d, limit(x, y, z));
-    if (edge) d = softMax(d, -edge(x, y, z), 0.5);
+    if (edge && !trim) d = softMax(d, -edge(x, y, z), 0.5);
     for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
     return d;
   };
@@ -69,17 +71,20 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
     ends.forEach((e, j) => {
       for (let i = 0; i < 3; i++) {
         const r = p.box ? p.size[i] + 2 : (j ? p.rb ?? p.ra : p.ra) * (p.squash ? p.squash[i] : 1);
-        lo[i] = Math.min(lo[i], e[i] - r - step * 2.5);
-        hi[i] = Math.max(hi[i], e[i] + r + step * 2.5);
+        lo[i] = Math.min(lo[i], e[i] - r - step * 2.5 - room[i]);
+        hi[i] = Math.max(hi[i], e[i] + r + step * 2.5 + room[i]);
       }
     });
   }
   const n = lo.map((v, i) => Math.ceil((hi[i] - v) / step) + 1);
   const [nx, ny, nz] = n, row = nx, sheet = nx * ny;
   const grid = new Float32Array(nx * ny * nz);
-  for (let k = 0, q = 0; k < nz; k++) {
-    for (let j = 0; j < ny; j++) {
-      for (let i = 0; i < nx; i++, q++) grid[q] = field(lo[0] + i * step, lo[1] + j * step, lo[2] + k * step);
+  // Clothes have big grids, so look at blocks of 4 x 4 x 4 first. Far from the surface one look is enough for the whole block.
+  const block = weigh ? 4 : 1, clear = weigh ? block * step * 1.4 : Infinity;
+  for (let k = 0; k < nz; k += block) for (let j = 0; j < ny; j += block) for (let i = 0; i < nx; i += block) {
+    const mid = (block - 1) / 2, d = weigh ? field(lo[0] + (i + mid) * step, lo[1] + (j + mid) * step, lo[2] + (k + mid) * step) : 0, far = Math.abs(d) > clear && !(limit && limit(lo[0] + (i + mid) * step, lo[1] + (j - 1) * step, 0) > -clear);
+    for (let c = k; c < Math.min(k + block, nz); c++) for (let b = j; b < Math.min(j + block, ny); b++) for (let a = i; a < Math.min(i + block, nx); a++) {
+      grid[a + b * row + c * sheet] = far ? d : field(lo[0] + a * step, lo[1] + b * step, lo[2] + c * step);
     }
   }
 
@@ -124,7 +129,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
   }
 
   const count = pos.length / 3, normal = new Float32Array(pos.length), colour = paint && new Float32Array(pos.length);
-  const tone = new THREE.Color(), e = step * 0.5;
+  const tone = new THREE.Color(), e = weigh ? 1.1 : step * 0.5;
   for (let i = 0; i < count; i++) {
     const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
     const gx = field(x + e, y, z) - field(x - e, y, z), gy = field(x, y + e, z) - field(x, y - e, z), gz = field(x, y, z + e) - field(x, y, z - e);
@@ -137,27 +142,15 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
   g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   if (paint) g.setAttribute("color", new THREE.BufferAttribute(colour, 3));
   if (edge) g.setAttribute("edge", new THREE.Float32BufferAttribute(Array.from({ length: count }, (_, i) => edge(...pos.slice(i * 3, i * 3 + 3))), 1));
+  if (trim) g.setAttribute("trim", new THREE.Float32BufferAttribute(Array.from({ length: count }, (_, i) => trim(...pos.slice(i * 3, i * 3 + 3))), 1));
   g.setIndex(index);
+  if (weigh) g.userData.field = field;
 
-  if (bones) {
-    // Each bit of skin follows the bones of the parts closest to it
+  if (weigh) {
     const which = new Uint16Array(count * 4), weight = new Float32Array(count * 4);
     for (let i = 0; i < count; i++) {
-      const near = new Map();
-      let best = 1e9;
-      const pieces = [...parts, ...more];
-      const ds = pieces.map((p) => {
-        const d = partDistance(p, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
-        best = Math.min(best, d);
-        return d;
-      });
-      pieces.forEach((p, j) => near.set(p.bone, (near.get(p.bone) || 0) + Math.exp((best - ds[j]) / 2.2)));
-      const top = [...near].sort((p, q) => q[1] - p[1]).slice(0, 4);
-      const sum = top.reduce((s, t) => s + t[1], 0);
-      top.forEach(([bone, w], j) => {
-        which[i * 4 + j] = bones.indexOf(bone);
-        weight[i * 4 + j] = w / sum;
-      });
+      const top = weigh(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]), sum = top.reduce((s, t) => s + t[1], 0);
+      top.forEach(([bone, w], j) => { which[i * 4 + j] = bone; weight[i * 4 + j] = w / sum; });
     }
     g.setAttribute("skinIndex", new THREE.BufferAttribute(which, 4));
     g.setAttribute("skinWeight", new THREE.BufferAttribute(weight, 4));

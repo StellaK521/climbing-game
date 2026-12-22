@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
   { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a better pair." },
-  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. You start out chubby, and get leaner with abs and muscles." },
+  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. Getting stronger also opens new builds, from fat to ripped." },
 ];
 // The shelves of the clothes shop
 const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
@@ -86,8 +86,11 @@ function takePicture(source, from) {
   const clear = renderer.getClearAlpha();
   renderer.setClearAlpha(0);
   renderer.setRenderTarget(target);
+  const waist = underTop.value;
+  underTop.value = 0;   // the whole garment
   renderer.clear();
   renderer.render(stage, eye);
+  underTop.value = waist;
   const px = new Uint8Array(thumbSize * thumbSize * 4);
   renderer.readRenderTargetPixels(target, 0, 0, thumbSize, thumbSize, px);
   renderer.setRenderTarget(null);
@@ -160,10 +163,47 @@ function pickClothes(item) {
 function buyUpgrade(id) {
   const level = save.upgrades[id];
   if (level >= pricesFor(id).length || !pay(pricesFor(id)[level])) return;
+  const opened = BUILDS.filter((_, i) => buildOpen(i)).length;
   save.upgrades[id]++;
+  if (BUILDS.filter((_, i) => buildOpen(i)).length > opened) save.build = null;   // show the new build at once
   storeSave();
   dressClimber();
   drawShop();
+}
+
+// The four builds under Strength. A build opens at a strength level (see buildStrength in settings.js).
+function pickBuild(build) {
+  if (!buildOpen(build)) { sound.no(); return; }
+  save.build = build;
+  sound.tick();
+  storeSave();
+  dressClimber();
+  drawShop();
+}
+// A small shadow picture of a build, with the arms down
+const buildPictures = {};
+function buildPicture(who, build) {
+  const { key, at } = bodyShape(who, build);
+  if (buildPictures[key]) return buildPictures[key];
+  return (buildPictures[key] = makeCanvas(150, 240, (g) => {
+    g.translate(75, 90);
+    g.scale(1.27, -1.27);
+    g.fillStyle = g.strokeStyle = "#fff6df";
+    g.lineWidth = 0.4;
+    const flat = (s) => {
+      const x = at[s * 3], y = at[s * 3 + 1], side = Math.sign(x), out = Math.abs(x) - 14, turn = 1.22 * smooth(out / 8) * (y > -12 ? 1 : 0);
+      return [side * (14 + out * Math.cos(turn) + (y - 4) * Math.sin(turn)), 4 - out * Math.sin(turn) + (y - 4) * Math.cos(turn)];
+    };
+    const { from, index } = bodyParts;
+    g.beginPath();
+    for (let i = 0; i < index.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => flat(from[index[i + k]]));
+      if ((b[0] - a[0]) * (c[1] - a[1]) < (b[1] - a[1]) * (c[0] - a[0])) continue;
+      g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.closePath();
+    }
+    g.fill();
+    g.stroke();
+  }).toDataURL());
 }
 
 // Climb this map from now on. The first time, it has to be bought.
@@ -277,6 +317,18 @@ function drawShop() {
       if (cost !== undefined) { make("i", "coin", undefined, b); b.append(" " + cost); }
       b.disabled = cost === undefined;
       b.onclick = () => buyUpgrade(u.id);
+      if (u.id === "strength") {
+        const builds = make("div", "builds", undefined, box);
+        BUILDS.forEach((name, i) => {
+          const open = buildOpen(i), on = currentBuild() === i, pick = make("button", (on ? "on" : "") + (open ? "" : " locked"), undefined, builds);
+          make("i", "", undefined, pick).style.backgroundImage = `url(${buildPicture(save.who || "girl", i)})`;
+          make("span", "", name, pick);
+          make("em", "", on ? "You" : open ? "Pick" : `Strength ${SETTINGS.buildStrength[i]}`, pick);
+          pick.disabled = !open;
+          if (!open) pick.title = `Opens at strength level ${SETTINGS.buildStrength[i]}`;
+          pick.onclick = () => pickBuild(i);
+        });
+      }
     }
   }
 }
