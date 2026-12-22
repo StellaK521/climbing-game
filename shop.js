@@ -313,6 +313,9 @@ function drawShop() {
     for (const [id, name] of SHELVES) {
       make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
     }
+    // On a narrow phone this row scrolls sideways: keep the chosen one in view
+    const chosen = names.querySelector(".on");
+    names.scrollLeft = chosen.offsetLeft - (names.clientWidth - chosen.offsetWidth) / 2;
   }
   if (shopTab === "climber") {
     const who = make("div", "who");

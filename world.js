@@ -430,12 +430,14 @@ rig.add(motes);
 const cam = { eye: new THREE.Vector3(0, 200, 700), look: new THREE.Vector3(0, 150, 0), fov: 50, shake: 0, orbit: 0, roll: 0, ready: false };
 const _size = new THREE.Vector2(), _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 
-// Close to one part of the climber in the shop on a phone: how far away the camera is, how high, and how high it looks.
-// Upright, the shop covers the bottom half of the screen, so it looks lower to have her above that.
+// In the shop on a phone the camera goes close to what you are choosing.
+// "upright" is the part that has to fit between the buttons at the top and the shop: from which height to which.
+// "side", for a phone on its side, is how far away the camera is, how high, and how high it looks.
 const CLOSE_UPS = {
-  pants: { upright: [390, 75, -30], side: [215, 80, 47] },
-  shoes: { upright: [235, 75, -36], side: [140, 65, 16] },
-  bag: { upright: [310, 105, 28], side: [160, 105, 88] },
+  pants: { upright: [-4, 116], side: [215, 80, 47] },
+  shoes: { upright: [-4, 58], side: [140, 65, 16] },
+  bag: { upright: [52, 146], side: [160, 105, 88] },
+  whole: { upright: [-4, 184] },
 };
 
 function updateCamera(dt) {
@@ -448,9 +450,17 @@ function updateCamera(dt) {
       _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
       _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
       if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
-      const close = CLOSE_UPS[closeUp()];
-      if (close) {
-        const [away, eyeH, lookH] = wide ? close.side : close.upright, aside = 0.45 * wide * away;
+      const close = CLOSE_UPS[closeUp()] || CLOSE_UPS.whole, shopTop = $("shop").offsetTop;
+      if (touch.on && shopTop > 0) {
+        // The shop is at the bottom: fit her into what is free above it, however tall the screen is
+        const [low, high] = close.upright, top = 66, bottom = shopTop - 34, tall = window.innerHeight;
+        const sharp = tall / 2 / Math.tan((fov * Math.PI) / 360), away = ((high - low) * sharp * 1.05) / (bottom - top);
+        const middle = (low + high) / 2, eyeH = middle + away * 0.12;
+        const down = Math.atan(0.12) - Math.atan(((top + bottom) / 2 - tall / 2) / sharp);
+        _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
+        _look.set(s.x, eyeH - away * Math.tan(down), s.z);
+      } else if (touch.on && wide && close.side) {
+        const [away, eyeH, lookH] = close.side, aside = 0.45 * wide * away;
         _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
         _look.set(s.x + Math.cos(cam.orbit) * aside, lookH, s.z - Math.sin(cam.orbit) * aside);
       }

@@ -52,9 +52,11 @@ function makeModel() {
       root.add(bones[part + name] = new THREE.Bone());
       starts[part + name] = starts["fore" + name];
     }
+    root.add(bones["elbow" + name] = new THREE.Bone());   // halfway between the two parts of the arm, see roundElbows() in bodies.js
+    starts["elbow" + name] = starts["fore" + name];
   });
   const restOf = (n) => new THREE.Matrix4().compose(starts[n], n.startsWith("hand") ? handRest[n === "handLeft" ? 0 : 1] : new THREE.Quaternion(), V(1, 1, 1));
-  const skeleton = new THREE.Skeleton(LIMBS.map((n) => bones[n]), LIMBS.map((n) => restOf(n).invert()));
+  const skeleton = new THREE.Skeleton([...LIMBS, ...ELBOWS].map((n) => bones[n]), [...LIMBS, ...ELBOWS].map((n) => restOf(n).invert()));
   // Shares the turn of each hand out along the forearm
   const _way = V(), _turn = new THREE.Quaternion(), _part = new THREE.Quaternion();
   function twistForearms() {
@@ -67,8 +69,28 @@ function makeModel() {
       if (angle < -Math.PI) angle += Math.PI * 2;
       [["twist", 0.35], ["turn", 0.75]].forEach(([part, share]) => {
         bones[part + name].position.copy(fore.position);
+        bones[part + name].scale.copy(fore.scale);
         bones[part + name].quaternion.copy(_part.setFromAxisAngle(_way, angle * share)).multiply(fore.quaternion);
       });
+      bones["elbow" + name].position.copy(fore.position);
+      bones["elbow" + name].scale.copy(fore.scale);
+      bones["elbow" + name].quaternion.copy(bones["arm" + name].quaternion).slerp(fore.quaternion, 0.5);
+    });
+  }
+
+  // Arms that hang down, point to the side or point up each have their own shape. A bent arm on the way is shaped like a lifted one.
+  const _up = V();
+  function liftArms() {
+    if (!shape.lifted) return;
+    SIDES.forEach((name, i) => {
+      _way.set(i ? 1 : -1, 0, 0);
+      const up = _up.copy(_way).applyQuaternion(bones["arm" + name].quaternion).dot(UP.clone().applyQuaternion(bones.chest.quaternion));
+      const bent = 1 - _up.dot(_way.applyQuaternion(bones["fore" + name].quaternion));   // 0 is straight, 1 is a right angle
+      const lifted = Math.max(smooth((up + 0.75) / 0.65), 0.75 * smooth((bent - 0.25) / 0.6)), high = smooth((up - 0.15) / 0.6);
+      for (const m of [skin, worn.top]) {
+        const how = m && m.morphTargetInfluences;
+        if (how && how.length) { how[i] = lifted * (1 - high); how[i + 2] = high; }
+      }
     });
   }
 
@@ -83,8 +105,8 @@ function makeModel() {
   // A copy of a top with its arms hanging down, for its picture in the shop
   function armsDown({ geometry, material }) {
     const m = new THREE.SkinnedMesh(geometry, material), posed = {};
-    for (const n of LIMBS) {
-      const side = n.endsWith("Left") ? "Left" : "Right", upper = /^(fore|hand|twist|turn)/.test(n) && "arm" + side;
+    for (const n of [...LIMBS, ...ELBOWS]) {
+      const side = n.endsWith("Left") ? "Left" : "Right", upper = /^(fore|hand|twist|turn|elbow)/.test(n) && "arm" + side;
       posed[n] = new THREE.Bone();
       posed[n].position.copy(starts[n]);
       if (upper) posed[n].position.sub(starts[upper]);
@@ -92,7 +114,7 @@ function makeModel() {
       (upper ? posed[upper] : m).add(posed[n]);
       if (n.startsWith("arm")) posed[n].rotation.z = n === "armLeft" ? 1.2 : -1.2;
     }
-    m.bind(new THREE.Skeleton(LIMBS.map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
+    m.bind(new THREE.Skeleton([...LIMBS, ...ELBOWS].map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
     m.updateMatrixWorld(true);
     m.computeBoundingBox();
     return m;
@@ -120,9 +142,12 @@ function makeModel() {
     if (!skins[shape.key]) {
       const g = new THREE.BufferGeometry();
       for (const name in shape.geometry.attributes) g.setAttribute(name, shape.geometry.attributes[name]);
+      Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       skins[shape.key] = [g, ownCopy(skinMaterial(who, build))];
     }
     [skin.geometry, skin.material] = skins[shape.key];
+    skin.morphTargetInfluences = undefined;
+    skin.updateMorphTargets();
     skin.material.color.set(skinColour).multiplyScalar(1.42);   // the pictures of the skin are a little dark, to leave room for light spots
     const { hat, eyes } = measureHead(shape);
     for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
@@ -155,7 +180,7 @@ function makeModel() {
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
-      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + 0.8);
+      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + (style.round && z > 5 ? -1 : 0.8));   // a round style also covers the skin right under the edge
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
@@ -208,14 +233,14 @@ function makeModel() {
   const knot = V();
   function fitHair() {
     const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
-    const press = coversHair(hat) && underHat(hat, style.knot);
+    const press = coversHair(hat) && underHat(hat, style.knot, style.round);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
       if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
-      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
+      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round ? 2.2 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
     strandHair.visible = strands;
@@ -274,7 +299,9 @@ function makeModel() {
     hair.color.set(look.colour);
     brows.material.color.copy(hair.color).multiplyScalar(0.8);
     bun.material.color.copy(hair.color).multiplyScalar(1.5);
+    const { round } = style;
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
+    if (style.round !== round) hideCovered();
     fitHair();
     placeFlower();
     tails.forEach((t) => {
@@ -316,6 +343,7 @@ function makeModel() {
         const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
         drape(garment, figure, cut.hang);
+        if (slot === "top") liftSleeves(garment, shape);
         if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
@@ -362,7 +390,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -456,7 +484,8 @@ function gripPoint(p, out = V()) {
 }
 // Where the chest hangs under a hold: low enough for a nearly straight arm
 const HANG = 84;
-function hangPoint(p, drop = HANG, out = V()) {
+const hangsAt = () => HANG - (naturalArm() < 1 ? 13 : 0);   // shorter arms, closer to the hold
+function hangPoint(p, drop = hangsAt(), out = V()) {
   const s = flat(p), y = s.h - drop;
   return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + 31);
 }
@@ -471,7 +500,7 @@ function chestFor(spot, hand, rest, out = V()) {
   const side = (hand ? 15 : -15) * SIZE;
   out.copy(rest);
   _u.set(rest.x + side - spot.x, rest.y + 22 - spot.y, 0);
-  const far = _u.length(), most = ARM * 1.86;
+  const far = _u.length(), most = ARM * (naturalArm() < 1 ? 1.6 : 1.86);
   if (far > most) out.addScaledVector(_u, most / far - 1);
   out.z = Math.max(barkZ(out.x, out.y) + 31, rest.z - 24);   // from a branch she cannot get all the way to the bark yet
   return out;
@@ -657,6 +686,12 @@ function keepsOld() {
   return !body.letGo;
 }
 
+// Where his hand is when the arm hangs beside him
+function hangingHand(side, s) {
+  const { p } = body.chest, short = naturalArm() < 1;
+  return _w.set(p.x + side * (short ? 28 : 37), p.y - (short ? 49.4 : 71), s.z + (short ? 5 : 9));
+}
+
 const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
 
 function updateClimber(dt) {
@@ -683,9 +718,9 @@ function updateClimber(dt) {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
     } else if (mode === "title" && save.who === "boy" && (game.shopping || Math.sin(view.time * 0.9) <= 0.1)) {
       // He lets his arms hang beside him
-      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 37 : -37), chest.p.y - 71, s.z + 9), 9, dt));
+      hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
     } else if (mode === "title" && !game.shopping) {
-      if (save.who === "boy") follow(hands[0], _w.set(chest.p.x - 37, chest.p.y - 71, s.z + 9), 9, dt);
+      if (save.who === "boy") follow(hands[0], hangingHand(-1, s), 9, dt);
       else follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
@@ -697,7 +732,7 @@ function updateClimber(dt) {
     if (crouch) game.swing = Math.max(0, Math.min(0.45, game.swing) - dt);   // no more swinging: get the feet on the tree
     const swingLeft = smooth(game.swing / 0.45);
     // With planks or the ground right below, she keeps her feet on them
-    hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
+    hangPoint(at, Math.max(38, Math.min(hangsAt(), at.h - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
     if (at.kind === "rung" && !aim) hangPoint({ ...at, a: at.ladder.a }, LADDER_HANG, _hang);   // in the middle of the ladder
@@ -788,7 +823,7 @@ function updateClimber(dt) {
     glide(hand, _w, 60, dt);
     if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
     if (move.from.kind === "platform") _hang.copy(chest.p);
-    else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
+    else hangPoint(move.from, hangsAt(), _hang).x += (move.hand ? 1 : -1) * 17;
     chestFor(move.spot, move.hand, _hang, _reach);
     if (onLadder()) {
       // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
@@ -872,10 +907,17 @@ const restShin = [V(-0.9, -33, 0).normalize(), V(0.9, -33, 0).normalize()];
 // The bend turns towards the pole over a few frames, so elbows and knees never jump from one side to the other.
 const _rest = V(), _old = V();
 let bends = {};
-function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, length, base, step) {
+// "natural" is how long half of the limb is when it hangs. It gets longer only when it has to reach further.
+const naturalArm = () => (model.shape && model.shape.key === "boy3" ? 0.71 : 1);   // the muscular guy has shorter arms than the others
+function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, length, base, step, natural = 1) {
   _dir.subVectors(end, start);
   let d = _dir.length() || 1;
   _dir.divideScalar(d);
+  if (natural < 1) {
+    const long = clamp(d / (length * 1.93), natural, 1);
+    length *= long;
+    upper.scale.x = lower.scale.x = long;
+  } else if (upper.scale.x !== 1) upper.scale.x = lower.scale.x = 1;
   if (d > length * 1.985) {
     d = length * 1.985;
     end.copy(start).addScaledVector(_dir, d);
@@ -935,6 +977,7 @@ function drawClimberModel() {
   if ((mode === "fall" || mode === "getup") && ragdoll.on) {
     drawRagdoll();
     model.twistForearms();
+    model.liftArms();
     updateHair(step);
     return;
   }
@@ -981,7 +1024,7 @@ function drawClimberModel() {
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
     _b.y -= 11 * wrist;
     _b.z += 6 * wrist;
-    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease);
+    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, naturalArm());
     const hand = hands[i];
     hand.position.copy(_b);
     _dir.subVectors(_b, bones["fore" + bone].position).normalize();
@@ -1049,6 +1092,7 @@ function drawClimberModel() {
   _e.order = "XYZ";
   head.updateMatrix();
   model.twistForearms();
+  model.liftArms();
   updateHair(step);
 }
 
