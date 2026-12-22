@@ -633,7 +633,7 @@ const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 // ---------- Hair and skin ----------
 // These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
 
-const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26"];
+const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26", "#3a2117"];
 const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
 
 // The shapes and pictures of these are in body-data.js.
@@ -655,7 +655,7 @@ const underHat = (hat, knot) => (x, y, z) => {
 };
 
 // Climbing shoes. Level 0 is barefoot, so level 1 is the first pair. To add a better
-// pair, add a picture to SHOE_PICTURES and a price to shoePrices in settings.js.
+// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js.
 //
 // Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
 // sides of the shoe. The heel is at 15 across, the toe at 850, the sole at 410 down and the ankle at 100.

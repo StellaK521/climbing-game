@@ -14,7 +14,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Magnet**: for 5 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. More boosts to buy are coming later
-- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade
+- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade. A fat climber cannot jump far
+- When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
@@ -26,8 +27,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - On the cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
-- There are four builds: fat, chubby, fit and ripped. You start out fat, and strength levels 1, 3 and 5 open the next ones. Pick any open build under Strength in the upgrade shop
-- You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
+- There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
+- You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades. Every 5 shoe upgrades get you the next pair, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
 - **M** turns the sound off, **R** starts again
 
 ## Which file does what
@@ -48,8 +49,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `goat-push.js` | Knocking a goat off its rock |
 | `tree.js` | Where holds, branches, platforms, chests, coins and energy bars go |
 | `climber.js` | The climber's body and how it moves |
+| `chalk-bag.js` | The chalk bags, their designs, and how they hang and swing |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
 | `shadows.js` | The soft shadows where the climber is close to the tree, the wall or the ground |
+| `quake.js` | The ground shaking when a fat climber lands |
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `world.js` | Camera, light, sky, forest, clouds and space |

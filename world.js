@@ -371,7 +371,7 @@ const dustTexture = makeTexture(makeCanvas(64, 64, (g) => {
   g.fillStyle = c;
   g.fillRect(0, 0, 64, 64);
 }));
-const dust = Array.from({ length: 90 }, () => {
+const dust = Array.from({ length: 170 }, () => {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustTexture, transparent: true, depthWrite: false }));
   s.visible = false;
   rig.add(s);
@@ -389,6 +389,7 @@ function puff(p, count, { colour = "#ffffff", size = 13, speed = 60, long = 0.8,
   }
 }
 function updateDust(dt) {
+  quake.update(dt);
   for (const d of dust) {
     if (!d.s.visible) continue;
     d.life -= dt;
@@ -469,6 +470,7 @@ function updateCamera(dt) {
   rig.updateMatrixWorld(true);
   camera.lookAt(rig.localToWorld(_look));
   camera.rotateZ(cam.roll);
+  quake.rock(camera);
   camera.updateMatrixWorld(true);
 
   // Keep a clear view of the climber. See seeThrough() in models.js.

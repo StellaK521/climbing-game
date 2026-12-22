@@ -188,8 +188,8 @@ function planSection() {
     } else if (fromTrunk && room > 200 && roll < dynoChance) {
       // A side branch, off the trunk: always a dyno
       const s = side();
-      const p = { kind: "branch", a: cur.a + s * 0.8, h: cur.h + between(80, 115), rad: R + 62, r: 20, side: s };
-      p.camA = p.a - s * 0.8;
+      const p = { kind: "branch", a: cur.a + s * 0.7, h: cur.h + between(80, 115), rad: R + 62, r: 20, side: s };
+      p.camA = p.a - s * 0.7;
       addBranch(p.a, p.h, true);
       points.push(p);
       cur = p;
@@ -340,7 +340,7 @@ function addSection() {
     if (p.extra && !p.up && p.h < tree.next.to - 200 && !goesUp(p, above)) above = above.filter((q) => q !== p);
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
-  const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance));
+  const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance + SETTINGS.dynoNotFat));
   const leadsOn = (p) => p.first ? canGetOn(p) : p.up || goesUp(p, all);
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));

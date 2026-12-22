@@ -31,6 +31,7 @@ function showScreen(name) {
 }
 
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
+  quake.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
   let start = tree.points.find((p) => p.ground);
@@ -199,7 +200,7 @@ function updateAim(dt) {
   const s = flat(moveOrigin(game.at)), e = flat(game.target);
   const d = Math.hypot(e.x - s.x, e.h - s.h) || 1;
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
-  const hard = aim.distance * (aim.dyno ? SETTINGS.dynoDistance / dynoReach() : 1);   // stronger climbers aim long dynos as well as short ones
+  const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
   const speed = SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit;
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);

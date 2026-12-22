@@ -312,9 +312,10 @@ function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { look } = save;
   model.setBuild(who, currentBuild());
   model.setLook({ skin: SKINS[look.skin], colour: HAIR_COLOURS[look.colour], hair: look.hair[who] });
-  for (const slot in wearing) model.wear(slot, wearing[slot]);
-  model.setShoes(save.upgrades.shoes);
+  for (const slot in wearing) if (slot !== "bag") model.wear(slot, wearing[slot]);
+  model.setShoes(bigLevel("shoes"));
   model.hideCovered();
+  chalkBag.wear(wearing.bag);   // see chalk-bag.js
 }
 
 // ---------- How she moves ----------
