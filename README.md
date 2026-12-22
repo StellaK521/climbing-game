@@ -39,6 +39,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
 | `body-data.js` | The eight bodies (four builds for the girl and four for the boy), faces and hair, made from [MakeHuman](https://github.com/makehumancommunity/makehuman) models. These are CC0: free to use |
 | `bodies.js` | Turns that data into bodies, and fits hair and clothes to them |
+| `cloth.js` | How cloth hangs and folds, and what each fabric looks like |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
 | `shop.js` | The shops, and choosing a map |

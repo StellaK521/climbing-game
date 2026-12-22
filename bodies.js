@@ -249,29 +249,135 @@ function onSkin(distance, spot, above = 0.3) {
   return p;
 }
 
+// How wide the hips and legs of a body are, every 2 down from the hips: [inside, outside, front, back]
+function legsOf(body) {
+  if (body.legs) return body.legs;
+  const { at } = body, rows = Array.from({ length: 36 }, () => [99, 0, 99, -99]);
+  for (let i = 0; i < SPOTS; i++) {
+    const x = Math.abs(at[i * 3]), y = at[i * 3 + 1], z = at[i * 3 + 2];
+    if (onHand[i] > 0.5 || onFoot[i] > 0.4 || y > -38) continue;
+    for (let r = Math.max(0, Math.round((-40 - y) / 2) - 1); r <= Math.min(35, Math.round((-40 - y) / 2) + 1); r++) {
+      const row = rows[r];
+      row[0] = Math.min(row[0], x); row[1] = Math.max(row[1], x); row[2] = Math.min(row[2], z); row[3] = Math.max(row[3], z);
+    }
+  }
+  return (body.legs = rows);
+}
+// Cuts trouser legs for a body. Each row is [height, width, depth, inside]: the width and depth are measured in
+// how wide and deep the hips are, so they start snug on every build. Past 1 is how loose they are, and that is the same for every build. Between the rows it is a smooth line.
+function legCut(body, rows) {
+  const legs = legsOf(body), hips = legs[2], wide = hips[1], deep = (hips[3] - hips[2]) / 2;
+  const curve = (y, k) => {
+    let i = 0;
+    while (i < rows.length - 2 && y < rows[i + 1][0]) i++;
+    const [p, a, b, q] = [rows[Math.max(i - 1, 0)], rows[i], rows[i + 1], rows[Math.min(i + 2, rows.length - 1)]], long = b[0] - a[0], t = clamp((y - a[0]) / long, 0, 1);
+    const ma = p === a ? (b[k] - a[k]) / long : (b[k] - p[k]) / (b[0] - p[0]), mb = q === b ? (b[k] - a[k]) / long : (q[k] - a[k]) / (q[0] - a[0]);
+    const t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * ma * long + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * mb * long;
+  };
+  const made = Array.from({ length: 90 }, (_, i) => {
+    const y = -34 - i, leg = legs[clamp(Math.round((-40 - y) / 2), 0, 35)], inside = curve(y, 3);
+    // Never tighter than the leg itself
+    const outer = Math.max(wide * Math.min(curve(y, 1), 1) + Math.max(curve(y, 1) - 1, 0) * 16, leg[1] + 0.8), half = Math.max(curve(y, 2) * deep, (leg[3] - leg[2]) / 2 + 0.6);
+    return [inside, outer, mix((hips[2] + hips[3]) / 2, (leg[2] + leg[3]) / 2, 0.8), half];
+  });
+  return (y) => {
+    const at = clamp(-34 - y, 0, 88.99), i = Math.floor(at), t = at - i, [a, b] = [made[i], made[i + 1]];
+    return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)];
+  };
+}
+
+// How cloth hangs around the chest and belly. It falls straight down from what sticks out, like the chest or the belly,
+// and only comes back in slowly: "slope" says how much. Gives how far the cloth is from the middle, for a direction and a height.
+const HANG_AROUND = 64, HANG_TOP = 2, HANG_ROWS = 50;
+function hangingAround(body, slope, across) {   // across: how much the cloth goes straight across a hollow, 0 to 1
+  body.hangs = body.hangs || {};
+  if (body.hangs[slope]) return body.hangs[slope];
+  const distance = skinDistance(body), rows = [];
+  const ways = Array.from({ length: HANG_AROUND }, (_, i) => { const t = (i / HANG_AROUND) * Math.PI * 2; return [Math.sin(t), Math.cos(t)]; });
+  for (let j = 0; j < HANG_ROWS; j++) {
+    const y = HANG_TOP - j;
+    let far = ways.map(([x, z]) => { let r = 3; const end = y > -10 ? 22 : 34; while (r < end && distance(x * r, y, z * r) < 0) r += 0.4; return r; });
+    far = far.map((r, i) => {
+      let out = r;
+      for (let a = 1; a < 12; a++) for (let b = 1; b < 12; b++) {
+        const p = (i - a + HANG_AROUND) % HANG_AROUND, q = (i + b) % HANG_AROUND, ta = (a / HANG_AROUND) * Math.PI * 2, tb = (b / HANG_AROUND) * Math.PI * 2;
+        out = Math.max(out, (far[p] * far[q] * Math.sin(ta + tb)) / (far[p] * Math.sin(ta) + far[q] * Math.sin(tb)));
+      }
+      return mix(r, out, across);
+    });
+    if (j) far = far.map((r, i) => softMax(r, rows[j - 1][i] - slope, 0.8));
+    rows.push(far.map((r, i) => (r * 2 + far[(i + 1) % HANG_AROUND] + far[(i + HANG_AROUND - 1) % HANG_AROUND]) / 4));
+  }
+  return (body.hangs[slope] = (x, y, z) => {
+    const a = ((Math.atan2(x, z) / (Math.PI * 2) + 1) % 1) * HANG_AROUND, i = Math.floor(a) % HANG_AROUND, u = a - Math.floor(a), k = (i + 1) % HANG_AROUND;
+    const b = clamp(HANG_TOP - y, 0, HANG_ROWS - 1.001), j = Math.floor(b), v = b - j;
+    return mix(mix(rows[j][i], rows[j][k], u), mix(rows[j + 1][i], rows[j + 1][k], u), v);
+  });
+}
+
 // Makes a garment go around a body. Its own shape says where it is, like how long the sleeves are.
-// Close clothes follow the skin. Loose ones keep their shape, and are only pushed out where the body is bigger.
-function fitTo(body, garment, slot) {
-  const { close, sleeveless, parts, edge } = garment, distance = skinDistance(body), pants = slot === "pants";
-  const ease = garment.ease ?? (pants ? 0.9 : close ? 0.6 : 1.3), collar = parts.some((p) => p.fixed), past = 2;
-  const wide = parts.filter((p) => !p.fixed).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
+// Trousers are tight around the waist, and hang from the hips. Close tops follow the skin, and loose ones hang from the chest.
+function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
+
+function fitPants(body, garment) {
+  const { cut, close, hem = -108, crotch = -46, gathered } = garment, distance = skinDistance(body), ease = garment.ease ?? 0.7;
+  const leg = cut && legCut(body, cut), parts = garment.parts;
+  if (leg) for (const side of [-1, 1]) parts.push({ leg, side, top: -37, a: [side * 17, -46, 0], b: [side * 17, hem, 0], ra: 21 });
+  const wave = (x, z) => (gathered ? 0 : 0.35 * Math.sin(Math.atan2(z, Math.abs(x) - 12) * 2 + (x > 0 ? 1 : 0)));
+  const trim = (x, y, z) => Math.min(y - hem - wave(x, z), -27.5 - y);
+  const around = (x, y, z, d) => {
+    let skin = distance(x, y, z) - ease;
+    if (close) return Math.max(skin, hem - 2.5 - y, y + 25.5);
+    // Down the leg the skin only matters where it is bigger than the cut
+    const loose = smooth((-38 - y) / 6);
+    skin = Math.max(skin, hem - 2.5 - y, y + 25.5);
+    d = Math.max(d, hem - 2.5 - y);
+    const k = clamp(0.5 + (0.5 * (d - skin)) / 3.5, 0, 1);
+    return mix(skin, mix(d, skin, k) - 3.5 * k * (1 - k), loose);
+  };
+  const held = (x, y) => smooth((-34 - y) / 14) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
+  return {
+    ...garment, parts, around, trim, weigh: skinWeights(body), room: [6, 6, 8], step: close ? 1.05 : 1.2, blend: 2,
+    limit: (x, y) => (y < crotch ? 0.7 - Math.abs(x) : -9),   // the legs stay apart
+    hang: { ...(close ? { slack: [0.02, 0], size: 4, most: 0.5, ease: 0.25 } : { slack: [0.03, 0.07], size: 10, most: 2.4 }), ...garment.hang, held, apart: crotch },
+    // The middle of the leg, and how wide half of it is. Patterns use this to know which side of the leg they are on.
+    leg: (rest) => {
+      const out = new Float32Array((rest.length / 3) * 2);
+      for (let i = 0; i < out.length; i += 2) {
+        const y = rest[(i / 2) * 3 + 1], own = clamp((-46 - y) / 28, 0, 1), k = smooth((-42 - y) / 12), row = leg && leg(y);
+        out[i] = mix(8.6 + own * (leg ? 3.8 : 2), row ? (row[0] + row[1]) / 2 : 0, row ? k : 0);
+        out[i + 1] = mix(9.8, row ? (row[1] - row[0]) / 2 : 0, row ? k : 0);
+      }
+      return out;
+    },
+  };
+}
+
+function fitTop(body, garment) {
+  const { close, sleeveless, parts, edge } = garment, distance = skinDistance(body);
+  const ease = garment.ease ?? (close ? 0.6 : 1.3), collar = parts.some((p) => p.fixed), past = 2;
+  const bottom = Math.max(...parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]));
+  const wide = parts.filter((p) => !p.fixed).map((p) => (p.cut && !p.b[0] ? { ...p, b: [0, p.b[1] - 14, p.b[2]] } : p)).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
   const reach = (x, y, z) => wide.reduce((d, p) => Math.min(d, partDistance(p, x, y, z * 0.5)), 1e9);   // a belly may stick out
   // Where the cloth ends. The shape goes on a little past that, so the end is a clean line on the skin.
   const holes = sleeveless ? garment.carve || [] : [];
   const trim = (x, y, z) => {
-    let d = (close ? 0 : 0.4) - reach(x, y, z);
-    if (pants) return Math.min(d, -27.5 - y);
+    let d = Math.min((close ? 0 : 0.4) - reach(x, y, z), y - bottom);
     if (sleeveless) d = Math.min(d, Math.hypot(Math.abs(x) - 20.2, (y - 2.6) / (y > 2.6 ? 4 : 1.35)) - (y > 2.6 ? 9.8 : 8.4 + 1.4 * smooth((y + 5) / 7.6)));
     if (edge) d = Math.min(d, edge(x, y, z));
     else if (!sleeveless) d = Math.min(d, Math.hypot(x, (y - 14.6) / 1.15) - 7.4);
     return holes.reduce((least, p) => Math.min(least, partDistance(p, x, y, z)), d);
   };
-  const trimmed = !collar && (close || !pants);
+  const trimmed = !collar, hangs = hangingAround(body, close ? 0.75 : 0.07, close ? 0.45 : 1);
   const around = (x, y, z, d) => {
-    let skin = distance(x, y, z) - ease;
-    if (!pants) skin -= 1.9 * smooth((-y - 22) / 7);   // over the trousers
-    if (skin < 4) skin = Math.max(skin, trimmed ? -trim(x, y, z) - past : reach(x, y, z));
-    skin = Math.max(skin, pants ? y + 27.5 : y - 12.5);
+    let skin = distance(x, y, z) - (sleeveless ? mix(ease + 0.25 * smooth((y - 3) / 4), 0.45, smooth((y + 1) / 5) * smooth((Math.abs(x) - 7) / 3)) : ease);   // flat where the shoulders begin
+    const low = smooth(((close ? -3 : 2) - y) / 5) * (1 - smooth((Math.abs(x) - 9) / 6) * smooth((y + 10) / 5));   // not on the arms
+    if (low > 0) skin = mix(skin, (Math.hypot(x, z) - hangs(x, y, z)) * 0.93 - ease, low);
+    skin = Math.min(skin, distance(x, y, z) - 0.45);   // never inside the body
+    skin -= (close ? 1.1 : 1.9) * smooth((-y - 25) / 8);   // over the trousers
+    if (skin < 4) skin = Math.max(skin, trimmed ? -trim(x, y, z) - past : Math.max(reach(x, y, z), bottom - y));
+    skin = Math.max(skin, y - 12.5);
     if (close) return skin;
     const k = clamp(0.5 + (d - skin) / 5, 0, 1);
     d = mix(d, skin, k) - 2.5 * k * (1 - k);
@@ -279,13 +385,15 @@ function fitTo(body, garment, slot) {
   };
   const straps = !garment.more ? [] : garment.more.flatMap((p) => {
     const bits = p.squash ? 1 : 3, at = (t) => onSkin(distance, p.a.map((v, k) => mix(v, p.b[k], t)));
-    // Straps lie on the skin
-    return Array.from({ length: bits }, (_, i) => ({ ...p, a: at(i / bits), b: at((i + 1) / bits) }));
+    // Straps lie flat on the skin. They are made wider than they are, and then cut to a clean line by the trim.
+    return Array.from({ length: bits }, (_, i) => ({ ...p, a: at(i / bits), b: at((i + 1) / bits), ...(!p.squash && { width: p.ra * 1.3, ra: p.ra + 1.9, rb: p.ra + 1.9, flat: (x, y, z) => distance(x, y, z) - 0.6 }) }));
   });
+  const ended = (x, y, z) => straps.reduce((d, p) => Math.max(d, p.width ? p.width - p.ra - partDistance({ ...p, flat: null }, x, y, z) : 0.5 - partDistance(p, x, y, z)), trim(x, y, z));
+  const held = (x, y, z) => (trimmed ? 0.15 + 0.85 * smooth((trim(x, y, z) - 0.5) / 5) : 1) * smooth((9 - y) / 6) * (collar ? smooth((4 - y) / 4) : 1);
   return {
-    ...garment, around, more: straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close && !pants ? 0.85 : 1.2),
-    ...(sleeveless && { carve: [] }), ...(trimmed && { trim: (x, y, z) => straps.reduce((d, p) => Math.max(d, 0.5 - partDistance(p, x, y, z)), trim(x, y, z)) }),
-    ...(pants && { limit: (x, y) => (y < -46 ? 0.8 - Math.abs(x) : -9) }),   // the legs stay apart
+    ...garment, around, more: straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close ? 0.95 : 1.2),
+    ...(sleeveless && { carve: [] }), ...(trimmed && { trim: ended }),
+    hang: { ...(close ? { slack: [0.025, 0.008], size: 6, most: 0.6, ease: 0.48 } : { slack: [0.03, 0.05], size: 11, most: 1.8, ease: 0.6 }), ...garment.hang, held },
   };
 }
 
@@ -320,7 +428,8 @@ function waistMaterial(material) {
     before.call(material, shader, renderer);
     shader.uniforms.underTop = underTop;
     shader.vertexShader = ("varying float vUp;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvUp = position.y;");
-    shader.fragmentShader = ("uniform float underTop; varying float vUp;\n" + shader.fragmentShader).replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vUp > underTop) discard;");
+    shader.fragmentShader = ("uniform float underTop; varying float vUp;\n" + shader.fragmentShader).replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\nif (vUp > underTop) discard;")
+      .replace("#include <alphamap_fragment>", "#include <alphamap_fragment>\nif (underTop < 0.0) diffuseColor.rgb *= 1.0 - 0.55 * exp(-(underTop - vUp) * 0.3);");   // the shadow of the top
   };
   return material;
 }
@@ -343,7 +452,7 @@ function coveredSpots(body, garment, trim) {
   const deep = trim ? 0.5 : -0.45, inside = garment.userData.field, { at } = body;
   return Uint8Array.from({ length: SPOTS }, (_, i) => {
     const [x, y, z] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]];
-    if (onHead[i] > 0.6 || onHand[i] > 0.6 || (trim && trim(x, y, z) < (y > 0 ? 3 : 1))) return 0;
+    if (onHead[i] > 0.6 || onHand[i] > 0.6 || (trim && trim(x, y, z) < (y > 0 ? 1.4 : 1))) return 0;
     return inside(x, y, z) < (Math.abs(x) < 3 && y > -70 && y < -40 ? 0.9 : deep) ? 1 : 0;
   });
 }

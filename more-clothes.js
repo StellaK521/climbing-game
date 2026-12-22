@@ -132,17 +132,16 @@ const outline = (corners, round = 1.4) => {
   return (x, y) => -sides.map(([nx, ny, d]) => -(x * nx + y * ny + d)).reduce((a, b) => softMax(a, b, round));
 };
 const armhole = (x, y, at, size) => Math.hypot(Math.abs(x) - at, (y - 2.6) / 1.35) - size;
-const smallFolds = (x, y, z) => Math.sin(y * 0.42 + Math.abs(x) * 0.3 + Math.sin(x * 0.21 + z * 0.3) * 1.6) * 0.3 * smooth((-y - 12) / 16);
 
 // A close top without sleeves. edge() cuts out the neck and the arms.
 const sleevelessTop = (item, edge) => ({
-  sleeveless: true, close: true,
+  sleeveless: true, close: true, fabric: "stretch",
   parts: [
     { a: [-6, 1, 0.4], b: [6, 1, 0.4], ra: 11.6, squash: [1, 1, 0.8] },
     { a: [-4.5, -13, 0.4], b: [4.5, -13, 0.4], ra: 11.6, squash: [1, 1, 0.78] },
     { a: [0, -18, 0.6], b: [0, -34.5, 0.6], ra: 14.6, rb: 16.2, squash: [1, 1, 0.74], cut: true },
   ],
-  edge, blend: 5, step: 0.95, ripple: smallFolds,
+  edge, blend: 5, step: 0.95,
   material: patternMaterial(item),
 });
 
@@ -179,7 +178,7 @@ Object.assign(GARMENTS, {
   // A smooth jacket that follows the arms, with a straight body and a high collar that opens out.
   // A hood can hang down the back.
   jacket: (item) => ({
-    bulk: item.hood ? 4 : 3, longSleeves: true,
+    bulk: item.hood ? 4 : 3, longSleeves: true, fabric: "nylon",
     parts: [
       { a: [-6.6, 0, 0.4], b: [6.6, 0, 0.4], ra: 11, squash: [1, 0.9, 0.8] },
       { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 12, squash: [1, 1, 0.8] },
@@ -196,7 +195,7 @@ Object.assign(GARMENTS, {
       ] : []),
     ],
     carve: [{ a: [0, 9, 0.9], b: [0, 26, -0.4], ra: 6.2, rb: 9.9 }],
-    blend: 4, step: 0.8,
+    blend: 4, step: 0.95,
     ripple: (x, y, z) => Math.sin(x * 0.3 - y * 0.14 + z * 0.3) * 0.16 * smooth((-y - 6) / 16) * smooth((20 - Math.abs(x)) / 4),
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),

@@ -5,9 +5,11 @@
 //   { a: [x,y,z], b: [x,y,z], ra, rb }   a rounded tube from a to b
 //   { a: [x,y,z], ra }                   a ball
 //   { box: [x,y,z], size: [x,y,z] }      a soft box
+//   { leg, side, top, a, b, ra }         a trouser leg: leg(y) gives [inside, outside, middle, depth] at a height. See legCut() in bodies.js
 // and can also have:
 //   squash   [x,y,z] to stretch or flatten it
 //   cut      true for a flat end at b, like the end of a sleeve
+//   flat     a distance it may not come out of, for straps that lie flat on the skin
 
 // The larger of two numbers, with the corner between them rounded off
 function softMax(a, b, round) {
@@ -16,6 +18,11 @@ function softMax(a, b, round) {
 }
 
 function partDistance(part, x, y, z) {
+  if (part.leg) {
+    const [inner, outer, middle, deep] = part.leg(y), wide = (outer - inner) / 2;
+    const dx = (x * part.side - (inner + outer) / 2) / wide, dz = (z - middle) / deep;
+    return Math.max((Math.sqrt(dx * dx + dz * dz) - 1) * Math.min(wide, deep), y - part.top);
+  }
   if (part.box) {
     const [cx, cy, cz] = part.box, [sx, sy, sz] = part.size;
     const qx = Math.abs(x - cx) - sx, qy = Math.abs(y - cy) - sy, qz = Math.abs(z - cz) - sz;
@@ -35,6 +42,7 @@ function partDistance(part, x, y, z) {
   const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t;
   let d = (Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t)) * least;
   if (part.cut) d = softMax(d, (along - 1) * Math.sqrt(long), 1.6);
+  if (part.flat && d < 2) d = softMax(d, part.flat(x, y, z), 0.7);
   return d;
 }
 
