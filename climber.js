@@ -273,6 +273,7 @@ const model = (() => {
         if (cut.trim) openEnds(garment);
         drape(garment, shape, cut.hang);
         if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
+        if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = bend(garment, slot === "pants" ? waistMaterial(ended) : ended);
         Object.assign(m.userData, { covers: coveredSpots(shape, garment, cut.trim), bulk: g.bulk || 0, short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });

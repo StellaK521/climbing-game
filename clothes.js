@@ -485,11 +485,12 @@ const GARMENTS = {
 
   // A loose T-shirt
   tee: ({ color, trim = color, print }) => ({
-    fabric: "jersey",
+    fabric: "jersey", ease: 0.9, slope: 0.18,
+    hang: { slack: [0.03, 0.045], size: 10, most: 1.4, ease: 0.6 },
     parts: [
       { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 10.6, squash: [1, 1, 0.76] },
-      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 12.2, squash: [1, 1, 0.8] },
-      { a: [0, -20, 0.6], b: [0, -38.5, 0.6], ra: 16.2, rb: 16.8, squash: [1, 1, 0.74], cut: true },
+      { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 11.2, squash: [1, 1, 0.78] },
+      { a: [0, -20, 0.6], b: [0, -38.5, 0.6], ra: 14.7, rb: 15.4, squash: [1, 1, 0.74], cut: true },
       ...both((s) => [{ a: [s * 12, 2.6, 0], b: [s * 36, 1.4, 0], ra: 6.4, rb: 9.2, squash: [1, 1, 0.94], cut: true }]),
     ],
     blend: 6,

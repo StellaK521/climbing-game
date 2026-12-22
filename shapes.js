@@ -5,7 +5,7 @@
 //   { a: [x,y,z], b: [x,y,z], ra, rb }   a rounded tube from a to b
 //   { a: [x,y,z], ra }                   a ball
 //   { box: [x,y,z], size: [x,y,z] }      a soft box
-//   { leg, side, top, a, b, ra }         a trouser leg: leg(y) gives [inside, outside, middle, depth] at a height. See legCut() in bodies.js
+//   { shape, a, b, ra }                  any shape: shape(x,y,z) is how far a spot is from it. a, b and ra say where it is.
 // and can also have:
 //   squash   [x,y,z] to stretch or flatten it
 //   cut      true for a flat end at b, like the end of a sleeve
@@ -18,11 +18,7 @@ function softMax(a, b, round) {
 }
 
 function partDistance(part, x, y, z) {
-  if (part.leg) {
-    const [inner, outer, middle, deep] = part.leg(y), wide = (outer - inner) / 2;
-    const dx = (x * part.side - (inner + outer) / 2) / wide, dz = (z - middle) / deep;
-    return Math.max((Math.sqrt(dx * dx + dz * dz) - 1) * Math.min(wide, deep), y - part.top);
-  }
+  if (part.shape) return part.shape(x, y, z);
   if (part.box) {
     const [cx, cy, cz] = part.box, [sx, sy, sz] = part.size;
     const qx = Math.abs(x - cx) - sx, qy = Math.abs(y - cy) - sy, qz = Math.abs(z - cz) - sz;
