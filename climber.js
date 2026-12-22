@@ -1,519 +1,608 @@
-// The climber and the eagle: how they move and how they look.
+// The climber: her 3D model, and how she moves.
 //
-// There are no recorded animations. Every frame, elbows and knees are worked out
-// from where the hands and feet are. To change the climber's look, edit OUTFIT
-// and makeClimberModel(). The movement above it can stay as it is.
+// There are no recorded animations. The chest, hips and feet are weights on springs.
+// Hands and feet hold on to real spots on the tree, and the elbows, knees and body
+// follow from that. Clothes are in clothes.js, so new ones never touch this file.
 
-const ARM = 31;   // length of each half of an arm
-const LEG = 33;   // length of each half of a leg
+const SIZE = 1.25;
+const ARM = 31 * SIZE;   // length of each half of an arm
+const LEG = 33 * SIZE;   // length of each half of a leg
+const BONES = ["chest", "hips", "armLeft", "foreLeft", "armRight", "foreRight", "thighLeft", "shinLeft", "thighRight", "shinRight"];
+const SIDES = ["Left", "Right"];
 
-const OUTFIT = {
-  shirt: "#fbfaf6",
-  pants: "#947a80", pantsDark: "#77616a", cord: "#4d4a4c",
-  shoes: "#e8743b", shoeRubber: "#24211f", shoeStrap: "#f5e9d3",
-  skin: "#d9a17c", lips: "#b8685c",
-  hair: "#5f3b22", hairDark: "#4a2c18", hairTies: "#e8743b",
-};
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-// Places are seen from the camera's side: x is left or right, h is height, z is towards the camera
-const spot = () => ({ x: 0, h: 0, z: 0 });
-const climber = {
-  ...spot(), vx: 0, vh: 0,            // the chest
-  hands: [spot(), spot()], feet: [spot(), spot()],
-  spin: 0, nextHand: 1,
-};
+// ---------- The 3D model ----------
 
-// How far the bark is towards the camera at this x
-const barkZ = (x) => Math.sqrt(Math.max(0, R * R - Math.min(R, Math.abs(x)) ** 2));
+const model = (() => {
+  const root = new THREE.Group();
+  const bones = {}, starts = {
+    chest: V(), hips: V(0, -36, 0),
+    armLeft: V(-15.5, 4), foreLeft: V(-46.5, 4), armRight: V(15.5, 4), foreRight: V(46.5, 4),
+    thighLeft: V(-8, -42), shinLeft: V(-9.6, -75), thighRight: V(8, -42), shinRight: V(9.6, -75),
+  };
+  for (const name of BONES) {
+    bones[name] = new THREE.Bone();
+    starts[name].multiplyScalar(SIZE);
+    root.add(bones[name]);
+  }
+  const skeleton = new THREE.Skeleton(BONES.map((n) => bones[n]), BONES.map((n) => new THREE.Matrix4().makeTranslation(starts[n]).invert()));
 
-function resetClimber(at) {
-  const s = flat(at);
-  Object.assign(climber, { x: s.x, h: at.h + 100, z: s.z, vx: 0, vh: 0, spin: 0, nextHand: 1 });
-  climber.hands.forEach((p, i) => Object.assign(p, { x: s.x + (i ? 26 : -26), h: at.h + 58, z: s.z + 4 }));
-  climber.feet.forEach((p, i) => Object.assign(p, { x: s.x + (i ? 11 : -11), h: at.h + 5, z: s.z, step: null }));
+  function bend(shape, material) {
+    const m = new THREE.SkinnedMesh(shape, material);
+    m.bind(skeleton, new THREE.Matrix4());
+    m.frustumCulled = false;
+    m.castShadow = m.receiveShadow = true;
+    root.add(m);
+    return m;
+  }
+  function solid(parent, shape, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
+    const m = new THREE.Mesh(shape, material);
+    m.position.set(x, y, z).multiplyScalar(SIZE);
+    m.scale.set(sx, sy, sz).multiplyScalar(SIZE);
+    m.castShadow = m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  }
+  const paint = (color, roughness = 0.7) => new THREE.MeshStandardMaterial({ color, roughness });
+  const painted = (roughness) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness });
+  const ball = new THREE.SphereGeometry(1, 22, 16);
+  const skin = paint(LOOK.skin, 0.62);
+
+  bend(makeShape(BODY.parts, { ...BODY, step: 1.2, scale: SIZE, bones: BONES }), skin);
+
+  // Head. It turns around the top of the neck.
+  const head = new THREE.Group();
+  root.add(head);
+  const face = new THREE.Group();
+  face.position.y = -20 * SIZE;
+  head.add(face);
+  const one = (def) => makeShape(def.parts, def);
+  solid(face, one(HEAD), painted(0.6)).receiveShadow = false;
+  const smile = solid(face, new THREE.TorusGeometry(3.6, 0.5, 8, 18, 1.15), paint(LOOK.lips, 0.5), 0, 26.7, -9.9, 0.9, 0.9, 0.8);
+  smile.rotation.set(0.12, 0, -Math.PI / 2 - 0.575);
+  solid(face, one(HAIR), painted(0.55));
+  const lash = new THREE.TorusGeometry(2.25, 0.4, 8, 18, 2.5);
+  for (const s of [-1, 1]) {
+    solid(face, ball, paint("#ffffff", 0.25), s * 4, 29.7, -8.35, 2.15, 1.75, 1.5);
+    solid(face, ball, paint(LOOK.eyes, 0.2), s * 3.85, 29.7, -9.3, 1.3, 1.4, 0.75);
+    solid(face, ball, paint("#130c08", 0.1), s * 3.82, 29.7, -9.75, 0.7, 0.8, 0.45);
+    solid(face, ball, new THREE.MeshBasicMaterial({ color: "#ffffff" }), s * 3.82 - 0.5, 30.4, -10.05, 0.32);
+    const l = solid(face, lash, paint("#2a1710", 0.6), s * 4, 29.4, -9.1, 1, 0.92, 1);
+    l.rotation.set(0.12, s * -0.2, 0.32);
+    const brow = solid(face, new THREE.CapsuleGeometry(0.5, 3.4, 4, 10), paint(LOOK.hairDark), s * 4.3, 33.4, -9.3);
+    brow.rotation.set(0, s * -0.25, Math.PI / 2 + s * 0.12);
+  }
+
+  // Two braids. Each link is a pair of plaits. See updateBraids().
+  const hair = paint(LOOK.hair, 0.55), hairDark = paint(LOOK.hairDark, 0.6);
+  const braids = [-1, 1].map((side) => ({
+    side,
+    links: Array.from({ length: 11 }, (_, i) => {
+      const link = new THREE.Group(), size = 4.1 - i * 0.13;
+      if (i < 9) {
+        for (const k of [-1, 1]) {
+          const p = solid(link, ball, (i + (k > 0)) % 2 ? hair : hairDark, k * size * 0.42, 0, 0, size * 0.72, size * 1.12, size * 0.8);
+          p.rotation.z = k * 0.62;
+        }
+      } else if (i === 9) solid(link, ball, paint(LOOK.hairTies, 0.5), 0, 1.2, 0, 2.7, 1.8, 2.7);
+      else solid(link, ball, hair, 0, 0.6, 0, 2.5, 5, 2.2);
+      root.add(link);
+      return { link, at: V(), was: V(), ready: false };
+    }),
+  }));
+
+  const hands = [-1, 1].map((s) => {
+    const g = new THREE.Group(), shape = handShape(s);
+    solid(g, makeShape(shape.parts, shape), skin);
+    root.add(g);
+    return g;
+  });
+  const shoes = [0, 1].map(() => {
+    const g = new THREE.Group();
+    g.add(new THREE.Mesh(undefined, painted(0.6)));
+    g.children[0].scale.setScalar(SIZE);
+    g.children[0].castShadow = g.children[0].receiveShadow = true;
+    root.add(g);
+    return g;
+  });
+
+  const worn = {};
+  // Puts clothes on. Shapes are remembered, so changing back is quick.
+  const made = {};
+  function wear(slot, id) {
+    const item = clothesById(id);
+    if (!item || item.slot !== slot) return;
+    if (!made[id]) {
+      const g = GARMENTS[item.make](item);
+      if (!g) made[id] = new THREE.Group();
+      else if (slot === "hat") {
+        made[id] = solid(face, makeShape(g.parts, { step: 0.7, ...g }), painted(0.85));
+      } else {
+        made[id] = bend(makeShape(g.parts, { step: 1.25, ...g, scale: SIZE, bones: BONES }), painted(0.88));
+      }
+    }
+    if (worn[slot]) worn[slot].visible = false;
+    worn[slot] = made[id];
+    worn[slot].visible = true;
+  }
+  const shoeShapes = [];
+  function setShoes(level) {
+    const s = shoeShape(level);
+    shoeShapes[level] = shoeShapes[level] || makeShape(s.parts, s);
+    shoes.forEach((g) => { g.children[0].geometry = shoeShapes[level]; });
+  }
+  return { root, bones, starts, head, hands, shoes, braids, wear, setShoes };
+})();
+rig.add(model.root);
+
+function dressClimber(wearing = save.wearing) {
+  for (const slot in wearing) model.wear(slot, wearing[slot]);
+  model.setShoes(save.upgrades.shoes);
 }
 
-// When the camera turns around the tree, everything attached moves with it
+// ---------- How she moves ----------
+
+// Places are seen from the camera's side: x is left or right, y is height, z is towards the camera
+const weight = () => ({ p: V(), v: V() });
+const body = {
+  chest: weight(), hips: weight(),
+  hands: [weight(), weight()], feet: [weight(), weight()],
+  tilt: 0, spin: 0, turn: 0,
+};
+const allWeights = [body.chest, body.hips, ...body.hands, ...body.feet];
+allWeights.slice(-2).forEach((f) => { f.step = null; });
+
+const _t = V(), _u = V(), _w = V();
+
+// Pulls a weight towards a place like a spring. More "stiff" is quicker, more "damp" is less bouncy.
+function spring(w, target, stiff, damp, dt) {
+  w.v.addScaledVector(_t.subVectors(target, w.p), stiff * dt);
+  w.v.multiplyScalar(Math.exp(-damp * dt));
+  w.p.addScaledVector(w.v, dt);
+}
+// Moves a hand or foot to a place without any bounce
+function glide(w, target, speed, dt) {
+  const k = 1 - Math.exp(-speed * dt);
+  _t.subVectors(target, w.p).multiplyScalar(k);
+  w.p.add(_t);
+  if (dt > 0) w.v.copy(_t).divideScalar(dt);
+}
+
+// When the camera turns or rises, everything attached to the tree moves with it
 function shiftClimber(dx, dz) {
-  for (const p of [climber, ...climber.hands, ...climber.feet]) {
-    p.x += dx;
-    p.z += dz;
+  for (const w of allWeights) {
+    w.p.x += dx;
+    w.p.z += dz;
+  }
+  for (const f of body.feet) if (f.step) { f.step.from.x += dx; f.step.from.z += dz; }
+  if (game.move) {
+    for (const k of ["start", "end", "spot", "handFrom"]) if (game.move[k]) { game.move[k].x += dx; game.move[k].z += dz; }
   }
 }
 
-function pull(p, x, h, z, speed, dt) {
-  const k = 1 - Math.exp(-speed * dt);
-  p.x += (x - p.x) * k;
-  p.h += (h - p.h) * k;
-  p.z += (z - p.z) * k;
+function placeClimber(at) {
+  const s = flat(at);
+  allWeights.forEach((w) => w.v.set(0, 0, 0));
+  body.chest.p.set(s.x, at.h + STAND, s.z);
+  body.hips.p.set(s.x, at.h + STAND - 45, s.z);
+  body.hands.forEach((w, i) => w.p.set(s.x + (i ? 34 : -34), at.h + 88, s.z));
+  body.feet.forEach((w, i) => { w.p.set(s.x + (i ? 15 : -15), at.h + 8, s.z); w.step = null; });
+  body.tilt = body.spin = body.turn = 0;
+  model.braids.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
 }
 
-function spring(x, h, z, stiffness, damping, dt) {
-  climber.vx += ((x - climber.x) * stiffness - climber.vx * damping) * dt;
-  climber.vh += ((h - climber.h) * stiffness - climber.vh * damping) * dt;
-  climber.x += climber.vx * dt;
-  climber.h += climber.vh * dt;
-  climber.z += (z - climber.z) * (1 - Math.exp(-9 * dt));
+// Where a hand goes on a hold
+function gripPoint(p, out = V()) {
+  const s = flat(p);
+  if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
+  if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
+  if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
+  return out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
+}
+// Where the chest hangs under a hold
+function hangPoint(p, drop = 66, out = V()) {
+  const s = flat(p), y = s.h - drop;
+  return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + 31);
+}
+// Where the chest must be so that this hand can touch a spot
+function chestFor(spot, hand, from, out = V()) {
+  _u.subVectors(from, spot).setZ(0).normalize();
+  out.copy(spot).addScaledVector(_u, ARM * 1.78);
+  out.x -= (hand ? 15 : -15) * SIZE * 0.8;
+  out.y -= 4 * SIZE;
+  out.z = barkZ(out.x, out.y) + 27;
+  return out;
 }
 
-function dangleFeet(dt) {
-  climber.feet.forEach((f, i) => {
+const leadHand = () => game.hand;
+
+function dangleFeet(dt, loose, lineX = 0) {
+  body.feet.forEach((f, i) => {
     f.step = null;
-    pull(f, climber.x + (i ? 11 : -11) - climber.vx * 0.09 + Math.sin(view.time * 3 + i * 2) * 4,
-      climber.h - 101 - (i ? 0 : 7), climber.z + 4 + Math.sin(view.time * 2 + i) * 5, 11, dt);
+    const hips = body.hips.p;
+    _w.set(hips.x + (i ? 9 : -9) + lineX * LEG * 1.9, hips.y - (LEG * (i ? 1.78 : 1.66) + 6) * Math.sqrt(1 - lineX * lineX * 0.8), hips.z + 5 + Math.sin(view.time * 1.7 + i) * 4);
+    spring(f, _w, loose ? 62 : 90, loose ? 3.2 : 7, dt);
+    f.p.y = Math.min(f.p.y, hips.y - LEG * (i ? 1.45 : 1.25) * (1 - Math.abs(lineX) * 0.5));   // legs hang, they do not fold up
+    f.p.z = Math.max(f.p.z, barkZ(f.p.x, f.p.y) + 9);
   });
 }
 
-function stepFeet(dt) {
-  // Feet stay put on the bark until the body has moved on, then step up one at a time
-  climber.feet.forEach((f, i) => {
-    const x = climber.x + (i ? 24 : -24), h = climber.h - (i === climber.nextHand ? 72 : 91);
-    const other = climber.feet[1 - i];
-    if (!f.step && Math.hypot(f.x - x, f.h - h) > 26 && !(other.step && other.step.t < 0.5)) {
-      f.step = { t: 0, x0: f.x, h0: f.h, z0: f.z };
-    }
+function climbFeet(dt) {
+  // A foot stays on its spot until the hips have moved on, then steps to a new one
+  const hips = body.hips.p;
+  body.feet.forEach((f, i) => {
+    const high = i === leadHand() ? 1 : 0;
+    const x = hips.x + (i ? 1 : -1) * (high ? 25 : 21), y = hips.y - (high ? 50 : 68);
+    const other = body.feet[1 - i];
+    const off = Math.hypot(f.p.x - x, f.p.y - y);
+    if (!f.step && off > 30 && (!other.step || other.step.t > 0.7 || off > 75)) f.step = { t: 0, from: f.p.clone() };
+    const z = barkZ(x, y) + 9;
     if (f.step) {
-      const s = f.step;
-      s.t = Math.min(1, s.t + dt * 6);
-      f.x = mix(s.x0, x, s.t);
-      f.h = mix(s.h0, h, s.t);
-      f.z = mix(s.z0, barkZ(x) + 9, s.t) + Math.sin(s.t * 3.14) * 12;
-      if (s.t >= 1) f.step = null;
-    } else {
-      f.z += (barkZ(f.x) + 9 - f.z) * (1 - Math.exp(-14 * dt));
-    }
+      f.step.t = Math.min(1, f.step.t + dt * 5.2);
+      const t = smooth(f.step.t);
+      f.p.lerpVectors(f.step.from, _w.set(x, y, z), t);
+      f.p.z += Math.sin(t * Math.PI) * 17;
+      if (f.step.t >= 1) { f.step = null; sound.step(); }
+    } else f.p.z += (barkZ(f.p.x, f.p.y) + 9 - f.p.z) * (1 - Math.exp(-14 * dt));
+    f.v.set(0, 0, 0);
   });
 }
 
-// Where the hand goes on a hold, and where the chest hangs below it
-const gripZ = (p, s) => (p.kind === "branch" ? s.z : s.z + 11);
-const chestZ = (p, s) => (p.kind === "branch" ? s.z + 2 : barkZ(s.x) + 40);
+function standFeet(x, y, z, dt, speed = 12) {
+  body.feet.forEach((f, i) => { f.step = null; glide(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
+}
 
-// Runs every frame. "game" is the state kept in game.js.
+function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
+  const c = body.chest.p;
+  const feet = (body.feet[0].p.x + body.feet[1].p.x) / 2;
+  spring(body.hips, _w.set(mix(c.x, feet, 0.22), c.y - 44, c.z + 3 + tuck), stiff, damp, dt);
+  // The back cannot stretch
+  _t.subVectors(body.hips.p, c);
+  const long = _t.length();
+  if (long > 47 || long < 40) body.hips.p.copy(c).addScaledVector(_t, clamp(long, 40, 47) / long);
+}
+
+const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
+
 function updateClimber(dt) {
-  const { mode, at, prev, move } = game;
-  const [left, right] = climber.hands;
+  if (dt <= 0) return;
+  const { mode, at, prev, move, aim } = game;
+  const { chest, hips, hands, feet } = body;
+  const lead = hands[leadHand()], free = hands[1 - leadHand()], freeSide = leadHand() ? -1 : 1;
+  let lean = 0;
 
-  if (mode === "platform" || mode === "won" || mode === "title") {
-    const s = flat(at), won = mode === "won";
-    spring(s.x, at.h + 100 - (game.aim ? 9 : 0) + Math.sin(view.time * 2.4) * 1.1, s.z, 130, 19, dt);
-    climber.feet.forEach((f, i) => pull(f, s.x + (i ? 11 : -11), at.h + 5, s.z, 16, dt));
-    const up = won ? 50 : -42, wide = won ? 27 : 26;
-    pull(left, climber.x - wide, climber.h + up, s.z + 5, 12, dt);
-    pull(right, climber.x + wide, climber.h + up, s.z + 5, 12, dt);
-    if (mode === "title") {
-      // A wave hello
-      pull(right, climber.x + 36 + Math.sin(view.time * 7) * 9, climber.h + 46, s.z + 12, 14, dt);
+  if (mode === "platform" || mode === "title" || mode === "won") {
+    const s = flat(at), breathe = Math.sin(view.time * 2.2) * 1.2;
+    let up = STAND - 3 + breathe;
+    _hang.set(s.x, 0, s.z);
+    if (aim) {
+      const load = smooth(aim.t / 0.25), dyno = aim.dyno;
+      up += dyno ? -26 * load : 7 * load;
+      if (!dyno) _hang.z = mix(s.z, barkZ(s.x, at.h + 120) + 32, load * 0.8);
+    }
+    _hang.y = at.h + up;
+    spring(chest, _hang, 90, 12, dt);
+    hipsFollow(dt, aim && aim.dyno ? 10 : 0);
+    standFeet(s.x, at.h, s.z, dt);
+    if (mode === "won") {
+      hands.forEach((w, i) => glide(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
+    } else if (mode === "title" && !game.shopping) {
+      glide(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
+      const wave = Math.sin(view.time * 0.9) > 0.1;
+      if (wave) glide(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
+      else glide(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
+    } else if (aim && !aim.dyno) {
+      const hand = hands[aim.hand];
+      aimSpot(_spot);
+      glide(hand, _spot, 26, dt);
+      glide(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, s.z - 14), 10, dt);
+    } else {
+      const swing = aim ? 26 : 0;
+      hands.forEach((w, i) => glide(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62 + swing * 0.4, s.z + 6 + swing), 9, dt));
     }
   } else if (mode === "hold") {
-    const s = flat(at);
-    let sinkX = 0, sink = 0;
-    if (game.aim) {
-      // Crouch away from the target before a dyno
-      const t = flat(game.target);
-      const d = Math.hypot(t.x - s.x, t.h - s.h) || 1;
-      const load = isDyno(at, game.target) ? 17 : 5;
-      sinkX = (-(t.x - s.x) / d) * load;
-      sink = load;
-    }
-    const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 55) * 1.6 : 0;
-    spring(s.x + sinkX + (climber.nextHand ? 7 : -7) + tired, at.h - 47 - sink, chestZ(at, s) + sink * 0.4, 75, 10, dt);
-    const lead = climber.hands[1 - climber.nextHand], other = climber.hands[climber.nextHand];
-    pull(lead, s.x, at.h + 2, gripZ(at, s), 30, dt);
-    // The other hand keeps the old hold if it is near enough, else it joins the first
-    const o = prev && prev.kind !== "platform" ? flat(prev) : null;
-    const side = climber.nextHand ? 1 : -1;
-    if (o && Math.hypot(o.x - climber.x - side * 15, o.h - climber.h, o.z - climber.z) < ARM * 1.95) {
-      pull(other, o.x, prev.h + 2, gripZ(prev, o), 18, dt);
-    } else {
-      pull(other, s.x + side * 13, at.h - 4, gripZ(at, s), 12, dt);
-    }
-    if (at.kind === "branch" || game.swing > 0) dangleFeet(dt); else stepFeet(dt);
-  } else if (mode === "reach" || mode === "dyno") {
-    const goal = flat(move.to), t = move.t, onto = move.to.kind === "platform";
-    const goalH = onto ? move.to.h + 100 : move.to.h - 47;
-    const goalZ = onto ? goal.z : chestZ(move.to, goal);
-    const moving = climber.hands[climber.nextHand], other = climber.hands[1 - climber.nextHand];
-    const ease = t * t * (3 - 2 * t), jump = 4 * t * (1 - t);
-    const dyno = mode === "dyno";
-    const px = climber.x, ph = climber.h;
-    climber.x = mix(move.x0, goal.x, dyno ? t : ease);
-    climber.h = mix(move.h0, goalH, dyno ? 1 - (1 - t) * (1 - t) * 0.6 - (1 - t) * 0.4 : ease) + (dyno ? 30 * jump : 0);
-    climber.z = mix(move.z0, goalZ, ease) + (dyno ? 34 : onto ? 30 : 5) * jump;
-    if (dt > 0) {
-      climber.vx = clamp((climber.x - px) / dt, -260, 260);
-      climber.vh = clamp((climber.h - ph) / dt, -260, 260);
-    }
-    if (dyno) {
-      const up = clamp((t - 0.25) / 0.45, 0, 1);
-      if (up > 0) {
-        pull(moving, mix(climber.x, goal.x, up), mix(climber.h + 50, goal.h, up), mix(climber.z, gripZ(move.to, goal), up), 26, dt);
-        pull(other, climber.x + (climber.nextHand ? -20 : 20), climber.h + 42, climber.z - 8, 12, dt);
+    gripPoint(at, _grip);
+    hangPoint(at, 66, _hang);
+    _hang.x -= freeSide * -9;
+    const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
+    _hang.x += tired + Math.sin(view.time * 1.1) * 1.5;
+    _hang.y += Math.sin(view.time * 2.1) * 1.1;
+    let stiff = 62, damp = 9.5, tuck = 4;
+    if (aim) {
+      const load = smooth(aim.t / 0.3);
+      if (aim.dyno) {
+        // Sink away from the target and bounce, ready to jump
+        gripPoint(game.target, _aim);
+        _u.subVectors(_aim, _grip).setZ(0).normalize();
+        const pump = 12 + Math.sin(aim.t * 7) * 6;
+        _hang.addScaledVector(_u, -load * pump);
+        _hang.z += load * 9;
+        tuck = 4 + load * 12;
+      } else {
+        // Lean and pull up until the free hand can touch the target
+        gripPoint(game.target, _aim);
+        chestFor(_aim, aim.hand, _grip, _reach);
+        _hang.lerp(_reach, load * 0.94);
+        stiff = 95;
+        damp = 12;
       }
-      dangleFeet(dt);
-    } else {
-      pull(moving, goal.x, goal.h + 4, onto ? goal.z : gripZ(move.to, goal), 20, dt);
-      if (onto) climber.feet.forEach((f, i) => pull(f, climber.x + (i ? 11 : -11), climber.h - 92, climber.z, 10, dt));
-      else stepFeet(dt);
     }
+    const swinging = game.swing > 0 || at.kind === "branch";
+    let lineX = 0;
+    if (swinging) { stiff = 34; damp = 2.6; }
+    if (game.swing > 0) {
+      // Swing from the hand like a pendulum, a little less each time, and settle as the swing ends
+      const s = game.pendulum;
+      s.t += dt;
+      const angle = s.dir * s.wide * Math.sin(s.t * 5.2) * Math.exp(-s.t * 0.75) * smooth(game.swing / 0.45);
+      const drop = _grip.y - _hang.y;
+      _hang.x = _grip.x + Math.sin(angle) * drop;
+      _hang.y = _grip.y - Math.cos(angle) * drop;
+      _hang.z += Math.abs(Math.sin(angle)) * 14 + 6;
+      lineX = Math.sin(angle);
+      stiff = 170;
+      damp = 13;
+    }
+    spring(chest, _hang, stiff, damp, dt);
+    // An arm cannot stretch: the body swings around the hand
+    _t.subVectors(chest.p, _grip);
+    const far = ARM * 2 + 10;
+    if (_t.length() > far) {
+      _t.setLength(far);
+      chest.p.copy(_grip).add(_t);
+      _t.normalize();
+      const away = chest.v.dot(_t);
+      if (away > 0) chest.v.addScaledVector(_t, -away * 0.8);
+    }
+    chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 22);
+    if (lineX) {
+      // Hips and legs trail behind on the same line, like the end of a rope
+      _w.set(chest.p.x + lineX * 50, chest.p.y - 44 * Math.sqrt(1 - lineX * lineX), chest.p.z + 5);
+      spring(hips, _w, 150, 9, dt);
+      _t.subVectors(hips.p, chest.p);
+      hips.p.copy(chest.p).addScaledVector(_t, clamp(_t.length(), 40, 47) / _t.length());
+    } else hipsFollow(dt, tuck, swinging ? 70 : 120, swinging ? 4 : 11);
+    glide(lead, _grip, 38, dt);
+    if (aim && !aim.dyno && hands[aim.hand] === free) {
+      aimSpot(_spot);
+      glide(free, _spot, 24, dt);
+    } else {
+      // Keep the old hold while it is close enough, else share this one
+      const old = prev && prev.kind !== "platform" && !aim ? gripPoint(prev, _aim) : null;
+      if (old && Math.hypot(old.x - chest.p.x - freeSide * 19, old.y - chest.p.y - 5) < ARM * 1.9) glide(free, old, 16, dt);
+      else glide(free, _w.copy(_grip).add(_t.set(freeSide * 15, -6, at.kind === "branch" ? 3 : -3)), 13, dt);
+    }
+    if (swinging) dangleFeet(dt, true, lineX); else climbFeet(dt);
+  } else if (mode === "reach") {
+    // The hand is already near the target, so this is quick. The body follows after.
+    const t = move.t, hand = hands[move.hand], other = hands[1 - move.hand];
+    if (move.caught) gripPoint(move.to, move.spot);
+    _w.lerpVectors(move.handFrom, move.spot, smooth(t));
+    glide(hand, _w, 60, dt);
+    if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
+    chestFor(move.spot, move.hand, move.from.kind === "platform" ? chest.p : _grip, _reach);
+    spring(chest, _reach, 110, 12, dt);
+    hipsFollow(dt, 3);
+    if (move.from.kind === "platform") dangleFeet(dt, false); else climbFeet(dt);
+  } else if (mode === "mantle") {
+    // Up through the gap in the planks, push down, and stand
+    const t = move.t, s = flat(move.to), hole = flat({ a: move.to.hole, h: move.to.h, rad: R + 34 });
+    const up = smooth(t / 0.62), over = smooth((t - 0.45) / 0.5);
+    _hang.set(mix(mix(move.x0, hole.x, up), s.x, over), mix(move.y0, move.to.h + STAND - 6, up) - Math.sin(over * Math.PI) * 12, mix(mix(move.z0, hole.z, up), s.z, over));
+    chest.v.subVectors(_hang, chest.p).divideScalar(dt).clampLength(0, 260);
+    chest.p.copy(_hang);
+    hipsFollow(dt, 6, 200, 14);
+    hands.forEach((w, i) => {
+      if (t < 0.72) glide(w, _w.set(mix(hole.x, s.x, i === (s.x > hole.x ? 1 : 0) ? 0.75 : 0.1) + (i ? 14 : -14) * 0.6, move.to.h + 5, s.z + (i ? 4 : -4)), 20, dt);
+      else glide(w, _w.set(chest.p.x + (i ? 30 : -30), chest.p.y - 55, s.z + 6), 9, dt);
+    });
+    if (t < 0.42) dangleFeet(dt, false); else standFeet(s.x, move.to.h, s.z, dt, 15);
+    lean = Math.sin(over * Math.PI) * 0.25 * Math.sign(s.x - hole.x);
+  } else if (mode === "dyno") {
+    // A real jump: a straight line plus the rise and fall that gravity gives
+    const t = move.t;
+    if (move.caught) { hangPoint(move.to, 74, move.end); gripPoint(move.to, move.spot); }
+    _w.copy(chest.p);
+    chest.p.lerpVectors(move.start, move.end, t);
+    chest.p.y += 0.5 * move.gravity * move.seconds * move.seconds * t * (1 - t);
+    chest.p.z += Math.sin(t * Math.PI) * 24;
+    chest.v.subVectors(chest.p, _w).divideScalar(dt).clampLength(0, 700);
+    hipsFollow(dt, 4 + Math.sin(move.t * Math.PI) * 8, 150, 9);
+    const hand = hands[move.hand], other = hands[1 - move.hand], up = smooth((move.t - 0.2) / 0.6);
+    if (move.t < 0.16) gripPoint(move.from, _grip).y -= 4;
+    if (move.t < 0.16 && move.from.kind !== "platform") hands.forEach((w) => glide(w, _grip, 20, dt));
+    else {
+      _w.set(chest.p.x + (move.hand ? 20 : -20), chest.p.y + 60, chest.p.z - 8).lerp(move.spot, up);
+      glide(hand, _w, 26, dt);
+      glide(other, _w.set(chest.p.x + (move.hand ? -34 : 34), chest.p.y + 34 + up * 14, chest.p.z - 6), 13, dt);
+    }
+    if (move.t < 0.18 && move.from.kind !== "platform") body.feet.forEach((f) => { f.step = null; });
+    else dangleFeet(dt, true);
   } else if (mode === "fall") {
-    climber.vh -= 1300 * dt;
-    climber.vx *= 1 - dt;
-    climber.x += climber.vx * dt;
-    climber.h += climber.vh * dt;
-    climber.z += 90 * dt;
-    climber.spin += dt * 2.2;
-    const wave = Math.sin(view.time * 16) * 14, c = Math.cos(climber.spin), s = Math.sin(climber.spin);
-    const flail = (p, x, h) => pull(p, climber.x + x * c - h * s, climber.h + x * s + h * c, climber.z + 14, 24, dt);
-    flail(left, -42, 32 + wave);
-    flail(right, 42, 32 - wave);
-    flail(climber.feet[0], -26, -82 + wave);
-    flail(climber.feet[1], 26, -82 - wave);
+    chest.v.y -= 1150 * dt;
+    chest.v.z += 60 * dt;
+    chest.p.addScaledVector(chest.v, dt);
+    chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 34);
+    body.spin += dt * 1.5 * game.fallTurn * smooth(game.overTime * 2);
+    const wave = Math.sin(view.time * 15), c = Math.cos(body.spin), s = Math.sin(body.spin);
+    const around = (w, x, y, z, k) => {
+      spring(w, _w.set(chest.p.x + x * c - y * s, chest.p.y + x * s + y * c, chest.p.z + z), 260, 14, dt);
+      w.p.addScaledVector(chest.v, dt * k);
+    };
+    around(hips, 0, -45, 8, 0.9);
+    around(hands[0], -52, 44 + wave * 20, 10, 0.9);
+    around(hands[1], 52, 44 - wave * 20, 10, 0.9);
+    around(feet[0], -30, -108 + wave * 22, 26, 0.9);
+    around(feet[1], 30, -104 - wave * 22, 14, 0.9);
   } else if (mode === "swept") {
     const e = game.eagle;
-    climber.vx = e.dir * 160;
-    climber.x = e.x;
-    climber.h = e.h - 78;
-    climber.z = e.z;
-    pull(left, climber.x - 17, e.h - 30, e.z, 25, dt);
-    pull(right, climber.x + 17, e.h - 30, e.z, 25, dt);
-    dangleFeet(dt);
+    _hang.set(e.x, e.h - 108, e.z);
+    chest.v.set(e.dir * 220, 60, 0);
+    chest.p.lerp(_hang, 1 - Math.exp(-16 * dt));
+    hipsFollow(dt, 3, 80, 4);
+    hands.forEach((w, i) => glide(w, _w.set(e.x + (i ? 13 : -13), e.h - 40, e.z), 30, dt));
+    dangleFeet(dt, true);
   }
+
+  const pull = clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45) + lean;
+  body.tilt += (pull - body.tilt) * (1 - Math.exp(-12 * dt));
 }
 
-// ---------- The climber's 3D model ----------
+// ---------- Putting the model in place ----------
 
-const UP = new THREE.Vector3(0, 1, 0);
-const cloth = (color, roughness = 0.8) => new THREE.MeshStandardMaterial({ color, roughness });
-
-function addPart(parent, shape, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
-  const m = new THREE.Mesh(shape, material);
-  m.position.set(x, y, z);
-  m.scale.set(sx, sy, sz);
-  m.castShadow = m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-
-const ball = new THREE.SphereGeometry(1, 28, 20);
-
-function makeClimberModel() {
-  const root = new THREE.Group();
-  const body = new THREE.Group();   // chest, hips and head; -z is her front, facing the tree
-  root.add(body);
-  const shirt = cloth(OUTFIT.shirt, 0.9), pants = cloth(OUTFIT.pants, 0.85), pantsDark = cloth(OUTFIT.pantsDark, 0.9);
-  const skin = cloth(OUTFIT.skin, 0.65), hair = cloth(OUTFIT.hair, 0.6), hairDark = cloth(OUTFIT.hairDark, 0.65);
-  const dark = cloth("#2b1c14", 0.4), white = cloth("#ffffff", 0.4), rubber = cloth(OUTFIT.shoeRubber, 0.6);
-  shirt.side = THREE.DoubleSide;
-
-  // Spins a smooth outline round to make a shape. Points are [distance from the middle, height].
-  const spun = (line, smooth = 40) => new THREE.LatheGeometry(
-    new THREE.SplineCurve(line.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(smooth), 36);
-
-  // Loose white T-shirt
-  addPart(body, spun([[16.4, -31], [16.8, -29], [16, -20], [15.6, -10], [16.6, 0], [16, 6], [12.5, 10.5], [7, 12.8], [5.6, 13.4]]), shirt, 0, 0, 0, 1, 1, 0.7);
-  const neckline = addPart(body, new THREE.TorusGeometry(6.2, 1.1, 10, 30), shirt, 0, 13, 0, 1, 0.8, 1);
-  neckline.rotation.x = Math.PI / 2;
-  addPart(body, new THREE.CylinderGeometry(4.6, 5.2, 12, 20), skin, 0, 16, 0);
-
-  // Top of the baggy pants: gathered waist, seat, belt loop clip and cord
-  addPart(body, spun([[0, -28], [13.6, -28], [14.6, -30], [14.2, -33], [16.4, -38], [18.6, -45], [17.4, -52], [11, -56], [0, -57]]), pants, 0, 0, 0, 1, 1, 0.78);
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * 6.283;
-    addPart(body, ball, pantsDark, Math.sin(a) * 14.7, -31.5, Math.cos(a) * 11.5, 0.7, 2.6, 0.7);
-  }
-  for (const side of [-1, 1]) {
-    const cord = addPart(body, new THREE.CylinderGeometry(0.6, 0.6, 10, 8), cloth(OUTFIT.cord), side * 2, -37, -12.8);
-    cord.rotation.z = side * 0.25;
-    // Back pockets
-    const flap = addPart(body, new THREE.BoxGeometry(8, 1.8, 1.4), pantsDark, side * 7, -41, 13.1);
-    flap.rotation.y = side * 0.32;
-  }
-
-  // Head and face
-  const head = new THREE.Group();
-  head.position.y = 31;
-  body.add(head);
-  addPart(head, ball, skin, 0, 0, -0.6, 9.8, 11.6, 10.2);
-  addPart(head, ball, skin, 0, -6.6, -2.6, 6.4, 5.2, 6.6);
-  addPart(head, ball, skin, 0, -1.6, -10.9, 1.4, 1.9, 1.7);
-  for (const side of [-1, 1]) {
-    addPart(head, ball, skin, side * 9.7, -1.4, 0.6, 1.5, 2.7, 2);
-    addPart(head, ball, white, side * 3.7, 1, -9.2, 2, 1.45, 1.1);
-    addPart(head, ball, dark, side * 3.7, 1, -10, 1.15, 1.3, 0.7);
-    const brow = addPart(head, new THREE.CapsuleGeometry(0.42, 3.2, 4, 8), hairDark, side * 3.9, 4, -9.7);
-    brow.rotation.z = Math.PI / 2 - side * 0.12;
-  }
-  const mouth = addPart(head, new THREE.TorusGeometry(2.2, 0.5, 8, 16, Math.PI * 0.7), cloth(OUTFIT.lips), 0, -4.2, -9.2);
-  mouth.rotation.z = Math.PI * 1.15;
-
-  // Brown hair, parted down the middle into two braids
-  const cap = new THREE.SphereGeometry(1, 36, 24, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  for (const side of [-1, 1]) {
-    const half = addPart(head, cap, hair, side * 1.15, 1.6, 1.3, 10, 11.4, 11);
-    half.rotation.set(0.42, 0, side * -0.06);
-    addPart(head, ball, hair, side * 5.6, -4.8, 6.2, 5, 6, 4.6);   // gathered at the nape
-  }
-  const part = addPart(head, new THREE.TorusGeometry(11.6, 0.4, 8, 40, 2.2), cloth("#c08e6d"), 0, 1.7, 1.2, 1, 1, 0.96);
-  part.rotation.set(0, Math.PI / 2, 0.72, "YXZ");
-
-  // Each braid is a row of bumps that swings. See updateBraids().
-  const braids = [-1, 1].map((side) => {
-    const links = [];
-    for (let i = 0; i < 9; i++) {
-      const link = new THREE.Group();
-      const size = 4 - i * 0.2;
-      if (i < 7) {
-        for (const k of [-1, 1]) {
-          const bump = addPart(link, ball, k > 0 === (i % 2 === 0) ? hair : hairDark, k * 1.7, k * 0.6, 0, size * 0.78, size * 1.05, size * 0.8);
-          bump.rotation.z = k * 0.6;
-        }
-      } else if (i === 7) addPart(link, ball, cloth(OUTFIT.hairTies), 0, 1, 0, 2.6, 1.7, 2.6);
-      else addPart(link, ball, hair, 0, 1.5, 0, 2.5, 4.6, 2.3);
-      root.add(link);
-      links.push({ link, at: new THREE.Vector3(), was: new THREE.Vector3(), started: false });
-    }
-    return { side, links };
-  });
-
-  // Arms and legs have two pieces each, then a hand or shoe
-  function limb(length, end, makeHalf) {
-    const halves = [0, 1].map((k) => {
-      const g = new THREE.Group();
-      makeHalf(g, k);
-      root.add(g);
-      return g;
-    });
-    root.add(end);
-    return { halves, end, length };
-  }
-
-  const arms = [0, 1].map((i) => {
-    const inward = i ? -1 : 1;
-    const hand = new THREE.Group();
-    addPart(hand, ball, skin, 0, 2.5, 0, 3.7, 4.6, 2.3);
-    for (let k = 0; k < 4; k++) {
-      const finger = addPart(hand, new THREE.CapsuleGeometry(0.95, 4.4 - Math.abs(k - 1.4) * 0.6, 4, 8), skin, -2.7 + k * 1.8, 7.4, -0.9);
-      finger.rotation.x = -0.35;
-    }
-    const thumb = addPart(hand, new THREE.CapsuleGeometry(1.05, 3.4, 4, 8), skin, inward * 4, 3.4, -0.8);
-    thumb.rotation.z = inward * -0.6;
-    return limb(ARM, hand, (g, k) => {
-      if (k === 0) {
-        addPart(g, new THREE.CylinderGeometry(3.7, 4.7, ARM, 20), skin, 0, ARM / 2);
-        addPart(g, ball, skin, 0, ARM, 0, 3.75);
-        // Wide T-shirt sleeve
-        addPart(g, spun([[0, -6.5], [5, -5.5], [7.2, -1], [7.8, 6], [8.4, 15.5], [8, 16.5], [7.2, 15.5]], 24), shirt);
-      } else {
-        addPart(g, spun([[3.6, 0], [4, 7], [3.4, 18], [2.6, ARM]], 16), skin);
-      }
-    });
-  });
-
-  const legs = [0, 1].map((i) => {
-    const out = i ? 1 : -1;
-    // Climbing shoe: snug, with a pointed, down-turned toe, rubber sole and two straps
-    const shoe = new THREE.Group(), upper = cloth(OUTFIT.shoes, 0.6), strap = cloth(OUTFIT.shoeStrap, 0.7);
-    addPart(shoe, ball, upper, 0, 1.2, 1.5, 4.5, 5, 6);
-    addPart(shoe, ball, upper, 0, -0.4, -5, 4.7, 3.7, 8.4);
-    const toe = addPart(shoe, ball, rubber, 0, -1.6, -10, 4.1, 2.9, 5.4);
-    toe.rotation.x = -0.2;
-    addPart(shoe, ball, rubber, 0, -3, -3.4, 4.9, 1.7, 10.6);
-    addPart(shoe, ball, rubber, 0, -0.6, 5, 3.9, 3.6, 3.2);
-    for (const z of [-3.4, 0.6]) {
-      const band = addPart(shoe, new THREE.TorusGeometry(4.5, 0.95, 8, 24), strap, 0, 0.3, z, 1, 0.95 + z * 0.03, 1.5);
-      band.rotation.x = -0.25;
-    }
-    addPart(shoe, new THREE.CylinderGeometry(3.1, 3.4, 9, 16), skin, 0, 7, 1.6);
-    return limb(LEG, shoe, (g, k) => {
-      if (k === 0) {
-        // Baggy thigh with a cargo pocket on the outside
-        addPart(g, spun([[0, -9], [8, -7], [11.4, 0], [12.4, 12], [12.8, 24], [12.6, LEG], [8, LEG + 9], [0, LEG + 11]], 30), pants);
-        const pocket = addPart(g, new THREE.BoxGeometry(3.4, 15, 13, 2, 2, 2), pants, 0, 22, 0);
-        const flap = addPart(g, new THREE.BoxGeometry(4.4, 5, 14), pantsDark, 0, 15.5, 0);
-        g.userData.pocket = [pocket, flap].map((m) => ({ m, out }));
-      } else {
-        // Full lower leg, pulled in at the ankle
-        addPart(g, spun([[0, -10], [9, -7], [12.6, 0], [13, 9], [13.4, 17], [12, 23], [7.4, 27], [5.6, 28.5], [5.4, 30], [4, 30.5]], 34), pants);
-        const gather = addPart(g, new THREE.TorusGeometry(5.9, 0.8, 8, 24), pantsDark, 0, 28.3, 0);
-        gather.rotation.x = Math.PI / 2;
-        // Folds in the cloth
-        for (const [y, turn, tilt] of [[4, 0.6, 0.25], [14, 2.4, -0.2], [21, 4.2, 0.22]]) {
-          const fold = addPart(g, new THREE.TorusGeometry(12.5, 0.95, 8, 26, 2), pants, 0, y, 0);
-          fold.rotation.set(Math.PI / 2 + tilt, 0, turn);
-        }
-      }
-    });
-  });
-  return { root, body, head, arms, legs, braids };
-}
-
-const climberModel = makeClimberModel();
-rig.add(climberModel.root);
-
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dir = new THREE.Vector3(), _pole = new THREE.Vector3(), _mid = new THREE.Vector3();
-const _q = new THREE.Quaternion();
+const DOWN = V(0, -1, 0), UP = V(0, 1, 0);
+const _a = V(), _b = V(), _dir = V(), _mid = V(), _pole = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+const restArm = [V(-1, 0, 0), V(1, 0, 0)];
+const restThigh = [V(-1.6, -33, 0).normalize(), V(1.6, -33, 0).normalize()];
+const restShin = [V(-0.9, -33, 0).normalize(), V(0.9, -33, 0).normalize()];
 
 // Bends an arm or leg from start to end. "pole" is the way the elbow or knee points.
-function poseLimb(limb, start, end, pole) {
-  const { length, halves } = limb;
+// "base" is how the chest or hips are turned, so that sleeves and trouser legs turn with them.
+const _rest = V();
+function poseLimb(upper, lower, restUpper, restLower, start, end, pole, length, base) {
   _dir.subVectors(end, start);
   let d = _dir.length() || 1;
   _dir.divideScalar(d);
-  if (d > length * 1.98) {
-    d = length * 1.98;
+  if (d > length * 1.985) {
+    d = length * 1.985;
     end.copy(start).addScaledVector(_dir, d);
   }
   _pole.copy(pole).addScaledVector(_dir, -pole.dot(_dir)).normalize();
-  _mid.copy(start).addScaledVector(_dir, d / 2).addScaledVector(_pole, Math.sqrt(length * length - (d * d) / 4));
-  halves[0].position.copy(start);
-  halves[0].quaternion.setFromUnitVectors(UP, _dir.subVectors(_mid, start).normalize());
-  halves[1].position.copy(_mid);
-  halves[1].quaternion.setFromUnitVectors(UP, _dir.subVectors(end, _mid).normalize());
-  limb.end.position.copy(end);
-}
-
-// Braids are chains: each link keeps moving, falls, and stays close to the one above it.
-// "step" is how much time passed since the last picture.
-const _head = new THREE.Vector3(), _link = new THREE.Vector3();
-function updateBraids(step) {
-  const { body, head, braids } = climberModel;
-  head.updateMatrix();
-  for (const { side, links } of braids) {
-    _link.set(side * 6.6, -8, 8.2).applyMatrix4(head.matrix).applyMatrix4(body.matrix);
-    _head.set(0, -14, 3).applyMatrix4(head.matrix).applyMatrix4(body.matrix);
-    links.forEach((l, i) => {
-      const jumped = l.at.distanceTo(_link) > 150;
-      if (!l.started || jumped) {
-        l.at.copy(_link).y -= i * 5.4;
-        l.was.copy(l.at);
-        l.started = true;
-      }
-      if (i === 0) {
-        l.was.copy(l.at);
-        l.at.copy(_link);
-      } else {
-        const drag = Math.pow(0.02, step);
-        _dir.subVectors(l.at, l.was).multiplyScalar(drag).clampLength(0, 12);
-        l.was.copy(l.at);
-        l.at.add(_dir);
-        l.at.y -= 900 * step * step;
-        // Lie on the back instead of going through it
-        const upright = Math.cos(body.rotation.z) > 0.6;
-        const back = (game.mode === "title" ? -1 : 1) * (l.at.z - body.position.z);
-        const low = body.position.y - 44;
-        if (upright && back < 14.5 && l.at.y > low) l.at.z = body.position.z + (game.mode === "title" ? -14.5 : 14.5);
-        const above = links[i - 1].at;
-        _dir.subVectors(l.at, above).setLength(5.4);
-        l.at.copy(above).add(_dir);
-      }
-      l.link.position.copy(l.at);
-      _dir.subVectors(i ? links[i - 1].at : _head, l.at).normalize();
-      if (i) l.link.quaternion.setFromUnitVectors(UP, _dir);
-    });
-  }
+  _mid.copy(start).addScaledVector(_dir, d / 2).addScaledVector(_pole, Math.sqrt(Math.max(0, length * length - (d * d) / 4)));
+  upper.position.copy(start);
+  upper.quaternion.setFromUnitVectors(_rest.copy(restUpper).applyQuaternion(base), _dir.subVectors(_mid, start).normalize()).multiply(base);
+  lower.position.copy(_mid);
+  lower.quaternion.setFromUnitVectors(_rest.copy(restLower).applyQuaternion(base), _dir.subVectors(end, _mid).normalize()).multiply(base);
 }
 
 let modelTime = 0;
+const headTurn = { x: 0, y: 0 };
+
 function drawClimberModel() {
-  const { root, body, head, arms, legs } = climberModel;
-  root.position.set(0, 0, 0);
-  const { mode } = game;
-  const climbing = mode === "hold" || mode === "reach" || mode === "dyno";
-  const lean = mode === "fall" ? 0 : clamp(climber.vx * -0.0012, -0.35, 0.35);
-  body.position.set(climber.x, climber.h, climber.z);
-  body.rotation.set(climbing ? -0.12 : 0, mode === "title" ? Math.PI : 0, lean + climber.spin);
-  body.updateMatrix();
-
-  // Look at the target, or up the tree
-  const t = game.target ? flat(game.target) : null;
-  const lookX = t ? clamp((climber.x - t.x) * 0.008, -0.8, 0.8) : 0;
-  const lookUp = mode === "title" ? 0 : t ? clamp((t.h - climber.h) * 0.004, -0.5, 0.6) : climbing ? 0.4 : 0.15;
-  head.rotation.y += (lookX - head.rotation.y) * 0.15;
-  head.rotation.x += (lookUp - head.rotation.x) * 0.15;
-
-  const flip = mode === "title" ? -1 : 1;   // facing the camera swaps left and right
-  climber.hands.forEach((p, i) => {
-    const side = i ? 1 : -1;
-    _a.set(side * 16 * flip, 4, 0).applyMatrix4(body.matrix);
-    _b.set(p.x, p.h, p.z);
-    poseLimb(arms[i], _a, _b, new THREE.Vector3(side, -0.7, mode === "title" ? -0.2 : 0.35));
-    arms[i].end.quaternion.copy(arms[i].halves[1].quaternion);
-  });
-  climber.feet.forEach((p, i) => {
-    const side = i ? 1 : -1;
-    _a.set(side * 8 * flip, -40, 0).applyMatrix4(body.matrix);
-    _b.set(p.x, p.h, p.z);
-    poseLimb(legs[i], _a, _b, climbing ? new THREE.Vector3(side, 0.5, 0.15) : new THREE.Vector3(side * 0.5, 0, -flip));
-    legs[i].end.rotation.set(climbing ? 0.35 : 0, (mode === "title" ? Math.PI : 0) - side * (climbing ? 0.5 : 0.2) * flip, climber.spin);
-  });
-
-  // Keep the cargo pockets on the outside of the legs
-  legs.forEach(({ halves }) => {
-    for (const { m, out } of halves[0].userData.pocket) {
-      _a.set(out, 0, 0.35).applyQuaternion(_q.copy(halves[0].quaternion).invert()).setY(0).normalize();
-      m.position.x = _a.x * 12;
-      m.position.z = _a.z * 12;
-      m.rotation.y = Math.atan2(-_a.z, _a.x);
-    }
-  });
-
-  updateBraids(clamp(view.time - modelTime, 0, 0.05));
+  const { mode } = game, { bones, starts, head, hands, shoes } = model;
+  const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
+  const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
+  const facing = mode === "title" ? Math.PI + game.spinView : 0;   // she faces you on the title screen
+  body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
+  if (mode === "title") body.turn = facing;
+  const yaw = body.turn, turned = Math.cos(yaw) < 0 ? -1 : 1;
+
+  // Chest and hips
+  const c = body.chest.p, h = body.hips.p;
+  _a.subVectors(c, h).normalize();
+  const twist = climbing ? clamp((body.hands[1].p.y - body.hands[0].p.y) * 0.0035, -0.35, 0.35) : 0;
+  const chestLean = climbing ? -0.1 : 0;
+  bones.chest.position.copy(c);
+  bones.chest.quaternion.setFromUnitVectors(UP, _a);
+  if (mode === "fall") bones.chest.quaternion.setFromEuler(_e.set(0.3, 0, body.spin));
+  bones.chest.quaternion.multiply(_q.setFromEuler(_e.set(chestLean, yaw, twist * 0.55)));
+  bones.hips.quaternion.copy(bones.chest.quaternion);
+  if (mode !== "fall") bones.hips.quaternion.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
+  // The hips turn around their own middle, joined to the back
+  bones.hips.position.copy(c).add(_b.copy(starts.hips).applyQuaternion(bones.chest.quaternion));
+
+  // Arms
+  body.hands.forEach((w, side) => {
+    const s = side ? 1 : -1;
+    // Seen from the front, her left and right swap places
+    const i = turned < 0 ? 1 - side : side, bone = SIDES[i];
+    _a.copy(starts["arm" + bone]);
+    if (w.p.y > c.y + 20) { _a.y += 5; _a.x *= 0.93; }   // shoulders lift with the arms
+    _a.applyQuaternion(bones.chest.quaternion).add(c);
+    _b.copy(w.p);
+    const high = clamp((w.p.y - c.y) / 60, -1, 1);
+    _w.set(s * (0.7 + 0.3 * high), -0.75, climbing ? 0.5 : -0.1 * turned);
+    if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
+    if (mode === "fall") _w.set(s * 0.3, -1, 0.3).applyAxisAngle(_t.set(0, 0, 1), body.spin);
+    // The wrist is a little below the fingers
+    const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
+    if (grip) { _b.y -= 11; _b.z += 6; }
+    poseLimb(bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion);
+    const hand = hands[i];
+    hand.position.copy(_b);
+    _dir.subVectors(_b, bones["fore" + bone].position).normalize();
+    if (grip) _dir.multiplyScalar(0.5).add(_t.set(-s * 0.1, 0.8, -0.12)).normalize();
+    // Palms face the tree, or her legs when she stands
+    _pole.set(0, 0, 1);
+    if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
+    if (mode === "title" && w.p.y > c.y) _pole.set(0, 0, -1);
+    _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
+    _t.crossVectors(_dir, _pole);
+    hand.quaternion.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole));
+  });
+
+  // Legs
+  body.feet.forEach((f, side) => {
+    const s = side ? 1 : -1, i = turned < 0 ? 1 - side : side, bone = SIDES[i];
+    _a.copy(starts["thigh" + bone]).sub(starts.hips).applyQuaternion(bones.hips.quaternion).add(bones.hips.position);
+    _b.copy(f.p);
+    const onWall = mode === "hold" || mode === "reach";
+    if (onWall) _b.z += 6;
+    _w.set(s * (onWall ? 1 : 0.28), onWall ? 0.35 : 0, onWall ? 0.35 : -turned);
+    if (mode === "fall") _w.set(s * 0.6, 0, -1);
+    poseLimb(bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion);
+    const shoe = shoes[i];
+    shoe.position.copy(_b);
+    _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
+    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") shoe.rotation.set(0.38, -s * 0.55, 0);
+    else if (mode === "platform" || mode === "title" || mode === "won" || mode === "mantle") shoe.rotation.set(0, yaw - s * 0.22 * turned, 0);
+    else shoe.quaternion.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
+  });
+
+  // Head: looks at the target, or at you
+  const t = game.target && game.mode !== "title" ? flat(game.target) : null;
+  let lookY = 0, lookX = climbing ? 0.42 : 0.08;
+  if (t) {
+    lookY = clamp((c.x - t.x) * 0.011, -0.95, 0.95);
+    lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
+  }
+  if (mode === "title") { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (mode === "fall") { lookX = 0.7; lookY = 0; }
+  const k = 1 - Math.exp(-8 * step);
+  headTurn.x += (lookX - headTurn.x) * k;
+  headTurn.y += (lookY - headTurn.y) * k;
+  head.position.set(0, 20 * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(c);
+  head.quaternion.copy(bones.chest.quaternion).multiply(_q.setFromEuler(_e.set(headTurn.x, headTurn.y, 0, "YXZ")));
+  _e.order = "XYZ";
+  head.updateMatrix();
+  updateBraids(step);
 }
 
-// ---------- The eagle ----------
-
-const eagleModel = (() => {
-  const root = new THREE.Group();
-  const brown = cloth("#5b3a22"), dark = cloth("#3f2817"), white = cloth("#fbf7ec"), yellow = cloth("#f4b32f", 0.5);
-  // It flies towards +x
-  addPart(root, ball, brown, 0, 0, 0, 34, 15, 15);
-  addPart(root, ball, white, 33, 9, 0, 12.5, 11, 10.5);
-  const beak = addPart(root, new THREE.ConeGeometry(5, 15, 14), yellow, 48, 6, 0);
-  beak.rotation.z = -Math.PI / 2 - 0.35;
-  for (const side of [-1, 1]) {
-    addPart(root, ball, cloth("#1a120b", 0.3), 40, 12.5, side * 7, 1.9);
-    const leg = addPart(root, new THREE.CylinderGeometry(2.4, 1.8, 20, 8), yellow, -2, -20, side * 9);
-    leg.rotation.z = 0.2;
-    for (const k of [-1, 0, 1]) {
-      const claw = addPart(root, new THREE.ConeGeometry(1.7, 11, 7), yellow, 3 + k * 5, -32, side * 9 + k * 2);
-      claw.rotation.z = Math.PI + k * 0.5;
-    }
-  }
-  const tail = addPart(root, new THREE.CylinderGeometry(5, 21, 34, 5, 1), white, -44, 0, 0, 1, 1, 0.12);
-  tail.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
-  tail.scale.set(1, 1, 0.12);
-
-  // Each wing has two parts, so it can bend as it flaps
-  const wings = [-1, 1].map((side) => {
-    const inner = new THREE.Group(), outer = new THREE.Group();
-    inner.position.set(4, 7, side * 8);
-    addPart(inner, ball, brown, 0, 0, side * 34, 23, 3.4, 40);
-    outer.position.set(0, 0, side * 66);
-    addPart(outer, ball, dark, -2, 0, side * 18, 20, 2.6, 30);
-    for (let i = 0; i < 5; i++) {
-      const f = addPart(outer, ball, dark, 12 - i * 9, 0, side * (48 - Math.abs(i - 1) * 6), 4.6, 1.2, 24);
-      f.rotation.y = side * (0.25 - i * 0.2);
-    }
-    inner.add(outer);
-    root.add(inner);
-    return { inner, outer, side };
-  });
-  rig.add(root);
-  return { root, wings };
-})();
-
-function drawEagleModel() {
-  const e = game.eagle, { root, wings } = eagleModel;
-  root.visible = Boolean(e);
-  if (!e) return;
-  root.position.set(e.x, e.h, e.z);
-  root.rotation.set(0, e.dir > 0 ? -0.45 : Math.PI + 0.45, 0);
-  root.scale.setScalar(1.25);
-  const flap = Math.sin(view.time * 11);
-  for (const { inner, outer, side } of wings) {
-    inner.rotation.x = -side * (0.25 + flap * 0.55);
-    outer.rotation.x = -side * (0.1 + Math.sin(view.time * 11 - 0.9) * 0.5);
+// Braids are chains: each link keeps moving, falls, and stays close to the one above it
+const LINK = 5.5 * SIZE;
+const _root = V(), _back = V();
+function updateBraids(step) {
+  const c = body.chest.p, quat = model.bones.chest.quaternion;
+  _back.set(0, 0, 1).applyQuaternion(quat);
+  for (const { side, links } of model.braids) {
+    _root.set(side * 8, -1.5, 11.4).multiplyScalar(SIZE).applyMatrix4(model.head.matrix);
+    links.forEach((l, i) => {
+      if (!l.ready || l.at.distanceTo(_root) > 260) {
+        l.at.copy(_root).addScaledVector(_back, 4);
+        l.at.y -= i * LINK;
+        l.was.copy(l.at);
+        l.ready = true;
+      }
+      if (i === 0) l.at.copy(_root);
+      else if (step > 0) {
+        _dir.subVectors(l.at, l.was).multiplyScalar(Math.pow(0.002, step)).clampLength(0, 7);
+        l.was.copy(l.at);
+        l.at.add(_dir);
+        l.at.y -= 3600 * step * step;
+      }
+      if (i > 0) {
+        // Lie on her back instead of going through it
+        _t.subVectors(l.at, c);
+        const behind = _t.dot(_back), low = _t.y;
+        if (behind < 17 && low < 14 && low > -62 && Math.abs(_t.x) < 26) l.at.addScaledVector(_back, 17 - behind);
+        const above = links[i - 1].at;
+        _dir.subVectors(l.at, above).setLength(LINK);
+        l.at.copy(above).add(_dir);
+        l.link.quaternion.setFromUnitVectors(DOWN, _dir.normalize()).multiply(_q.setFromAxisAngle(UP, body.turn));
+      } else l.link.quaternion.copy(quat);
+      l.link.position.copy(l.at);
+    });
   }
 }
