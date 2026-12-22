@@ -115,9 +115,26 @@ const model = (() => {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
+  // His underwear, which shows above trousers that sag
+  function wearUnder() {
+    if (worn.under) worn.under.visible = false;
+    worn.under = null;
+    if (!worn.pants || worn.pants.userData.waist !== "sag") return;
+    const key = "under" + shape.key;
+    if (!made[key]) {
+      const cut = fitUnderwear(shape), garment = makeShape(cut.parts, { ...cut, scale: SIZE });
+      openEnds(garment);
+      drape(garment, shape, { held: () => 0 });   // it is tight
+      made[key] = bend(garment, waistMaterial(trimMaterial(clothMaterial(underwear(), "stretch"))));
+      made[key].userData.covers = coveredSpots(shape, garment, cut.trim);
+    }
+    worn.under = made[key];
+    worn.under.visible = true;
+  }
   function hideCovered() {
+    wearUnder();
     underTop.value = worn.top && worn.top.userData.short ? 0 : ((worn.top ? worn.top.userData.hem : -34) + 0.7) * SIZE;
-    const { from, index } = bodyParts, covers = [worn.top, worn.pants].map((m) => m && m.userData.covers).filter(Boolean);
+    const { from, index } = bodyParts, covers = [worn.top, worn.pants, worn.under].map((m) => m && m.userData.covers).filter(Boolean);
     // The top of the head is left out under a hat
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
@@ -259,13 +276,18 @@ const model = (() => {
   const worn = {};
   // Puts clothes on. Shapes are remembered, so changing back is quick.
   const made = {};
+  let shirtless = false;
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key : id;
+    const waist = waistFor(shape.who, item, shirtless);
+    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key + (slot === "pants" ? waist : "") : id;
     if (!made[key]) {
-      const g = GARMENTS[item.make](item, shape);
+      const g = GARMENTS[item.make]({ ...item, waist }, shape);
       let m;
-      if (!g) m = new THREE.Group();
+      if (!g) {
+        m = new THREE.Group();
+        m.userData.short = true;   // no shirt: nothing hides the top of the trousers
+      }
       else if (g.object) {
         m = g.object;
         m.scale.setScalar(SIZE);
@@ -273,6 +295,7 @@ const model = (() => {
         hatPlace.add(m);
       } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
+        g.waist = waist;
         const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
         drape(garment, figure, cut.hang);
@@ -280,7 +303,7 @@ const model = (() => {
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = bend(garment, slot === "pants" ? waistMaterial(ended) : ended);
-        Object.assign(m.userData, { covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        Object.assign(m.userData, { waist, covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
@@ -290,6 +313,7 @@ const model = (() => {
   function wear(slot, id) {
     const item = clothesById(id);
     if (!item || item.slot !== slot) return;
+    if (slot === "top") shirtless = item.make === "none";
     const m = make(id);
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = m;
@@ -329,7 +353,7 @@ function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { look } = save;
   model.setBuild(who, currentBuild());
   model.setLook({ skin: SKINS[look.skin], colour: HAIR_COLOURS[look.colour], hair: look.hair[who] });
-  for (const slot in wearing) if (slot !== "bag") model.wear(slot, wearing[slot]);
+  for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoePair());
   model.hideCovered();
   chalkBag.wear(wearing.bag);   // see chalk-bag.js

@@ -86,7 +86,7 @@ function knockOff(g) {
 }
 
 function drawDuel() {
-  const wide = Math.min(470, W - 100), x0 = W / 2 - wide / 2, y = H - (!touch.on ? 178 : camera.aspect < 1 ? 410 : 400),   // above the buttons on a phone
+  const wide = Math.min(470, W - 100), x0 = W / 2 - wide / 2, y = H - (!touch.on ? 178 : camera.aspect < 1 ? 435 : 400),   // above the buttons on a phone
     shown = duel.result ? duel.shown : 0, won = duel.result === "won";
   const at = x0 + (duel.result ? duel.stopped : duelArrow()) * wide, ink = "#33200f", cream = "#fff6df";
   ctx.save();

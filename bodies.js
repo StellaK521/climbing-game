@@ -35,6 +35,23 @@ const onHead = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "head"
 const onHand = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "handLeft", "handRight"));
 const onFoot = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "footLeft", "footRight"));
 
+// The ripped guy from MakeHuman has a very thin waist. This gives him a strong, natural one:
+// at each height, how many times wider his body gets, and how many times deeper.
+const onBody = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "chest", "hips", "thighLeft", "thighRight"));
+const STRONG_WAIST = [
+  [-8, 1, 1], [-15, 1, 1.02], [-20, 1.14, 1.06], [-25, 1.35, 1.12], [-30, 1.2, 1.13],
+  [-36, 1.13, 1.08], [-44, 1.12, 1.04], [-52, 1.05, 1.03], [-62, 1.06, 1.03], [-76, 1, 1],
+];
+function strongWaist(at) {
+  for (let i = 0; i < SPOTS; i++) {
+    const y = at[i * 3 + 1], k = STRONG_WAIST.findIndex(([height]) => height < y);
+    if (k < 1) continue;   // above or below it
+    const [a, b] = [STRONG_WAIST[k - 1], STRONG_WAIST[k]], t = smooth((a[0] - y) / (a[0] - b[0]));
+    at[i * 3] *= 1 + (mix(a[1], b[1], t) - 1) * onBody[i];
+    at[i * 3 + 2] *= 1 + (mix(a[2], b[2], t) - 1) * onBody[i];
+  }
+}
+
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped)
 const bodyShape = (() => {
   const made = {};
@@ -43,6 +60,7 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
+    if (key === "boy3") strongWaist(at);
     const normal = new Float32Array(SPOTS * 3), a = V(), b = V(), c = V();
     for (let i = 0; i < index.length; i += 3) {
       const [p, q, r] = [from[index[i]], from[index[i + 1]], from[index[i + 2]]];
@@ -354,11 +372,20 @@ function bodyUnder(body, garment, slot) {
 
 function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
 
-// How high trousers come: low on the hips, and a bit higher at the back. A bigger number makes them higher.
-const WAIST = -40;
-const waistAt = (z) => WAIST + 0.26 * clamp(z, -6, 14);
+// How high trousers come. y is the edge, "back" is how much higher it is at the back, "hips" is where the cloth begins to hang,
+// and "strap" is the height of the chalk bag's strap. Bigger numbers are higher.
+const WAIST = {
+  normal: { y: -27.5, back: 0, hips: -37, strap: -37 },   // his: the edge is under the top
+  low: { y: -40, back: 0.26, hips: -40, strap: -40.5 },   // hers, and his without a shirt
+  sag: { y: -43.7, back: 0.14, hips: -43.7, strap: -44.2 },   // his with "sag" in the shop list: the underwear shows, see underwear() in clothes.js
+};
+const waistFor = (who, item, shirtless) => (who !== "boy" ? "low" : item.sag ? "sag" : shirtless ? "low" : "normal");
+const waistOf = (kind) => { const { y, back } = WAIST[kind]; return (z) => y + back * clamp(z, -6, 14); };
+// The body, but straight across the middle of the back, like cloth that is pulled tight there
+const acrossBack = (distance, x, y, z) => (z > 2 && Math.abs(x) < 5.5 ? Math.min(distance(x, y, z), distance(5.5, y, z), distance(-5.5, y, z)) : distance(x, y, z));
 function fitPants(body, garment) {
-  const { cut, close, hem = -108, crotch = -46, gathered } = garment, distance = skinDistance(body), ease = garment.ease ?? 0.7;
+  const { waist } = garment, sag = waist === "sag" ? 2 : 0, waistAt = waistOf(waist), { hips } = WAIST[waist];
+  const { cut, close, hem = -108, gathered } = garment, crotch = (garment.crotch ?? -46) - sag, distance = skinDistance(body), ease = garment.ease ?? 0.7;
   const leg = cut && legCut(body, cut), parts = garment.parts;
   const tube = (leg, side) => (x, y, z) => {
     const [inner, outer, middle, deep] = leg(y), wide = (outer - inner) / 2;
@@ -368,16 +395,16 @@ function fitPants(body, garment) {
   const wave = (x, z) => (gathered ? 0 : 0.35 * Math.sin(Math.atan2(z, Math.abs(x) - 12) * 2 + (x > 0 ? 1 : 0)));
   const trim = (x, y, z) => Math.min(y - hem - wave(x, z), waistAt(z) - y);
   const around = (x, y, z, d) => {
-    let skin = distance(x, y, z) - mix(0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge
+    let skin = (sag ? mix(distance(x, y, z), acrossBack(distance, x, y, z), smooth((y - waistAt(z) + 7) / 4)) : distance(x, y, z)) - mix(sag ? 0.55 : 0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge, with room for underwear
     if (close) return Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     // Down the leg the skin only matters where it is bigger than the cut
-    const loose = smooth((WAIST - y) / 6);
+    const loose = smooth((hips - y) / 6);
     skin = Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     d = Math.max(d, hem - 2.5 - y);
     const k = clamp(0.5 + (0.5 * (d - skin)) / 3.5, 0, 1);
     return mix(skin, mix(d, skin, k) - 3.5 * k * (1 - k), loose);
   };
-  const held = (x, y) => smooth((WAIST - y) / 12) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
+  const held = (x, y) => smooth((hips - y) / 12) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
   return {
     ...garment, parts, around, trim, weigh: skinWeights(body), room: [6, 6, 8], step: close ? 1.05 : 1.2, blend: 2,
     limit: (x, y) => (y < crotch ? 0.7 - Math.abs(x) : -9),   // the legs stay apart
@@ -392,6 +419,18 @@ function fitPants(body, garment) {
       }
       return out;
     },
+  };
+}
+
+// The part of his underwear that shows above his trousers
+const BAND = 4.6;   // how far it comes above them
+function fitUnderwear(body) {
+  const distance = skinDistance(body), top = waistOf("sag");
+  return {
+    parts: [{ a: [-10, -36, 0], b: [10, -46, 0], ra: 18 }],   // only says where it is
+    around: (x, y, z) => Math.max(acrossBack(distance, x, y, z) - 0.12, y - top(z) - BAND - 2, top(z) - 5 - y),
+    trim: (x, y, z) => Math.min(top(z) + BAND - y, y - top(z) + 3),
+    weigh: skinWeights(body), room: [6, 6, 8], step: 0.9,
   };
 }
 
