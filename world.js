@@ -97,10 +97,9 @@ const starMaterials = [1.5, 2.6, 3.8].map((size) => new THREE.PointsMaterial({ c
 const forestLand = new THREE.Group();
 scene.add(forestLand);
 
-// In an earthquake plants tremble, and the ones above the hole are gone. See quake.js.
+// In an earthquake plants tremble. See quake.js.
 const trembling = {
-  much: { value: 0 }, time: { value: 0 }, turn: { value: 0 },
-  hole: { value: new THREE.Vector4() },   // where it is (x and z), and half its length and width
+  much: { value: 0 }, time: { value: 0 },
   flat: { value: new THREE.Vector3() },   // plants here lie flat under the climber
 };
 // Pictures of small plants
@@ -109,14 +108,10 @@ function plantPicture(draw) {
   // Light both sides the same, so no plant has a black side
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
-    Object.assign(shader.uniforms, { shakeMuch: trembling.much, shakeTime: trembling.time, holeTurn: trembling.turn, hole: trembling.hole, flatAt: trembling.flat });
-    shader.vertexShader = ("uniform float shakeMuch, shakeTime, holeTurn; uniform vec4 hole; uniform vec3 flatAt;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>
+    Object.assign(shader.uniforms, { shakeMuch: trembling.much, shakeTime: trembling.time, flatAt: trembling.flat });
+    shader.vertexShader = ("uniform float shakeMuch, shakeTime; uniform vec3 flatAt;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>
       #ifdef USE_INSTANCING
-        vec2 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz, off = root - hole.xy;
-        if (hole.z > 0.0) {
-          float x = (off.x * cos(holeTurn) - off.y * sin(holeTurn)) / hole.z, y = off.x * sin(holeTurn) + off.y * cos(holeTurn);
-          if (abs(x) < 1.0 && abs(y) < hole.w * sqrt(1.0 - x * x)) transformed *= 0.0;
-        }
+        vec2 root = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xz;
         transformed.y *= 1.0 - 0.72 * flatAt.z * smoothstep(105.0, 70.0, distance(root, flatAt.xy));
         transformed.xy += shakeMuch * vec2(sin(shakeTime * 67.0 + root.x), sin(shakeTime * 59.0 + root.y)) * vec2(0.12, 0.09) * step(0.01, abs(transformed.y));
       #endif`);
@@ -466,10 +461,6 @@ function updateCamera(dt) {
       _eye.set(c.x * mix(0.7, 1, ground), Math.max(130, c.y + mix(200, 210, ground)), c.z + mix(400, 300, ground) * narrow);
       _look.set(c.x - aside, c.y, c.z);
       _eye.x -= aside;
-      // Step back to see the whole split in the ground
-      _eye.y += Math.abs(quake.split) * 45;
-      _eye.z += Math.max(0, quake.split) * 95;
-      _look.z += quake.split * (quake.split > 0 ? 62 : 20);
       quick = 7;
       fov = mix(60, 48, ground);
       if (shark.on) {
