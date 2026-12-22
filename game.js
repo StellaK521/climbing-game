@@ -428,15 +428,14 @@ function update(realDt) {
 
   // The camera follows the climber up and around the tree
   const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.at;
-  const before = flat(focus), oldH = view.h;
+  const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
-    let goal = body.chest.p.y + 24;
+    let goal = body.chest.p.y + 38;
     if (game.mode === "platform") goal = game.at.h + STAND - 10;
     view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
   }
-  const after = flat(focus);
-  shiftClimber(after.x - before.x, after.z - before.z);
+  shiftClimber(oldCam, oldH);
   shiftCamera(view.h - oldH);
 
   updateEagle(dt);
