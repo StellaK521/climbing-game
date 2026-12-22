@@ -105,13 +105,12 @@ h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: va
 kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; margin-right: 4px; padding: 0 7px; border-radius: 7px; background: var(--cream); color: var(--bark); font: 900 14px Nunito, sans-serif; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
 
 #purse, #mute { z-index: 2; }
-#purse { position: fixed; top: 18px; right: 18px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 22px; background: var(--panel); font-size: 21px; }
+#purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 22px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
 #purse.bump { animation: bump .22s; }
 @keyframes bump { 50% { transform: scale(1.16); } }
 #mute { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; padding: 0; background: var(--panel); color: var(--cream); box-shadow: none; display: grid; place-items: center; }
 #mute svg { width: 23px; }
-#mute { display: none; }   /* there are no sounds for now, see sound.js */
 
 /* After a fall */
 #over { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 90vw); padding: 28px; border-radius: 28px; background: var(--panel); text-align: center; animation: drop .35s; }
