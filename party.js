@@ -8,7 +8,7 @@ const PARTY_MOST = 4, PARTY_VERSION = 1;
 const PARTY_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";   // without I and O, which look like 1 and 0
 const PARTY_ID = "dyno-dash-";
 const PARTY_QUIET = 15;    // seconds without a word before someone counts as gone
-const LOBBY_SPOTS = [-105, 15, 135, 255].map((x) => ({ x, high: 0 }));
+const LOBBY_SPOTS = [-50, 57, 164, 271].map((x) => ({ x, high: 0 }));
 
 const party = {
   on: false, host: false, racing: false, busy: false, code: "", me: "", peer: null,
@@ -379,7 +379,8 @@ party.clock = () => {
   if (before > 0 && !race.wait) suggestTarget();
 };
 
-const heightNow = () => clamp(Math.floor((body.chest.p.y - STAND + 8) / PX), 0, SETTINGS.raceMetres);
+// The height of the hold she is on, like the big number on the screen, or how far she has fallen
+const heightNow = () => clamp(Math.floor((game.mode === "fall" || game.mode === "getup" ? body.chest.p.y - STAND + 8 : game.at.h) / PX), 0, SETTINGS.raceMetres - 1);
 
 party.finished = () => {
   const me = personIn(party.me);

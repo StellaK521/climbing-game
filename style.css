@@ -355,7 +355,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 #party-leave, #over-leave { margin-top: 12px; }
 #over-leave { display: none; }
 .race-over #over-leave:not([hidden]) { display: inline-block; }
-#count { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); font: 400 clamp(90px, 22vh, 190px)/1 "Lilita One", sans-serif; color: var(--sun); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); pointer-events: none; opacity: 0; }
+#count { position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); font: 400 clamp(90px, 22vh, 190px)/1 "Lilita One", sans-serif; color: var(--sun); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); pointer-events: none; opacity: 0; }
 #count.show { animation: count .95s both; }
 @keyframes count { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } 20%, 75% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } }
 #race-bar { display: none; position: fixed; right: 26px; top: 50%; transform: translateY(-50%); text-align: right; pointer-events: none; }
@@ -364,7 +364,8 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 #race-bar span { position: absolute; right: -4px; transform: translateY(50%); padding: 3px 28px 3px 11px; border-radius: 14px; background: rgba(38, 22, 14, .78); font-size: 15px; white-space: nowrap; transition: bottom .4s linear; }
 #race-bar span::after { content: ""; position: absolute; right: 6px; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translateY(-50%); background: var(--dot); }
 #race-bar span.you { color: var(--sun); }
-#race-bar p { margin: 0 0 8px; color: var(--sun); font-size: 17px; text-shadow: 0 2px 6px rgba(20, 10, 0, .9); }
+#race-bar p { width: max-content; margin: 0 0 8px auto; padding: 4px 12px; border-radius: 14px; background: rgba(38, 22, 14, .78); color: var(--sun); font-size: 16px; }
+#race-bar p:empty { display: none; }
 #race-bar button { padding: 7px 13px; font-size: 14px; pointer-events: auto; opacity: .85; }
 @media (max-aspect-ratio: 1/1) {
   #party { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); padding: 16px 20px; }
