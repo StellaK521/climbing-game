@@ -1,13 +1,22 @@
 // Boosts: what is inside the chests. She opens a chest with E, and the boost in it starts by itself.
 // SETTINGS says how long boosts last and how strong they are.
 
+const whileClimbing = () => game.mode !== "platform" && game.mode !== "mantle";   // no time is lost while she rests
+
 const BOOSTS = [
   {
     id: "chalk", name: "Chalk", text: "Chalk! Full strength and a stronger grip",
     seconds: () => SETTINGS.chalkSeconds,
-    runs: () => game.mode !== "platform" && game.mode !== "mantle",   // no time is lost while she rests
+    runs: whileClimbing,
     icon: '<path d="M6 12h20l-2.2 14.5a3 3 0 0 1-3 2.5h-9.6a3 3 0 0 1-3-2.5z" fill="#4f8fd9"/><path d="M5.5 12.500C5 7 9 8 10 5.500c1-2.5 5-2.5 6-.5 1.5-2 5-1.5 5.5 1C22 8.5 27 7 26.5 12.500z" fill="#fff"/><path d="M5 11h22v3.600H5z" fill="#2f66ab"/>',
     start() { game.strength = maxStrength(); },
+  },
+  {
+    id: "magnet", name: "Magnet", text: "Magnet! Coins fly to you",
+    seconds: () => SETTINGS.magnetSeconds,
+    runs: whileClimbing,
+    icon: '<path d="M5 6v11a11 11 0 0 0 22 0V6h-7v11a4 4 0 0 1-8 0V6z" fill="#e2412f"/><path d="M5 4h7v6H5zM20 4h7v6h-7z" fill="#e9edf2"/>',
+    start() {},
   },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
@@ -77,8 +86,27 @@ function updateBoosts(dt) {
     boosts[id] -= dt;
     if (boosts[id] <= 0) sound.boostEnd();
   }
+  pullCoins(dt);
   // Chalk dust falls from the hand that holds on
   if (boosted("chalk") && game.mode === "hold" && Math.random() < dt * 9) puff(body.hands[game.hand].p, 1, { size: 9, speed: 26, fall: 40 });
+}
+
+// The magnet. Coins go around the trunk, not through it, and faster and faster. Once one is on its way it
+// always arrives, also when the magnet has just run out.
+function pullCoins(dt) {
+  if (game.over || game.mode === "swept") return;
+  const me = placeOf(body.chest.p, 0), on = boosted("magnet");
+  for (const c of tree.coins) {
+    if (c.taken || !(on || c.pulled)) continue;
+    const across = turnBetween(c.a, me.a), up = me.h - c.h, out = me.rad + 14 - c.rad, far = Math.hypot(across * R, up, out);
+    if (!c.pulled && far > SETTINGS.magnetMetres * PX) continue;
+    c.pulled = (c.pulled || 0) + dt;
+    const step = (90 + 1500 * c.pulled * c.pulled) * dt;
+    if (step >= far || far < 26) { takeCoin(c); continue; }
+    c.a += across * (step / far);
+    c.h += up * (step / far);
+    c.rad += out * (step / far);
+  }
 }
 
 // ---------- Shapes ----------
@@ -97,6 +125,18 @@ const boostShapes = {
     lathe([[0, -11], [6.5, -11], [8.8, -9], [9.6, -3], [9.3, 4], [9.8, 8]], cloth);
     lathe([[9.3, 6], [10.8, 6.5], [10.8, 9], [9.3, 9.5]], trim);
     lathe([[9.5, 8], [8, 10.5], [5, 12.5], [0, 13.5]], chalk);
+    return g;
+  },
+  // A red horseshoe with silver ends
+  magnet() {
+    const g = new THREE.Group();
+    const red = new THREE.MeshStandardMaterial({ color: "#e2412f", roughness: 0.35, metalness: 0.1 }), silver = new THREE.MeshStandardMaterial({ color: "#eef2f6", roughness: 0.25, metalness: 0.4 });
+    const add = (shape, material) => { const m = new THREE.Mesh(shape, material); m.castShadow = true; g.add(m); };
+    add(new THREE.TorusGeometry(7.6, 3.4, 14, 30, Math.PI).rotateZ(Math.PI).translate(0, -2, 0), red);
+    for (const x of [-7.6, 7.6]) {
+      add(new THREE.CylinderGeometry(3.4, 3.4, 6, 20).translate(x, 1, 0), red);
+      add(new THREE.CylinderGeometry(3.5, 3.5, 5.5, 20).translate(x, 6.7, 0), silver);
+    }
     return g;
   },
 };
@@ -144,6 +184,14 @@ function drawBoosts() {
     ctx.textAlign = "center";
     ctx.fillText("E", x + 17, y + 1);
     ctx.textBaseline = "alphabetic";
+  }
+  if (boosted("magnet") && !game.over) {
+    // Rings that close in on her
+    const c = body.chest.p, p = toScreen({ x: c.x, y: c.y, z: c.z });
+    for (let i = 0; i < 3; i++) {
+      const t = (view.time * 0.9 + i / 3) % 1;
+      ring(p.x, p.y, mix(210, 40, t), `rgba(255,214,92,${0.6 * Math.sin(t * Math.PI)})`, 4);
+    }
   }
   // The boosts that are on, each with a bar that runs out
   for (const b of BOOSTS) {

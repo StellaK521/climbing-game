@@ -56,6 +56,8 @@ const SETTINGS = {
   // Boosts, from the chests
   chalkSeconds: 5,         // chalk: how long it lasts. It only runs while she is climbing
   chalkGrip: 2,            // chalk: holds last this many times as long, and moves cost no strength
+  magnetSeconds: 5,        // magnet: how long it lasts. It only runs while she is climbing
+  magnetMetres: 12,        // magnet: how far away it pulls coins from
 
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
