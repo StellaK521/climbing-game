@@ -132,6 +132,107 @@ Object.assign(PATTERNS, {
     c = over(c, C, p.z + 3.0);`,
 });
 
+Object.assign(PATTERNS, {
+  // Dark leopard spots, close together, with a pocket with a flap on each leg
+  leopard: `
+    vec3 at = vec3(p.x, p.y * 0.8, p.z) / 3.7;
+    vec2 near = spots(at + 0.22 * vec3(sin(at.y * 5.0), sin(at.z * 6.0 + at.x * 3.0), sin(at.x * 5.0)));
+    c *= 0.8 + 0.4 * blobs(p * 0.5);
+    float net = 0.02 + 0.17 * blobs(p * 0.45 + 9.0);   // thin in some places and wide in others
+    c = mix(c, A, smoothstep(net, net + 0.06, near.y - near.x));
+    c = mix(c, B, smoothstep(0.32, 0.18, near.x));
+    POCKET`,
+  // Camouflage in greys, with a pocket with a flap on each leg and seams at the knees
+  camo: `
+    vec3 at = p * vec3(0.1, 0.17, 0.1);
+    at += 0.35 * vec3(blobs(p * 0.3), blobs(p * 0.3 + 7.0), blobs(p * 0.3 + 13.0));
+    c = mix(c, A, smoothstep(0.485, 0.5, 0.75 * blobs(at + 3.0) + 0.25 * blobs(at * 2.3)));
+    c = mix(c, B, smoothstep(0.61, 0.625, 0.72 * blobs(at * 1.25 + 21.0) + 0.28 * blobs(at * 3.0 + 5.0)));
+    if (p.z < 0.0) c = line(c, C, p.y + 75.0 - side * 5.0, 0.18);
+    if (p.z < 0.0) c = line(c, C, p.y + 88.0 + side * 4.0, 0.18);
+    POCKET`,
+  // A sweatshirt with three buttons at the neck, a pocket for both hands, and ribbed edges
+  henley: `
+    float ax = abs(p.x);
+    c *= 0.95 + 0.1 * blobs(p * 2.2);
+    if (p.y > -8.0 && ax > 12.0) c = line(c, C, ax - 16.4 - (4.0 - p.y) * 0.12, 0.17);
+    float rib = 0.86 + 0.2 * step(0.5, fract((ax > 30.0 ? atan(p.y - 4.0, p.z) * 5.0 : atan(p.x, p.z) * 18.0)));
+    c = over(c, diffuseColor.rgb * rib, max(-32.6 - p.y, ax - 70.5));
+    c = line(c, C, p.y + 32.6, 0.2);
+    c = line(c, C, ax - 70.5, 0.2);
+    if (p.z < -2.0 && ax < 16.0) {
+      float down = clamp((-13.5 - p.y) / 11.0, 0.0, 1.0), pocket = min(min(7.0 + 4.6 * down - ax, -13.5 - p.y), p.y + 31.4);
+      c = over(c, diffuseColor.rgb * 1.04, pocket);
+      c = line(c, C, pocket, 0.22);
+      c = line(c, C, max(abs(pocket - 0.9) - 0.02, p.y + 14.0), 0.07);
+      float flap = min(1.75 - ax, p.y + 5.6);
+      c = line(c, C, max(flap, 0.0) + max(-flap, 0.0), 0.16);
+      for (int i = 0; i < 3; i++) {
+        float far = length(vec2(p.x, p.y - 5.6 + float(i) * 4.1));
+        c = over(c, B * 0.45, 0.95 - far);
+        c = over(c, B, 0.78 - far);
+        c = over(c, B * 0.35, 0.14 - length(vec2(ax - 0.24, abs(p.y - 5.6 + float(i) * 4.1) - 0.24)));
+      }
+    }
+    if (p.z > 5.0) {   // the hood: a seam down its middle and a dark edge below
+      float hood = 11.4 - length(vec2(p.x, (p.y - 6.4) * 0.95));
+      c = line(c, C * 0.7, hood, 0.34);
+      if (hood > 0.0) c = line(c, C, p.x, 0.17);
+    }
+    if (p.y > 5.0) c = over(c, C, 0.5 - edge);   // the inside of the hood`,
+  // A fleece: dark shoulders and sleeves, four snaps, a small pocket with a pale flap, and pale edges
+  snapFleece: `
+    float ax = abs(p.x);
+    c = over(c, A, max(p.y + 3.6, min(ax - 16.6 - (4.0 - p.y) * 0.1, max(p.y + 7.5, ax - 26.0))));
+    c *= 0.8 + 0.4 * blobs(p * 3.1);
+    if (p.y > -4.0) c = line(c, C, ax - 16.6 - (4.0 - p.y) * 0.1, 0.13);
+    if (p.z < 0.0) {
+      float flap = min(1.9 - ax, p.y + 3.4);
+      c = line(c, C, flap, 0.15);
+      for (int i = 0; i < 4; i++) c = over(c, B, 0.72 - length(vec2(p.x, p.y - 11.0 + float(i) * 4.3)));
+      vec2 q = vec2(p.x + 7.6, p.y + 5.6);
+      float pocket = min(min(4.4 - abs(q.x), 2.1 - q.y), q.y + 1.5 + 0.55 - abs(q.x) * 0.16);
+      c = over(c, B, pocket);
+      c = line(c, B * 0.6, pocket, 0.12);
+      c = over(c, B * 0.7, 0.62 - length(q + vec2(0.0, 0.7)));
+    }
+    c = over(c, B, max(-35.0 - p.y, ax - 73.6));
+    if (ax < 14.0 && p.y > 6.0) { c = over(c, A * 0.8, edge); c = line(c, B, edge, 0.55); }`,
+  // Big mirrored eyes
+  alien: `
+    if (p.z < -5.0) {
+      vec3 glass = mix(B, A, smoothstep(25.0, 29.5, p.y));
+      glass = mix(glass, C, smoothstep(32.0, 37.0, p.y));
+      glass = mix(glass, vec3(0.55, 0.65, 1.0), 0.45 * smoothstep(0.9, 0.0, abs(p.x * 0.7 + (p.y - 30.0) - (p.x < 0.0 ? -4.6 : 5.6))));
+      c = over(c, glass, edge - 1.15);
+    }`,
+  // Clear purple lenses in a dark glossy frame, with black ends on the arms
+  oval: `
+    if (p.z < -6.0) {
+      vec3 glass = mix(B, A, smoothstep(27.0, 31.5, p.y));
+      glass = mix(glass, vec3(0.92, 0.75, 1.0), 0.45 * smoothstep(0.9, 0.0, abs(p.x * 0.8 + (p.y - 29.6) - (p.x < 0.0 ? -3.4 : 4.2))));
+      c = over(c, glass, edge - 0.8);
+    }
+    c = over(c, C, p.z + 1.6);`,
+});
+for (const name of ["leopard", "camo"]) PATTERNS[name] = PATTERNS[name].replace("POCKET", `
+    c = line(c, C, abs(turn) - 1.57, 0.03);
+    float across = (turn - 1.35) * wide, down = p.y + 67.0, bag = min(6.8 - abs(across), 8.4 - abs(down)), flap = min(7.3 - abs(across), 2.3 - abs(down - 7.4));
+    if (p.y < -50.0) {
+      c = line(c, C, bag, 0.24);
+      c = line(c, C, max(abs(across), abs(down + 1.6) - 6.6), 0.13);
+      c = line(c, C, flap, 0.3);
+    }
+    c = line(c, C, p.y + 38.4, 0.2);`);
+
+// Small words on one thigh
+function drawThighWords(g, w, h) {
+  g.fillStyle = "#f4f2ee";
+  g.textAlign = "center";
+  g.font = "900 34px 'Arial Black', 'Trebuchet MS', sans-serif";
+  g.fillText("GIRTHCOSTER", w * 0.27, h * 0.63, 230);
+}
+
 // How far inside a flat outline with rounded corners a spot is. The corners go around it in order, and it may not have dents.
 const outline = (corners, round = 1.4) => {
   const cx = corners.reduce((s, c) => s + c[0], 0) / corners.length, cy = corners.reduce((s, c) => s + c[1], 0) / corners.length;
@@ -228,6 +329,81 @@ Object.assign(GARMENTS, {
     ripple: (x, y, z) => Math.sin(x * 0.3 - y * 0.14 + z * 0.3) * 0.16 * smooth((-y - 6) / 16) * smooth((20 - Math.abs(x)) / 4),
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),
+
+  // Very wide trousers with big pockets, open at the bottom
+  skate: (item) => ({
+    parts: [], cut: CUTS[item.cut], hem: -109.5, crotch: -51, fabric: "cotton",
+    hang: { slack: [0.04, 0.06], size: 11, most: 2.4 },
+    ripple: gathers(0.6), material: patternMaterial(item),
+  }),
+
+  // A sweatshirt that follows the arms, with its hood down on the back
+  hoodie: (item) => {
+    const top = GARMENTS.jacket({ ...item, hood: true });
+    return {
+      ...top, collar: false, fabric: "jersey", slope: 0.5, ease: 0.9, blend: 4.4, hang: SLIM.hang,
+      edge: (x, y, z) => Math.hypot(x / 1.05, (y - 15) / 1.15) - 6.6,
+      parts: [
+        ...slimParts(-36, [{ a: 11, b: 45, ra: 5.9, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]),
+        // The edge of the hood lies around the neck and meets in front, and the rest hangs down behind
+        ...both((s) => [
+          { a: [s * 1.6, 7.6, -7.6], b: [s * 6.6, 10.2, -3.2], ra: 1.4, rb: 1.6, fixed: true },
+          { a: [s * 6.6, 10.2, -3.2], b: [s * 7.6, 10.6, 3], ra: 1.6, rb: 2, fixed: true },
+          { a: [s * 7.6, 10.6, 3], b: [s * 5, 10.4, 9.4], ra: 2, rb: 3, fixed: true },
+        ]),
+        { a: [-5, 9.8, 10.2], b: [5, 9.8, 10.2], ra: 3.1, rb: 3.1, fixed: true },
+        { a: [0, 6.4, 11], b: [0, -1.6, 11.4], ra: 5.4, rb: 3.6, squash: [1.9, 1, 0.9], fixed: true },
+      ],
+      // The pocket stands out a little, and the cloth is pulled in at the bottom and the wrists
+      ripple: (x, y, z) => {
+        const ax = Math.abs(x), pocket = Math.min(7 + 4.6 * clamp((-13.5 - y) / 11, 0, 1) - ax, -13.5 - y, y + 31.4);
+        return (z < -2 ? -0.6 * smooth(pocket / 1.2 + 0.5) : 0) + 0.3 * smooth((-32 - y) / 1.2) + 0.5 * smooth((ax - 70) / 1.2) + top.ripple(x, y, z);
+      },
+      material: patternMaterial({ roughness: 0.95, ...item }),
+    };
+  },
+
+  // A soft fleece with a collar that stands up
+  fleece: (item) => {
+    const top = GARMENTS.jacket(item);
+    return { ...top, bulk: 2, fabric: "jersey", hang: SLIM.hang, parts: slimParts(-36, [{ a: 11, b: 45, ra: 5.8, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]), material: patternMaterial({ ...item, roughness: 1 }) };
+  },
+
+  // Big slanted eyes in a bright frame
+  alien: (item) => {
+    const lens = outline([[1.6, 27.6], [4.6, 32.2], [9.4, 36.8], [12.8, 39.2], [13.8, 37.6], [13.4, 32], [11.2, 27.4], [8, 24.6], [4.4, 23.6], [2, 24.8]], 2);
+    return {
+      parts: both((s) => [{ a: [s * 4, 27, -11.6], b: [s * 11, 35, -9.6], ra: 7.6, squash: [1, 1, 0.13] }]),
+      edge: (x, y) => lens(Math.abs(x), y),
+      more: [
+        { a: [-2.6, 27.6, -12.2], b: [2.6, 27.6, -12.2], ra: 1.35, squash: [1, 1, 0.7] },
+        ...both((s) => [
+          { a: [s * 12.6, 31.6, -9.2], b: [s * 12.6, 31.2, -4], ra: 0.9 },
+          { a: [s * 12.6, 31.2, -4], b: [s * 11.7, 30.6, 1.5], ra: 0.9, rb: 0.7 },
+        ]),
+      ],
+      blend: 0.6, step: 0.4,
+      material: patternMaterial({ ...item, scale: 1, roughness: 0.2 }),
+    };
+  },
+
+  // Narrow oval lenses that wrap around, with arms that are thick at the front
+  oval: (item) => {
+    const lens = outline([[1.5, 30], [3.2, 31.9], [6.4, 32.5], [9.6, 32], [11.2, 30.8], [9.4, 28.6], [6.6, 27.2], [3.8, 27.1], [1.9, 28.4]], 2);
+    return {
+      parts: both((s) => [{ a: [s * 3, 29.6, -11], b: [s * 8.6, 30, -7.6], ra: 4.2, squash: [1, 1, 0.24] }]),
+      edge: (x, y) => lens(Math.abs(x), y),
+      more: [
+        { a: [-1.9, 30.6, -11.6], b: [1.9, 30.6, -11.6], ra: 0.85 },
+        ...both((s) => [
+          { a: [s * 9.9, 30.9, -6.9], b: [s * 11.6, 30.9, -3.2], ra: 1.45, rb: 1.05, squash: [0.6, 1, 1] },
+          { a: [s * 11.6, 30.9, -3.2], b: [s * 11.6, 30.4, 1.6], ra: 1.05, rb: 0.75, squash: [0.7, 1, 1] },
+        ]),
+      ],
+      blend: 0.6, step: 0.36,
+      material: patternMaterial({ ...item, scale: 1, roughness: 0.14 }),
+    };
+  },
 
   // Sunglasses with one wide lens over both eyes
   shield: (item) => {
