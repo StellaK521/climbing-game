@@ -2,14 +2,16 @@
 
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
-  { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
-  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a better pair." },
-  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. Getting stronger also opens new builds, from fat to ripped." },
+  { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength. Every 5 upgrades you get a new chalk bag to wear." },
+  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every 5 upgrades you get a better pair." },
+  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. Every 5 upgrades open a new build, from fat to ripped." },
 ];
 // The shelves of the clothes shop
-const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
+const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"], ["bag", "Chalk bags"]];
 let shelf = "pants";
 
+// Turns her around in the shop, to show the chalk bag on her back
+const showBack = (on) => { cam.orbit = 0; game.spinView = on ? Math.PI : 0; };
 let shopTab = "clothes";
 let trying = null;   // something she is trying on but does not own yet
 
@@ -62,6 +64,7 @@ const thumbs = {};
 const thumbSize = 192;
 let thumbStage = null;
 function makeThumb(item) {
+  if (item.slot === "bag") return takePicture(chalkBag.make(item), new THREE.Vector3(-200, 300, 900));
   if (item.shoes) return takePicture(model.makeShoe(item.shoes), new THREE.Vector3(900, 260, -260));
   return takePicture(model.make(item.id), new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
 }
@@ -73,9 +76,12 @@ function takePicture(source, from) {
     thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000), target: new THREE.WebGLRenderTarget(thumbSize, thumbSize, { samples: 4 }) };
   }
   const { stage, eye, target } = thumbStage;
-  if (!source.geometry) return "";
+  const group = source.isGroup;   // a chalk bag, which has parts
+  if (!source.geometry && !group) return "";
   const long = source.userData && source.userData.longSleeves;
-  const m = long ? model.armsDown(source) : new THREE.Mesh(source.geometry, source.material), box = m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
+  const m = long ? model.armsDown(source) : group ? source.clone() : new THREE.Mesh(source.geometry, source.material);
+  if (group) m.position.set(0, 0, 0);
+  const box = group ? new THREE.Box3().setFromObject(m) : m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
   const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
   eye.updateProjectionMatrix();
@@ -121,7 +127,7 @@ function openShop(tab) {
   if (game.mode !== "title") newGame();
   game.mode = "title";
   game.shopping = true;
-  cam.orbit = 0;   // from the front
+  showBack(tab === "clothes" && shelf === "bag");
   showScreen("shop");
   drawShop();
 }
@@ -130,6 +136,7 @@ function closeShop() {
   trying = null;
   dressClimber();
   game.shopping = false;
+  showBack(false);
   showScreen("title");
 }
 
@@ -141,9 +148,14 @@ function pay(price) {
 }
 
 function pickClothes(item) {
-  if (save.owned.includes(item.id)) {
+  if (item.slot === "bag" && !hasBag()) { sound.no(); return; }
+  if (ownsItem(item)) {
     save.wearing[item.slot] = item.id;
     trying = null;
+    sound.tick();
+  } else if (item.level) {
+    // It comes with a chalk level, but she can try it on
+    trying = trying === item ? null : item;
     sound.tick();
   } else if (trying === item) {
     // The second click buys it
@@ -163,15 +175,16 @@ function pickClothes(item) {
 function buyUpgrade(id) {
   const level = save.upgrades[id];
   if (level >= pricesFor(id).length || !pay(pricesFor(id)[level])) return;
-  const opened = BUILDS.filter((_, i) => buildOpen(i)).length;
+  const opened = BUILDS.filter((_, i) => buildOpen(i)).length, chalk = bigLevel("chalk");
   save.upgrades[id]++;
   if (BUILDS.filter((_, i) => buildOpen(i)).length > opened) save.build = null;   // show the new build at once
+  if (bigLevel("chalk") > chalk) { save.wearing.bag = "bag-" + bigLevel("chalk"); showBack(true); }   // a new chalk bag. It hangs on her back
   storeSave();
   dressClimber();
   drawShop();
 }
 
-// The four builds under Strength. A build opens at a strength level (see buildStrength in settings.js).
+// The four builds under Strength. Every big level of strength opens one.
 function pickBuild(build) {
   if (!buildOpen(build)) { sound.no(); return; }
   save.build = build;
@@ -278,7 +291,7 @@ function drawShop() {
   if (shopTab === "clothes") {
     const names = make("div", "shelves");
     for (const [id, name] of SHELVES) {
-      make("button", id === shelf ? "on" : "", name, names).onclick = () => { shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
+      make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
     }
   }
   if (shopTab === "clothes" && shelf === "look") {
@@ -291,14 +304,16 @@ function drawShop() {
     drawLook(make("div", "look"));
   } else if (shopTab === "clothes") {
     const slot = shelf;
+    if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
     const row = make("div", "goods");
     for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
-      const owned = save.owned.includes(item.id), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
-      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && save.coins < item.price ? " poor" : ""), undefined, row);
+      const owned = ownsItem(item), locked = item.slot === "bag" && !owned && (item.level || !hasBag()), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
+      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || save.coins < item.price) ? " poor" : ""), undefined, row);
       showThumb(item, make("div", "swatch", undefined, b));
       make("span", "", item.name, b);
       if (on) make("em", "", "Wearing", b);
       else if (owned) make("em", "", "Wear", b);
+      else if (locked) make("em", "", `Chalk level ${item.level || 1}`, b);
       else if (trying === item) price(b, save.coins < item.price ? "Need" : "Click to buy", item.price);
       else price(b, "Try on", item.price);
       b.onclick = () => pickClothes(item);
@@ -309,10 +324,15 @@ function drawShop() {
       const box = make("div", "upgrade");
       make("b", "", u.name, box);
       make("p", "", u.text, box);
+      if (u.id === "chalk") showThumb(clothesById("bag-" + Math.min(bigLevel("chalk") + 1, prices.length / STEPS)), make("div", "swatch bag", undefined, box));
       // The next pair of shoes, or the best pair once you have it
-      if (u.id === "shoes") { const pair = Math.min(level + 1, prices.length); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
+      if (u.id === "shoes") { const pair = Math.min(bigLevel("shoes") + 1, prices.length / STEPS); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
       const dots = make("div", "dots", undefined, box);
-      prices.forEach((_, i) => make("i", i < level ? "on" : "", undefined, dots));
+      // The steps towards the next big level
+      const full = cost === undefined, big = bigLevel(u.id), done = full ? STEPS : level % STEPS, left = STEPS - done;
+      for (let i = 0; i < STEPS; i++) make("i", i < done ? "on" : "", undefined, dots);
+      const next = { chalk: big ? "the next chalk bag" : "your first chalk bag", shoes: big ? "the next pair" : "your first pair", strength: BUILDS[big + 1] }[u.id];
+      make("p", "next", full ? "You have it all!" : `${left} more ${left === 1 ? "upgrade" : "upgrades"} to ${next}`, box);
       const b = make("button", cost > save.coins ? "poor" : "", cost === undefined ? "Full" : undefined, box);
       if (cost !== undefined) { make("i", "coin", undefined, b); b.append(" " + cost); }
       b.disabled = cost === undefined;
@@ -323,9 +343,9 @@ function drawShop() {
           const open = buildOpen(i), on = currentBuild() === i, pick = make("button", (on ? "on" : "") + (open ? "" : " locked"), undefined, builds);
           make("i", "", undefined, pick).style.backgroundImage = `url(${buildPicture(save.who || "girl", i)})`;
           make("span", "", name, pick);
-          make("em", "", on ? "You" : open ? "Pick" : `Strength ${SETTINGS.buildStrength[i]}`, pick);
+          make("em", "", on ? "You" : open ? "Pick" : `${i * STEPS - level} to go`, pick);
           pick.disabled = !open;
-          if (!open) pick.title = `Opens at strength level ${SETTINGS.buildStrength[i]}`;
+          if (!open) pick.title = `Opens after ${i * STEPS - level} more strength upgrades`;
           pick.onclick = () => pickBuild(i);
         });
       }
@@ -333,7 +353,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; showBack(shopTab === "clothes" && shelf === "bag"); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const [id, tab] of [["open-shop", "maps"], ["over-maps", "maps"], ["over-clothes", "clothes"], ["over-upgrades", "upgrades"], ["over-boosts", "boosts"]]) {
   $(id).onclick = () => { sound.start(); openShop(tab); };

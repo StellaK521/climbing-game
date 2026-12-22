@@ -143,6 +143,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .item:hover { background: rgba(255, 246, 223, .2); }
 .item.on { border-color: var(--leaf); }
 .upgrade .swatch { width: 150px; height: 92px; margin: 6px 0; background: center / 150px no-repeat; }
+.upgrade .swatch.bag { background-size: contain; background-position: left; }
 .item .swatch { height: 92px; border-radius: 9px; background: rgba(255, 246, 223, .14) center / contain no-repeat; }
 .item span { font-size: 15px; line-height: 1.2; }
 .item em { font-style: normal; font-size: 15px; color: var(--sun); }
@@ -160,6 +161,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .upgrade { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 17px; margin-bottom: 12px; border-radius: 17px; background: rgba(255, 246, 223, .1); }
 .upgrade b { font: 400 25px "Lilita One", sans-serif; }
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
+.upgrade .next { color: var(--sun); }
 .upgrade button { grid-column: 2; grid-row: 1 / span 3; min-width: 98px; background: var(--sun); }
 .upgrade button.poor { background: rgba(255, 246, 223, .2); color: var(--cream); }
 .upgrade .builds { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }

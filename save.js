@@ -1,7 +1,10 @@
 // What the game remembers between visits, kept in this browser only:
 // coins, best climb, upgrades, boosts, and clothes.
 
-const pricesFor = (upgrade) => (upgrade === "shoes" ? SETTINGS.shoePrices : SETTINGS.upgradePrices);
+// Upgrades are counted in small steps. A big level is a new build, a new pair of shoes, or a chalk level.
+const STEPS = SETTINGS.stepsPerLevel;
+const pricesFor = (upgrade) => SETTINGS.stepPrices[upgrade].flatMap((price) => Array(STEPS).fill(price));   // one for every step
+const bigLevel = (upgrade) => Math.floor(save.upgrades[upgrade] / STEPS);
 
 const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 
@@ -13,10 +16,10 @@ const save = {
   bests: { tree: 0, cliff: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
-  upgrades: { chalk: 0, shoes: 0, strength: 0 },
+  upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS,   // how many steps each upgrade has, and the steps in a big level
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
-  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" },
+  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
 };
 try {
   const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
@@ -28,17 +31,26 @@ try {
   save.muted = Boolean(old.muted);
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (old.look) {
-    save.look.skin = whole(old.look.skin, 5);
+    save.look.skin = whole(old.look.skin, 6);
     save.look.colour = whole(old.look.colour, 8);
     Object.assign(save.look.hair, old.look.hair);
   }
-  for (const k in save.upgrades) save.upgrades[k] = whole(old.upgrades?.[k], pricesFor(k).length);
-  if (old.upgrades?.shoes > 4 && pricesFor("shoes").length === 4) save.coins += 280;   // there were five pairs once
+  for (const k in save.upgrades) {
+    let had = whole(old.upgrades?.[k], 1e3);
+    if (old.steps) had = (had / old.steps) * STEPS;
+    else {
+      // Saved when an upgrade was one big level at a time: nothing that was bought gets lost
+      if (k === "shoes" && had > 4) save.coins += 280;   // there were five pairs once
+      had = (k === "strength" ? [0, 1, 1.6, 2, 2.6, 3][Math.min(had, 5)] : had) * STEPS;   // 1, 3 and 5 opened the builds
+    }
+    save.upgrades[k] = whole(had, pricesFor(k).length);
+  }
   if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;
   if (old.who === "girl" || old.who === "boy") {
     save.who = old.who;
     if (Array.isArray(old.owned)) save.owned = [...new Set([...save.owned, ...old.owned])];
     Object.assign(save.wearing, old.wearing);
+    if (!old.wearing?.bag && bigLevel("chalk")) save.wearing.bag = "bag-" + bigLevel("chalk");   // chalk from before there were bags
   } else if (Array.isArray(old.owned)) {
     // Saved before there was a boy and a girl: start in the new outfit, keep what was bought,
     // and give back the coins for clothes that are no longer sold
@@ -59,17 +71,20 @@ function canClimb(id) {
 // How the climber looks. More strength opens more builds, and the player can pick any that are open.
 const BUILDS = ["Fat", "Chubby", "Fit", "Ripped"];
 function buildOpen(i) {
-  return save.upgrades.strength >= SETTINGS.buildStrength[i];
+  return bigLevel("strength") >= i;
 }
-const currentBuild = () => save.build ?? SETTINGS.buildStrength.findLastIndex((_, i) => buildOpen(i));
+const currentBuild = () => save.build ?? BUILDS.findLastIndex((_, i) => buildOpen(i));
 
 function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
 // What the upgrades do
-const dynoReach = () => SETTINGS.dynoDistance + save.upgrades.strength * SETTINGS.dynoPerLevel;
-const maxStrength = () => 100 + save.upgrades.strength * SETTINGS.strengthPerLevel;
-const restSpeed = () => SETTINGS.restPerSecond + save.upgrades.strength * SETTINGS.restPerLevel;
-const moveCost = () => 1 - save.upgrades.chalk * SETTINGS.chalkPerLevel;
-const gripTime = () => (save.upgrades.shoes ? 1 + (save.upgrades.shoes - 1) * SETTINGS.shoesPerLevel : SETTINGS.barefootGrip);
+const dynoReach = () => SETTINGS.dynoDistance + save.upgrades.strength * SETTINGS.dynoPerStep + (bigLevel("strength") ? SETTINGS.dynoNotFat : 0);
+const maxStrength = () => 100 + save.upgrades.strength * SETTINGS.strengthPerStep;
+const restSpeed = () => SETTINGS.restPerSecond + save.upgrades.strength * SETTINGS.restPerStep;
+const moveCost = () => 1 - save.upgrades.chalk * SETTINGS.chalkPerStep;
+const gripTime = () => {
+  const pairs = save.upgrades.shoes / STEPS;   // 1.4 is the first pair, and 2 of the 5 steps to the second
+  return pairs < 1 ? SETTINGS.barefootGrip + (1 - SETTINGS.barefootGrip) * pairs : 1 + (pairs - 1) * SETTINGS.shoesPerPair;
+};

@@ -123,9 +123,9 @@ function planCliff() {
   // A hold above both ends of every ledge
   for (const p of [...below, ...points.filter((q) => q.kind === "platform")]) {
     if (p.kind !== "platform" || p.ground || p.top) continue;
-    for (let tries = 0; tries < 25; tries++) {
+    for (let tries = 0; tries < 80; tries++) {
       const a = p.a + between(-60, 60) / R, h = p.h + between(160, 215);
-      if (h < from.h + 20 || h > deck.h || !free(a, h, 62)) continue;
+      if (h < from.h + 20 || h > deck.h || !free(a, h, tries < 25 ? 62 : 42)) continue;   // closer to others if there is no other room
       note(addHold("big", a, h)).extra = true;
       break;
     }
@@ -133,10 +133,10 @@ function planCliff() {
 
   // Holds all the way around
   const seed = rnd() * 6;
-  for (let i = 0; i < 6500; i++) {
+  for (let i = 0; i < 7500; i++) {
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
-    if (!free(a, h, thin ? 86 : 62)) continue;
+    if (!free(a, h, thin ? 74 : 60)) continue;
     note(addHold(rnd() < 0.2 ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }

@@ -142,7 +142,10 @@ function stepRagdoll() {
   }
   if (hardest > 140 && ragdoll.hits < 5 && (!ragdoll.landed || ragdoll.time - ragdoll.lastHit > 0.16)) {
     const hard = clamp(hardest / 900, 0.15, 1);
-    if (!ragdoll.landed) sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
+    if (!ragdoll.landed) {
+      sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
+      if (currentBuild() === 0) quake.start(where, hard);   // fat
+    }
     ragdoll.landed = true;
     ragdoll.hits++;
     ragdoll.lastHit = ragdoll.time;

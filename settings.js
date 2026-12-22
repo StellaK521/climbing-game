@@ -24,7 +24,8 @@ const SETTINGS = {
 
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
-  dynoDistance: 235,       // the farthest dyno without strength upgrades
+  dynoDistance: 165,       // the farthest dyno when you start out fat
+  dynoNotFat: 70,          // from chubby on, dynos go this much farther
   fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
@@ -66,14 +67,18 @@ const SETTINGS = {
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
 
-  // Upgrades. Each level adds this much.
-  chalkPerLevel: 0.11,     // chalk: moves cost 11% less strength
+  // Upgrades. It takes 5 small steps to get to the next big level, and each step adds this much.
+  stepsPerLevel: 5,
+  chalkPerStep: 0.022,     // chalk: moves cost 2.2% less strength
   barefootGrip: 0.55,      // without shoes you only get about half the time on each hold
-  shoesPerLevel: 0.16,     // shoes: every pair after the first holds on 16% longer
-  strengthPerLevel: 15,    // strength: 15 more strength
-  dynoPerLevel: 18,        // strength: dynos reach this much farther
-  restPerLevel: 5,         // strength: this much more comes back each second on a platform
-  upgradePrices: [15, 50, 110, 180, 280],
-  buildStrength: [0, 1, 3, 5],   // strength upgrades needed for each build: fat, chubby, fit, ripped
-  shoePrices: [15, 60, 140, 280],   // one for each pair of shoes
+  shoesPerPair: 0.16,      // shoes: every pair after the first holds on 16% longer. The steps before it add a fifth of that each
+  strengthPerStep: 5,      // strength: 5 more strength
+  dynoPerStep: 6,          // strength: dynos reach this much farther
+  restPerStep: 1.7,        // strength: this much more comes back each second on a platform
+  // What one step costs, for each big level: a build, a pair of shoes, or a chalk level
+  stepPrices: {
+    chalk: [5, 15, 25, 40, 60],
+    shoes: [5, 15, 30, 60],       // one for each pair of shoes
+    strength: [5, 30, 90],        // chubby, fit, ripped
+  },
 };
