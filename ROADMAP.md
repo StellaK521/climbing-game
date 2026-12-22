@@ -100,6 +100,7 @@ Make the climbers look better, and add a third map. The chalk bag, the new map a
 - [x] Better chalk bags as you keep upgrading, with five chalk upgrades to reach each next one
 - [x] New chalk bag designs to buy in the shop, once you have the chalk bag
 - [x] A new map: the Shark cliff, in the sea, with a great white shark and giant seagulls
+- [ ] add famous climbing routes and unlockable characters when completed
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
 
