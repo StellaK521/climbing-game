@@ -373,14 +373,15 @@ function bodyUnder(body, garment, slot) {
 function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
 
 // How high trousers come. y is the edge, "back" is how much higher it is at the back, "hips" is where the cloth begins to hang,
-// and "strap" is the height of the chalk bag's strap. Bigger numbers are higher.
+// and "strap" is the height of the chalk bag's strap. Bigger numbers are higher. It rises between the depths in "rise".
 const WAIST = {
-  normal: { y: -27.5, back: 0, hips: -37, strap: -37 },   // his: the edge is under the top
-  low: { y: -40, back: 0.26, hips: -40, strap: -40.5 },   // hers, and his without a shirt
-  sag: { y: -43.7, back: 0.14, hips: -43.7, strap: -44.2 },   // his with "sag" in the shop list: the underwear shows, see underwear() in clothes.js
+  normal: { y: -27.5, back: 0, rise: [-6, 14], hips: -37, strap: -37 },   // his: the edge is under the top
+  hers: { y: -39.3, back: 0.75, rise: [-2, 7], hips: -39.3, strap: -39.8 },   // low in front, and high enough at the back to cover her when she climbs
+  low: { y: -40, back: 0.26, rise: [-6, 14], hips: -40, strap: -40.5 },   // his without a shirt
+  sag: { y: -43.7, back: 0.14, rise: [-6, 14], hips: -43.7, strap: -44.2 },   // his with "sag" in the shop list: the underwear shows, see underwear() in clothes.js
 };
-const waistFor = (who, item, shirtless) => (who !== "boy" ? "low" : item.sag ? "sag" : shirtless ? "low" : "normal");
-const waistOf = (kind) => { const { y, back } = WAIST[kind]; return (z) => y + back * clamp(z, -6, 14); };
+const waistFor = (who, item, shirtless) => (who !== "boy" ? "hers" : item.sag ? "sag" : shirtless ? "low" : "normal");
+const waistOf = (kind) => { const { y, back, rise } = WAIST[kind]; return (z) => y + back * clamp(z, ...rise); };
 // The body, but straight across the middle of the back, like cloth that is pulled tight there
 const acrossBack = (distance, x, y, z) => (z > 2 && Math.abs(x) < 5.5 ? Math.min(distance(x, y, z), distance(5.5, y, z), distance(-5.5, y, z)) : distance(x, y, z));
 function fitPants(body, garment) {
@@ -395,7 +396,7 @@ function fitPants(body, garment) {
   const wave = (x, z) => (gathered ? 0 : 0.35 * Math.sin(Math.atan2(z, Math.abs(x) - 12) * 2 + (x > 0 ? 1 : 0)));
   const trim = (x, y, z) => Math.min(y - hem - wave(x, z), waistAt(z) - y);
   const around = (x, y, z, d) => {
-    let skin = (sag ? mix(distance(x, y, z), acrossBack(distance, x, y, z), smooth((y - waistAt(z) + 7) / 4)) : distance(x, y, z)) - mix(sag ? 0.55 : 0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge, with room for underwear
+    let skin = (sag || waist === "hers" ? mix(distance(x, y, z), acrossBack(distance, x, y, z), smooth((y - waistAt(z) + 7) / 4)) : distance(x, y, z)) - mix(sag ? 0.55 : 0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge, with room for underwear
     if (close) return Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     // Down the leg the skin only matters where it is bigger than the cut
     const loose = smooth((hips - y) / 6);
