@@ -603,7 +603,7 @@ function fitTop(g, boy, m) {
       middle = { a: [0, -2, 0.5], b: [0, -15, 0.6 - soft], ra: bottom.ra - 2.2 - soft * 1.4, rb: bottom.ra - 0.9, squash: bottom.squash, bone: "chest" };
     }
   }
-  sleeves = sleeves.map((p) => ({ ...p, ra: p.ra + m * 1.8 + soft, rb: p.rb + m * 1.5 + soft }));
+  sleeves = sleeves.map((p) => (p.fixed ? p : { ...p, ra: p.ra + m * 1.8 + soft, rb: p.rb + m * 1.5 + soft }));
   // Straps
   const lift = (p) => [p[0], p[1] + 0.7 + m * 0.4 + soft * 0.4, p[2] * (1.05 + m * 0.02 + soft * 0.06)];
   const more = g.more && g.more.map((p) => ({ ...p, a: lift(p.a), b: lift(p.b), ra: p.ra + 0.3 + m * 0.4, rb: p.rb && p.rb + 0.3 + m * 0.4 }));
@@ -650,8 +650,8 @@ const CLOTHES = [
   { id: "top-lime", slot: "top", name: "Lime wrap top", price: 40, make: "wrapTop", pattern: "wrapTop", color: "#8bab24", A: "#6f8c18", B: "#f1f3ea", C: "#2f5a3a", only: "girl" },
   { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },
   { id: "top-night", slot: "top", name: "Midnight racer tank", price: 45, make: "racer", neck: "V", pattern: "racerPanels", color: "#1c2233", A: "#6fa583", B: "#eef2e4", C: "#2b3349", only: "girl" },
-  { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, elbow: 8.6, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
-  { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", elbow: 10.4, pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
+  { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
+  { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
@@ -672,16 +672,17 @@ const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 // ---------- The body, for wherever clothes do not cover it ----------
 
 // m is how strong the climber is, from 0 to 1, and soft is what is left of the chubbiness
-const BODY = (m, soft = 1 - m) => ({
+// Under long sleeves only the wrists are left of the arms, so that they can't poke through.
+const BODY = (m, covered, soft = 1 - m) => ({
   parts: [
     { a: [0, 8, 0.8], b: [0, 21, 0], ra: 5 + m * 1.4 + soft, rb: 4.7 + m * 0.6 + soft * 0.6, bone: "chest" },
-    ...both((s, name) => [
+    ...both((s, name) => covered ? [{ a: [s * 70, 4, 0], b: [s * 78, 4, 0], ra: 3.2 + m * 0.3 + soft * 0.3, rb: 2.8 + m * 0.3 + soft * 0.3, bone: "fore" + name }] : [
       { a: [s * 24, 4, 0], b: [s * 46, 4, 0], ra: 4.9 + m + soft * 1.9, rb: 4.2 + m * 0.5 + soft * 1.1, bone: "arm" + name },
       { a: [s * 28, 4, 0], b: [s * 37, 4, 0], ra: 4 + m * 3.3, rb: 3.6 + m * 2.8, bone: "arm" + name },
       { a: [s * 47, 4, 0], b: [s * 56, 4, 0], ra: 4.3 + m * 0.8 + soft, rb: 4.4 + m * 1.9 + soft * 1.1, bone: "fore" + name },
       { a: [s * 56, 4, 0], b: [s * 78, 4, 0], ra: 4.4 + m * 1.9 + soft * 1.1, rb: 2.8 + m * 0.3 + soft * 0.3, bone: "fore" + name },
-      { a: [s * 10.3, -95, 0.2], b: [s * 10.5, -109, 0.4], ra: 3.8 + soft * 0.5, rb: 3.3, bone: "shin" + name },
     ]),
+    ...both((s, name) => [{ a: [s * 10.3, -95, 0.2], b: [s * 10.5, -109, 0.4], ra: 3.8 + soft * 0.5, rb: 3.3, bone: "shin" + name }]),
   ],
   blend: 3,
 });

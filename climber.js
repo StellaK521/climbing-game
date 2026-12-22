@@ -70,13 +70,15 @@ const model = (() => {
   // The rest of the body is made again for every level of strength
   let boy = false, muscle = 0;
   const builds = {};
+  let build;
   const [body, shoulders, legs, middle] = [0, 1, 2, 3].map(() => bend(undefined, skin));
   function setBuild(who, strength) {
     boy = who === "boy";
     muscle = strength / SETTINGS.upgradePrices.length;
     const key = strength + who;
-    builds[key] = builds[key] || [flesh(BODY(muscle)), flesh(SHOULDERS(muscle, boy)), flesh(LEGS(muscle)), flesh(MIDDLE(muscle)), one(HEAD(boy, muscle))];
+    builds[key] = builds[key] || [flesh(BODY(muscle)), flesh(SHOULDERS(muscle, boy)), flesh(LEGS(muscle)), flesh(MIDDLE(muscle)), one(HEAD(boy, muscle)), flesh(BODY(muscle, true))];
     [body, shoulders, legs, middle, heads[who].children[0]].forEach((m, i) => { m.geometry = builds[key][i]; });
+    build = builds[key];
   }
 
   // Head. It turns around the top of the neck.
@@ -208,6 +210,7 @@ const model = (() => {
     if (slot === "hat") { hat = item.make; fitHair(); }
     if (slot === "pants") legs.visible = worn.pants.userData.bareLegs;
     if (slot === "top") {
+      body.geometry = build[worn.top.userData.longSleeves ? 5 : 0];
       shoulders.visible = worn.top.userData.sleeveless;
       middle.visible = worn.top.userData.short;
     }
