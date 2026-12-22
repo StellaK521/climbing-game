@@ -96,7 +96,7 @@ Make the climbers look better, and add a third map. This is the next version, an
 - [ ] Improved hairstyles
 - [ ] Improved shadows
 - [ ] Improved sunglasses
-- [ ] A chalk bag
+- [ ] A chalk bag that appears on your climber when you reach chalk level 1: turquoise, with a black rim and a black waist strap, based on Stella's picture
 - [ ] A new map
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
@@ -143,5 +143,4 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 | --- | --- | --- |
 | When does the cliff go back to 200 coins? | It stays free until Stella says so | Phase 3 |
 | What is the new map, and does it cost coins? | Not set | Phase 4 |
-| Is the chalk bag just for looks, or does it do something? | Not set | Phase 4 |
 | How high is the race finish? | Not set | Phase 6 |
