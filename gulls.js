@@ -129,7 +129,7 @@ const gull = { on: false, state: "", t: 0, long: 1, next: 0, from: new THREE.Vec
     gull.from.set(c.x + side * 310 * wide, view.h + 210 + Math.random() * 120, c.z - 130);
     gull.p.copy(gull.from);
     sound.gull();
-    say("Seagull! Click the target!");
+    say(hint("Seagull! Click the target!", "Seagull! Tap the target!"));
   }
 
   function hitGull() {

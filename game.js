@@ -63,7 +63,7 @@ function startClimb() {
   game.shopping = false;
   game.strength = maxStrength();
   view.h = game.at.h + STAND - 20;
-  $("help").classList.remove("gone");
+  for (const id of ["help", "touch-help"]) $(id).classList.remove("gone");
   $("shade").className = "";
   $("cloud").classList.remove("show");
   ragdoll.on = false;
@@ -263,7 +263,7 @@ function releaseSpace() {
     game.mode = "reach";
   }
   game.target = null;
-  if (++game.moves === 4) $("help").classList.add("gone");
+  if (++game.moves === 4) for (const id of ["help", "touch-help"]) $(id).classList.add("gone");
 }
 
 // ---------- Every frame ----------
@@ -352,7 +352,7 @@ function land() {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
     if (p.top) { endGame("You reached the top!"); return; }
-    if (!game.walked) say("Hold A or D to walk around");
+    if (!game.walked) say(hint("Hold A or D to walk around", "Hold an arrow to walk around"));
   } else {
     game.mode = "hold";
     game.hand = move.hand;
@@ -365,7 +365,7 @@ function land() {
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
       game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
-      say(move.trampoline ? "Boing!" : p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
+      say(move.trampoline ? "Boing!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
       else sound.dynoGrab();
       puff(g, 13, { size: 17, speed: 95 });
@@ -474,7 +474,7 @@ function walk(dt) {
     game.walk.moved = turnBetween(at.a, a);
     Object.assign(at, { a, camA: a, rad, aside: rad - walkRad(at.deck, a) });
   }
-  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say("No holds here: walk with A or D");
+  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say(hint("No holds here: walk with A or D", "No holds here: walk with the arrows"));
   if (game.walk.aimNext && !overGap) pressSpace();
 }
 
@@ -633,9 +633,11 @@ function drawHud() {
   const weak = game.mode === "hold" && s < SETTINGS.weakWarning;
   $("warning").textContent = weak ? "Almost out of strength! Find a place to rest" : dive ? "Dragon! Climb!" : "Dragon coming! Keep climbing!";
   $("warning").classList.toggle("show", weak || game.mode === "platform" && !game.at.ground && left < 6);
+  touch.draw();
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 
+let oddFrame = false;
 function draw(dt = 1 / 60) {
   updateWorld(dt);
   drawClimberModel();
@@ -643,6 +645,9 @@ function draw(dt = 1 / 60) {
   drawGoats();
   drawChests();
   updateCloseShadows();
+  // Shadows are more than half of the drawing, so on a phone they are made anew every other frame
+  renderer.shadowMap.autoUpdate = !touch.on;
+  if (touch.on) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "title") return;
@@ -658,7 +663,8 @@ let detail = 1;
 let slowTime = 0;
 function checkSpeed(seconds) {
   if (seconds > 0.25) return;   // the tab was in the background
-  slowTime = clamp(slowTime + (seconds > 0.027 ? seconds : -seconds), 0, 1.5);
+  const slow = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
+  slowTime = clamp(slowTime + (seconds > slow ? seconds : -seconds), 0, 1.5);
   if (slowTime < 1.5 || detail < 0.45) return;
   detail *= 0.78;
   slowTime = 0;
@@ -668,7 +674,7 @@ function checkSpeed(seconds) {
 function resize() {
   const wide = window.innerWidth, tall = window.innerHeight;
   const sharp = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(sharp * detail);
+  renderer.setPixelRatio((touch.on ? Math.min(sharp, 1.5) : sharp) * detail);   // phone screens are so fine that 1.5 looks sharp
   renderer.setSize(wide, tall, false);
   camera.aspect = wide / tall;
   camera.updateProjectionMatrix();

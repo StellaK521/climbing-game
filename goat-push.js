@@ -86,11 +86,17 @@ function knockOff(g) {
 }
 
 function drawDuel() {
-  const wide = 470, x0 = W / 2 - wide / 2, y = H - 178, shown = duel.result ? duel.shown : 0, won = duel.result === "won";
+  const wide = Math.min(470, W - 100), x0 = W / 2 - wide / 2, y = H - (!touch.on ? 178 : camera.aspect < 1 ? 410 : 400),   // above the buttons on a phone
+    shown = duel.result ? duel.shown : 0, won = duel.result === "won";
   const at = x0 + (duel.result ? duel.stopped : duelArrow()) * wide, ink = "#33200f", cream = "#fff6df";
   ctx.save();
   ctx.globalAlpha = Math.min(1, duel.t * 6, (0.9 - shown) * 5 + 0.01);
   if (duel.result === "lost") ctx.translate(Math.sin(shown * 60) * 7 * Math.max(0, 1 - shown * 4), 0);
+  if (touch.on) {
+    // Bigger on a phone on its side, where everything is small
+    const big = clamp(560 / window.innerHeight, 1, 1.5);
+    ctx.translate(W / 2, y); ctx.scale(big, big); ctx.translate(-W / 2, -y);
+  }
   ctx.textAlign = "center";
   ctx.lineJoin = ctx.lineCap = "round";
   ctx.fillStyle = "rgba(43,25,13,.86)";
@@ -98,7 +104,7 @@ function drawDuel() {
 
   ctx.font = "25px 'Lilita One', sans-serif";
   ctx.fillStyle = won ? "#8dea62" : duel.result ? "#ff7a5c" : cream;
-  ctx.fillText(won ? "Got it!" : duel.result === "lost" ? "Missed!" : duel.result ? "Too slow!" : "Press Space on the red to knock the goat off", W / 2, y - 31);
+  ctx.fillText(won ? "Got it!" : duel.result === "lost" ? "Missed!" : duel.result ? "Too slow!" : hint("Press Space on the red to knock the goat off", "Tap the round button on the red"), W / 2, y - 31);
 
   // The line
   ctx.strokeStyle = ink; ctx.lineWidth = 17;
