@@ -267,7 +267,7 @@ function updateTape(dt) {
   if (!tape) return;
   if (tape.cut < 0) {
     const { move } = game;
-    if (game.mode !== "dyno" || !move.caught || !move.to.finish) return;
+    if (game.mode !== "dyno" || !move.caught || !pastFinish(move.to)) return;
     rig.updateMatrixWorld(true);
     const top = Math.max(...[model.head, ...model.hands].map((o) => o.getWorldPosition(_tapeSpot).y));
     if (top < tape.h - TAPE.tall / 2 - TAPE.near) return;
@@ -334,6 +334,9 @@ const raceClock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(
 
 // Everyone finds the same boost in the same chest. The magnet is only for coins, so it stays out.
 const raceBoost = (deck) => (makeRandom(tree.seed + Math.round(deck.h))() < 0.5 ? "chalk" : "trampoline");
+
+// Any hold above the line will do, not only the big ones that are there for it
+const pastFinish = (p) => Boolean(race.on && tree.finish && p.h > tree.finish.h);
 
 function winRace() {
   race.won = true;

@@ -369,7 +369,7 @@ function land() {
       const across = body.chest.v.x, dir = Math.abs(across) > 25 ? Math.sign(across) : move.hand ? 1 : -1;
       game.swing = 1.1 + far * 1.5;
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
-      if (!p.finish) game.speed = 0.12;      // the world stops for a blink as she catches it
+      if (!pastFinish(p)) game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
       say(move.trampoline ? "Boing!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
@@ -381,7 +381,7 @@ function land() {
       sound.grab();
       puff(g, 4, { size: 11 });
     }
-    if (p.finish) { winRace(); return; }   // see race.js
+    if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }

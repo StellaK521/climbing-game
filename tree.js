@@ -401,7 +401,7 @@ function moveDistance(from, to) {
 }
 
 const isSmall = (p) => p.kind === "small" || p.kind === "vine";
-const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance;
+const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance || (pastFinish(to) && !pastFinish(from));   // through the finish line of a race is always a dyno
 
 // Can p be reached from here? "far" is the longest dyno: strength upgrades make it longer, but the tree is planned
 // so that you never need them. "farSmall" is the longest dyno to a small hold or a vine.
