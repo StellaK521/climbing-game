@@ -1,4 +1,42 @@
-// The game has no sounds for now. The other files still say when a sound could play, such as sound.grab()
-// or sound.splat(), so that real recordings can be added here later. Until then, every sound does nothing.
+// The game only plays real recordings, from recordings.js. For now that is one: hitting the ground.
+// The other files also say when other sounds could play, such as sound.grab() or sound.coin().
+// Those stay silent until there is a recording for them.
 
-const sound = new Proxy({}, { get: () => () => {} });
+const sound = (() => {
+  let ctx = null, out = null;
+  const ready = {};   // the recordings, once the browser has unpacked them
+
+  // Browsers only allow sound after a click or key press, so nothing starts before that
+  function start() {
+    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try { ctx = new Audio(); } catch (e) { ctx = null; return; }
+    out = ctx.createGain();
+    out.gain.value = save.muted ? 0 : 1;
+    out.connect(ctx.destination);
+    for (const name in RECORDINGS) {
+      const file = Uint8Array.from(atob(RECORDINGS[name]), (c) => c.charCodeAt(0));
+      ctx.decodeAudioData(file.buffer, (buffer) => { ready[name] = buffer; }, () => {});
+    }
+  }
+
+  let last = null;
+  function play(name, loud = 1) {
+    if (!ready[name]) return;
+    if (last) last.stop();   // the same sound never plays on top of itself
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = ready[name];
+    g.gain.value = loud;
+    s.connect(g).connect(out);
+    s.start();
+    last = s;
+  }
+
+  const sounds = {
+    start,
+    mute(on) { if (out) out.gain.value = on ? 0 : 1; },
+    splat() { play("ground"); },   // once in every fall, see ragdoll.js
+  };
+  return new Proxy(sounds, { get: (all, name) => all[name] || (() => {}) });
+})();
