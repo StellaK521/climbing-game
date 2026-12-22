@@ -16,12 +16,11 @@ function getGoatParts() {
     { a: [10, 50, 0], ra: 10.5, squash: [1, 1, 0.8] },                                     // a hump over the shoulders
     { a: [14, 44, 0], b: [23, 56, 0], ra: 9.5, rb: 7 },
     { a: [10, 27, 0], b: [4, 24, 0], ra: 7 },                                              // long fur under the chest
-    { a: [-28, 45, 0], b: [-34, 40, 0], ra: 4, rb: 2.4 },
   ]);
-  const legs = make([[13, 6], [13, -6], [-17, 6.5], [-17, -6.5]].flatMap(([x, z]) => [
-    { a: [x, 31, z], b: [x + 1, 17, z], ra: 7, rb: 4.8 }, { a: [x + 1, 17, z], b: [x, 4, z * 0.9], ra: 4.2, rb: 2.9 },
-  ]), { blend: 2 });
-  const hooves = makeShape([[13, 6], [13, -6], [-17, 6.5], [-17, -6.5]].map(([x, z]) => ({ a: [x, 3.4, z * 0.9], b: [x + 1.4, 1.6, z * 0.9], ra: 3, rb: 3.2 })), { step: 0.9, blend: 0.5 });
+  const tail = make([{ a: [0, 0, 0], b: [-7, -4, 0], ra: 4, rb: 2.4 }], { blend: 1 });
+  // One leg, measured from the hip. The goat has four of them, so that it can walk and kick.
+  const leg = make([{ a: [0, 0, 0], b: [1, -14, 0], ra: 7, rb: 4.8 }, { a: [1, -14, 0], b: [0, -27, 0], ra: 4.2, rb: 2.9 }], { blend: 2 });
+  const hoof = makeShape([{ a: [0, -27.6, 0], b: [1.4, -29.4, 0], ra: 3, rb: 3.2 }], { step: 0.9, blend: 0.5 });
   // The head turns around the neck, which is at 0
   const head = make([
     { a: [0, 1, 0], ra: 7, squash: [1, 1, 0.86] }, { a: [2, 0, 0], b: [14, -7, 0], ra: 6, rb: 4.1, squash: [1, 1, 0.82] },
@@ -32,23 +31,32 @@ function getGoatParts() {
     ...both((s) => [{ a: [1, 6, s * 3], b: [-2, 15, s * 4], ra: 2.3, rb: 1.7 }, { a: [-2, 15, s * 4], b: [-8, 22, s * 5.4], ra: 1.7, rb: 0.6 }]),
     { a: [17, -7.4, 0], ra: 2.3, squash: [0.8, 0.8, 1.2] },                                // and the nose
   ], { step: 0.7, blend: 0.8 });
-  goatParts = { fur, dark, eye, body, legs, hooves, head, horns, ball: new THREE.SphereGeometry(1, 12, 8) };
+  goatParts = { fur, dark, eye, body, tail, leg, hoof, head, horns, ball: new THREE.SphereGeometry(1, 12, 8) };
   return goatParts;
 }
 
 const GOAT_SIZE = 1.12;
 
 function startGoat(g, group) {
-  const { fur, dark, eye, body, legs, hooves, head, horns, ball } = getGoatParts(), root = new THREE.Group(), neck = new THREE.Group();
+  const { fur, dark, eye, body, tail, leg, hoof, head, horns, ball } = getGoatParts(), root = new THREE.Group(), neck = new THREE.Group();
   const part = (parent, shape, material) => {
     const m = new THREE.Mesh(shape, material);
     m.castShadow = m.receiveShadow = true;
     parent.add(m);
     return m;
   };
-  part(root, body, fur);
-  part(root, legs, fur);
-  part(root, hooves, dark);
+  const trunk = part(root, body, fur), wag = part(root, tail, fur);
+  wag.position.set(-28, 45, 0);
+  // Front legs first. A front leg walks together with the back leg on the other side.
+  const legs = [[13, 5.7, 0], [13, -5.7, 1], [-17, 6, 1], [-17, -6, 0]].map(([x, z, beat]) => {
+    const l = new THREE.Group();
+    part(l, leg, fur);
+    part(l, hoof, dark);
+    l.position.set(x, 31, z);
+    l.userData = { x, beat };
+    root.add(l);
+    return l;
+  });
   neck.position.set(26, 61, 0);
   root.add(neck);
   part(neck, head, fur);
@@ -62,24 +70,44 @@ function startGoat(g, group) {
   }
   root.scale.setScalar(GOAT_SIZE);
   group.add(root);
-  Object.assign(g, { root, neck, push: 0, hit: false, dir: Math.random() < 0.5 ? -1 : 1, beat: Math.random() * 9, bleat: 3 + Math.random() * 8 });
+  Object.assign(g, { root, neck, trunk, wag, legs, move: null, next: 1 + Math.random() * 3, along: 0, turn: 0, push: 0, hit: false, dir: Math.random() < 0.5 ? -1 : 1, beat: Math.random() * 9, bleat: 3 + Math.random() * 8 });
+}
+
+// Now and then a goat does something: a few steps along its rock, turning around, nibbling, or a little hop
+const GOAT_MOVES = { walk: 1.1, turn: 0.9, nibble: 1.9, hop: 0.45, shake: 0.7 };
+
+function goatLife(g, dt) {
+  if (g.move) {
+    const m = g.move;
+    m.t = Math.min(1, m.t + dt / GOAT_MOVES[m.kind]);
+    if (m.kind === "walk") g.along = mix(m.from, m.to, smooth(m.t));
+    if (m.kind === "turn") g.turn = smooth(m.t);
+    if (m.t < 1) return;
+    if (m.kind === "turn") { g.dir = -g.dir; g.turn = 0; }
+    g.move = null;
+    g.next = 0.6 + Math.random() * 2.2;
+  } else if (!g.push && (g.next -= dt) < 0) {
+    const luck = Math.random(), kind = luck < 0.42 ? "walk" : luck < 0.58 ? "turn" : luck < 0.8 ? "nibble" : luck < 0.9 ? "hop" : "shake";
+    g.move = { kind, t: 0, from: g.along, to: g.along > 0 ? -4 - Math.random() * 7 : 4 + Math.random() * 7 };
+  }
 }
 
 function updateGoats(dt) {
   for (const g of tree.goats) {
     g.beat += dt;
+    goatLife(g, dt);
     const near = Math.abs(g.rock.h - view.h) < 420 && Math.cos(g.rock.a - view.cam) > 0.5, caught = game.mode === "hold" && game.at === g.rock;
     if (near && g.beat > g.bleat && !game.over) { g.bleat = g.beat + 7 + Math.random() * 12; sound.goat(0.35); }
     if (caught && !g.push) g.hit = false;
     if (!caught && !g.push) continue;
-    g.push += dt;   // seconds since it started: head down, then one hard push
+    g.push += dt;   // seconds since it started: it looks at you, turns its back on you, and kicks
     if (caught && !g.hit && g.push > SETTINGS.goatSeconds) {
       g.hit = true;
       const away = Math.sign(body.chest.p.x - flat(g.rock).x) || g.dir;
       sound.goat();
       sound.bigGrab();
-      puff(body.hands[game.hand].p, 12, { size: 17, speed: 120 });
-      fall("A goat knocked you off!", null, new THREE.Vector3(away * 170, 90, 230));
+      puff(body.hands[game.hand].p.clone().add(new THREE.Vector3(0, 12, 14)), 14, { size: 19, speed: 150 });
+      fall("A goat kicked you off!", null, new THREE.Vector3(away * 170, 90, 230));
       cam.shake = 9;
     }
     if (g.push > SETTINGS.goatSeconds + 0.7) g.push = 0;
@@ -91,11 +119,26 @@ function drawGoats() {
     const { root, neck, rock } = g;
     root.visible = Math.abs(rock.h - view.h) < 1500 && Math.cos(rock.a - view.cam) > -0.1;   // not on the far side
     if (!root.visible) continue;
-    const t = g.push / SETTINGS.goatSeconds, ready = smooth(t * 1.6), lunge = Math.sin(clamp((t - 0.7) / 0.7, 0, 1) * Math.PI), over = smooth((g.push - SETTINGS.goatSeconds - 0.3) / 0.4);
-    const facing = g.push ? ready * (1 - over) : 0;
-    root.position.copy(place(rock.a, cliffRadius(rock.a, rock.h) + 27 + lunge * 15, rock.h + 2));
-    // It stands along the wall, turned a little towards you. Before it pushes, it turns to face you.
-    root.rotation.set(0, rock.a + (g.dir > 0 ? -0.3 - facing * 0.9 : Math.PI + 0.3 + facing * 0.9), -lunge * 0.22, "YXZ");
-    neck.rotation.set(0, Math.sin(g.beat * 0.5) * 0.5 * (1 - facing), Math.sin(g.beat * 0.9) * 0.12 * (1 - facing) - facing * 1.05);
+    const over = smooth((g.push - SETTINGS.goatSeconds - 0.3) / 0.4), back = g.push ? 1 - over : 0;
+    const facing = smooth(g.push / 0.25) * back, spin = smooth((g.push - 0.3) / 0.3) * back;
+    const since = g.push - SETTINGS.goatSeconds, kick = g.push ? smooth((since + 0.13) / 0.13) * (1 - smooth((since - 0.14) / 0.22)) : 0;
+    const m = g.move, still = 1 - facing, doing = (kind) => (m && m.kind === kind ? m.t : 0);
+    const steps = doing("walk") * Math.PI * 4 + doing("turn") * Math.PI * 3, hop = Math.sin(doing("hop") * Math.PI);
+    const nibble = smooth(Math.min(doing("nibble"), 1 - doing("nibble")) * 6) * still, shake = Math.sin(doing("shake") * 30) * Math.sin(doing("shake") * Math.PI);
+    root.position.copy(place(rock.a + g.along / R, cliffRadius(rock.a, rock.h) + 27 + kick * 6, rock.h + 2 + hop * 11 + kick * 7));
+    // It stands along the wall, turned a little towards you. Before it kicks, it faces you, and then turns its back on you.
+    const angle = 0.3 + facing * 0.9 - spin * 2.1;
+    root.rotation.set(shake * 0.07, rock.a + mix(-angle, angle - Math.PI, g.dir > 0 ? g.turn : 1 - g.turn), hop * 0.12 - kick * 0.42, "YXZ");
+    const ahead = m && m.kind === "walk" ? Math.sign(m.to - m.from) * g.dir : 0, pace = m ? Math.sin(m.t * Math.PI) : 0;
+    for (const l of g.legs) {
+      const swing = steps + l.userData.beat * Math.PI, front = l.userData.x > 0;
+      l.position.y = 31 + (steps ? Math.max(0, Math.cos(swing)) * 4 * pace : 0);
+      l.rotation.z = Math.sin(swing) * 0.2 * ahead * pace + (front ? 0.42 : -0.9) * kick + (front ? 0.5 : -0.4) * hop;
+    }
+    g.trunk.position.y = Math.abs(Math.sin(steps)) * 1.1 + Math.sin(g.beat * 2.1) * 0.35;   // breathing
+    g.wag.rotation.set(0, Math.sin(g.beat * 11) * 0.5 * smooth(Math.sin(g.beat * 0.8) * 3), 0);
+    neck.position.y = 61 + g.trunk.position.y - nibble * 9;
+    neck.rotation.set(shake * 0.5, (Math.sin(g.beat * 0.7) * 0.55 + Math.sin(g.beat * 1.7) * 0.15) * still * (1 - nibble),
+      (Math.sin(g.beat * 1.1) * 0.14 + Math.sin(steps * 2) * 0.09) * still - (facing - spin) * 1.05 - kick * 0.4 - nibble * (0.95 + Math.sin(g.beat * 13) * 0.07));
   }
 }
