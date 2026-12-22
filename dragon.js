@@ -1,4 +1,4 @@
-// The dragon. It comes for you if you stay on one hold too long.
+// The dragon. It comes for you if you stay on one platform too long.
 
 const DRAGON_HANG = 66;   // how far its claws are below its middle
 
@@ -141,15 +141,16 @@ function drawDragonModel() {
 
 // ---------- What it does ----------
 
-// It dives when the time on a hold is nearly up. Move in time and it misses you.
+// It dives when you have been on a platform too long. Climb on in time and it misses you.
 // If it catches you, it carries you off and drops you to the ground.
 function updateDragon(dt) {
-  if (game.mode === "hold") {
-    const total = secondsToHold(), left = game.holdLeft * total, warning = Math.min(SETTINGS.dragonWarning, total * 0.42);
-    if (left < warning && (!game.dragon || game.dragon.state === "leave")) {
+  if (game.mode === "platform" && !game.at.ground) {
+    const { deck } = game.at;
+    deck.time += dt;   // kept for each platform, so hopping off and on again does not help
+    if (deck.time > SETTINGS.platformSeconds - SETTINGS.dragonWarning && (!game.dragon || game.dragon.state === "leave")) {
       const old = game.dragon, dir = old ? old.dir : Math.random() < 0.5 ? 1 : -1, c = body.chest.p;
-      const from = old ? new THREE.Vector3(old.x, old.h, old.z) : new THREE.Vector3(c.x - dir * 900, c.y + 560, c.z + 260);
-      game.dragon = { state: "dive", dir, from, prey: game.at, warning, x: from.x, h: from.y, z: from.z, vx: 0, vh: 0, tip: -0.45, time: 0 };
+      const from = old ? new THREE.Vector3(old.x, old.h, old.z) : new THREE.Vector3(c.x - dir * 900, c.y + 330, c.z + 40);
+      game.dragon = { state: "dive", dir, from, prey: deck, x: from.x, h: from.y, z: from.z, vx: 0, vh: 0, tip: -0.45, time: 0 };
       sound.dragon();
     }
   }
@@ -157,16 +158,16 @@ function updateDragon(dt) {
   if (!d) return;
   d.time += dt;
   if (d.state === "dive") {
-    if (game.mode !== "hold" || game.at !== d.prey) {
+    if (game.mode !== "platform" || game.at.deck !== d.prey) {
       // She got away
       Object.assign(d, { state: "leave", time: 0, vx: d.dir * 760, vh: 60 });
     } else {
-      const t = clamp(1 - (game.holdLeft * secondsToHold()) / d.warning, 0, 1), c = body.chest.p;
+      const t = clamp(d.time / SETTINGS.dragonWarning, 0, 1), c = body.chest.p;
       d.x = mix(d.from.x, c.x, t);
       d.h = mix(d.from.y, c.y + DRAGON_HANG + 68, Math.pow(t, 0.75));
       d.z = mix(d.from.z, c.z + 34, t);
       d.tip = mix(-0.5, 0.1, t * t);
-      if (game.holdLeft <= 0) {
+      if (t >= 1) {
         Object.assign(d, { state: "carry", time: 0, vx: d.dir * 260, vh: 150 });
         game.mode = "swept";
         game.aim = game.target = null;

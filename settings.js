@@ -12,7 +12,7 @@ const SETTINGS = {
   timeShrinkMetres: 300,   // the higher you are, the less time you get: half as much at this height
   holdSecondsLeast: 1.5,   // but never less than this
   reachCost: 2.7,          // strength used by a reach
-  dynoCost: 5.5,           // strength used by a dyno
+  dynoCost: 14,            // strength used by a dyno
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
 
@@ -22,6 +22,8 @@ const SETTINGS = {
   fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
+  walkSpeed: 230,          // how fast she walks around a platform
+
   // The aim line. Farther targets make it swing wider and faster.
   aimExtendSeconds: 0.28,  // time for the line to get to the target
   aimSwing: 9,             // swing width for the closest target
@@ -30,13 +32,10 @@ const SETTINGS = {
   aimSpeedPerUnit: 0.0098, // extra swing speed for extra distance
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
-  // The dragon comes if you stay on a hold too long
-  dragonWarning: 1.5,      // seconds you can see it coming
+  // The dragon comes if you stay on a platform too long
+  platformSeconds: 16,     // seconds you can stay on one platform
+  dragonWarning: 2,        // seconds you can see it diving
   dragonCarry: 1.5,        // seconds it carries you before it drops you
-
-  // The eagle (seconds on one platform)
-  eagleWarning: 5.5,
-  eagleStrike: 9,
 
   // Metres between resting platforms, at the bottom and at hardMetres
   platformGapStart: 24,

@@ -443,9 +443,9 @@ function updateCamera(dt) {
       quick = 7;
       fov = mix(60, 48, ground);
     } else if (mode === "swept") {
-      // Step back, so the whole dragon or eagle fits
-      _eye.set(c.x * 0.6, view.h + 40, front + (game.dragon ? 800 : 560) * narrow);
-      _look.set(c.x * 0.8, view.h + (game.dragon ? 110 : 70), front);
+      // Step back, so the whole dragon fits
+      _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);
+      _look.set(c.x * 0.8, view.h + 110, front);
       quick = 3;
     }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;

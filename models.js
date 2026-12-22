@@ -281,8 +281,8 @@ const woodTexture = makeTexture(makeCanvas(256, 256, (g, size) => {
   }
 }), true);
 const PLANK_ANGLE = 0.118;
-const plankShape = (() => {
-  const s = new THREE.Shape(), half = PLANK_ANGLE / 2 - 0.0045, inner = R - 14, outer = PLATFORM_RAD;
+const makePlank = (inner) => {
+  const s = new THREE.Shape(), half = PLANK_ANGLE / 2 - 0.0045, outer = PLATFORM_RAD;
   s.moveTo(-Math.sin(half) * inner, Math.cos(half) * inner);
   s.lineTo(-Math.sin(half) * outer, Math.cos(half) * outer);
   s.lineTo(Math.sin(half) * outer, Math.cos(half) * outer);
@@ -293,7 +293,8 @@ const plankShape = (() => {
   g.rotateX(Math.PI / 2);   // now flat, with its top at height 0
   g.translate(0, -1.4, 0);
   return g;
-})();
+};
+const plankShape = makePlank(R - 14), shortPlank = makePlank(R + 57);   // short ones go around the outside of the gaps
 const plankMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.82 });
 const postShape = new THREE.CylinderGeometry(6, 6.6, 1, 10);
 const postMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, color: "#a7815f", roughness: 0.9 });
@@ -353,9 +354,9 @@ function makeSectionModel(section) {
     copies.get(shape).list.push(o.matrix.clone());
   }
 
+  for (const deck of section.platforms) makePlatform(deck, add, group);
   for (const p of section.points) {
-    if (p.kind === "platform") makePlatform(p, add, group);
-    else if (p.kind === "vine") {
+    if (p.kind === "vine") {
       copy(vineKnot, vineKnotMaterial, place(p.a, trunkRadius(p.a, p.h) + 5, p.h), p.a, p.turn * 0.1);
     } else if (p.kind === "small" || p.kind === "big") {
       const shapes = HOLD_SHAPES[p.kind];
@@ -456,28 +457,28 @@ function makeSectionModel(section) {
 }
 
 function makePlatform(p, add, group) {
-  const count = Math.round(p.wide / PLANK_ANGLE), step = p.wide / count;
-  const planks = new THREE.InstancedMesh(plankShape, plankMaterial, count);
+  const count = Math.round((Math.PI * 2) / PLANK_ANGLE), step = (Math.PI * 2) / count;
   const o = new THREE.Object3D(), colour = new THREE.Color(), rnd = makeRandom(p.seed);
-  // The planks start at the edge of the gap she climbs through
-  const angle = (t) => p.hole + p.side * (0.19 + t * p.wide);
-  const centre = place(0, 0, p.h);
-  for (let i = 0; i < count; i++) {
-    o.position.set(centre.x, p.h + rnd() * 1.6 - 0.8, centre.z);
-    o.rotation.set(0, angle((i + 0.5) / count), 0);
-    const size = 1 + rnd() * 0.05;
-    o.scale.set(size * (step / PLANK_ANGLE), 1, size);
-    o.updateMatrix();
-    planks.setMatrixAt(i, o.matrix);
-    planks.setColorAt(i, colour.setHSL(0.075 + rnd() * 0.02, 0.25, 0.68 + rnd() * 0.24));
+  const centre = place(0, 0, p.h), angles = Array.from({ length: count }, (_, i) => p.gaps[0] + (i + 0.5) * step);
+  for (const short of [false, true]) {
+    const some = angles.filter((a) => gapNear(p, a) < GAP === short);
+    const planks = new THREE.InstancedMesh(short ? shortPlank : plankShape, plankMaterial, some.length);
+    some.forEach((a, i) => {
+      o.position.set(centre.x, p.h + rnd() * 1.6 - 0.8, centre.z);
+      o.rotation.set(0, a, 0);
+      const size = 1 + rnd() * 0.05;
+      o.scale.set(size * (step / PLANK_ANGLE), 1, size);
+      o.updateMatrix();
+      planks.setMatrixAt(i, o.matrix);
+      planks.setColorAt(i, colour.setHSL(0.075 + rnd() * 0.02, 0.25, 0.68 + rnd() * 0.24));
+    });
+    planks.castShadow = planks.receiveShadow = true;
+    group.add(planks);
   }
-  planks.castShadow = planks.receiveShadow = true;
-  group.add(planks);
 
-  const posts = Math.max(2, Math.round(p.wide / 0.72));
+  // Two posts between each pair of gaps
   const up = new THREE.Vector3(0, 1, 0);
-  for (let i = 0; i < posts; i++) {
-    const a = angle((i + 0.4) / posts);
+  for (const a of p.gaps.flatMap((g) => [g + 0.36, g + 0.88])) {
     const low = place(a, R - 8, p.h - 86), high = place(a, PLATFORM_RAD - 18, p.h - 10);
     const post = add(postShape, postMaterial);
     const along = high.clone().sub(low);
@@ -495,10 +496,10 @@ function makePlatform(p, add, group) {
     // The flag on the finish platform
     const pole = add(postShape, new THREE.MeshStandardMaterial({ color: "#f2ecdc" }));
     pole.scale.set(0.5, 180, 0.5);
-    pole.position.copy(place(p.a + 0.35 * p.side, R + 45, p.h + 90));
+    pole.position.copy(place(p.gaps[0] + 0.7, R + 45, p.h + 90));
     const flag = add(new THREE.BoxGeometry(70, 42, 2), new THREE.MeshStandardMaterial({ color: "#f2683c" }));
-    flag.position.copy(place(p.a + 0.35 * p.side, R + 45, p.h + 158));
-    flag.rotation.y = p.a;
+    flag.position.copy(place(p.gaps[0] + 0.7, R + 45, p.h + 158));
+    flag.rotation.y = p.gaps[0] + 0.7;
     flag.translateX(36);
   }
 }

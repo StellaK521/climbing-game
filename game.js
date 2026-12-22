@@ -1,4 +1,4 @@
-// The rules: keys, aiming, strength, coins, the eagle, the dragon, and what is on the screen.
+// The rules: keys, aiming, walking, strength, coins, and what is on the screen.
 
 const canvas = $("game");
 const ctx = canvas.getContext("2d");
@@ -34,12 +34,14 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   growTree(SETTINGS.startMetres * PX + 2000);
   let start = tree.points.find((p) => p.ground);
   for (const p of tree.points) {
-    if (p.kind === "platform" && !p.top && p.h <= SETTINGS.startMetres * PX) start = p;
+    if (p.kind === "platform" && !p.top && p.side !== undefined && p.h <= SETTINGS.startMetres * PX) start = p;
   }
+  start = { ...start };   // she can walk away from where she started
   Object.assign(game, {
+    walk: { dir: 0, last: 1, phase: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
-    eagle: null, dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
+    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
@@ -140,6 +142,7 @@ function pickTarget(pressed) {
   dx = Math.sign(dx);
   dy = Math.sign(dy);
   if (!dx && !dy) return;
+  if (dx && game.at.kind === "platform") return;   // walking: see walk()
   if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder
   const options = holdsTowards(dx, dy, 1.05);
   if (!options.length) return;
@@ -167,7 +170,9 @@ function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
-  if (!canMove() || !game.target) return;
+  if (!canMove()) return;
+  game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
+  if (game.walk.aimNext || !game.target) return;
   const dyno = isDyno(game.at, game.target);
   const s = flat(game.at), e = flat(game.target);
   game.aim = {
@@ -206,6 +211,7 @@ function aimSpot(out) {
 }
 
 function releaseSpace() {
+  game.walk.aimNext = false;
   const aim = game.aim;
   if (!aim) return;
   game.aim = null;
@@ -292,15 +298,15 @@ function land() {
     return;
   }
   game.prev = game.at;
-  game.at = p;
+  game.at = p.kind === "platform" ? { ...p } : p;   // on a platform she can walk away from the gap
   game.move = null;
   game.holdLeft = 1;
   game.highest = Math.max(game.highest, p.h);
   if (p.kind === "platform") {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
-    tree.coins.filter((c) => c.near === p && !c.taken).forEach((c, i) => takeCoin(c, i));
     if (p.top) { endGame("You reached the top!"); return; }
+    if (!game.walked) say("Hold A or D to walk around");
   } else {
     game.mode = "hold";
     game.hand = move.hand;
@@ -380,43 +386,31 @@ function endGame(reason) {
   game.newBest = best && metres > 0;
 }
 
-function updateEagle(dt) {
-  const p = game.at;
-  if (game.mode === "platform" && !p.ground) {
-    const before = p.time;
-    p.time += dt;   // kept for each platform, so hopping off and on again does not help
-    if (before < SETTINGS.eagleWarning && p.time >= SETTINGS.eagleWarning) sound.eagle();
-    if (!game.eagle && p.time > SETTINGS.eagleStrike - 1.6) {
-      const dir = Math.random() < 0.5 ? 1 : -1;
-      game.eagle = { t: 0, dir, prey: p, x: -dir * 1100, h: p.h + 620, z: 380 };
-      sound.eagle();
-    }
+// A and D walk around the tree while she stands on a platform
+function walk(dt) {
+  const { at } = game;
+  if (game.mode !== "platform" || game.aim) { game.walk.dir = 0; return; }
+  const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
+  let dir = right - left;
+  const overGap = gapNear(at.deck, at.a) < 0.32;
+  if (!dir && overGap) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  game.walk.dir = dir;
+  if (dir) {
+    game.walk.last = dir;
+    game.walked = true;
+    game.walk.phase += (dt * SETTINGS.walkSpeed) / 24;
+    at.a += (dir * SETTINGS.walkSpeed * dt) / at.rad;
+    if (at.ground) at.a = clamp(at.a, -0.45, 0.45);   // roots are in the way of going further
+    at.camA = at.a;
+    at.rad = walkRad(at.deck, at.a);
+    game.walk.look -= dt;
+    if (game.walk.look < 0) { game.walk.look = 0.12; suggestTarget(); }
+  } else if (game.walk.look !== 0) {
+    game.walk.look = 0;
+    suggestTarget();
   }
-  const e = game.eagle;
-  if (!e) return;
-  e.t += dt / 1.6;
-  if (e.t < 1) {
-    // Swoop down from the side
-    const s = flat(e.prey), t = e.t;
-    e.x = mix(-e.dir * 1050, s.x, t);
-    e.h = mix(e.prey.h + 640, e.prey.h + 238, Math.pow(t, 0.7)) - Math.sin(t * 3.14) * 40;
-    e.z = mix(360, s.z + 4, t);
-  } else {
-    if (!e.checked) {
-      e.checked = true;
-      if (game.mode === "platform" && game.at === e.prey) {
-        game.mode = "swept";
-        game.aim = game.target = null;
-        cam.shake = 9;
-        sound.jump();
-        endGame("The eagle got you!");
-      }
-    }
-    e.x += e.dir * 430 * dt;
-    e.h += 210 * dt;
-    e.z += 70 * dt;
-    if (Math.abs(e.x) > 1900 && game.mode !== "swept") game.eagle = null;
-  }
+  if (!dir && !game.target && !at.ground && toastTimer < 0.1) say("No holds here: walk with A or D");
+  if (game.walk.aimNext && !overGap) pressSpace();
 }
 
 function update(realDt) {
@@ -447,7 +441,7 @@ function update(realDt) {
   if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
-    game.holdLeft = Math.max(0, game.holdLeft);   // at 0 the dragon takes her: see dragon.js
+    if (game.holdLeft <= 0) { game.holdLeft = 0; fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
   } else if (game.move) {
@@ -455,6 +449,7 @@ function update(realDt) {
   }
 
   climbLadder();
+  walk(dt);
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
@@ -469,7 +464,6 @@ function update(realDt) {
   shiftClimber(oldCam, oldH);
   shiftCamera(view.h - oldH);
 
-  updateEagle(dt);
   updateDragon(dt);
   if (game.aim) updateAim(dt);
   updateClimber(dt);
@@ -562,17 +556,15 @@ function drawHud() {
   const s = game.strength / maxStrength();
   strengthBar.style.width = Math.round(s * 100) + "%";
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
-  const eagle = game.mode === "platform" && !game.at.ground && game.at.time > SETTINGS.eagleWarning;
-  const dragon = game.mode === "hold" && game.dragon && game.dragon.state === "dive";
-  if (eagle || dragon) $("warning").textContent = dragon ? "Dragon! Move!" : "Eagle coming! Keep climbing!";
-  $("warning").classList.toggle("show", Boolean(eagle || dragon));
+  const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0), dive = game.dragon && game.dragon.state === "dive";
+  $("warning").textContent = dive ? "Dragon! Climb!" : "Dragon coming! Keep climbing!";
+  $("warning").classList.toggle("show", game.mode === "platform" && !game.at.ground && left < 6);
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 
 function draw(dt = 1 / 60) {
   updateWorld(dt);
   drawClimberModel();
-  drawEagleModel();
   drawDragonModel();
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);

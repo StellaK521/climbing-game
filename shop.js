@@ -4,9 +4,11 @@ const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
   { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a better pair." },
-  { id: "strength", name: "Strength", text: "A stronger climber: a bigger strength bar." },
+  { id: "strength", name: "Strength", text: "A bigger strength bar. You start out chubby, and get leaner with abs and muscles." },
 ];
-const SLOTS = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
+// The shelves of the clothes shop
+const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
+let shelf = "pants";
 
 let shopTab = "clothes";
 let trying = null;   // something she is trying on but does not own yet
@@ -185,6 +187,12 @@ function drawShop() {
   };
 
   if (shopTab === "clothes") {
+    const names = make("div", "shelves");
+    for (const [id, name] of SHELVES) {
+      make("button", id === shelf ? "on" : "", name, names).onclick = () => { shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
+    }
+  }
+  if (shopTab === "clothes" && shelf === "look") {
     const who = make("div", "who");
     for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
       const b = make("button", save.who === id ? "on" : "", word, who);
@@ -192,20 +200,19 @@ function drawShop() {
       b.onclick = () => { chooseWho(id); storeSave(); drawShop(); pickedAgain(); };
     }
     drawLook(make("div", "look"));
-    for (const [slot, title] of SLOTS) {
-      make("h3", "", title);
-      const row = make("div", "goods");
-      for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
-        const owned = save.owned.includes(item.id), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
-        const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && save.coins < item.price ? " poor" : ""), undefined, row);
-        showThumb(item, make("div", "swatch", undefined, b));
-        make("span", "", item.name, b);
-        if (on) make("em", "", "Wearing", b);
-        else if (owned) make("em", "", "Wear", b);
-        else if (trying === item) price(b, save.coins < item.price ? "Need" : "Click to buy", item.price);
-        else price(b, "Try on", item.price);
-        b.onclick = () => pickClothes(item);
-      }
+  } else if (shopTab === "clothes") {
+    const slot = shelf;
+    const row = make("div", "goods");
+    for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
+      const owned = save.owned.includes(item.id), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
+      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && save.coins < item.price ? " poor" : ""), undefined, row);
+      showThumb(item, make("div", "swatch", undefined, b));
+      make("span", "", item.name, b);
+      if (on) make("em", "", "Wearing", b);
+      else if (owned) make("em", "", "Wear", b);
+      else if (trying === item) price(b, save.coins < item.price ? "Need" : "Click to buy", item.price);
+      else price(b, "Try on", item.price);
+      b.onclick = () => pickClothes(item);
     }
   } else {
     for (const u of UPGRADES) {

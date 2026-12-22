@@ -7,14 +7,15 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 - **W A S D** choose a hold (or a direction)
 - **Space** hold to aim, let go when the ring is green
 - If you miss, you fall
-- If you stay on a hold too long, a dragon takes you and drops you to the ground
-- Orange rings are dynos: big jumps to branches and large holds
+- If your time on a hold runs out, you fall
+- On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
+- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
-- Rest on platforms, but leave before the eagle comes
+- Rest on platforms, but if you stay too long, a dragon takes you and drops you to the ground
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
-- Every strength upgrade gives bigger muscles
+- You start out chubby. Strength upgrades make you leaner, with abs and muscles
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
 - **M** turns the sound off, **R** starts again
 
@@ -31,8 +32,7 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks and coins |
 | `world.js` | Camera, light, sky, forest, clouds and space |
-| `eagle.js` | The eagle, for staying on a platform too long |
-| `dragon.js` | The dragon, for staying on a hold too long |
+| `dragon.js` | The dragon, for staying on a platform too long |
 | `sound.js` | All sounds, made in code |
 | `save.js` | Coins and clothes remembered in the browser |
 | `style.css`, `index.html` | Buttons, menus and words |
