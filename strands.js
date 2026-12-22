@@ -45,9 +45,10 @@ function strandShape(name, body, press, bulk) {
   });
   index.push(...p.cap.index);
 
+  // A "calm" braid shows only a small part of the picture, so it looks smoother
   let s = 0;
   p.count.forEach((count, card) => {
-    const kind = p.kind[card], column = kind % 8, tube = Boolean(kind & 8), swing = kind >> 4, across = tube ? RING : 3, first = position.length / 3;
+    const kind = p.kind[card], column = kind % 8, tube = Boolean(kind & 8), swing = (kind >> 4) & 3, calm = Boolean(kind & 64), across = tube ? RING : 3, first = position.length / 3;
     const tail = swing === 1 || swing === 2 ? swing - 1 : -1, root = p.roots[tail];
     const line = Array.from({ length: count }, (_, i) => {
       const j = s + i;
@@ -79,7 +80,7 @@ function strandShape(name, body, press, bulk) {
       side.crossVectors(way, out).normalize();
       for (let m = 0; m < across; m++) {
         const turn = (m / (RING - 1)) * Math.PI * 2, x = tube ? Math.cos(turn) : m - 1, z = tube ? Math.sin(turn) * 0.8 : (m === 1) * 0.28;
-        const nx = tube ? x : x * 0.55, nz = tube ? z : 1, u = tube ? 0.12 + 0.76 * Math.abs(1 - (2 * m) / (RING - 1)) : 0.03 + 0.47 * m;
+        const nx = tube ? x : x * 0.55, nz = tube ? z : 1, u = tube ? (calm ? 0.42 + 0.16 * Math.abs(1 - (2 * m) / (RING - 1)) : 0.12 + 0.76 * Math.abs(1 - (2 * m) / (RING - 1))) : 0.03 + 0.47 * m;
         put(spot.x + (side.x * x + out.x * z) * w, spot.y + (side.y * x + out.y * z) * w, spot.z + (side.z * x + out.z * z) * w,
           side.x * nx + out.x * nz, side.y * nx + out.y * nz, side.z * nx + out.z * nz, (column + u) / 8, v, light * (tube ? 0.75 + 0.25 * z : 1), 1, hold);
         const n = first + i * across + m;
