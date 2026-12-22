@@ -612,6 +612,7 @@ function draw(dt = 1 / 60) {
   drawDragonModel();
   drawGoats();
   drawChests();
+  updateCloseShadows();
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "title") return;

@@ -48,6 +48,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `tree.js` | Where holds, branches, platforms, chests, coins and energy bars go |
 | `climber.js` | The climber's body and how it moves |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
+| `shadows.js` | The soft shadows where the climber is close to the tree, the wall or the ground |
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `world.js` | Camera, light, sky, forest, clouds and space |

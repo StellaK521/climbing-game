@@ -161,7 +161,7 @@ const flowerMaterial = plantPicture((g) => {
     }
   }), true);
   floorTexture.repeat.set(70, 70);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), new THREE.MeshLambertMaterial({ map: floorTexture }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), catchShadow(new THREE.MeshLambertMaterial({ map: floorTexture })));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   forestLand.add(floor);

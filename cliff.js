@@ -180,6 +180,7 @@ function getCliffParts() {
   facing.colorSpace = THREE.NoColorSpace;
   const rock = new THREE.MeshStandardMaterial({ map: picture, normalMap: facing, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95, vertexColors: true });
   rock.onBeforeCompile = seeThrough;
+  catchShadow(rock);
 
   // Holds: warm, light stone, so they stand out from the wall
   const stone = holdPaint("#e0b184", "#a8683f", 0.8), pale = holdPaint("#ecd3a4", "#b98a55", 0.7);
@@ -496,7 +497,7 @@ function getCliffLand() {
     }
   }), true);
   meadow.repeat.set(70, 70);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), new THREE.MeshLambertMaterial({ map: meadow }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), catchShadow(new THREE.MeshLambertMaterial({ map: meadow })));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   cliffLand.add(floor);
