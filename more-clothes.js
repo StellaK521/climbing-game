@@ -58,7 +58,7 @@ Object.assign(PATTERNS, {
   yoke: `
     float ax = abs(p.x);
     float shoulder = min(p.y - 7.6 + (ax - 6.0) * 0.4 - 0.02 * p.z * p.z * step(p.z, 0.0), 23.0 - ax);
-    float flank = min(min(1.0 + min((-9.0 - p.y) * 0.14, 2.6) - abs(p.z - 0.8), ax - 7.0), 20.0 - ax);
+    float flank = min(min(1.0 + min((-9.0 - p.y) * 0.14, 2.6) - abs(p.z - 0.8) * (p.z > 0.8 ? 1.6 : 1.0), ax - 7.0), 20.0 - ax);
     float dark = max(shoulder, flank);
     c = over(c, A, dark);
     c = line(c, B, abs(dark) - 0.05, 0.2);

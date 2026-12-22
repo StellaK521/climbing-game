@@ -128,9 +128,9 @@ function drawVizsla(g, size) {
 
   g.fillStyle = "#f3efd9";
   g.textAlign = "center";
-  g.font = "italic 900 124px Georgia, 'Times New Roman', serif";
-  g.fillText("Gurthy Murphy", 512, 928, 980);
+  g.font = "italic 900 108px Georgia, 'Times New Roman', serif";
+  g.fillText("Gurthy Murphy", 512, 914, 860);
   g.strokeStyle = g.fillStyle;
   g.lineWidth = 3;
-  g.strokeText("Gurthy Murphy", 512, 928, 980);
+  g.strokeText("Gurthy Murphy", 512, 914, 860);
 }
