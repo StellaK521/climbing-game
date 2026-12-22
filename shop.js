@@ -283,7 +283,7 @@ function drawShop() {
 
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
-for (const [id, tab] of [["open-maps", "maps"], ["over-maps", "maps"], ["open-clothes", "clothes"], ["over-clothes", "clothes"], ["open-upgrades", "upgrades"], ["over-upgrades", "upgrades"], ["open-boosts", "boosts"], ["over-boosts", "boosts"]]) {
+for (const [id, tab] of [["open-shop", "maps"], ["over-maps", "maps"], ["over-clothes", "clothes"], ["over-upgrades", "upgrades"], ["over-boosts", "boosts"]]) {
   $(id).onclick = () => { sound.start(); openShop(tab); };
 }
 
