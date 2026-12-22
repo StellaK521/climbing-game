@@ -51,18 +51,16 @@ const model = (() => {
   const hair = paint(HAIR_COLOURS[2], 0.55), hairDark = paint(HAIR_COLOURS[2], 0.6), strands = painted(0.55);
 
   const flesh = (def) => makeShape(def.parts, { ...def, step: 1.2, scale: SIZE, bones: BONES });
-  const middle = bend(flesh(MIDDLE), skin);
-
   // The rest of the body is made again for every level of strength
   let boy = false, muscle = 0;
   const builds = {};
-  const [body, shoulders, legs] = [0, 1, 2].map(() => bend(undefined, skin));
+  const [body, shoulders, legs, middle] = [0, 1, 2, 3].map(() => bend(undefined, skin));
   function setBuild(who, strength) {
     boy = who === "boy";
     muscle = strength / SETTINGS.upgradePrices.length;
     const key = strength + who;
-    builds[key] = builds[key] || [flesh(BODY(muscle)), flesh(SHOULDERS(muscle, boy)), flesh(LEGS(muscle))];
-    [body, shoulders, legs].forEach((m, i) => { m.geometry = builds[key][i]; });
+    builds[key] = builds[key] || [flesh(BODY(muscle)), flesh(SHOULDERS(muscle, boy)), flesh(LEGS(muscle)), flesh(MIDDLE(muscle)), one(HEAD(boy, muscle))];
+    [body, shoulders, legs, middle, heads[who].children[0]].forEach((m, i) => { m.geometry = builds[key][i]; });
   }
 
   // Head. It turns around the top of the neck.
@@ -75,7 +73,7 @@ const model = (() => {
   function makeHead(boy) {
     const g = new THREE.Group();
     face.add(g);
-    solid(g, one(HEAD(boy)), faceSkin).receiveShadow = false;
+    solid(g, undefined, faceSkin).receiveShadow = false;
     const smile = solid(g, new THREE.TorusGeometry(3.6, boy ? 0.4 : 0.5, 8, 18, 1.15), lips, 0, 26.7, -9.9, 0.9, 0.9, 0.8);
     smile.rotation.set(0.12, 0, -Math.PI / 2 - 0.575);
     const lash = new THREE.TorusGeometry(2.25, boy ? 0.24 : 0.4, 8, 18, 2.5);
@@ -167,10 +165,11 @@ const model = (() => {
   const made = {};
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const key = slot === "top" ? [id, boy, muscle].join() : id;
+    const key = slot === "top" || slot === "pants" ? [id, boy, muscle].join() : id;
     if (!made[key]) {
       let g = GARMENTS[item.make](item), m;
       if (slot === "top") g = fitTop(g, boy, muscle);
+      if (slot === "pants") g = fitPants(g, muscle);
       if (!g) m = new THREE.Group();
       else if (slot === "hat" || slot === "eyes") {
         m = solid(face, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
@@ -301,10 +300,8 @@ function hangPoint(p, drop = HANG, out = V()) {
 }
 // The planks or the ground just under a hold, if there are any
 function floorUnder(p) {
-  let floor = -Infinity;
-  for (const f of tree.points) {
-    if (f.kind === "platform" && f.h > floor && f.h < p.h && p.h - f.h < 230 && (f.ground || coveredBy(f, p.a, 0.1))) floor = f.h;
-  }
+  let floor = p.h < 230 ? 0 : -Infinity;
+  for (const d of tree.platforms) if (d.h > floor && d.h < p.h && p.h - d.h < 230 && coveredBy(d, p.a, 0.1)) floor = d.h;
   return floor;
 }
 // Moves the chest from where it rests only as far as it must for this hand to touch a spot
@@ -407,10 +404,21 @@ function standFeet(x, y, z, dt, speed = 12) {
   body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
 }
 
+// One foot in front of the other: on the ground it goes back, in the air it comes forward
+function walkFeet(x, y, z, dir, phase, dt) {
+  body.feet.forEach((f, i) => {
+    const t = phase + (i ? 0 : Math.PI), lift = Math.max(0, Math.cos(t));
+    if (f.walkLift > 0 && !lift) sound.step();
+    f.walkLift = lift;
+    f.step = f.place = null;
+    glide(f, _w.set(x + dir * Math.sin(t) * 26, y + 8 + lift * 13, z + (i ? 8 : -8) * dir), 26, dt);
+  });
+}
+
 function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
   const c = body.chest.p;
   const feet = (body.feet[0].p.x + body.feet[1].p.x) / 2;
-  spring(body.hips, _w.set(mix(c.x, feet, 0.22), c.y - 44, c.z + 3 + tuck), stiff, damp, dt);
+  spring(body.hips, _w.set(mix(c.x, feet, 0.22) + (game.mode === "platform" ? game.walk.dir * 17 : 0), c.y - 44, c.z + 3 + tuck), stiff, damp, dt);
   // The back cannot stretch
   _t.subVectors(body.hips.p, c);
   const long = _t.length();
@@ -458,11 +466,19 @@ function updateClimber(dt) {
       up += dyno ? -26 * load : 7 * load;
       if (!dyno) _hang.z = mix(s.z, barkZ(s.x, at.h + 120) + 32, load * 0.8);
     }
+    const step = mode === "platform" ? game.walk.dir : 0, { phase } = game.walk;
+    if (step) { _hang.x += step * 30; up += Math.abs(Math.sin(phase)) * 4 - 3; }   // lean into the walk
     _hang.y = at.h + up;
     spring(chest, _hang, 90, 12, dt);
     hipsFollow(dt, aim && aim.dyno ? 10 : 0);
-    standFeet(s.x, at.h, s.z, dt);
-    if (mode === "won") {
+    if (step) walkFeet(chest.p.x, at.h, s.z, step, phase, dt);
+    else standFeet(s.x, at.h, s.z, dt);
+    if (step) {
+      hands.forEach((w, i) => {
+        const swing = Math.sin(phase) * (i ? 1 : -1) * 24;
+        glide(w, _w.set(chest.p.x + step * (swing + 5), chest.p.y - 58 + Math.abs(swing) * 0.3, chest.p.z + (i ? 25 : -25) * step), 16, dt);
+      });
+    } else if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
     } else if (mode === "title" && !game.shopping) {
       follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
@@ -614,8 +630,8 @@ function updateClimber(dt) {
     updateRagdoll(dt);
     return;
   } else if (mode === "swept") {
-    // Hanging from the claws of the eagle or the dragon
-    const e = game.dragon || game.eagle, low = game.dragon ? DRAGON_HANG : 40;
+    // Hanging from the claws of the dragon
+    const e = game.dragon, low = DRAGON_HANG;
     _hang.set(e.x, e.h - low - 68, e.z);
     chest.v.set(e.dir * 220, 60, 0);
     chest.p.lerp(_hang, 1 - Math.exp(-16 * dt));
@@ -694,7 +710,7 @@ function drawClimberModel() {
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
-  const facing = mode === "title" ? Math.PI + game.spinView : 0;   // she faces you on the title screen
+  const facing = mode === "title" ? Math.PI + game.spinView : mode === "platform" ? -1.35 * game.walk.dir : 0;   // she faces you on the title screen, and where she walks
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
   if (mode === "title") body.turn = facing;
   const yaw = body.turn, turned = Math.cos(yaw) < 0 ? -1 : 1;
@@ -739,6 +755,7 @@ function drawClimberModel() {
       _w.set(s * mix(0.35, 1, up), mix(-1, -0.45, up), mix(-0.3, 0.05, up));
     }
     if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
+    if (mode === "platform") _w.applyAxisAngle(UP, yaw);
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
@@ -752,6 +769,7 @@ function drawClimberModel() {
     // Palms face the tree, or her legs when she stands
     _pole.set(0, 0, 1);
     if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
+    if (mode === "platform" && !grip) _pole.applyAxisAngle(UP, yaw);
     if (mode === "title" && w.p.y > c.y) _pole.set(0, 0, -1);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
@@ -766,6 +784,7 @@ function drawClimberModel() {
     const onWall = mode === "hold" || mode === "reach";
     if (onWall) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
+    if (mode === "platform") _w.applyAxisAngle(UP, yaw);
     poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
     shoe.position.copy(_b);

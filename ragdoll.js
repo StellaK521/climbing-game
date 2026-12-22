@@ -60,7 +60,7 @@ function startRagdoll(velocity) {
     const v = turn.clone().cross(j.p.clone().sub(centre)).add(velocity);
     j.was.copy(j.p).addScaledVector(v, -RAG_STEP);
   }
-  Object.assign(ragdoll, { on: true, landed: false, hits: 0, time: 0, spare: 0 });
+  Object.assign(ragdoll, { slide: false, deck: null, on: true, landed: false, hits: 0, time: 0, spare: 0 });
 }
 
 const RAG_STEP = 1 / 240;
@@ -88,6 +88,7 @@ function stepRagdoll() {
       }
       // Drift out from the tree, clear of the platforms
       const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
+      if (ragdoll.slide) { j.p.x += (x / out) * 1900 * dt * dt; j.p.z += (z / out) * 1900 * dt * dt; }
       if (out < 330 && j.p.y > 260) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
     }
   }
@@ -103,6 +104,7 @@ function stepRagdoll() {
     }
   }
 
+  const { deck } = ragdoll;
   for (const j of allJoints) {
     // The trunk and its roots
     const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
@@ -111,6 +113,11 @@ function stepRagdoll() {
       j.p.x = a.x + (x / out) * bark;
       j.p.z = a.z + (z / out) * bark;
       j.was.lerp(j.p, 0.02);
+    }
+    // Planks are solid too: she lands on them, and slides off the edge
+    if (deck && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
+      if (!ragdoll.slide) { ragdoll.slide = true; sound.thud(0.35); }
+      j.p.y = j.was.y = deck.h + j.wide;
     }
     // The ground stops her, rubs, and gives back a very small bounce
     if (j.p.y < j.wide) {
@@ -138,6 +145,12 @@ function stepRagdoll() {
 function updateRagdoll(dt) {
   if (!ragdoll.on) return;
   ragdoll.spare = Math.min(ragdoll.spare + dt, 0.06);
+  // The first platform under her, until she has passed it
+  const lowest = Math.min(...allJoints.map((j) => j.p.y));
+  if (!ragdoll.deck || body.chest.p.y < ragdoll.deck.h - 60) {
+    if (ragdoll.deck) ragdoll.slide = false;
+    ragdoll.deck = tree.platforms.reduce((best, d) => (d.h < body.chest.p.y - 40 && d.h > lowest - 900 && (!best || d.h > best.h) ? d : best), null);
+  }
   while (ragdoll.spare >= RAG_STEP) { ragdoll.spare -= RAG_STEP; stepRagdoll(); }
   const J = ragdoll.joints;
   // The camera follows her chest

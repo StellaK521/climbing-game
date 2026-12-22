@@ -73,7 +73,7 @@ function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
   tree = { points: [], sections: [], coins: [], platforms: [], rnd: makeRandom(seed), last: null, next: null, top: 0 };
-  const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, time: 0, seed: 0 };
+  const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   tree.points.push(ground);
   tree.last = ground;
   tree.next = planSection();
@@ -101,13 +101,14 @@ const turnBetween = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // How far apart two places are on the bark
 const barkDistance = (p, a, h) => Math.hypot(turnBetween(p.a, a) * R, p.h - h);
 
-// Is this side of the tree covered by the planks of a platform?
-function coveredBy(platform, a, extra = 0) {
-  if (platform.ground) return false;
-  let t = platform.side * turnBetween(platform.hole, a);
-  if (t < 0.19 - extra) t += Math.PI * 2;
-  return t < 0.19 + platform.wide + extra;
-}
+// A platform is a deck of planks all the way around the trunk. "gaps" are the angles of the gaps you climb
+// up through. In tree.points there is one place for each gap, and all of them share the same deck.
+const GAP = 0.19;   // half as wide as a gap
+const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math.abs(turnBetween(g, a))), 9);
+// Is this side of the tree covered by the planks?
+const coveredBy = (deck, a, extra = 0) => gapNear(deck, a) > GAP - extra;
+// How far out you walk: near the trunk, but around the outside of the gaps
+const walkRad = (deck, a) => (deck.ground ? R + 70 : R + 42 + 32 * smooth((0.34 - gapNear(deck, a)) / 0.15));
 
 // The two vines that wind around the whole trunk
 const vineAngle = (h) => h * 0.0034 + Math.sin(h * 0.009) * 0.35 + 0.75;
@@ -138,15 +139,13 @@ function planSection() {
     while (moveDistance(before, p) > most - 4 && p.h > before.h + 20) p.h -= 4;
   }
 
-  function addPlatform(cam, h, s, wide, top) {
-    const p = { kind: "platform", a: cam + s * 0.36, h, rad: R + 42, r: 24, side: s, top, hole: cam, wide, time: 0, seed: Math.floor(rnd() * 1e6) };
+  // Where you stand after climbing up through a gap
+  function addGap(deck, gap, s) {
+    const p = { kind: "platform", a: gap + s * 0.36, h: deck.h, rad: R + 42, r: 24, side: s, top: deck.top, hole: gap, deck };
     p.camA = p.a;
+    deck.gaps.push(gap);
     points.push(p);
-    platforms.push(p);
     return p;
-  }
-  function platformCoins(p) {
-    for (let i = 0; i < 3; i++) coins.push({ a: p.a + p.side * (0.28 + i * 0.13), h: p.h + 40, rad: R + 52, near: p });
   }
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
@@ -196,20 +195,24 @@ function planSection() {
 
   // The next platform. You climb up through a gap in the planks, then stand to one side of it.
   const top = cur.h + 55 >= finish;
-  const platform = addPlatform(cur.camA, cur.h + 55, side(), top ? 5.7 : between(1.7, 3), top);
+  const deck = { h: cur.h + 55, gaps: [], time: 0, top, seed: Math.floor(rnd() * 1e6) };
+  const platform = addGap(deck, cur.camA, side());
   bringCloser(platform, cur, SETTINGS.reachDistance);
-  platformCoins(platform);
-
-  // Another platform on the other side of the tree, half way up
-  const half = mix(from.h, platform.h, between(0.4, 0.6));
-  const across = points.reduce((best, p) => (Math.abs(p.h - half) < Math.abs(best.h - half) ? p : best)).camA + Math.PI + between(-0.5, 0.5);
-  const second = addPlatform(across, half, side(), between(1.2, 1.8), false);
-  second.extra = true;
-  for (const [a, h] of [[across, half - 55], [second.a - 0.2, half + 208], [second.a + 0.22, half + 222]]) addHold("small", a, h).extra = true;
+  deck.h = platform.h;
+  platforms.push(deck);
+  // More gaps around the tree, each with a hold under it, so every side leads up. Coins lie between them.
+  const GAPS = 5, apart = (Math.PI * 2) / GAPS;
+  for (let i = 1; i < GAPS; i++) {
+    const gap = cur.camA + i * apart + between(-0.12, 0.12), way = addGap(deck, gap, side());
+    const hold = addHold("small", gap, deck.h - 55);
+    hold.extra = true;
+    while (moveDistance(hold, way) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
+  }
+  for (let i = 0; i < GAPS; i++) coins.push({ a: cur.camA + (i + 0.5) * apart, h: deck.h + 112, rad: R + 50, near: true });
 
   // Branches just for looks, to the sides and behind
   for (let h = from.h + (from.ground ? 420 : 190); h < platform.h - 110; h += between(170, 320)) {
-    const near = points.reduce((best, p) => (p !== second && Math.abs(p.h - h) < Math.abs(best.h - h) ? p : best));
+    const near = points.reduce((best, p) => (Math.abs(p.h - h) < Math.abs(best.h - h) ? p : best));
     const a = near.camA + side() * between(1.45, 2.7);
     const blocked = points.some((p) => (p.kind === "branch" && Math.abs(p.h - h) < 130) || barkDistance(p, a, h) < 110) ||
       platforms.some((p) => Math.abs(p.h - h) < 150 && coveredBy(p, a, 0.4));
@@ -308,10 +311,7 @@ function addSection() {
       section.ladders = section.ladders.filter((l) => l !== p.ladder);
       section.coins = section.coins.filter((c) => c.ladder !== p.ladder);
     } else remove((q) => q === p);
-    if (p.kind === "platform") {
-      section.platforms = section.platforms.filter((q) => q !== p);
-      tree.platforms = tree.platforms.filter((q) => q !== p);
-    } else section.coins = section.coins.filter((c) => c.a !== p.a || c.near);
+    section.coins = section.coins.filter((c) => c.a !== p.a || c.near);
   }
 
   if (tree.next) tree.platforms = tree.platforms.filter((p) => !tree.next.platforms.includes(p));
@@ -339,14 +339,14 @@ const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance;
 function reachable(from, points = tree.points) {
   const highest = from.kind === "platform" ? 400 : 240;
   return points.filter((p) => {
-    if (p === from || p.h - from.h > highest || from.h - p.h > 240) return false;
+    if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > 240) return false;
     if (Math.cos(p.a - from.camA) < 0.25) return false;
     if (p.kind === "platform" && p.h < from.h) return false;
     if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
     const d = moveDistance(from, p);
     if (d > SETTINGS.reachDistance && (p.kind === "small" || p.kind === "vine" || p.kind === "platform" || d > SETTINGS.dynoDistance)) return false;
     // No going through the planks of a platform
-    return !tree.platforms.some((b) => b !== from && b !== p && (b.h - from.h) * (b.h - p.h) < 0 &&
+    return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
       coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h))));
   });
 }

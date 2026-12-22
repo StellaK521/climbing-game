@@ -106,9 +106,13 @@ const sound = (() => {
     coin(n = 0) { tone("sine", 1046 * (1 + n * 0.06), 1050 * (1 + n * 0.06), 0.09, 0.2); tone("sine", 1568 * (1 + n * 0.06), 1570 * (1 + n * 0.06), 0.28, 0.2, 0.07); },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
     no() { tone("square", 160, 120, 0.16, 0.08); },
-    eagle() { for (const w of [0, 0.32]) { tone("sawtooth", 2300, 1300, 0.3, 0.09, w); tone("sine", 2320, 1290, 0.3, 0.12, w); } },
     dragon() { tone("sawtooth", 150, 62, 0.75, 0.3); tone("sawtooth", 97, 45, 0.85, 0.32, 0.03); hiss("bandpass", 1100, 260, 0.8, 0.7, 0.8); },
-    thud(hard = 1) { tone("sine", 60 + 50 * hard, 34, 0.16 + 0.2 * hard, 0.9 * hard); tone("triangle", 150, 50, 0.09, 0.35 * hard); },
+    // Hitting the ground: a deep drop, a knock that small speakers can play too, and a short crunch of grass
+    thud(hard = 1) {
+      tone("sine", 150, 42, 0.2 + 0.18 * hard, 1.3 * hard);
+      tone("triangle", 260, 70, 0.13, 0.9 * hard);
+      hiss("lowpass", 1100, 120, 0.1 + 0.08 * hard, 1.1 * hard, 0.7);
+    },
     heart() { tone("sine", 66, 44, 0.14, 0.8); tone("sine", 60, 40, 0.16, 0.6, 0.18); },
     over() { [392, 330, 262].forEach((f, i) => tone("triangle", f, f * 0.98, 0.42, 0.16, 0.25 + i * 0.17)); },
     best() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone("triangle", f, f, 0.36, 0.17, 0.3 + i * 0.1)); },
