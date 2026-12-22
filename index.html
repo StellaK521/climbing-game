@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Girth Boss</title>
+  <meta name="claude:search" content="A 3D browser climbing game. You pick holds on an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms before an eagle comes. The view goes from a forest through clouds into space. An endless climber or arcade game.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- The 3D world, with the words and aim line drawn on top -->
+  <canvas id="world"></canvas>
+  <canvas id="game"></canvas>
+
+  <!-- The order matters: later files use things from earlier ones -->
+  <script src="three.js"></script>
+  <script src="settings.js"></script>
+  <script src="tree.js"></script>
+  <script src="models.js"></script>
+  <script src="world.js"></script>
+  <script src="climber.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

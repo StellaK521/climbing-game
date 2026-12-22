@@ -1,0 +1,13 @@
+/* Both canvases fill the window, one on top of the other */
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #11170f;
+}
+
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
