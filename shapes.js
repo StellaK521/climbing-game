@@ -10,6 +10,12 @@
 //   squash   [x,y,z] to stretch or flatten it
 //   cut      true for a flat end at b, like the end of a sleeve
 
+// The larger of two numbers, with the corner between them rounded off
+function softMax(a, b, round) {
+  const near = Math.max(round - Math.abs(a - b), 0) / round;
+  return Math.max(a, b) + near * near * round * 0.25;
+}
+
 function partDistance(part, x, y, z) {
   if (part.box) {
     const [cx, cy, cz] = part.box, [sx, sy, sz] = part.size;
@@ -29,14 +35,14 @@ function partDistance(part, x, y, z) {
   const t = clamp(along, 0, 1);
   const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t;
   let d = (Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t)) * least;
-  if (part.cut) d = Math.max(d, (along - 1) * Math.sqrt(long));
+  if (part.cut) d = softMax(d, (along - 1) * Math.sqrt(long), 1.6);
   return d;
 }
 
 // options: step = detail (smaller is finer), blend = how softly parts join,
-// ripple(x,y,z) = folds in cloth, carve = parts to take away, paint(x,y,z) = colour,
+// ripple(x,y,z) = folds in cloth, carve = parts to take away, more = parts added after that, paint(x,y,z) = colour,
 // scale = final size, bones = names in order for a shape that bends
-function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], paint, scale = 1, bones } = {}) {
+function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], paint, scale = 1, bones } = {}) {
   const field = (x, y, z) => {
     let d = 1e9;
     for (const p of parts) {
@@ -47,13 +53,14 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], paint, sc
       d = d + (e - d) * k - blend * k * (1 - k);
     }
     if (d < 6 && ripple) d += ripple(x, y, z);
-    for (const p of carve) d = Math.max(d, -partDistance(p, x, y, z));
+    for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
+    for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
     return d;
   };
 
   // The box that holds the whole shape
   const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const p of parts) {
+  for (const p of [...parts, ...more]) {
     const ends = p.box ? [p.box] : [p.a, p.b || p.a];
     ends.forEach((e, j) => {
       for (let i = 0; i < 3; i++) {
@@ -133,12 +140,13 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], paint, sc
     for (let i = 0; i < count; i++) {
       const near = new Map();
       let best = 1e9;
-      const ds = parts.map((p) => {
+      const pieces = [...parts, ...more];
+      const ds = pieces.map((p) => {
         const d = partDistance(p, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
         best = Math.min(best, d);
         return d;
       });
-      parts.forEach((p, j) => near.set(p.bone, (near.get(p.bone) || 0) + Math.exp((best - ds[j]) / 2.2)));
+      pieces.forEach((p, j) => near.set(p.bone, (near.get(p.bone) || 0) + Math.exp((best - ds[j]) / 2.2)));
       const top = [...near].sort((p, q) => q[1] - p[1]).slice(0, 4);
       const sum = top.reduce((s, t) => s + t[1], 0);
       top.forEach(([bone, w], j) => {

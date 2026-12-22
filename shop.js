@@ -3,13 +3,84 @@
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
-  { id: "shoes", name: "Climbing shoes", text: "More grip: hang on to each hold for longer. Every level is a new pair." },
+  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a new pair." },
   { id: "strength", name: "Strength", text: "A stronger climber: a bigger strength bar." },
 ];
 const SLOTS = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"]];
 
 let shopTab = "clothes";
 let trying = null;   // something she is trying on but does not own yet
+
+// Boy or girl. The first time it is asked before anything else, and it can be changed in the clothes shop.
+function chooseWho(who) {
+  save.who = who;
+  // Some clothes are only for the girl: go back to the first outfit for those
+  const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none" };
+  for (const slot in first) if (!canWear(clothesById(save.wearing[slot]), who)) save.wearing[slot] = first[slot];
+  if (trying && !canWear(trying, who)) trying = null;
+  sound.tick();
+  dressClimber();
+  for (const b of document.querySelectorAll("[data-who]")) b.classList.toggle("on", b.dataset.who === who);
+}
+for (const b of document.querySelectorAll("[data-who]")) b.onclick = () => { b.blur(); chooseWho(b.dataset.who); };
+function doneChoosing() {
+  storeSave();
+  sound.start();
+  showScreen("title");
+}
+$("chosen").onclick = doneChoosing;
+
+// Small pictures of the clothes, made one at a time so the shop opens at once
+const thumbs = {};
+const thumbSize = 192;
+let thumbStage = null;
+function makeThumb(item) {
+  if (!thumbStage) {
+    const stage = new THREE.Scene(), lamp = new THREE.DirectionalLight("#fff4e0", 2.6);
+    lamp.position.set(-1, 1.4, 0);
+    stage.add(lamp, new THREE.HemisphereLight("#ffffff", "#b9a58c", 2));
+    thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000), target: new THREE.WebGLRenderTarget(thumbSize, thumbSize, { samples: 4 }) };
+  }
+  const { stage, eye, target } = thumbStage;
+  model.make(item.id);
+  const source = model.made[item.id];
+  if (!source.geometry) return "";
+  const m = new THREE.Mesh(source.geometry, source.material), box = source.geometry.boundingBox || (source.geometry.computeBoundingBox(), source.geometry.boundingBox);
+  const middle = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), half = Math.max(size.x, size.y) * 0.54;
+  Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
+  eye.updateProjectionMatrix();
+  eye.position.copy(middle).add(new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
+  eye.lookAt(middle);
+  stage.add(m);
+  stage.children[0].position.z = item.back ? 2 : -2;
+  const clear = renderer.getClearAlpha();
+  renderer.setClearAlpha(0);
+  renderer.setRenderTarget(target);
+  renderer.clear();
+  renderer.render(stage, eye);
+  const px = new Uint8Array(thumbSize * thumbSize * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, thumbSize, thumbSize, px);
+  renderer.setRenderTarget(null);
+  renderer.setClearAlpha(clear);
+  stage.remove(m);
+  return makeCanvas(thumbSize, thumbSize, (g) => {
+    const image = g.createImageData(thumbSize, thumbSize);
+    for (let y = 0; y < thumbSize; y++) {
+      for (let x = 0; x < thumbSize; x++) {
+        const from = ((thumbSize - 1 - y) * thumbSize + x) * 4, to = (y * thumbSize + x) * 4;
+        for (let k = 0; k < 3; k++) image.data[to + k] = 255 * Math.pow(px[from + k] / 255, 1 / 2.2);
+        image.data[to + 3] = px[from + 3];
+      }
+    }
+    g.putImageData(image, 0, 0);
+  }).toDataURL();
+}
+function showThumb(item, swatch) {
+  if (item.make === "none") return;
+  const show = () => { swatch.style.backgroundImage = `url(${thumbs[item.id]})`; };
+  if (thumbs[item.id]) { show(); return; }
+  setTimeout(() => { thumbs[item.id] = thumbs[item.id] || makeThumb(item); show(); }, 60);
+}
 
 function openShop(tab) {
   shopTab = tab;
@@ -52,7 +123,7 @@ function pickClothes(item) {
     sound.tick();
   }
   storeSave();
-  dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
+  pickedAgain();
   drawShop();
 }
 
@@ -64,6 +135,9 @@ function buyUpgrade(id) {
   dressClimber();
   drawShop();
 }
+
+// Puts what is being tried on back on, after a change of climber
+const pickedAgain = () => dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
 
 function drawShop() {
   $("purse").lastElementChild.textContent = save.coins;
@@ -84,14 +158,19 @@ function drawShop() {
   };
 
   if (shopTab === "clothes") {
+    const who = make("div", "who");
+    for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
+      const b = make("button", save.who === id ? "on" : "", word, who);
+      b.dataset.who = id;
+      b.onclick = () => { chooseWho(id); storeSave(); drawShop(); pickedAgain(); };
+    }
     for (const [slot, title] of SLOTS) {
       make("h3", "", title);
       const row = make("div", "goods");
-      for (const item of CLOTHES.filter((c) => c.slot === slot)) {
+      for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
         const owned = save.owned.includes(item.id), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
         const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && save.coins < item.price ? " poor" : ""), undefined, row);
-        const swatch = make("div", "swatch", undefined, b), second = item.stripe || item.dark || item.cuff || item.brim || item.trim;
-        swatch.style.background = item.color ? `linear-gradient(105deg, ${item.color} 68%, ${second} 68%)` : "rgba(255,246,223,.14)";
+        showThumb(item, make("div", "swatch", undefined, b));
         make("span", "", item.name, b);
         if (on) make("em", "", "Wearing", b);
         else if (owned) make("em", "", "Wear", b);

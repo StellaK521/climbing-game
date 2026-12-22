@@ -84,8 +84,11 @@ function buildTree(seed) {
 // The game calls this all the time, so the tree never runs out.
 function growTree(h) {
   while (tree.top < h && tree.next) addSection();
-  while (tree.sections[0].to < view.h - 1800) {
-    removeSectionModel(tree.sections.shift());
+  // The bottom always stays, because that is where she lands
+  const gone = tree.sections.filter((s) => s.from > 1400 && s.to < view.h - 1800);
+  if (gone.length) {
+    gone.forEach(removeSectionModel);
+    tree.sections = tree.sections.filter((s) => !gone.includes(s));
     const above = (p) => p.h > view.h - 1800;
     tree.points = tree.points.filter(above);
     tree.coins = tree.coins.filter(above);

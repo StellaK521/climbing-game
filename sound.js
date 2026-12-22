@@ -73,12 +73,12 @@ const sound = (() => {
 
   const TUNE = [220, 277.2, 329.6, 415.3, 440, 554.4, 659.3];
   // Runs every frame: wind gets louder higher up, birds sing in the forest, soft notes play
-  function update(metres, falling) {
+  function update(metres) {
     if (!ctx) return;
     const t = ctx.currentTime, space = clamp((metres - 330) / 90, 0, 1);
     const gust = 0.6 + 0.4 * Math.sin(view.time * 0.5) * Math.sin(view.time * 0.23);
-    wind.g.gain.setTargetAtTime(falling ? 0.5 : (0.03 + 0.12 * clamp(metres / 200, 0, 1)) * gust * (1 - space * 0.85), t, 0.25);
-    wind.f.frequency.setTargetAtTime(falling ? 900 : 300 + metres * 0.9 + gust * 120, t, 0.3);
+    wind.g.gain.setTargetAtTime((0.02 + 0.07 * clamp(metres / 200, 0, 1)) * gust * (1 - space * 0.85), t, 0.25);
+    wind.f.frequency.setTargetAtTime(300 + Math.min(metres, 300) * 0.5 + gust * 100, t, 0.3);
     forest.g.gain.setTargetAtTime(0.012 * clamp(1 - metres / 90, 0, 1), t, 0.5);
     if (view.time > nextBird && metres < 110) {
       nextBird = view.time + 1.8 + Math.random() * 5;
@@ -100,7 +100,7 @@ const sound = (() => {
     bigGrab() { hiss("lowpass", 1800, 200, 0.24, 0.9); tone("sine", 130, 50, 0.26, 0.8); },
     step() { hiss("bandpass", 900, 500, 0.07, 0.13); },
     jump() { hiss("bandpass", 400, 1500, 0.4, 0.5, 0.8); },
-    miss() { hiss("bandpass", 2600, 600, 0.25, 0.7); tone("sawtooth", 210, 90, 0.3, 0.12); },
+    miss() { tone("triangle", 330, 110, 0.35, 0.3); },
     green() { tone("sine", 880, 885, 0.06, 0.05); },
     tick() { tone("triangle", 540, 520, 0.04, 0.09); },
     coin(n = 0) { tone("sine", 1046 * (1 + n * 0.06), 1050 * (1 + n * 0.06), 0.09, 0.2); tone("sine", 1568 * (1 + n * 0.06), 1570 * (1 + n * 0.06), 0.28, 0.2, 0.07); },
@@ -108,7 +108,7 @@ const sound = (() => {
     no() { tone("square", 160, 120, 0.16, 0.08); },
     eagle() { for (const w of [0, 0.32]) { tone("sawtooth", 2300, 1300, 0.3, 0.09, w); tone("sine", 2320, 1290, 0.3, 0.12, w); } },
     dragon() { tone("sawtooth", 150, 62, 0.75, 0.3); tone("sawtooth", 97, 45, 0.85, 0.32, 0.03); hiss("bandpass", 1100, 260, 0.8, 0.7, 0.8); },
-    thud() { hiss("lowpass", 700, 90, 0.4, 0.9); tone("sine", 95, 36, 0.35, 0.9); },
+    thud(hard = 1) { tone("sine", 60 + 50 * hard, 34, 0.16 + 0.2 * hard, 0.9 * hard); tone("triangle", 150, 50, 0.09, 0.35 * hard); },
     heart() { tone("sine", 66, 44, 0.14, 0.8); tone("sine", 60, 40, 0.16, 0.6, 0.18); },
     over() { [392, 330, 262].forEach((f, i) => tone("triangle", f, f * 0.98, 0.42, 0.16, 0.25 + i * 0.17)); },
     best() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone("triangle", f, f, 0.36, 0.17, 0.3 + i * 0.1)); },

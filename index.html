@@ -13,6 +13,7 @@
   <canvas id="world"></canvas>
   <canvas id="game"></canvas>
   <div id="shade"></div>
+  <div id="cloud"></div>
   <div id="loading">Growing the tree…</div>
 
   <!-- While climbing -->
@@ -34,6 +35,13 @@
     <button id="play" class="big">Climb <small>Space</small></button>
     <div class="row"><button id="open-clothes">Clothes</button><button id="open-upgrades">Upgrades</button></div>
     <p id="best"></p>
+  </div>
+
+  <!-- The very first time: boy or girl -->
+  <div id="choose">
+    <h2>Who is climbing?</h2>
+    <div class="row"><button data-who="girl">Girl</button><button data-who="boy">Boy</button></div>
+    <button id="chosen" class="big">Let's go <small>Space</small></button>
   </div>
 
   <!-- After a fall -->
@@ -68,6 +76,7 @@
   <script src="world.js"></script>
   <script src="sound.js"></script>
   <script src="climber.js"></script>
+  <script src="ragdoll.js"></script>
   <script src="eagle.js"></script>
   <script src="dragon.js"></script>
   <script src="shop.js"></script>

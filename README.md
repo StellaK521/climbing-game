@@ -13,7 +13,7 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
 - Rest on platforms, but leave before the eagle comes
-- Coins buy clothes and upgrades
+- You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
 - **M** turns the sound off, **R** starts again
 
 ## Which file does what
@@ -21,11 +21,12 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 | File | What is in it |
 | --- | --- |
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
-| `clothes.js` | Her look, and everything the clothes shop sells |
+| `clothes.js` | How the girl and the boy look, and everything the clothes shop sells |
 | `shop.js` | The two shops |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `tree.js` | Where holds, branches, platforms and coins go |
-| `climber.js` | Her body and how she moves |
+| `climber.js` | The climber's body and how it moves |
+| `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks and coins |
 | `world.js` | Camera, light, sky, forest, clouds and space |
 | `eagle.js` | The eagle, for staying on a platform too long |
