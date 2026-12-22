@@ -359,7 +359,11 @@ $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
 // Drag to look at her from all sides
-let dragging = false;
-$("game").addEventListener("pointerdown", () => { dragging = true; });
+let dragging = false, dragX = 0;
+$("game").addEventListener("pointerdown", (e) => { dragging = true; dragX = e.clientX; });
 window.addEventListener("pointerup", () => { dragging = false; });
-window.addEventListener("pointermove", (e) => { if (dragging && game.shopping) cam.orbit -= e.movementX * 0.011; });
+window.addEventListener("pointercancel", () => { dragging = false; });
+window.addEventListener("pointermove", (e) => {
+  if (dragging && game.shopping) cam.orbit -= (e.clientX - dragX) * 0.011;
+  dragX = e.clientX;
+});

@@ -20,7 +20,8 @@ const BOOSTS = [
   },
   // Takes the place of the chest instead of going to her
   {
-    id: "trampoline", name: "Trampoline", about: "Takes the place of the chest. Press Space on it to jump about five holds up.", text: "A trampoline! Jump with Space",
+    id: "trampoline", name: "Trampoline", get text() { return hint("A trampoline! Jump with Space", "A trampoline! Tap Jump"); },
+    get about() { return hint("Takes the place of the chest. Press Space on it to jump about five holds up.", "Takes the place of the chest. Stand on it and tap Jump to go about five holds up."); },
     inPlace: true,
     icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   },
@@ -322,7 +323,7 @@ const _boost = new THREE.Vector3();
 
 function drawBoosts() {
   const chest = chestHere();
-  if (chest) {
+  if (chest && !touch.on) {   // on a touch screen there is a button for it
     // The key to press, above the chest
     const s = flat({ a: chest.a, rad: chest.rad, h: game.at.h + 62 }), p = toScreen({ x: s.x, y: s.h, z: s.z }), y = p.y + Math.sin(view.time * 4) * 3;
     ctx.font = "24px 'Lilita One', sans-serif";
