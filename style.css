@@ -167,3 +167,6 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .goods { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   #shop { top: auto; height: 56vh; padding-top: 18px; }
 }
+#strength.boost { animation: boost .7s; }
+#strength.boost .bar i { background: #49c6ff !important; }
+@keyframes boost { 30% { transform: translateX(-50%) scale(1.09); box-shadow: 0 0 26px #49c6ff; } }

@@ -71,7 +71,7 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [] };
+  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   tree.points.push(ground);
   tree.last = ground;
@@ -95,6 +95,7 @@ function growTree(h) {
     tree.coins = tree.coins.filter(above);
     tree.platforms = tree.platforms.filter(above);
     tree.goats = tree.goats.filter((g) => above(g.rock));
+    tree.snacks = tree.snacks.filter((s) => above(s.at));
   }
 }
 
@@ -307,6 +308,23 @@ function planSection() {
 }
 
 // Finishes the planned section and makes its 3D model.
+// Energy bars lie on some of the holds. Like chests, they have their own random numbers.
+function planSnacks(section) {
+  const luck = makeRandom(Math.floor(section.from * 7) + tree.seed), snacks = [], every = SETTINGS.snackEvery * PX;
+  const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && p.h > 200);
+  // On the cliff they go all the way around, so there are more of them
+  const rows = Math.round((section.to - section.from) / every), sides = Math.max(1, Math.round(R / 190));
+  for (let i = 0; i < rows; i++) {
+    for (let k = 0; k < sides; k++) {
+      const h = section.from + (i + luck()) * every, a = ((k + luck()) / sides) * Math.PI * 2;
+      const at = holds.filter((p) => Math.abs(p.h - h) < 90 && !snacks.some((s) => barkDistance(s.at, p.a, p.h) < 220))
+        .sort((p, q) => barkDistance(p, a, h) - barkDistance(q, a, h))[0];
+      if (at) snacks.push({ at, eaten: false });
+    }
+  }
+  return snacks;
+}
+
 // The one above it is planned first, to know which holds lead on.
 function addSection() {
   const section = tree.next;
@@ -339,6 +357,10 @@ function addSection() {
   }
 
   if (tree.next) tree.platforms = tree.platforms.filter((p) => !tree.next.platforms.includes(p));
+  section.snacks = planSnacks(section);
+  tree.snacks.push(...section.snacks);
+  section.coins = section.coins.filter((c) => c.ladder || !section.snacks.some((s) => barkDistance(s.at, c.a, c.h) < 48));   // not in the same spot
+
   tree.points.push(...section.points);
   tree.coins.push(...section.coins);
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));

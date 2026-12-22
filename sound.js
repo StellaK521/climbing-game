@@ -104,6 +104,10 @@ const sound = (() => {
     green() { tone("sine", 880, 885, 0.06, 0.05); },
     tick() { tone("triangle", 540, 520, 0.04, 0.09); },
     coin(n = 0) { tone("sine", 1046 * (1 + n * 0.06), 1050 * (1 + n * 0.06), 0.09, 0.2); tone("sine", 1568 * (1 + n * 0.06), 1570 * (1 + n * 0.06), 0.28, 0.2, 0.07); },
+    eat() {
+      for (const i of [0, 1, 2]) hiss("bandpass", 1900 - i * 250, 900, 0.09, 0.5, i * 0.14);
+      [440, 587, 880].forEach((f, i) => tone("triangle", f, f * 1.02, 0.2, 0.18, 0.12 + i * 0.08));
+    },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
     no() { tone("square", 160, 120, 0.16, 0.08); },
     dragon() { tone("sawtooth", 150, 62, 0.75, 0.3); tone("sawtooth", 97, 45, 0.85, 0.32, 0.03); hiss("bandpass", 1100, 260, 0.8, 0.7, 0.8); },

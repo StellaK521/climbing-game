@@ -15,8 +15,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
 - Rest on platforms, but if you stay too long, a dragon takes you and drops you to the ground
+- Energy bars lie on some holds. Grab the hold to get strength back
 - **Maps** on the start screen: the cliff costs 200 coins, once
-- On the cliff, stay off the flat rocks where goats stand (red rings). They knock you off
+- On the cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
+  knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
 - You start out chubby. Strength upgrades make you leaner, with abs and muscles
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
@@ -34,11 +36,12 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `goats.js` | The mountain goats |
-| `tree.js` | Where holds, branches, platforms, chests and coins go |
+| `goat-push.js` | Knocking a goat off its rock |
+| `tree.js` | Where holds, branches, platforms, chests, coins and energy bars go |
 | `climber.js` | The climber's body and how it moves |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
 | `ragdoll.js` | How climbers fall and land |
-| `models.js` | Shapes for bark, holds, leaves, planks, chests and coins |
+| `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `world.js` | Camera, light, sky, forest, clouds and space |
 | `dragon.js` | The dragon, for staying on a platform too long |
 | `sound.js` | All sounds, made in code |
