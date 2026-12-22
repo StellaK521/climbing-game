@@ -178,7 +178,9 @@ function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
-  if (!canMove() || game.opening) return;
+  if (!canMove() || game.opening || game.bounce) return;
+  const chest = chestHere();
+  if (chest && chest.trampoline) { stepOn(chest); return; }   // beside a trampoline, Space jumps on it
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
   if (game.walk.aimNext || !game.target) return;
   const dyno = isDyno(game.at, game.target);
@@ -340,7 +342,7 @@ function land() {
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
       game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
-      say(p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
+      say(move.trampoline ? "Boing!" : p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
       sound.dynoGrab();
       puff(g, 13, { size: 17, speed: 95 });
       body.chest.v.multiplyScalar(0.75);
@@ -414,9 +416,9 @@ function walk(dt) {
   game.walk.moved = 0;   // how far around the tree she went in this frame
   if (game.mode !== "platform") { game.walk.dir = game.walk.speed = 0; return; }
   const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
-  let dir = game.aim ? 0 : game.opening ? towardsChest() : right - left;
+  let dir = game.aim || game.bounce ? 0 : game.opening ? towardsChest() : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
-  if (!dir && overGap && !game.aim && !game.opening) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  if (!dir && overGap && !game.aim && !game.opening && !game.bounce) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
   // Roots, or the ends of a ledge, are in the way of going further
   const [least, most] = at.ground ? [-68 / R, 68 / R] : at.deck.ledge ? [at.deck.lo + 26 / R, at.deck.hi - 26 / R] : [-Infinity, Infinity];
   if (dir > 0 ? at.a >= most : at.a <= least) dir = 0;
@@ -440,7 +442,13 @@ function walk(dt) {
     game.walk.look = 0;
     suggestTarget();
   }
-  if (!dir && !game.target && !at.ground && toastTimer < 0.1) say("No holds here: walk with A or D");
+  if (game.walk.slide) {
+    // A trampoline moves her: see boosts.js
+    const { a, rad } = game.walk.slide;
+    game.walk.moved = turnBetween(at.a, a);
+    Object.assign(at, { a, camA: a, rad, aside: rad - walkRad(at.deck, a) });
+  }
+  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say("No holds here: walk with A or D");
   if (game.walk.aimNext && !overGap) pressSpace();
 }
 
@@ -523,7 +531,8 @@ function ring(x, y, r, colour, width, dash) {
 }
 
 function drawTargets() {
-  if (!canMove()) return;
+  const chest = chestHere();
+  if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
   for (const p of reachable(game.at)) {
     if (p === game.target || p.h < game.at.h - 60) continue;

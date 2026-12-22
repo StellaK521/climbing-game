@@ -1,4 +1,4 @@
-// The clothes shop, the upgrade shop, and the maps.
+// The clothes shop, the upgrade shop, the boosts, and the maps.
 
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
@@ -217,6 +217,24 @@ function drawShop() {
     }
     return;
   }
+  if (shopTab === "boosts") {
+    const full = save.boosts.length >= SETTINGS.boostSlots;
+    make("h3", "", `Equipped: ${save.boosts.length} of ${SETTINGS.boostSlots}`);
+    make("p", "note", "Chests on platforms hold one of the boosts you have equipped.");
+    for (const boost of BOOSTS) {
+      const on = save.boosts.includes(boost.id), stuck = on ? save.boosts.length === 1 : full;
+      const box = make("div", "upgrade equip" + (on ? " on" : ""));
+      make("div", "icon", undefined, box).innerHTML = `<svg viewBox="0 0 32 32">${boost.icon}</svg>`;
+      make("b", "", boost.name, box);
+      make("p", "", boost.about, box);
+      const b = make("button", on || stuck ? "poor" : "", on ? "Take off" : "Equip", box);
+      b.disabled = stuck;
+      if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";
+      b.onclick = () => equipBoost(boost.id);
+    }
+    make("div", "soon", "More boosts coming soon");
+    return;
+  }
   if (shopTab === "clothes") {
     const names = make("div", "shelves");
     for (const [id, name] of SHELVES) {
@@ -265,7 +283,7 @@ function drawShop() {
 
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
-for (const [id, tab] of [["open-maps", "maps"], ["over-maps", "maps"], ["open-clothes", "clothes"], ["over-clothes", "clothes"], ["open-upgrades", "upgrades"], ["over-upgrades", "upgrades"]]) {
+for (const [id, tab] of [["open-maps", "maps"], ["over-maps", "maps"], ["open-clothes", "clothes"], ["over-clothes", "clothes"], ["open-upgrades", "upgrades"], ["over-upgrades", "upgrades"], ["open-boosts", "boosts"], ["over-boosts", "boosts"]]) {
   $(id).onclick = () => { sound.start(); openShop(tab); };
 }
 

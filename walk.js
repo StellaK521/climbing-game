@@ -113,6 +113,7 @@ function moveFeet(at, dt) {
 
   const yaw = alongPath(at, goal);
   body.feet.forEach((f, i) => {
+    if (!f.swing) f.flat.h = floor + matUnder(at.deck, f.flat);   // a trampoline goes down under her feet
     const s = i ? 1 : -1, other = body.feet[1 - i], p = footPhase(i), toeOut = -s * (goal ? 0.09 : 0.2);
     const inAir = gait.on && p >= GAIT.onGround;
     const stand = () => besidePath(at.deck, at.a, 0, s * standWidth, 0, floor);
@@ -141,6 +142,7 @@ function moveFeet(at, dt) {
         f.flat.yaw = yaw;
       } else f.flat = stand();
       f.flat.yaw += toeOut;
+      f.flat.h = floor + matUnder(at.deck, f.flat);
       f.strike = gait.on && !w.free ? GAIT.landing * Math.min(1, metres / 1.2) : 0;
       w.to = rolled(f.flat, -f.strike);
       if (w.t >= 1) { f.swing = null; f.now = w.to; sound.step(); }
@@ -219,6 +221,7 @@ function updateWalk(dt) {
   }
   // Down to a chest to open it, with both hands on the lid
   const bent = bentDown();
+  if (game.bounce) up -= 34 * readyToJump();
   up -= 47 * bent;
   _hang.x -= Math.sin(yaw) * 12 * bent;
   _hang.z -= Math.cos(yaw) * 12 * bent;

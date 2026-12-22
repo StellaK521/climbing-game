@@ -1,5 +1,5 @@
 // What the game remembers between visits, kept in this browser only:
-// coins, best climb, upgrades, and clothes.
+// coins, best climb, upgrades, boosts, and clothes.
 
 const pricesFor = (upgrade) => (upgrade === "shoes" ? SETTINGS.shoePrices : SETTINGS.upgradePrices);
 
@@ -13,6 +13,7 @@ const save = {
   bests: { tree: 0, cliff: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   upgrades: { chalk: 0, shoes: 0, strength: 0 },
+  boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" },
 };
@@ -24,6 +25,7 @@ try {
   if (Array.isArray(old.maps) && old.maps.includes("cliff")) save.maps.push("cliff");
   if (canClimb(old.map)) save.map = old.map;
   save.muted = Boolean(old.muted);
+  if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (old.look) {
     save.look.skin = whole(old.look.skin, 5);
     save.look.colour = whole(old.look.colour, 8);

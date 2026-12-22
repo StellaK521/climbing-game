@@ -78,8 +78,9 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 - [x] Chests on some platforms, which you open with E
 - [x] Chalk boost: for 5 seconds of climbing, moves cost no strength and you can hold on twice as long
 - [x] Magnet boost: for 5 seconds of climbing, nearby coins fly to you
-- [ ] Trampoline boost, which throws you up about five holds
-- [ ] A shop for boosts
+- [x] Trampoline boost, which throws you up about five holds when you press Space on it
+- [x] Choosing which three boosts can be in the chests, in the Boosts part of the shop
+- [ ] More boosts to buy in the shop
 
 ### New clothes
 

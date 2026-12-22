@@ -5,21 +5,40 @@ const whileClimbing = () => game.mode !== "platform" && game.mode !== "mantle"; 
 
 const BOOSTS = [
   {
-    id: "chalk", name: "Chalk", text: "Chalk! Full strength and a stronger grip",
+    id: "chalk", name: "Chalk", about: `Full strength at once, and you can stay on holds for longer. Lasts ${SETTINGS.chalkSeconds} seconds.`, text: "Chalk! Full strength and a stronger grip",
     seconds: () => SETTINGS.chalkSeconds,
     runs: whileClimbing,
     icon: '<path d="M6 12h20l-2.2 14.5a3 3 0 0 1-3 2.5h-9.6a3 3 0 0 1-3-2.5z" fill="#4f8fd9"/><path d="M5.5 12.500C5 7 9 8 10 5.500c1-2.5 5-2.5 6-.5 1.5-2 5-1.5 5.5 1C22 8.5 27 7 26.5 12.500z" fill="#fff"/><path d="M5 11h22v3.600H5z" fill="#2f66ab"/>',
     start() { game.strength = maxStrength(); },
   },
   {
-    id: "magnet", name: "Magnet", text: "Magnet! Coins fly to you",
+    id: "magnet", name: "Magnet", about: `Coins close to you fly to you. Lasts ${SETTINGS.magnetSeconds} seconds.`, text: "Magnet! Coins fly to you",
     seconds: () => SETTINGS.magnetSeconds,
     runs: whileClimbing,
     icon: '<path d="M5 6v11a11 11 0 0 0 22 0V6h-7v11a4 4 0 0 1-8 0V6z" fill="#e2412f"/><path d="M5 4h7v6H5zM20 4h7v6h-7z" fill="#e9edf2"/>',
     start() {},
   },
+  // Takes the place of the chest instead of going to her
+  {
+    id: "trampoline", name: "Trampoline", about: "Takes the place of the chest. Press Space on it to jump about five holds up.", text: "A trampoline! Jump with Space",
+    inPlace: true,
+    icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
+  },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
+
+// The equipped boosts are the ones that can be in a chest. There is always at least one.
+save.boosts = [...new Set(save.boosts)].filter(boostById).slice(0, SETTINGS.boostSlots);
+if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
+
+function equipBoost(id) {
+  const on = save.boosts.includes(id);
+  if (on ? save.boosts.length === 1 : save.boosts.length >= SETTINGS.boostSlots) { sound.no(); return; }
+  save.boosts = on ? save.boosts.filter((b) => b !== id) : [...save.boosts, id];
+  sound.tick();
+  storeSave();
+  drawShop();
+}
 
 let boosts = {};   // the ones that are on: id -> seconds left
 const boosted = (id) => boosts[id] > 0;
@@ -27,6 +46,7 @@ const boosted = (id) => boosts[id] > 0;
 function clearBoosts() {
   boosts = {};
   game.opening = null;   // { chest, t } while she opens a chest
+  game.bounce = null;    // { chest, t, to, step } while she jumps off a trampoline
 }
 
 function startBoost(id) {
@@ -41,13 +61,15 @@ function startBoost(id) {
 // ---------- Opening a chest ----------
 
 const chestHere = () => {
-  const { deck } = game.at;
-  return game.mode === "platform" && !game.over && !game.aim && !game.opening && deck.chest && !deck.chest.open && chestNear(deck, game.at.a) * 150 < 46 ? deck.chest : null;
+  if (game.mode !== "platform") return null;
+  const { deck, a, rad } = game.at, { chest } = deck;
+  if (game.over || game.aim || game.opening || game.bounce || !chest || (chest.open && !chest.trampoline)) return null;
+  return Math.abs(turnBetween(chest.a, a)) * (chest.trampoline ? rad : R) < (chest.trampoline ? 40 : 46) ? chest : null;
 };
 
 function openChest() {
   const chest = chestHere();
-  if (chest) game.opening = { chest, t: 0 };
+  if (chest && !chest.trampoline) game.opening = { chest, t: 0 };
 }
 
 // She first walks to the middle of the chest. Says which way: -1, 0 or 1.
@@ -59,7 +81,8 @@ function towardsChest() {
 // How far she is bent down to the chest, from 0 to 1
 const bentDown = () => (game.opening ? smooth(game.opening.t / 0.3) * (1 - smooth((game.opening.t - 0.7) / 0.35)) : 0);
 
-const LID_TIME = 0.4, ITEM_TIME = 1.4;   // seconds until the lid is open, and until she has the boost
+// Seconds until the lid is open, until she has the boost, and until a chest turns into a trampoline
+const LID_TIME = 0.4, ITEM_TIME = 1.4, POOF_TIME = 0.95;
 
 function updateBoosts(dt) {
   const { opening } = game;
@@ -68,7 +91,7 @@ function updateBoosts(dt) {
     else if (opening.t > 0 || (!towardsChest() && Math.abs(game.walk.speed) < 30)) opening.t += dt;
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
-      Object.assign(chest, { open: true, t: 0, boost: BOOSTS[Math.floor(Math.random() * BOOSTS.length)].id });
+      Object.assign(chest, { open: true, t: 0, boost: save.boosts[Math.floor(Math.random() * save.boosts.length)] });
       sound.chest();
     }
     if (opening.t > 1.05) game.opening = null;
@@ -76,11 +99,13 @@ function updateBoosts(dt) {
   for (const { chest } of tree.platforms) {
     if (!chest || !chest.open) continue;
     chest.t += dt;
-    if (chest.t > ITEM_TIME && !chest.given) {
+    if (chest.t > (boostById(chest.boost).inPlace ? POOF_TIME : ITEM_TIME) && !chest.given) {
       chest.given = true;
-      if (!game.over) startBoost(chest.boost);
+      if (boostById(chest.boost).inPlace) appear(chest);
+      else if (!game.over) startBoost(chest.boost);
     }
   }
+  updateBounce(dt);
   for (const id in boosts) {
     if (boosts[id] <= 0 || game.over || !boostById(id).runs()) continue;
     boosts[id] -= dt;
@@ -107,6 +132,84 @@ function pullCoins(dt) {
     c.h += up * (step / far);
     c.rad += out * (step / far);
   }
+}
+
+// ---------- The trampoline ----------
+
+const TRAMPOLINE = { wide: 23, high: 13 };   // from the middle to the edge, and how high the mat is
+const STEP_TIME = 0.75, SINK_TIME = 0.24;    // seconds to step on, and to sink into the mat
+
+// The chest is gone in a puff of smoke, and there is a trampoline in its place
+function appear(chest) {
+  const { at } = game, near = at.deck && at.deck.chest === chest, was = near ? walkRad(at.deck, at.a) : 0;
+  chest.trampoline = { a: chest.a, rad: chest.rad + 6, since: chest.t };
+  if (near) at.aside = (at.aside || 0) + was - walkRad(at.deck, at.a);   // the path moved, but she did not
+  const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 20 }), middle = new THREE.Vector3(s.x, s.h, s.z);
+  puff(middle, 26, { colour: "#f4f1ea", size: 46, speed: 120, long: 1.1, opacity: 0.9, fall: -30 });
+  puff(middle, 10, { colour: "#ffe08a", size: 12, speed: 210, long: 0.9 });
+  sound.poof();
+  say(boostById("trampoline").text);
+}
+
+// Where it throws her: a hold about five holds up that is nearly straight above
+function throwTo(chest, wide = 1) {
+  const want = chest.h + SETTINGS.trampolineMetres * PX;
+  let best = null, least = Infinity;
+  for (const p of tree.points) {
+    if ((p.kind !== "small" && p.kind !== "big") || p.goat || Math.abs(p.h - want) > 130 * wide) continue;
+    const across = Math.abs(turnBetween(p.a, chest.a)) * R;
+    if (across > 150 * wide) continue;
+    const cost = Math.abs(p.h - want) + across * 0.8 + (reachable(p).some((q) => q.h > p.h + 12 && !q.goat && !isDyno(p, q)) ? 0 : 90);
+    if (cost < least) { least = cost; best = p; }
+  }
+  return best || (wide < 2 ? throwTo(chest, 2) : null);   // nothing there: look farther
+}
+
+// How high the mat is under a foot. Beside the trampoline that is 0.
+function matUnder(deck, foot) {
+  const mat = deck.chest && deck.chest.trampoline;
+  if (!mat) return 0;
+  const across = turnBetween(mat.a, foot.a), x = Math.sin(across) * foot.rad, z = Math.cos(across) * foot.rad - mat.rad;
+  return Math.hypot(x, z) < TRAMPOLINE.wide + 5 ? TRAMPOLINE.high - (game.bounce ? 9 * readyToJump() : 0) : 0;
+}
+
+function stepOn(chest) {
+  const to = throwTo(chest);
+  if (!to) { sound.no(); return; }
+  game.target = null;
+  const { a, rad } = game.at, mat = chest.trampoline, end = Math.max(mat.rad, R + 36);
+  // She is quicker when she is already on it
+  const far = Math.hypot(turnBetween(a, mat.a) * rad, end - rad);
+  game.bounce = { chest, t: 0, to, a, rad, end, step: far < 5 ? 0.12 : STEP_TIME };
+}
+
+// How far she is down in her knees on the mat, from 0 to 1
+const readyToJump = () => smooth((game.bounce.t - game.bounce.step) / SINK_TIME);
+
+function updateBounce(dt) {
+  const { at, bounce, walk } = game;
+  if (!bounce) return;
+  if (game.mode !== "platform" || game.over) { game.bounce = walk.slide = null; return; }
+  bounce.t += dt;
+  // She stands still in the walking code while this moves her to the middle of the mat, and down with it
+  const mat = bounce.chest.trampoline, on = smooth(bounce.t / Math.max(0.1, bounce.step - 0.17));
+  walk.slide = { a: bounce.a + turnBetween(bounce.a, mat.a) * on, rad: mix(bounce.rad, bounce.end, on) };
+  if (bounce.t < bounce.step + SINK_TIME) return;
+
+  // Up! The rest of it is a dyno that always arrives
+  const { to } = bounce, start = body.chest.p.clone(), end = hangPoint(to, 74), distance = start.distanceTo(end);
+  mat.left = view.time;
+  game.bounce = walk.slide = null;
+  const hand = flat(to).x > start.x ? 1 : 0;
+  game.move = {
+    to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: true, trampoline: true, handFrom: body.hands[hand].p.clone(),
+    distance, seconds: 0.5 + distance * 0.0012, gravity: 1100, start, end,
+  };
+  game.mode = "dyno";
+  game.moves++;
+  cam.shake = 5;
+  sound.boing();
+  puff(body.feet[0].p, 8, { size: 16, speed: 130 });
 }
 
 // ---------- Shapes ----------
@@ -141,12 +244,63 @@ const boostShapes = {
   },
 };
 
+const trampolineParts = () => {
+  const { wide, high } = TRAMPOLINE, g = new THREE.Group();
+  const add = (shape, colour, more) => {
+    const m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.5, ...more }));
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  add(new THREE.TorusGeometry(wide, 2.6, 12, 44).rotateX(Math.PI / 2).translate(0, high - 1, 0), "#2f86e0");
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    add(new THREE.CylinderGeometry(1.5, 1.8, high - 1, 10).translate(Math.sin(a) * wide, (high - 1) / 2, Math.cos(a) * wide), "#dfe6ee", { metalness: 0.4, roughness: 0.3 });
+  }
+  // The mat, in rings so that its middle can go down
+  const mat = add(new THREE.RingGeometry(0.01, wide - 1, 40, 8).rotateX(-Math.PI / 2), "#33302f", { side: THREE.DoubleSide, roughness: 0.8 });
+  const star = add(new THREE.RingGeometry(6, 9, 36, 2).rotateX(-Math.PI / 2), "#ffc93c", { side: THREE.DoubleSide });
+  for (const m of [mat, star]) m.userData.flat = m.geometry.attributes.position.array.slice();
+  g.userData.bend = (down) => {
+    for (const m of [mat, star]) {
+      const p = m.geometry.attributes.position, was = m.userData.flat;
+      for (let i = 0; i < p.count; i++) {
+        const out = Math.hypot(was[i * 3], was[i * 3 + 2]) / wide;
+        p.setY(i, high - 0.5 + (m === star ? 0.5 : 0) - down * (1 - out * out));
+      }
+      p.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+    }
+  };
+  return g;
+};
+
+function drawTrampoline(chest) {
+  const { model, trampoline: mat } = chest;
+  if (!model.trampoline) {
+    for (const part of model.root.children) part.visible = false;
+    model.trampoline = trampolineParts();
+    model.trampoline.position.z = mat.rad - chest.rad;
+    model.root.add(model.trampoline);
+  }
+  const t = chest.t - mat.since, free = mat.left === undefined ? 9 : view.time - mat.left;
+  // It pops up, and the mat shakes after a jump
+  model.trampoline.scale.setScalar(t < 0.5 ? smooth(t / 0.22) * (1 + Math.sin(clamp(t / 0.5, 0, 1) * Math.PI * 2) * 0.12) : 1);
+  model.trampoline.userData.bend(game.bounce && game.bounce.chest === chest ? 9 * readyToJump() : 11 * Math.exp(-3.5 * free) * Math.cos(free * 30));
+}
+
 // Runs every frame: lids that swing open, and the boosts that come out
 function drawChests() {
   for (const { chest } of tree.platforms) {
     if (!chest || !chest.open || !chest.model) continue;
     const { root, lid } = chest.model, t = chest.t, turn = clamp(t / LID_TIME, 0, 1);
     lid.rotation.x = -1.25 * (1 - Math.pow(1 - turn, 3)) - Math.sin(Math.min(1, t / 0.7) * Math.PI * 2) * 0.09;
+    if (chest.trampoline) { drawTrampoline(chest); continue; }
+    if (boostById(chest.boost).inPlace) {
+      // It shakes harder and harder before it goes
+      root.rotation.z = Math.sin(t * 55) * 0.09 * smooth((t - 0.3) / 0.6);
+      continue;
+    }
     if (t < ITEM_TIME && !chest.model.item) {
       chest.model.item = boostShapes[chest.boost]();
       root.add(chest.model.item);
@@ -174,15 +328,16 @@ function drawBoosts() {
     ctx.font = "24px 'Lilita One', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const words = "Open", wide = 34 + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
+    const [key, words] = chest.trampoline ? ["Space", "Jump"] : ["E", "Open"], cap = key === "E" ? 34 : ctx.measureText(key).width + 20;
+    const wide = cap + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
     ctx.fillStyle = "rgba(38,22,14,.84)";
     ctx.beginPath(); ctx.roundRect(x - 13, y - 25, wide + 26, 50, 15); ctx.fill();
     ctx.fillStyle = "#fff6df";
-    ctx.beginPath(); ctx.roundRect(x, y - 17, 34, 34, 8); ctx.fill();
-    ctx.fillText(words, x + 44, y + 1);
+    ctx.beginPath(); ctx.roundRect(x, y - 17, cap, 34, 8); ctx.fill();
+    ctx.fillText(words, x + cap + 10, y + 1);
     ctx.fillStyle = "#3a2317";
     ctx.textAlign = "center";
-    ctx.fillText("E", x + 17, y + 1);
+    ctx.fillText(key, x + cap / 2, y + 1);
     ctx.textBaseline = "alphabetic";
   }
   if (boosted("magnet") && !game.over) {
