@@ -68,7 +68,7 @@ function startGoat(g, group) {
 function updateGoats(dt) {
   for (const g of tree.goats) {
     g.beat += dt;
-    const near = Math.abs(g.rock.h - view.h) < 420, caught = game.mode === "hold" && game.at === g.rock;
+    const near = Math.abs(g.rock.h - view.h) < 420 && Math.cos(g.rock.a - view.cam) > 0.5, caught = game.mode === "hold" && game.at === g.rock;
     if (near && g.beat > g.bleat && !game.over) { g.bleat = g.beat + 7 + Math.random() * 12; sound.goat(0.35); }
     if (caught && !g.push) g.hit = false;
     if (!caught && !g.push) continue;
@@ -89,7 +89,7 @@ function updateGoats(dt) {
 function drawGoats() {
   for (const g of tree.goats) {
     const { root, neck, rock } = g;
-    root.visible = Math.abs(rock.h - view.h) < 1500;
+    root.visible = Math.abs(rock.h - view.h) < 1500 && Math.cos(rock.a - view.cam) > -0.1;   // not on the far side
     if (!root.visible) continue;
     const t = g.push / SETTINGS.goatSeconds, ready = smooth(t * 1.6), lunge = Math.sin(clamp((t - 0.7) / 0.7, 0, 1) * Math.PI), over = smooth((g.push - SETTINGS.goatSeconds - 0.3) / 0.4);
     const facing = g.push ? ready * (1 - over) : 0;

@@ -12,13 +12,13 @@ const SETTINGS = {
   timeShrinkMetres: 300,   // the higher you are, the less time you get: half as much at this height
   holdSecondsLeast: 1.5,   // but never less than this
   reachCost: 2.7,          // strength used by a reach
-  dynoCost: 14,            // strength used by a dyno
+  dynoCost: 22,            // strength used by a dyno
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
 
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
-  dynoDistance: 235,       // the farthest dyno
+  dynoDistance: 235,       // the farthest dyno without strength upgrades
   fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
@@ -54,6 +54,7 @@ const SETTINGS = {
   barefootGrip: 0.55,      // without shoes you only get about half the time on each hold
   shoesPerLevel: 0.16,     // shoes: every pair after the first holds on 16% longer
   strengthPerLevel: 15,    // strength: 15 more strength
+  dynoPerLevel: 18,        // strength: dynos reach this much farther
   upgradePrices: [15, 50, 110, 180, 280],
   shoePrices: [15, 60, 140, 280],   // one for each pair of shoes
 };

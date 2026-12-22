@@ -10,7 +10,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - If your time on a hold runs out, you fall
 - On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
 - Some platforms have a treasure chest. They do not open yet
-- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength
+- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
@@ -32,7 +32,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `maps.js` | The maps, their names and prices |
-| `cliff.js` | The cliff: where everything goes, its shapes, and the mountains around it |
+| `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `goats.js` | The mountain goats |
 | `tree.js` | Where holds, branches, platforms, chests and coins go |
 | `climber.js` | The climber's body and how it moves |

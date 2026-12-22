@@ -1,38 +1,39 @@
-// The cliff: a wide wall of rock with ledges to rest on, and mountain goats on some of the rocks (goats.js).
+// The cliff: a giant tower of rock, climbed on every side, with ledges to rest on, and mountain goats on some of the rocks (goats.js).
 // planCliff() decides where everything is, and makeCliffModel() makes the 3D shapes.
-
-const CLIFF_SIDE = 1;   // you can climb this far to the left and right of the middle, as an angle
 
 // ---------- The shape of the rock ----------
 
 // Smooth random bumps. The same place always gives the same number, from -1 to 1.
-function bumps(x, y, repeat = 0) {
+// With "repeat" they start again after that many steps to the side, and up too unless "tall" is on.
+function bumps(x, y, repeat = 0, tall = false) {
   const i = Math.floor(x), j = Math.floor(y), u = smooth(x - i), v = smooth(y - j);
   const wrap = (n) => (repeat ? ((n % repeat) + repeat) % repeat : n);
   const at = (p, q) => {
-    let n = Math.imul(wrap(p), 374761393) + Math.imul(wrap(q), 668265263);
+    let n = Math.imul(wrap(p), 374761393) + Math.imul(tall ? q : wrap(q), 668265263);
     n = Math.imul(n ^ (n >>> 13), 1274126177);
     return ((n ^ (n >>> 16)) >>> 0) / 2147483648 - 1;
   };
   return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v);
 }
 
+// Bumps that fit all the way around the cliff: "count" of them side by side
+const around = (a, count, y) => bumps((a / (Math.PI * 2)) * count, y, count, true);
+
 // How far the rock comes out at each spot: big blocks, cracks between them, and layers
 function cliffRadius(a, h) {
-  const x = a * 560, big = bumps(x / 210, h / 300), tilt = h + bumps(x / 330 + 9, h / 500) * 90;
-  const crack = 1 - Math.abs(Math.sin(x / 82 + bumps(x / 160, h / 230) * 1.9));
+  const big = around(a, 17, h / 300), tilt = h + around(a, 11, h / 500 + 40) * 90;
+  const crack = 1 - Math.abs(Math.sin(a * 7 + around(a, 22, h / 230 + 80) * 1.9));
   const layer = tilt / 118 - Math.floor(tilt / 118);
-  let r = R - 6 + big * 15 - Math.pow(crack, 7) * 15 + (smooth(layer * 5) - smooth((layer - 0.8) * 5)) * 6 + bumps(x / 44, h / 34) * 5;
-  // The sides are rougher, and the foot of the cliff is wider
-  r += smooth((Math.abs(a) - 1.05) / 0.4) * (bumps(x / 260 + 5, h / 420) * 90 - 20);
-  if (h < 500) r += Math.exp(-Math.max(h, 0) / 90) * (12 + 120 * smooth((Math.abs(a) - 0.3) / 0.6));
+  let r = R - 6 + big * 15 - Math.pow(crack, 7) * 15 + (smooth(layer * 5) - smooth((layer - 0.8) * 5)) * 6 + around(a, 80, h / 34) * 5;
+  // The foot of the cliff is wider, but not where you start
+  if (h < 500) r += Math.exp(-Math.max(h, 0) / 90) * (12 + 70 * smooth((Math.abs(turnBetween(0, a)) - 0.3) / 0.6));
   return r;
 }
 
 // ---------- Planning ----------
 
 // Plans one section, from the last ledge up to the next one: first a route that can always be climbed,
-// then goats beside it, then more holds across the whole wall.
+// then more ledges, goats, and holds on every side.
 function planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
@@ -48,7 +49,7 @@ function planCliff() {
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
   const next = Math.min(from.h + mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard) * PX, finish);
-  const goal = between(-0.75, 0.75) * CLIFF_SIDE;   // the route wanders to this side
+  const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
   while (cur.h < next - 55) {
@@ -65,51 +66,78 @@ function planCliff() {
   }
   const route = [...points];
 
-  // The next ledge. It starts beside the last hold, and there is a way up at both ends.
-  const s = Math.abs(cur.a) > 0.45 ? -Math.sign(cur.a) : rnd() < 0.5 ? -1 : 1;
-  const near = cur.a + (s * 26) / R, far = near + (s * between(270, 430)) / R;
-  const deck = { ledge: true, h: cur.h + 55, lo: Math.min(near, far), hi: Math.max(near, far), gaps: [], time: 0, top: cur.h + 55 >= finish, seed: Math.floor(rnd() * 1e6) };
-  const wayUp = (edge, side) => {
-    const p = { kind: "platform", a: edge + (side * 30) / R, h: deck.h, rad: R + 46, r: 24, side, top: deck.top, hole: edge - (side * 26) / R, deck };
-    p.camA = p.a;
-    points.push(p);
-    return p;
-  };
-  const platform = wayUp(near, s);
-  bringCloser(platform, cur, SETTINGS.reachDistance);
-  deck.h = platform.h;
-  const other = wayUp(far, -s), hold = addHold("small", other.hole, deck.h - 55);
-  hold.extra = true;
-  while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
-  platforms.push(deck);
-  for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
-  planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
+  // A ledge starts beside a hold, and there is a way up at both ends
+  const s = rnd() < 0.5 ? -1 : 1, top = cur.h + 55 >= finish;
+  function addLedge(under, long) {
+    const near = under.a + (s * 26) / R, far = near + (s * long) / R;
+    const deck = { ledge: true, h: under.h + 55, lo: Math.min(near, far), hi: Math.max(near, far), gaps: [], time: 0, top, seed: Math.floor(rnd() * 1e6) };
+    const wayUp = (edge, side) => {
+      const p = { kind: "platform", a: edge + (side * 30) / R, h: deck.h, rad: R + 46, r: 24, side, top: deck.top, hole: edge - (side * 26) / R, deck };
+      p.camA = p.a;
+      points.push(p);
+      return p;
+    };
+    const platform = wayUp(near, s);
+    bringCloser(platform, under, SETTINGS.reachDistance);
+    deck.h = platform.h;
+    const other = wayUp(far, -s), hold = addHold("small", other.hole, deck.h - 55);
+    hold.extra = true;
+    while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
+    platforms.push(deck);
+    for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
+    planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
+    return platform;
+  }
+  // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
+  const platform = addLedge(cur, between(270, 430)), { deck } = platform, LEDGES = 7, apart = (Math.PI * 2) / LEDGES;
+  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), between(180, 260));
 
   // Is there room on the rock for a hold here?
-  const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 260);
+  const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 500);
+  const boxes = new Map(), COLUMNS = 35;   // the holds in every box of about 100 by 100, so only the close ones have to be looked at
+  const box = (a, h, i = 0, j = 0) => {
+    const column = Math.floor((a / (Math.PI * 2)) * COLUMNS) + i;
+    return (Math.floor(h / 100) + j) * COLUMNS + ((column % COLUMNS) + COLUMNS) % COLUMNS;
+  };
+  const note = (p) => { const k = box(p.a, p.h); boxes.has(k) ? boxes.get(k).push(p) : boxes.set(k, [p]); return p; };
+  [...points, ...below].forEach((p) => p.kind !== "platform" && note(p));
+  const NEAR = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
   const free = (a, h, space) =>
-    ![...points, ...below].some((p) => p.kind !== "platform" && barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space)) &&
+    !NEAR.some(([i, j]) => (boxes.get(box(a, h, i, j)) || []).some((p) => barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space))) &&
     !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
-  // Goats, each on its own flat rock close to the route
+  // Goats, each on its own flat rock
   const herd = clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
   const steps = route.filter((p) => p.h > SETTINGS.goatsFromMetres * PX);
-  for (let tries = 0; tries < 160 && goats.length < herd && steps.length; tries++) {
-    const beside = steps[Math.floor(rnd() * steps.length)];
-    const a = beside.a + ((rnd() < 0.5 ? -1 : 1) * between(70, 150)) / R, h = beside.h + between(-20, 60);
-    const clear = Math.abs(a) < CLIFF_SIDE && h < deck.h - 90 && free(a, h, 66) && !route.some((p) => Math.abs(p.a - a) * R < 68 && p.h > h - 25 && p.h < h + 150);
+  for (let tries = 0; tries < 400 && goats.length < herd * 4 && steps.length; tries++) {
+    // The first ones stand close to the route, and the others anywhere
+    const beside = goats.length < herd && tries < 160 && steps[Math.floor(rnd() * steps.length)];
+    const a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(70, 150)) / R : rnd() * Math.PI * 2;
+    const h = beside ? beside.h + between(-20, 60) : between(Math.max(from.h + 160, SETTINGS.goatsFromMetres * PX), deck.h - 90);
+    const clear = h < deck.h - 90 && free(a, h, 66) && !route.some((p) => Math.abs(turnBetween(p.a, a)) * R < 68 && p.h > h - 25 && p.h < h + 150);
     if (!clear || goats.some((g) => barkDistance(g.rock, a, h) < 230)) continue;
-    const rock = Object.assign(addHold("big", a, h), { goat: true, extra: true, r: 24, turn: between(-0.12, 0.12) });
+    const rock = Object.assign(note(addHold("big", a, h)), { goat: true, extra: true, r: 24, turn: between(-0.12, 0.12) });
     goats.push({ rock });
   }
 
-  // Holds across the whole wall
+  // A hold above both ends of every ledge
+  for (const p of [...below, ...points.filter((q) => q.kind === "platform")]) {
+    if (p.kind !== "platform" || p.ground || p.top) continue;
+    for (let tries = 0; tries < 25; tries++) {
+      const a = p.a + between(-60, 60) / R, h = p.h + between(160, 215);
+      if (h < from.h + 20 || h > deck.h || !free(a, h, 62)) continue;
+      note(addHold("big", a, h)).extra = true;
+      break;
+    }
+  }
+
+  // Holds all the way around
   const seed = rnd() * 6;
-  for (let i = 0; i < 900; i++) {
-    const a = between(-CLIFF_SIDE, CLIFF_SIDE), h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
+  for (let i = 0; i < 6500; i++) {
+    const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
     if (!free(a, h, thin ? 86 : 62)) continue;
-    addHold(rnd() < 0.2 ? "big" : "small", a, h).extra = true;
+    note(addHold(rnd() < 0.2 ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
 
@@ -175,16 +203,16 @@ function getCliffParts() {
 
 // The colour laid over the rock picture: dark cracks, rusty streaks, and moss near the ground
 function rockTint(a, h, radius, out) {
-  const x = a * 560, deep = clamp((radius - R + 24) / 36, 0, 1), light = mix(0.62, 1.1, deep);
-  const rust = smooth(bumps(x / 90 + 3, h / 420) * 1.6 - 0.1), moss = clamp(1 - h / 260, 0, 1) * (0.5 + 0.5 * bumps(x / 60, h / 60));
-  const cold = smooth((h / PX - 45) / 90) * smooth(bumps(x / 70, h / 50) * 2.2);   // snow in the cracks higher up
+  const deep = clamp((radius - R + 24) / 36, 0, 1), light = mix(0.62, 1.1, deep);
+  const rust = smooth(around(a, 39, h / 420 + 20) * 1.6 - 0.1), moss = clamp(1 - h / 260, 0, 1) * (0.5 + 0.5 * around(a, 59, h / 60 + 60));
+  const cold = smooth((h / PX - 45) / 90) * smooth(around(a, 50, h / 50 + 90) * 2.2);   // snow in the cracks higher up
   out.push(mix(light * mix(1, 1.06, rust) * mix(1, 0.8, moss), 1.7, cold * 0.75), mix(light * mix(1, 0.84, rust), 1.75, cold * 0.75), mix(light * mix(1, 0.68, rust) * mix(1, 0.65, moss), 1.85, cold * 0.75));
 }
 
 function makeWall(from, to) {
-  const angles = [];
-  for (let a = -2.3; a < 2.3; a += Math.abs(a) < 1.35 ? 0.0185 : 0.045) angles.push(a);
-  const wide = angles.length, up = Math.max(2, Math.ceil((to - from) / 11)), pos = [], normal = [], uv = [], colour = [], index = [];
+  // The first and the last corner of each row are the same place, where the wall closes
+  const wide = 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
+  const up = Math.max(2, Math.ceil((to - from) / 11)), pos = [], normal = [], uv = [], colour = [], index = [];
   // Every spot once, with one extra row below and above, so that each spot knows its neighbours
   const spots = [], out = [];
   for (let j = -1; j <= up + 1; j++) {
@@ -196,12 +224,12 @@ function makeWall(from, to) {
     const h = mix(from, to, j / up);
     for (let i = 0; i < wide; i++) {
       const at = (j + 1) * wide + i, p = spots[at];
-      across.subVectors(spots[at + (i < wide - 1 ? 1 : 0)], spots[at - (i ? 1 : 0)]);
+      across.subVectors(spots[i < wide - 1 ? at + 1 : at - wide + 2], spots[i ? at - 1 : at + wide - 2]);
       rise.subVectors(spots[at + wide], spots[at - wide]);
       across.cross(rise).normalize();
       pos.push(p.x, p.y, p.z);
       normal.push(across.x, across.y, across.z);
-      uv.push((angles[i] * R) / 330, h / 330);
+      uv.push((i / (wide - 1)) * 11, h / 330);
       rockTint(angles[i], h, out[at], colour);
       if (i < wide - 1 && j < up) {
         const k = j * wide + i, l = k + wide;
@@ -276,8 +304,8 @@ function makeCliffModel(section) {
       copy(tuft, grassMaterial, place(a, R + 8 + (rnd() < 0.5 ? rnd() * 12 : 60 + rnd() * 16), d.h - 1), rnd() * 3, 0, 15 + rnd() * 12);
     }
   }
-  for (let i = 0; i < 26; i++) {
-    const a = (rnd() * 2 - 1) * 1.3, h = mix(section.from, section.to, rnd());
+  for (let i = 0; i < 60; i++) {
+    const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
     if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
   }
@@ -304,6 +332,149 @@ function getTuft() {
   }
   return tuftShape;
 }
+
+// ---------- The lake ----------
+
+// The lake lies all the way around the cliff. In between is a bank of grass, because that is where she lands.
+const LAKE = { from: 1010, to: 2650 };   // as a distance from the middle of the cliff
+const lakeStart = (a) => LAKE.from + around(a, 9, 3) * 70 + around(a, 23, 9) * 26;
+const lakeEnd = (a) => LAKE.to + around(a, 7, 5) * 330 + around(a, 19, 7) * 90;
+// How far into the water a spot is. Below 0 is dry land.
+const shoreAt = (a, d) => Math.min(d - lakeStart(a), lakeEnd(a) - d);
+
+const waterTime = { value: 0 };
+function makeLake(land, rnd) {
+  const AROUND = 220, OUT = [-46, -22, 0, 12, 40, 110, 260], pos = [], deep = [], index = [];
+  for (let i = 0; i <= AROUND; i++) {
+    const a = (i / AROUND) * Math.PI * 2, from = lakeStart(a), to = lakeEnd(a);
+    const row = [...OUT.map((x) => from + x), (from + to) / 2, ...OUT.map((x) => to - x).reverse()];
+    row.forEach((d, k) => {
+      pos.push(Math.sin(a) * d, 0, Math.cos(a) * d);
+      deep.push(Math.min(d - from, to - d));
+      if (i < AROUND && k < row.length - 1) {
+        const p = i * row.length + k, q = p + row.length;
+        index.push(p, p + 1, q, q, p + 1, q + 1);
+      }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute("deep", new THREE.Float32BufferAttribute(deep, 1));
+  g.setIndex(index);
+  const water = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.16, transparent: true, depthWrite: false });
+  water.onBeforeCompile = (shader) => {
+    shader.uniforms.time = waterTime;
+    shader.vertexShader = ("attribute float deep; varying float vDeep; varying vec3 vSpot;\n" + shader.vertexShader)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvDeep = deep; vSpot = position;");
+    shader.fragmentShader = ("varying float vDeep; varying vec3 vSpot; uniform float time; float wet;\n" + shader.fragmentShader)
+      .replace("#include <color_fragment>", `
+        // Sand at the edge, then turquoise, then deep blue, with a thin line of foam that moves in and out
+        float edge = vDeep + sin(vSpot.x * 0.05) * sin(vSpot.z * 0.043) * 9.0;
+        wet = smoothstep(-2.0, 2.0, edge);
+        vec3 sand = vec3(0.62, 0.5, 0.32) * (0.9 + 0.1 * sin(vSpot.x * 0.9) * sin(vSpot.z * 1.1));
+        vec3 blue = mix(vec3(0.16, 0.5, 0.5), vec3(0.03, 0.2, 0.36), smoothstep(10.0, 330.0, edge));
+        float tide = edge - 7.0 - 4.0 * sin(time * 0.8 + vSpot.x * 0.012 + vSpot.z * 0.009);
+        blue = mix(blue, vec3(0.85, 0.95, 0.95), 0.55 * smoothstep(3.0, 0.0, abs(tide)));
+        diffuseColor.rgb = mix(sand, blue, wet);
+        diffuseColor.a = mix(smoothstep(-36.0, -14.0, edge), 1.0, wet);`)
+      .replace("#include <normal_fragment_maps>", `
+        // Small waves, calmer in the distance
+        vec2 w = vSpot.xz;
+        float calm = wet / (1.0 + vViewPosition.z * vViewPosition.z * 0.0000012);
+        vec2 wave = vec2(cos(w.x * 0.045 + w.y * 0.02 + time * 1.1), cos(w.y * 0.05 - w.x * 0.017 + time * 0.9)) * 0.045
+          + vec2(cos(w.x * 0.13 - w.y * 0.09 - time * 1.7), cos(w.y * 0.15 + w.x * 0.07 + time * 1.5)) * 0.04
+          + vec2(cos(w.x * 0.31 + w.y * 0.21 + time * 2.3), cos(w.y * 0.29 - w.x * 0.25 - time * 2.1)) * 0.03;
+        normal = normalize((viewMatrix * vec4(wave.x * calm, 1.0, wave.y * calm, 0.0)).xyz);`)
+      .replace("#include <opaque_fragment>", `
+        // The sky is mirrored more the flatter you look across the water
+        float flatness = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight = mix(outgoingLight, vec3(0.55, 0.74, 0.92), wet * (0.08 + 0.5 * flatness));
+        #include <opaque_fragment>`);
+  };
+  const m = new THREE.Mesh(g, water);
+  m.position.y = 2.5;
+  m.receiveShadow = true;
+  m.renderOrder = 1;
+  land.add(m);
+
+  // Water lilies in the shallow parts, and reeds along the edges
+  const o = new THREE.Object3D(), leaf = new THREE.CircleGeometry(1, 14, 0.25, Math.PI * 2 - 0.5).rotateX(-Math.PI / 2);
+  const petals = makeShape(Array.from({ length: 7 }, (_, i) => ({ a: [0, 0.1, 0], b: [Math.sin(i * 0.9) * 0.75, 0.42, Math.cos(i * 0.9) * 0.75], ra: 0.13, rb: 0.24, squash: [1, 0.7, 1] })), { step: 0.09, blend: 0.05, paint: (x, y, z) => (Math.hypot(x, z) < 0.2 ? "#ffd35c" : "#ffffff") });
+  const LILIES = 420, BLOOMS = 120, REEDS = 700;
+  const lilies = new THREE.InstancedMesh(leaf, new THREE.MeshLambertMaterial({ color: "#4f9a4a" }), LILIES);
+  const blooms = new THREE.InstancedMesh(petals, new THREE.MeshLambertMaterial({ vertexColors: true }), BLOOMS);
+  const reeds = new THREE.InstancedMesh(getTuft(), reedMaterial(), REEDS), colour = new THREE.Color();
+  let x = 0, z = 0;
+  for (let i = 0; i < LILIES; i++) {
+    if (i % 12 === 0) { const a = rnd() * Math.PI * 2, d = rnd() < 0.75 ? lakeStart(a) + 60 + rnd() * 110 : lakeEnd(a) - 70 - rnd() * 90; x = Math.sin(a) * d; z = Math.cos(a) * d; }
+    const size = 9 + rnd() * 9;
+    o.position.set(x + (rnd() - 0.5) * 120, 3.6 + rnd() * 0.5, z + (rnd() - 0.5) * 120);
+    o.rotation.set(0, rnd() * 6, 0);
+    o.scale.setScalar(shoreAt(Math.atan2(o.position.x, o.position.z), Math.hypot(o.position.x, o.position.z)) < 16 ? 0.001 : size);
+    o.updateMatrix();
+    lilies.setMatrixAt(i, o.matrix);
+    lilies.setColorAt(i, colour.setHSL(0.27 + rnd() * 0.06, 0.25, 0.7 + rnd() * 0.3));
+    if (i < BLOOMS * 3 && i % 3 === 0) {
+      o.position.y += 0.8;
+      o.scale.multiplyScalar(0.85);
+      o.updateMatrix();
+      blooms.setMatrixAt(i / 3, o.matrix);
+      blooms.setColorAt(i / 3, colour.set(["#ffffff", "#ffc3dc", "#ff9cc4"][Math.floor(rnd() * 3)]));
+    }
+  }
+  let side = 0, middle = 0;
+  for (let i = 0; i < REEDS; i++) {
+    if (i % 14 === 0) { middle = rnd() * Math.PI * 2; side = rnd() < 0.55 ? 1 : 0; }
+    const a = middle + (rnd() - 0.5) * 0.13, d = side ? lakeStart(a) + 4 + rnd() * 26 : lakeEnd(a) - 4 - rnd() * 40, k = (side ? 62 : 110) * (0.7 + rnd() * 0.5);
+    o.position.set(Math.sin(a) * d, -2, Math.cos(a) * d);
+    o.rotation.set(0, rnd() * 3, 0);
+    o.scale.set(k * 0.8, k * 1.25, k * 0.8);
+    o.updateMatrix();
+    reeds.setMatrixAt(i, o.matrix);
+  }
+  for (const plants of [lilies, blooms, reeds]) { plants.frustumCulled = false; plants.receiveShadow = true; land.add(plants); }
+}
+
+const reedMaterial = () => plantPicture((g) => {
+  const rnd = makeRandom(17);
+  for (let i = 0; i < 17; i++) {
+    const x = 70 + rnd() * 116, lean = (x - 128) * 0.5 + rnd() * 24 - 12, tall = 150 + rnd() * 96;
+    g.strokeStyle = `hsl(${78 + rnd() * 24},38%,${30 + rnd() * 18}%)`;
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(x, 256); g.quadraticCurveTo(x, 256 - tall * 0.6, x + lean, 256 - tall); g.stroke();
+    if (i % 3) continue;
+    g.strokeStyle = "#6d4526";   // a bulrush
+    g.lineWidth = 13;
+    g.lineCap = "round";
+    g.beginPath(); g.moveTo(x + lean * 0.9, 256 - tall * 0.93); g.lineTo(x + lean, 262 - tall * 1.1 + 22); g.stroke();
+    g.lineCap = "butt";
+  }
+});
+
+// Tall purple and blue spikes, and red poppies
+const lakeFlowerMaterial = () => plantPicture((g) => {
+  const rnd = makeRandom(5);
+  for (let i = 0; i < 5; i++) {
+    const x = 36 + i * 46 + rnd() * 10 - 5, top = [70, 22, 104, 38, 84][i], poppy = i % 2 === 0;
+    g.strokeStyle = "#4b7f3a";
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(128 + (x - 128) * 0.45, 256); g.quadraticCurveTo(x, 200, x, top + 8); g.stroke();
+    for (const s of [-1, 1]) leafPath(g, x + s * 3, 226 - rnd() * 26, 22, s, "#55903f", "#74ad52");
+    if (poppy) {
+      g.fillStyle = "#ea4a33";
+      for (let k = 0; k < 4; k++) { g.beginPath(); g.ellipse(x + Math.cos(k * 1.57) * 9, top + 10 + Math.sin(k * 1.57) * 8, 14, 12, k, 0, 7); g.fill(); }
+      g.fillStyle = "#3a1d22";
+      g.beginPath(); g.arc(x, top + 10, 6, 0, 7); g.fill();
+      continue;
+    }
+    for (let k = 0; k < 30; k++) {   // small bells in a spike, wider towards the bottom
+      const t = k / 30, out = Math.sin(k * 2.4) * (3 + t * 13);
+      g.fillStyle = `hsl(${(i === 1 ? 262 : 226) + rnd() * 16},${58 + rnd() * 18}%,${54 + rnd() * 24}%)`;
+      g.beginPath(); g.ellipse(x + out, top + t * 104, 4.5 + t * 3, 4 + t * 3, out * 0.05, 0, 7); g.fill();
+    }
+  }
+});
 
 // ---------- The land around the cliff ----------
 
@@ -341,14 +512,6 @@ function getCliffLand() {
     m.frustumCulled = false;
     cliffLand.add(m);
   };
-  // Fallen rocks at the foot of the cliff, away from where you start
-  const boulder = makeShape([{ box: [0, 0, 0], size: [0.8, 0.55, 0.65] }, { a: [0.4, 0.3, 0.2], ra: 0.5 }, { a: [-0.5, -0.2, 0.3], ra: 0.5 }], { step: 0.14, blend: 0.2, ripple: (x, y, z) => wobble(x * 4, y * 4, z * 4) * 0.08 });
-  scatter(boulder, new THREE.MeshStandardMaterial({ color: "#b3aea6", roughness: 1 }), 130, () => {
-    const s = rnd() < 0.5 ? -1 : 1, a = s * (0.62 + rnd() * 1.7), size = 16 + Math.pow(rnd(), 3) * 130;
-    o.position.set(Math.sin(a) * (R + 90 + size + rnd() * 460), size * 0.2, Math.cos(a) * (R + 90 + size + rnd() * 460));
-    o.rotation.set(rnd() * 3, rnd() * 6, rnd() * 3);
-    o.scale.setScalar(size);
-  });
   // Pine trees: three cones on a trunk
   const pine = (() => {
     const pos = [], tones = [];
@@ -364,17 +527,20 @@ function getCliffLand() {
     return g;
   })();
   scatter(pine, new THREE.MeshLambertMaterial({ vertexColors: true }), 620, (i) => {
-    const a = i * 2.39996, d = 1700 + Math.pow(i / 620, 0.8) * 5200, tall = 260 + rnd() * 330;
+    const a = i * 2.39996, d = LAKE.to + 420 + Math.pow(i / 620, 0.8) * 5000, tall = 260 + rnd() * 330;
     o.position.set(Math.sin(a) * d, -6, Math.cos(a) * d);
     o.rotation.set(0, rnd() * 6, 0);
     o.scale.set(tall, tall, tall);
   }, () => colour.setHSL(0.3 + rnd() * 0.06, 0.2, 0.7 + rnd() * 0.3));
-  // Grass and flowers
-  for (const [material, count, size, tall] of [[grassMaterial, 1700, 40, 0.7], [flowerMaterial, 260, 42, 1]]) {
-    const m = new THREE.InstancedMesh(getTuft(), material, count);
+  // Grass and flowers all around, on the bank between the cliff and the lake and on the far side of the water.
+  // Each kind grows in patches.
+  const plants = (material, count, size, tall, from, wide, patches) => {
+    const m = new THREE.InstancedMesh(getTuft(), material, count), spot = [0, 0];
     for (let i = 0; i < count; i++) {
-      const a = (rnd() * 2 - 1) * 1.7, d = R + 40 + Math.pow(rnd(), 1.3) * 1300, k = size * (0.6 + rnd() * 0.7);
-      if (Math.abs(a) < 0.2 && d < R + 330) { o.scale.setScalar(0.001); } else o.scale.set(k, k * tall, k);
+      if (i % patches === 0) { spot[0] = rnd() * Math.PI * 2; spot[1] = from(spot[0]) + rnd() * wide; }
+      const d = spot[1] + (rnd() - 0.5) * (patches > 1 ? 130 : 0), a = spot[0] + ((rnd() - 0.5) * (patches > 1 ? 170 : 0)) / d, k = size * (0.6 + rnd() * 0.7);
+      const hidden = Math.abs(turnBetween(0, a)) < 0.13 && d < R + 250 || d < R + 30 || shoreAt(a, d) > -14;   // keep where you start, and the water, clear
+      o.scale.set(k, k * tall, k).multiplyScalar(hidden ? 0.001 : 1);
       o.position.set(Math.sin(a) * d, -2, Math.cos(a) * d);
       o.rotation.set(0, rnd() * 3, 0);
       o.updateMatrix();
@@ -382,8 +548,17 @@ function getCliffLand() {
       m.setColorAt(i, colour.setHSL(0.19 + rnd() * 0.05, 0.3, 0.75 + rnd() * 0.2));
     }
     m.receiveShadow = true;
+    m.frustumCulled = false;
     cliffLand.add(m);
-  }
+  };
+  const bank = () => R + 40, beyond = (a) => lakeEnd(a) + 30, shore = LAKE.from - R;
+  plants(grassMaterial, 2600, 38, 0.7, bank, shore, 1);
+  plants(grassMaterial, 1500, 60, 0.7, beyond, 900, 1);
+  plants(flowerMaterial, 640, 42, 1, bank, shore, 9);
+  plants(lakeFlowerMaterial(), 420, 50, 1.15, bank, shore, 11);
+  plants(flowerMaterial, 500, 85, 1, beyond, 500, 10);
+  plants(lakeFlowerMaterial(), 420, 95, 1.15, beyond, 500, 10);
+  makeLake(cliffLand, rnd);
 
   // Snowy mountains all around
   const mountain = new THREE.MeshLambertMaterial({ vertexColors: true });

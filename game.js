@@ -159,7 +159,12 @@ function pickTarget(pressed) {
 function suggestTarget() {
   if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
   const up = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat);
-  const easy = game.at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || up.find((o) => !isDyno(game.at, o.p));
+  // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
+  const { at } = game, ends = onCliff() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
+  const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
+  const goal = ends.reduce((best, end) => (!best || far(at, end) < far(at, best) ? end : best), null);
+  if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
+  const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.h > at.h + 12) || steps[0];
   game.target = (easy || up[0] || { p: null }).p;
   game.lastDirection = "0,-1";
   if (held.size) pickTarget(false);
@@ -190,8 +195,9 @@ function updateAim(dt) {
   const s = flat(moveOrigin(game.at)), e = flat(game.target);
   const d = Math.hypot(e.x - s.x, e.h - s.h) || 1;
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
-  const swing = SETTINGS.aimSwing + aim.distance * SETTINGS.aimSwingPerUnit;
-  const speed = SETTINGS.aimSpeed + aim.distance * SETTINGS.aimSpeedPerUnit;
+  const hard = aim.distance * (aim.dyno ? SETTINGS.dynoDistance / dynoReach() : 1);   // stronger climbers aim long dynos as well as short ones
+  const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
+  const speed = SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit;
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   const turn = Math.PI / 2 + Math.max(0, aim.t - SETTINGS.aimExtendSeconds) * speed;
@@ -312,7 +318,7 @@ function land() {
     const g = gripPoint(p);
     if (move.dyno) {
       // The bigger the dyno, the wider and longer she swings from the hold
-      const far = clamp((move.distance - SETTINGS.reachDistance) / (SETTINGS.dynoDistance - SETTINGS.reachDistance), 0, 1);
+      const far = clamp((move.distance - SETTINGS.reachDistance) / (dynoReach() - SETTINGS.reachDistance), 0, 1);
       const across = body.chest.v.x, dir = Math.abs(across) > 25 ? Math.sign(across) : move.hand ? 1 : -1;
       game.swing = 1.1 + far * 1.5;
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };

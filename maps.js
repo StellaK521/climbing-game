@@ -4,7 +4,7 @@
 
 const MAPS = [
   { id: "tree", name: "Giant tree", price: 0, radius: 150, wander: 1, words: "One giant tree. No top.", text: "Holds, vines and ladders all the way around." },
-  { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Bare rock and ledges. Stay off the rocks where goats stand, or they knock you off." },
+  { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Rock holds and ledges all the way around. Stay off the rocks where goats stand, or they knock you off." },
 ];
 let map = MAPS[0];
 const onCliff = () => map.id === "cliff";

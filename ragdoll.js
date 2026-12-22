@@ -115,6 +115,15 @@ function stepRagdoll() {
       j.p.z = a.z + (z / out) * bark;
       j.was.lerp(j.p, 0.02);
     }
+    // The wind keeps her above the bank, so she never lands in the lake
+    const drift = onCliff() ? out - R - 170 : 0;
+    if (drift > 0) {
+      const pull = Math.min(drift, 200) * 0.006;
+      j.was.x += (j.p.x - j.was.x) * 0.03;
+      j.was.z += (j.p.z - j.was.z) * 0.03;
+      j.p.x -= (x / out) * pull * 0.35;
+      j.p.z -= (z / out) * pull * 0.35;
+    }
     // Planks are solid too: she lands on them, and slides off the edge
     if (deck && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
       if (!ragdoll.slide) { ragdoll.slide = true; sound.thud(0.35); }
@@ -150,7 +159,8 @@ function updateRagdoll(dt) {
   const lowest = Math.min(...allJoints.map((j) => j.p.y));
   if (!ragdoll.deck || body.chest.p.y < ragdoll.deck.h - 60) {
     if (ragdoll.deck) ragdoll.slide = false;
-    ragdoll.deck = tree.platforms.reduce((best, d) => (d.h < body.chest.p.y - 40 && d.h > lowest - 900 && (!best || d.h > best.h) ? d : best), null);
+    const middle = flat({ a: 0, rad: 0, h: body.chest.p.y }), side = Math.atan2(body.chest.p.x - middle.x, body.chest.p.z - middle.z) + view.cam;
+    ragdoll.deck = tree.platforms.reduce((best, d) => (d.h < body.chest.p.y - 40 && (!d.ledge || coveredBy(d, side, 1)) && d.h > lowest - 900 && (!best || d.h > best.h) ? d : best), null);
   }
   while (ragdoll.spare >= RAG_STEP) { ragdoll.spare -= RAG_STEP; stepRagdoll(); }
   const J = ragdoll.joints;
