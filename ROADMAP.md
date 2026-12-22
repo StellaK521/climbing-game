@@ -1,10 +1,10 @@
 # Climbing game roadmap
 
-The game gets built in four phases: a first playable climb, coins and shops with better climbing feel, an endless world, then online races. The first version is ready to play. Phase 2 is the second version, and it hasn't been started.
+The game gets built in five phases: a first playable climb, coins and shops, a cliff map, a finished world, then online races. The first two versions are ready to play. The cliff map is the next version.
 
 You climb a giant tree in the browser, from the forest floor up into space. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
-The game is 3D. The climbers look like the riders in [Cork7](https://cork7.com/): smooth, rounded figures in plain colours. Unlike Cork7's riders, they don't wear helmets or goggles, so you can see their faces and hair. The first climber has brown hair in two braids. Her starting outfit is climbing shoes, a white T-shirt and baggy mauve-brown cargo pants, with big side pockets, a drawstring waist and gathered ankles.
+The game is 3D. The climbers look like the riders in [Cork7](https://cork7.com/): smooth, rounded figures in plain colours, but without helmets or goggles, so you can see their faces and hair. You choose a boy or a girl, a skin colour, a hairstyle and a hair colour. Climbers start barefoot in a white tank top and skinny jeans, and coins buy the rest.
 
 The phases have an order but no dates yet.
 
@@ -25,7 +25,7 @@ Prove the climb is fun in 3D, with simple graphics.
 - [x] Reaches: short and easier to aim
 - [x] Dynos: longer jumps to branches or big holds, with a faster aim line that is harder to stop
 - [x] Grip strength that limits each hold, with less time the higher you go
-- [x] Platforms that bring strength back, and an eagle that sweeps you off if you stay too long
+- [x] Platforms that bring strength back, and a dragon that takes you if you stay too long (it was an eagle in the first version)
 - [x] Simple backgrounds: forest, above the trees, clouds, sky, space
 
 **Done when:** you can both open it in a browser and climb from the forest to space.
@@ -36,35 +36,54 @@ Give players something to earn and spend, and make each move feel closer to New 
 
 ### Coins and shops
 
-- [ ] Coins to earn and spend
-- [ ] A clothes shop with new pants, tops and hats, based on photos Stella will send when this phase starts
-- [ ] An upgrade shop with three upgrades:
+- [x] Coins to earn and spend
+- [x] A clothes shop with new pants, tops and hats, based on Stella's photos
+- [x] An upgrade shop with three upgrades:
     - **Chalk:** less fatigue
     - **Shoes:** more grip
     - **Strength:** a stronger climber
 
+### Also in this version
+
+- [x] A choice of boy or girl, skin colour, hairstyle and hair colour
+- [x] Holds all the way around the tree, vines you can climb, and ladders
+- [x] Platforms you can walk around
+- [x] Falls that end with a thud on the ground
+
 ### Climbing feel
 
-- [ ] Smooth arm and body movement for reaches
-- [ ] A dyno that looks and feels like a real jump
+- [x] Smooth arm and body movement for reaches
+- [ ] A dyno that looks and feels like a real jump, with legs that push off
 - [ ] Aim line speed tuned so far holds are hard but fair
-- [ ] Strength loss, platform recovery and eagle timing tuned by playing
+- [ ] Strength loss, platform recovery and dragon timing tuned by playing
 
 **Done when:** you can spend coins on clothes you see on the climber and upgrades you notice while climbing, and a missed hold feels like the player's mistake, not the game's.
 
-## Phase 3: Endless world
+## Phase 3: Cliff map
 
-Turn the one climb into a run that never tops out, and give it its final look.
+Add a second map to buy with coins: a cliff, where you climb rock and avoid mountain goats.
 
-- [x] New holds, branches and platforms that keep appearing as you climb
+- [ ] A way to choose your map, with the tree as the free one
+- [ ] The cliff map, for 200 coins
+- [ ] A rock cliff to climb, with holds in the rock
+- [ ] Mountain goats standing on some of the rocks, which knock you off if you don't avoid them
+- [ ] A check that there is always a way past the goats
+
+**Done when:** you can buy the cliff for 200 coins, choose it, and climb past the goats.
+
+## Phase 4: Finished world
+
+Give both maps their final look.
+
+- [x] New holds, branches and platforms that keep appearing as you climb the tree
 - [ ] A check that there is always a reachable next hold
 - [ ] A jungle or forest tree that is slightly animated, based on the pictures in the design doc
-- [ ] Finished backgrounds that blend smoothly from forest to space
-- [ ] Finished 3D climbers in the Cork7 style, and a finished eagle
+- [ ] Finished backgrounds for both maps, with the tree's blending smoothly from forest to space
+- [ ] Finished 3D climbers in the Cork7 style, and a finished dragon and goats
 
-**Done when:** a run can go on for as long as the player holds on.
+**Done when:** both maps look finished from the ground up.
 
-## Phase 4: Multiplayer race
+## Phase 5: Multiplayer race
 
 Let friends join a party with a code and race to a finish at the top.
 
@@ -78,8 +97,8 @@ Let friends join a party with a code and race to a finish at the top.
 
 ## Working together on GitHub
 
-- [ ] Upload the game files to a GitHub repository
-- [ ] Add the other person under **Settings > Collaborators**
+- [x] Upload the game files to a GitHub repository
+- [x] Add the other person under **Settings > Collaborators**
 - [x] Split the game into separate files, such as climbing, world and graphics, so you aren't both editing the same one
 - [ ] Pick who leads what; one simple split is climbing and controls for one person, tree and backgrounds for the other
 
@@ -89,8 +108,8 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 
 | Decision | Assumed for now | Settle by |
 | --- | --- | --- |
-| What ends a run? The design doc's last sentence stops partway through. | Missing a dyno, running out of strength or getting swept off. Missing a reach only costs strength. | Phase 1 |
-| How do you earn coins? | By collecting them on the climb | Phase 2 |
-| Do you keep coins, clothes and upgrades after a run ends? | Yes | Phase 2 |
-| What does each upgrade change? | Chalk makes strength drain more slowly, shoes make holds easier to catch, and strength gives a bigger strength bar | Phase 2 |
-| How high is the race finish? | Not set | Phase 4 |
+| Do the goats move? | No, they stand still on their rocks and knock you off if you climb onto one | Phase 3 |
+| Do you buy the cliff once, or pay each time? | Once, and you keep it | Phase 3 |
+| Does the cliff have the same rules as the tree? | Yes: it never ends, and it has coins, platforms and the dragon | Phase 3 |
+| What do you see as you climb the cliff? | Not set | Phase 3 |
+| How high is the race finish? | Not set | Phase 5 |
