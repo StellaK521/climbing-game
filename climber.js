@@ -163,7 +163,7 @@ const model = (() => {
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
-      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + 0.8);
+      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + (style.round && z > 5 ? -1 : 0.8));   // a round style also covers the skin right under the edge
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
@@ -216,14 +216,14 @@ const model = (() => {
   const knot = V();
   function fitHair() {
     const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
-    const press = coversHair(hat) && underHat(hat, style.knot);
+    const press = coversHair(hat) && underHat(hat, style.knot, style.round);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
       if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
-      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
+      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round ? 2.2 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
     strandHair.visible = strands;
@@ -281,7 +281,9 @@ const model = (() => {
     hair.color.set(look.colour);
     brows.material.color.copy(hair.color).multiplyScalar(0.8);
     bun.material.color.copy(hair.color).multiplyScalar(1.5);
+    const { round } = style;
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
+    if (style.round !== round) hideCovered();
     fitHair();
     placeFlower();
     tails.forEach((t) => {

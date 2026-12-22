@@ -666,7 +666,7 @@ const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b
 
 // The styles are made of strands (hair-data.js), except the last three (body-data.js).
 // "tails" are the parts that swing: "one" down the middle of the back, "two" beside each other, or "high" on the sides.
-// "room" is how far their middle stays from the back. "knot" is hair that is tied at the back. "dull" hair does not shine.
+// "room" is how far their middle stays from the back. "knot" is hair that is tied at the back. "round" hair is wide all around the head.
 const HAIRS = [
   { id: "braids", name: "Braids", tails: "two", room: 3.5 },
   { id: "braid", name: "Single braid", tails: "one", room: 4.3 },
@@ -676,19 +676,22 @@ const HAIRS = [
   { id: "curtains", name: "Curtains" },
   { id: "curls", name: "Short curly" },
   { id: "cornrows", name: "Cornrows" },
-  { id: "afro", name: "Afro", dull: true },
+  { id: "afro", name: "Afro", round: true },
   { id: "bun", name: "Bun", shape: "tied", knot: true },
   { id: "short", name: "Short" },
   { id: "buzz", name: "Buzz cut" },
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
+// A "round" style bulges out right under the edge, and keeps some of its bumps.
 // The frog hood covers the ears and the back of the head too. The flower covers nothing.
 const coversHair = (hat) => hat !== "none" && hat !== "flower";
 const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
-const underHat = (hat, knot) => (x, y, z) => {
+const underHat = (hat, knot, round) => (x, y, z) => {
   const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + 0.4) - y, back = knot ? smooth((z - 8) / 3) : 0;
-  return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
+  const out = Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11;
+  if (round && below > 0) return (out - 2.6 * Math.sqrt(1 - (1 - Math.min(below / 3.5, 1)) ** 2)) * mix(1, 0.6, smooth(below / 4));
+  return out - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };
 
 // Climbing shoes. Pair 0 is barefoot, and the first upgrade in the shop gets pair 1 (see shoePair in save.js). To add a better
