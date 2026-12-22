@@ -2,7 +2,7 @@
 // Browsers only allow sound after a click or key press, so nothing starts before that.
 
 const sound = (() => {
-  let ctx = null, out = null, noise = null, wind = null, forest = null, music = null, nextBird = 0, nextNote = 0;
+  let ctx = null, out = null, boom = null, noise = null, wind = null, forest = null, music = null, nextBird = 0, nextNote = 0;
 
   function start() {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
@@ -13,6 +13,17 @@ const sound = (() => {
     out.gain.value = save.muted ? 0 : 0.8;
     const soft = ctx.createDynamicsCompressor();
     out.connect(soft).connect(ctx.destination);
+    // Big thumps have their own way out: pushed until they buzz a little, which small speakers can play too,
+    // and not made softer by the compressor
+    boom = ctx.createGain();
+    boom.gain.value = save.muted ? 0 : 0.5;
+    const push = ctx.createWaveShaper(), low = ctx.createBiquadFilter();
+    push.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 3.2));
+    push.oversample = "2x";
+    low.type = "lowpass";
+    low.frequency.value = 1500;
+    boom.input = ctx.createGain();
+    boom.input.connect(push).connect(low).connect(boom).connect(ctx.destination);
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -42,9 +53,9 @@ const sound = (() => {
   }
 
   // A burst of filtered noise: hands, feet, air
-  function hiss(type, freq, to, long, loud, q = 1) {
+  function hiss(type, freq, to, long, loud, q = 1, wait = 0, into = out) {
     if (!ctx) return;
-    const t = ctx.currentTime, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const t = ctx.currentTime + wait, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise;
     f.type = type;
     f.Q.value = q;
@@ -53,7 +64,7 @@ const sound = (() => {
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(loud, t + Math.min(0.02, long / 4));
     g.gain.exponentialRampToValueAtTime(0.0001, t + long);
-    s.connect(f).connect(g).connect(out);
+    s.connect(f).connect(g).connect(into || out);
     s.start(t, Math.random());
     s.stop(t + long + 0.05);
   }
@@ -95,7 +106,7 @@ const sound = (() => {
 
   return {
     start, update,
-    mute(on) { if (out) out.gain.value = on ? 0 : 0.8; },
+    mute(on) { if (out) { out.gain.value = on ? 0 : 0.8; boom.gain.value = on ? 0 : 0.5; } },
     grab() { hiss("lowpass", 1500, 300, 0.12, 0.6); tone("sine", 170, 80, 0.12, 0.45); },
     bigGrab() { hiss("lowpass", 1800, 200, 0.24, 0.9); tone("sine", 130, 50, 0.26, 0.8); },
     step() { hiss("bandpass", 900, 500, 0.07, 0.13); },
@@ -104,9 +115,14 @@ const sound = (() => {
     green() { tone("sine", 880, 885, 0.06, 0.05); },
     tick() { tone("triangle", 540, 520, 0.04, 0.09); },
     coin(n = 0) { tone("sine", 1046 * (1 + n * 0.06), 1050 * (1 + n * 0.06), 0.09, 0.2); tone("sine", 1568 * (1 + n * 0.06), 1570 * (1 + n * 0.06), 0.28, 0.2, 0.07); },
+    // A bite, and then power that shoots up
     eat() {
-      for (const i of [0, 1, 2]) hiss("bandpass", 1900 - i * 250, 900, 0.09, 0.5, i * 0.14);
-      [440, 587, 880].forEach((f, i) => tone("triangle", f, f * 1.02, 0.2, 0.18, 0.12 + i * 0.08));
+      hiss("bandpass", 1900, 900, 0.08, 0.6);
+      hiss("bandpass", 1500, 800, 0.08, 0.5, 1, 0.1);
+      tone("sawtooth", 110, 520, 0.5, 0.2, 0.16);
+      tone("triangle", 220, 1046, 0.5, 0.42, 0.16);
+      hiss("bandpass", 350, 5200, 0.52, 0.55, 1.4, 0.16);
+      [1046, 1318, 1568, 2093].forEach((f, i) => tone("triangle", f, f * 1.005, 0.42 - i * 0.04, 0.2, 0.6 + i * 0.045));
     },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
     chest() {
@@ -122,11 +138,14 @@ const sound = (() => {
       const f = 370 + Math.random() * 90;
       for (let i = 0; i < 7; i++) tone("sawtooth", f * (i % 2 ? 0.9 : 1.04) * (1 - i * 0.02), f * (i % 2 ? 1 : 0.92) * (1 - i * 0.02), 0.085, 0.13 * loud * (1 - i * 0.09), i * 0.068);
     },
-    // Hitting the ground: a deep drop, a knock that small speakers can play too, and a short crunch of grass
+    // Hitting the ground: one big thump with a slap at the start, and a low rumble after it
     thud(hard = 1) {
-      tone("sine", 150, 42, 0.2 + 0.18 * hard, 1.3 * hard);
-      tone("triangle", 260, 70, 0.13, 0.9 * hard);
-      hiss("lowpass", 1100, 120, 0.1 + 0.08 * hard, 1.1 * hard, 0.7);
+      if (!ctx) return;
+      const to = boom.input;
+      tone("sine", 190, 48, 0.3 + 0.35 * hard, 1.15 * hard, 0, to);
+      tone("triangle", 330, 92, 0.16 + 0.12 * hard, 0.7 * hard, 0, to);
+      hiss("lowpass", 1500, 140, 0.1 + 0.1 * hard, 0.9 * hard, 0.7, 0, to);
+      hiss("lowpass", 240, 70, 0.3 + 0.45 * hard, 0.45 * hard, 0.8, 0.04, to);
     },
     heart() { tone("sine", 66, 44, 0.14, 0.8); tone("sine", 60, 40, 0.16, 0.6, 0.18); },
     over() { [392, 330, 262].forEach((f, i) => tone("triangle", f, f * 0.98, 0.42, 0.16, 0.25 + i * 0.17)); },
