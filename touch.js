@@ -2,6 +2,7 @@
 // They do the same as the keys, so all the rules stay in game.js. With a keyboard none of this shows.
 
 const touch = {
+  pressed: false,   // is there a finger on the big button?
   // Phones and tablets have it from the start. On a laptop with a touch screen it comes with
   // the first touch, and goes away when a key is pressed.
   on: window.matchMedia("(pointer: coarse)").matches,
@@ -58,18 +59,20 @@ window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault()
     if (finger !== null) return;
     finger = e.pointerId;
     grab.setPointerCapture(finger);
+    touch.pressed = true;
     pressSpace();
   });
   const up = (e) => {
     if (e.pointerId !== finger) return;
     finger = null;
+    touch.pressed = false;
     // When the phone takes the finger away, for a call or a swipe, she does not jump
     if (e.type === "pointercancel") { game.aim = null; game.walk.aimNext = false; } else releaseSpace();
   };
   grab.addEventListener("pointerup", up);
   grab.addEventListener("pointercancel", up);
   $("open-chest").addEventListener("pointerdown", () => openChest());
-  window.addEventListener("blur", () => { finger = null; touch.letGo(); });
+  window.addEventListener("blur", () => { finger = null; touch.pressed = false; touch.letGo(); });
 }
 
 // ---------- Tapping a hold picks it ----------
@@ -89,13 +92,12 @@ $("game").addEventListener("pointerdown", (e) => {
   sound.choose();
 });
 
-// ---------- What the buttons say, every frame ----------
+// ---------- How the buttons look, every frame ----------
 
 touch.draw = () => {
   if (!touch.on) return;
   const grab = $("grab"), chest = chestHere(), goat = duel && !duel.result, jump = chest && chest.trampoline;
-  const words = goat ? "Push!" : jump ? "Jump" : game.aim ? (game.aim.on ? "Let go!" : "Wait…") : "Hold";
-  if (grab.textContent !== words) grab.textContent = words;
+  grab.classList.toggle("down", touch.pressed);
   grab.classList.toggle("green", Boolean(game.aim && game.aim.on));
   grab.classList.toggle("idle", !goat && !jump && !game.aim && !game.target);
   $("open-chest").hidden = !chest || Boolean(jump);

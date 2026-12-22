@@ -224,10 +224,12 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 #pad [data-key="KeyD"] { left: 101px; top: 53px; transform: rotate(90deg); }
 #pad [data-key="KeyS"] { top: 101px; transform: rotate(180deg); }
 #pad .down { background: var(--sun); }
-.touch .on-play #grab { display: block; position: fixed; right: var(--right); bottom: calc(var(--low) + 12px); width: 128px; height: 128px; padding: 0; border-radius: 50%; font: 400 27px "Lilita One", sans-serif; }
-#grab.green { background: #7dff5a; }
-#grab.idle { opacity: .55; }
-.touch .on-play #open-chest:not([hidden]) { display: block; position: fixed; right: calc(var(--right) + 14px); bottom: calc(var(--low) + 222px); width: 100px; height: 56px; padding: 0; background: var(--sun); font: 400 23px "Lilita One", sans-serif; }
+.touch .on-play #grab { display: block; position: fixed; right: var(--right); bottom: var(--low); width: 156px; height: 156px; padding: 0; border-radius: 50%; background: rgba(38, 22, 14, .55); box-shadow: none; }
+#grab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 9px rgba(255, 246, 223, .2); }
+#grab.down::after { background: var(--sun); }
+#grab.green::after { background: #7dff5a; box-shadow: 0 0 0 9px rgba(125, 255, 90, .4); }
+#grab.idle::after { opacity: .45; }
+.touch .on-play #open-chest:not([hidden]) { display: block; position: fixed; right: calc(var(--right) + 28px); bottom: calc(var(--low) + 222px); width: 100px; height: 56px; padding: 0; background: var(--sun); font: 400 23px "Lilita One", sans-serif; }
 .touch #height { top: var(--high); left: var(--left); }
 .touch #purse { top: calc(var(--high) + 4px); right: calc(var(--right) + 54px); }
 .touch #mute { top: calc(var(--high) + 4px); right: var(--right); }
@@ -273,7 +275,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 /* Small phones */
 @media (max-width: 360px), (max-height: 340px) and (orientation: landscape) {
   .touch .on-play #pad { transform: scale(.85); transform-origin: 0 100%; }
-  .touch .on-play #grab { width: 108px; height: 108px; font-size: 23px; }
+  .touch .on-play #grab { transform: scale(.85); transform-origin: 100% 100%; }
   .touch .on-play #touch-help { font-size: 13px; padding: 8px 10px; }
   .touch .tab { font-size: 14px; padding: 8px 5px; }
   .touch .map { grid-template-columns: 105px 1fr; gap: 3px 12px; }

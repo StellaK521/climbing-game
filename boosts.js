@@ -20,8 +20,8 @@ const BOOSTS = [
   },
   // Takes the place of the chest instead of going to her
   {
-    id: "trampoline", name: "Trampoline", get text() { return hint("A trampoline! Jump with Space", "A trampoline! Tap Jump"); },
-    get about() { return hint("Takes the place of the chest. Press Space on it to jump about five holds up.", "Takes the place of the chest. Stand on it and tap Jump to go about five holds up."); },
+    id: "trampoline", name: "Trampoline", get text() { return hint("A trampoline! Jump with Space", "A trampoline! Tap the round button"); },
+    get about() { return hint("Takes the place of the chest. Press Space on it to jump about five holds up.", "Takes the place of the chest. Stand on it and tap the round button to go about five holds up."); },
     inPlace: true,
     icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   },

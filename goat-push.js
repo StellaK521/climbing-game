@@ -104,7 +104,7 @@ function drawDuel() {
 
   ctx.font = "25px 'Lilita One', sans-serif";
   ctx.fillStyle = won ? "#8dea62" : duel.result ? "#ff7a5c" : cream;
-  ctx.fillText(won ? "Got it!" : duel.result === "lost" ? "Missed!" : duel.result ? "Too slow!" : hint("Press Space on the red to knock the goat off", "Tap Push! on the red"), W / 2, y - 31);
+  ctx.fillText(won ? "Got it!" : duel.result === "lost" ? "Missed!" : duel.result ? "Too slow!" : hint("Press Space on the red to knock the goat off", "Tap the round button on the red"), W / 2, y - 31);
 
   // The line
   ctx.strokeStyle = ink; ctx.lineWidth = 17;
