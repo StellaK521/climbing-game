@@ -229,8 +229,6 @@ function releaseSpace() {
     game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80, barkZ(aim.x, aim.h) + 48);
     game.mode = "dyno";
     sound.jump();
-    puff(body.feet[0].p, 5, { colour: "#d9c4a4" });
-    puff(body.feet[1].p, 5, { colour: "#d9c4a4" });
   } else {
     game.move.seconds = 0.13;
     game.mode = "reach";
@@ -399,7 +397,7 @@ function walk(dt) {
   game.walk.dir = dir;
   if (dir) { game.walk.last = dir; game.walked = true; }
   // She speeds up and slows down over a step or so
-  const change = SETTINGS.walkSpeed * dt * (game.aim ? 9 : dir ? 2.8 : 4);
+  const change = SETTINGS.walkSpeed * dt * (game.aim ? 9 : dir * game.walk.speed < 0 ? 8 : dir ? 2.8 : 4);
   game.walk.speed += clamp(dir * SETTINGS.walkSpeed - game.walk.speed, -change, change);
   if (game.walk.speed) {
     const before = at.a;

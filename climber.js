@@ -97,10 +97,10 @@ const model = (() => {
 
   // Hair. Each style is made twice: with and without a hat on top.
   const hairs = {};
-  let style = HAIRS[0];
+  let style = HAIRS[0], hat = "none";   // which kind of hat is on
   function fitHair() {
-    const hat = Boolean(worn.hat && worn.hat.geometry), key = style.id + hat;
-    hairs[key] = hairs[key] || solid(face, one({ step: 0.62, ...style, limit: hat ? underHat : undefined }), strands);
+    const key = style.id + hat;
+    hairs[key] = hairs[key] || solid(face, one({ step: 0.62, ...style, limit: hat === "none" ? undefined : underHat(hat, style.knot) }), strands);
     for (const k in hairs) hairs[k].visible = k === key;
   }
   function setLook(look) {
@@ -189,7 +189,7 @@ const model = (() => {
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = m;
     worn[slot].visible = true;
-    if (slot === "hat") fitHair();
+    if (slot === "hat") { hat = item.make; fitHair(); }
     if (slot === "pants") legs.visible = worn.pants.userData.bareLegs;
     if (slot === "top") {
       shoulders.visible = worn.top.userData.sleeveless;
@@ -317,13 +317,14 @@ function chestFor(spot, hand, rest, out = V()) {
 
 const leadHand = () => game.hand;
 
-function dangleFeet(dt, loose, lineX = 0) {
+// On a branch there is nothing to stand on: with "crouch" the knees come up, to kick down in the jump
+function dangleFeet(dt, loose, lineX = 0, crouch = 0) {
   body.feet.forEach((f, i) => {
     f.step = f.place = null;
     const hips = body.hips.p;
-    _w.set(hips.x + (i ? 9 : -9) + lineX * LEG * 1.9, hips.y - (LEG * (i ? 1.78 : 1.66) + 6) * Math.sqrt(1 - lineX * lineX * 0.8), hips.z + 5 + Math.sin(view.time * 1.7 + i) * 4);
-    spring(f, _w, loose ? 62 : 90, loose ? 3.2 : 7, dt);
-    f.p.y = Math.min(f.p.y, hips.y - LEG * (i ? 1.45 : 1.25) * (1 - Math.abs(lineX) * 0.5));   // legs hang, they do not fold up
+    _w.set(hips.x + (i ? 9 : -9) + lineX * LEG * 1.9, hips.y - (LEG * ((i ? 1.78 : 1.66) - crouch * 0.85) + 6) * Math.sqrt(1 - lineX * lineX * 0.8), hips.z + 5 + crouch * 14 + Math.sin(view.time * 1.7 + i) * 4);
+    spring(f, _w, loose ? 62 + crouch * 90 : 90, loose ? 3.2 + crouch * 9 : 7, dt);
+    f.p.y = Math.min(f.p.y, hips.y - LEG * ((i ? 1.45 : 1.25) - crouch * 0.6) * (1 - Math.abs(lineX) * 0.5));   // legs hang, they do not fold up
     f.p.z = Math.max(f.p.z, barkZ(f.p.x, f.p.y) + 9);
   });
 }
@@ -340,13 +341,13 @@ function footPoint(place, out) {
 }
 
 // Finds somewhere to put a foot: a real hold if one is close, else flat on the bark
-function findFoothold(i, x, y, floor) {
+function findFoothold(i, x, y, floor, crouch) {
   const s = i ? 1 : -1, hips = body.hips.p, other = body.feet[1 - i].place;
   let best = null, least = 36;
   for (const p of tree.points) {
     if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || Math.cos(p.a - view.cam) < 0.3) continue;
     const f = flat(p), across = (f.x - hips.x) * s, down = hips.y - f.h;
-    if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
+    if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 - crouch * 32 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
     if (other && other.hold === p && p.kind !== "rung") continue;
     const off = Math.hypot(f.x - x, (f.h - y) * 0.8);
     if (off < least) { least = off; best = p; }
@@ -356,23 +357,24 @@ function findFoothold(i, x, y, floor) {
 }
 
 const _foot = V();
-function climbFeet(dt) {
+// "crouch" goes from 0 to 1: the feet step up under her, so that the legs are bent and ready to push
+function climbFeet(dt, crouch = 0) {
   // A foot stays exactly where it was put until the hips have moved on, then steps to a new place
   const hips = body.hips.p, floor = floorUnder(game.move ? game.move.to : game.at);
   body.feet.forEach((f, i) => {
     const s = i ? 1 : -1, other = body.feet[1 - i], high = i === leadHand();
     // Look a little ahead, to step to where the hips are going
     const x = hips.x + clamp(body.hips.v.x * 0.1, -14, 14) + s * (high ? 22 : 17);
-    const y = hips.y + clamp(body.hips.v.y * 0.1, -12, 16) - (high ? 60 : 74);
+    const y = hips.y + clamp(body.hips.v.y * 0.1, -12, 16) - mix(high ? 60 : 74, high ? 34 : 44, crouch);
     let stretch = 0;
     if (f.place) {
       footPoint(f.place, _foot);
       const across = (_foot.x - hips.x) * s, down = hips.y - _foot.y;
       stretch = Math.hypot(across - 9, down) / LEG;
       const off = Math.hypot(_foot.x - x, _foot.y - y);
-      const bad = stretch > 1.97 || down < 47 || across < -10 || across > 56;
-      if (!f.step && (bad || off > 38) && (!other.step || other.step.t > 0.6 || stretch > 2.2)) {
-        const next = findFoothold(i, x, y, floor);
+      const bad = stretch > 1.97 || down < 47 - crouch * 25 || across < -10 || across > 56;
+      if (!f.step && (bad || off > mix(38, 15, crouch)) && (!other.step || other.step.t > 0.6 || stretch > 2.2)) {
+        const next = findFoothold(i, x, y, floor, crouch);
         // A step must be worth it
         if (bad || Math.hypot(footPoint(next, _w).x - _foot.x, _w.y - _foot.y) > 16) {
           f.place = next;
@@ -380,7 +382,7 @@ function climbFeet(dt) {
         }
       }
     } else if (!other.step || other.step.t > 0.5) {
-      f.place = findFoothold(i, x, y, floor);
+      f.place = findFoothold(i, x, y, floor, crouch);
       f.step = { t: 0, from: f.p.clone() };
     } else {
       // Waiting for the other foot to land
@@ -389,7 +391,7 @@ function climbFeet(dt) {
     }
     footPoint(f.place, _foot);
     if (f.step) {
-      f.step.t = Math.min(1, f.step.t + dt * (stretch > 2.1 ? 5.5 : 3.8));
+      f.step.t = Math.min(1, f.step.t + dt * (stretch > 2.1 ? 5.5 : 3.8 + crouch * 4));
       const t = smooth(f.step.t), lift = Math.sin(t * Math.PI);
       f.p.lerpVectors(f.step.from, _foot, t);
       f.p.z += lift * 13;
@@ -397,6 +399,37 @@ function climbFeet(dt) {
       if (f.step.t >= 1) { f.step = null; sound.step(); }
     } else f.p.copy(_foot);
     f.v.set(0, 0, 0);
+  });
+}
+
+// The legs in a dyno: they push her off until they are straight, trail behind, and come up with bent knees
+const _launch = V();
+function dynoFeet(dt, move) {
+  const { t } = move, hips = body.hips.p;
+  _launch.subVectors(move.end, move.start).setZ(0);
+  _launch.y += 0.5 * move.gravity * move.seconds * move.seconds;   // the way she takes off
+  _launch.normalize();
+  move.off = move.off || [false, false];
+  body.feet.forEach((f, i) => {
+    const s = i ? 1 : -1, high = i === move.hand;
+    if (!move.off[i]) {
+      if (f.place) glide(f, footPoint(f.place, _foot), 34, dt);
+      else f.v.set(0, 0, 0);
+      const standing = f.place || move.from.kind === "platform";
+      if (standing && t < (high ? 0.36 : 0.42) && f.p.distanceTo(hips) < LEG * 1.94) return;
+      move.off[i] = true;
+      f.step = f.place = null;
+      puff(f.p, 4, { colour: "#d9c4a4" });
+    }
+    const tuck = smooth((t - 0.42) / 0.25) * (1 - smooth((t - 0.8) / 0.2));
+    _w.copy(hips).addScaledVector(_launch, -LEG * 1.88 * (1 - smooth((t - 0.45) / 0.3)));
+    _w.y -= LEG * 1.8 * smooth((t - 0.45) / 0.3);
+    _w.x += s * mix(8, 15, tuck);
+    _w.y += tuck * LEG * (high ? 0.75 : 0.3);
+    _w.z += 6 + tuck * 8;
+    _w.z = Math.max(_w.z, barkZ(_w.x, _w.y) + 10);
+    spring(f, _w, 260, 22, dt);
+    f.p.z = Math.max(f.p.z, barkZ(f.p.x, f.p.y) + 9);
   });
 }
 
@@ -469,6 +502,8 @@ function updateClimber(dt) {
     } else hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62, s.z + 6), 9, dt));
   } else if (mode === "hold") {
     gripPoint(at, _grip);
+    const crouch = aim && aim.dyno ? smooth(aim.t / 0.3) : 0;
+    if (crouch) game.swing = Math.max(0, Math.min(0.45, game.swing) - dt);   // no more swinging: get the feet on the tree
     const swingLeft = smooth(game.swing / 0.45);
     // With planks or the ground right below, she keeps her feet on them
     hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
@@ -485,10 +520,10 @@ function updateClimber(dt) {
         // Sink away from the target and bounce, ready to jump
         gripPoint(game.target, _aim);
         _u.subVectors(_aim, _grip).setZ(0).normalize();
-        const pump = 6 + Math.sin(aim.t * 7) * 6;
+        const pump = 12 + Math.sin(aim.t * 7) * 4;
         _hang.addScaledVector(_u, -load * pump);
-        _hang.z += load * 9;
-        tuck = 4 + load * 12;
+        _hang.z += load * 7;
+        tuck = 4 + load * 16;
       } else {
         // Lean and pull up until the free hand can touch the target
         gripPoint(game.target, _aim);
@@ -498,7 +533,7 @@ function updateClimber(dt) {
         damp = 15;
       }
     }
-    const swinging = game.swing > 0 || at.kind === "branch";
+    const swinging = game.swing > (crouch ? 0.2 : 0) || at.kind === "branch";
     let lineX = 0;
     if (swinging) { stiff = 34; damp = 4; }
     if (game.swing > 0) {
@@ -548,7 +583,7 @@ function updateClimber(dt) {
       const near = _t.length();
       if (near < 28 && !old) free.p.addScaledVector(_t.set(freeSide, 0.15, 0), (28 - near) * (1 - Math.exp(-20 * dt)));
     }
-    if (swinging) dangleFeet(dt, true, lineX); else climbFeet(dt);
+    if (swinging) dangleFeet(dt, true, lineX, at.kind === "branch" ? crouch : 0); else climbFeet(dt, crouch);
   } else if (mode === "reach") {
     // The hand is already near the target, so this is quick. The body follows after.
     const t = move.t, hand = hands[move.hand], other = hands[1 - move.hand];
@@ -583,7 +618,7 @@ function updateClimber(dt) {
     if (move.caught) { hangPoint(move.to, 74, move.end); gripPoint(move.to, move.spot); }
     _w.copy(chest.p);
     // Her legs push first, so she does not start at full speed
-    const push = 0.22, go = (t < push ? (t * t) / (2 * push) : t - push / 2) / (1 - push / 2);
+    const push = 0.3, go = (t < push ? (t * t) / (2 * push) : t - push / 2) / (1 - push / 2);
     chest.p.lerpVectors(move.start, move.end, go);
     chest.p.y += 0.5 * move.gravity * move.seconds * move.seconds * go * (1 - go);
     chest.p.z += Math.sin(go * Math.PI) * 24;
@@ -592,14 +627,14 @@ function updateClimber(dt) {
     const lie = Math.atan2(chest.p.x - hips.p.x, chest.p.y - hips.p.y), c = Math.cos(lie), s = Math.sin(lie);
     const beside = (x, y, z) => _w.set(chest.p.x + x * c + y * s, chest.p.y - x * s + y * c, chest.p.z + z);   // turned with her body
     const hand = hands[move.hand], other = hands[1 - move.hand], up = smooth((move.t - 0.2) / 0.6);
-    if (move.t < 0.16) gripPoint(move.from, _grip).y -= 4;
-    if (move.t < 0.16 && move.from.kind !== "platform") hands.forEach((w) => follow(w, _grip, 20, dt));
+    if (move.t < 0.2) gripPoint(move.from, _grip).y -= 4;
+    if (move.t < 0.2 && move.from.kind !== "platform") hands.forEach((w) => follow(w, _grip, 20, dt));
     else {
       beside(move.hand ? 20 : -20, 60, -8).lerp(move.spot, up);
       glide(hand, _w, 26, dt);
       follow(other, beside(move.hand ? -40 : 40, 34 - up * 24, -10), 13, dt);
     }
-    if (move.t > 0.18 || move.from.kind === "platform") dangleFeet(dt, true);
+    dynoFeet(dt, move);
   } else if (mode === "fall") {
     updateRagdoll(dt);
     return;
@@ -759,7 +794,7 @@ function drawClimberModel() {
     const s = side ? 1 : -1, i = turned < 0 ? 1 - side : side, bone = SIDES[i];
     _a.copy(starts["thigh" + bone]).sub(starts.hips).applyQuaternion(bones.hips.quaternion).add(bones.hips.position);
     _b.copy(f.p);
-    const onWall = mode === "hold" || mode === "reach";
+    const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
     if (onWall) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
     if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);

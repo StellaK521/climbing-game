@@ -17,7 +17,7 @@ const GAIT = {
   toes: -12, heel: 5, // where the foot rolls, in front of and behind the ankle
 };
 
-const gait = { on: false, phase: 0, steps: 0, yaw: 0, turning: 0, deck: null, rad: 0, hipHeight: 0, pelvisYaw: 0, pelvisRoll: 0, chestYaw: 0, chest: V(), amount: 0 };
+const gait = { on: false, goal: 0, phase: 0, steps: 0, yaw: 0, turning: 0, deck: null, rad: 0, hipHeight: 0, pelvisYaw: 0, pelvisRoll: 0, chestYaw: 0, chest: V(), amount: 0 };
 
 const _none = V();
 const part = (x) => x - Math.floor(x);
@@ -88,13 +88,18 @@ function startWalking(at) {
   });
 }
 
+// Right is 1, left is -1. She slows down before she turns around.
+const heading = () => (Math.abs(game.walk.speed) > 30 ? Math.sign(game.walk.speed) : game.walk.dir);
+
 const standWidth = 14, stepWidth = 7.5;
 
 function moveFeet(at, dt) {
-  const { dir, speed } = game.walk, fast = Math.abs(speed), goal = dir || (fast > 30 ? Math.sign(speed) : 0);
+  const { speed } = game.walk, fast = Math.abs(speed), goal = heading();
   const floor = at.h + GAIT.ankle, metres = fast / GAIT.metre;
   const cycles = Math.max(gait.steps < 1 ? 2.9 : 1.35, 2.15 * Math.sqrt(metres / 1.25), metres / 0.75) / 2;   // a cycle is one step with each foot
 
+  if (goal * gait.goal < 0) for (const f of body.feet) if (f.swing) f.swing = { t: 0, from: f.now, to: null, push: 0, lift: 3, free: true };
+  gait.goal = goal;
   if (goal && !gait.on) {
     // The foot on the side she is going to steps first
     gait.on = true;
@@ -106,7 +111,7 @@ function moveFeet(at, dt) {
   }
   if (gait.on) { gait.phase = part(gait.phase + cycles * dt); gait.steps += cycles * dt * 2; }
 
-  const heading = alongPath(at, goal);
+  const yaw = alongPath(at, goal);
   body.feet.forEach((f, i) => {
     const s = i ? 1 : -1, other = body.feet[1 - i], p = footPhase(i), toeOut = -s * (goal ? 0.09 : 0.2);
     const inAir = gait.on && p >= GAIT.onGround;
@@ -133,7 +138,7 @@ function moveFeet(at, dt) {
         const left = w.free ? Math.max(0, 1 - w.t) * 0.27 : ((1 - Math.min(1, w.t)) * (1 - GAIT.onGround)) / cycles;
         const ahead = 0.4 * fast * (GAIT.onGround / cycles);
         f.flat = besidePath(at.deck, at.a + (speed * left) / at.rad, (-Math.PI / 2) * goal, s * stepWidth, ahead, floor);
-        f.flat.yaw = heading;
+        f.flat.yaw = yaw;
       } else f.flat = stand();
       f.flat.yaw += toeOut;
       f.strike = gait.on && !w.free ? GAIT.landing * Math.min(1, metres / 1.2) : 0;
@@ -166,7 +171,7 @@ function weightOn(i) {
 }
 
 function updateWalk(dt) {
-  const { at, aim } = game, { chest, hips, hands, feet } = body, { dir, speed, moved } = game.walk;
+  const { at, aim } = game, { chest, hips, hands, feet } = body, { speed, moved } = game.walk;
   if (gait.deck !== at.deck || !feet[0].now) startWalking(at);
   for (const w of [chest, hips, ...hands]) carry(w, moved, at.rad - gait.rad, at.h);
   // Most of the air moves along with her braids, so they hang down her back and do not stream behind her
@@ -174,7 +179,7 @@ function updateWalk(dt) {
   gait.rad = at.rad;
 
   // Turn to face the way she goes, then back to the trunk
-  const goal = alongPath(at, dir || (Math.abs(speed) > 30 ? Math.sign(speed) : 0));
+  const goal = alongPath(at, heading());
   for (let n = 0; n < 3; n++) {
     gait.turning += ((goal - gait.yaw) * 110 - gait.turning * 20) * (dt / 3);
     gait.yaw += gait.turning * (dt / 3);
@@ -209,14 +214,14 @@ function updateWalk(dt) {
   let up = gait.hipHeight + back + Math.sin(view.time * 2.2) * 1.2 * (1 - m) + 2.5 * m;
   if (aim) {
     const load = smooth(aim.t / 0.25);
-    up += aim.dyno ? -26 * load : 7 * load;
+    up += aim.dyno ? -44 * load : 7 * load;
     if (!aim.dyno) _hang.z = mix(_hang.z, barkZ(s.x, at.h + 120) + 32, load * 0.8);
   }
   _hang.y = chest.p.y;
   spring(chest, _hang, 230, 28, dt);
   chest.p.y += (at.h + up - chest.p.y) * (1 - Math.exp(-(aim ? 12 : 40) * dt));
   chest.v.y = 0;
-  _w.set(s.x + rx * sway, chest.p.y - 45, s.z + rz * sway + (aim && aim.dyno ? 10 : 0));
+  _w.set(s.x + rx * sway, chest.p.y - 45, s.z + rz * sway + (aim && aim.dyno ? 18 : 0));
   hips.p.lerp(_w, 1 - Math.exp(-24 * dt));
   hips.v.set(0, 0, 0);
 
