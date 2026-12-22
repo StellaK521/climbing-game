@@ -324,7 +324,7 @@ const chalkBag = (() => {
   holder.position.set(0, 36 * SIZE, 0);
 
   function fitStrap() {
-    const HEIGHT = WAIST[model.shape.who].y - 0.5;
+    const HEIGHT = WAIST[model.worn.pants.userData.waist].strap;
     const far = new Array(SIDES_OF_STRAP).fill(0);
     let back = 0;
     const look = (list, scale) => {
@@ -409,7 +409,7 @@ const chalkBag = (() => {
 
 // Which bags are yours: the ones from your chalk levels, and the ones you bought
 const hasBag = () => bigLevel("chalk") > 0;
-const ownsItem = (item) => (item.level ? bigLevel("chalk") >= item.level : save.owned.includes(item.id) || item.id === "bag-none");
+const ownsItem = (item) => (item.level ? bigLevel("chalk") >= item.level : save.owned.includes(item.id) || !item.price);
 
 {
   const before = drawClimberModel;
