@@ -45,7 +45,7 @@ const SETTINGS = {
 
   // The goats on the cliff
   goatsFromMetres: 9,      // none below this
-  goatSeconds: 0.55,       // seconds on its rock before a goat pushes you off
+  goatSeconds: 0.8,        // seconds a goat needs to turn around and kick you off
 
   // Metres between resting platforms, at the bottom and at hardMetres
   platformGapStart: 24,
