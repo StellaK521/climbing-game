@@ -219,6 +219,12 @@ const sound = (() => {
       [784, 988, 1175, 1568].forEach((f, i) => tone("sine", f, f, 0.3, 0.13, 0.25 + i * 0.07));
     },
     boost() { hiss("highpass", 2600, 5200, 0.35, 0.3); [523, 784, 1046].forEach((f, i) => tone("triangle", f, f * 1.03, 0.24, 0.2, i * 0.06)); },
+    poof() { hiss("lowpass", 1500, 160, 0.5, 0.9, 0.7); [660, 880, 1320].forEach((f, i) => tone("sine", f, f * 1.05, 0.22, 0.1, 0.12 + i * 0.06)); },
+    boing() {
+      tone("sine", 95, 330, 0.28, 0.7);
+      tone("triangle", 190, 640, 0.3, 0.25);
+      for (let i = 0; i < 4; i++) tone("sine", 330 - i * 30, 230 - i * 20, 0.09, 0.16 - i * 0.03, 0.28 + i * 0.09);
+    },
     boostEnd() { tone("triangle", 520, 300, 0.25, 0.14); },
     buy() { [523, 659, 784, 1046].forEach((f, i) => tone("triangle", f, f, 0.22, 0.2, i * 0.07)); },
     no() { tone("square", 160, 120, 0.16, 0.08); },

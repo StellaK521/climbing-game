@@ -647,6 +647,7 @@ function addChest(deck, group) {
   chest.position.copy(place(deck.chest.a, deck.chest.rad, deck.h));
   chest.rotation.y = deck.chest.a;
   group.add(chest);
+  deck.chest.h = deck.h;
   deck.chest.model = { root: chest, lid };   // boosts.js opens it
 }
 

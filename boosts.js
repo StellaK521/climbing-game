@@ -18,6 +18,8 @@ const BOOSTS = [
     icon: '<path d="M5 6v11a11 11 0 0 0 22 0V6h-7v11a4 4 0 0 1-8 0V6z" fill="#e2412f"/><path d="M5 4h7v6H5zM20 4h7v6h-7z" fill="#e9edf2"/>',
     start() {},
   },
+  // Takes the place of the chest instead of going to her
+  { id: "trampoline", name: "Trampoline", text: "A trampoline! Step on it", inPlace: true },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
 
@@ -27,6 +29,7 @@ const boosted = (id) => boosts[id] > 0;
 function clearBoosts() {
   boosts = {};
   game.opening = null;   // { chest, t } while she opens a chest
+  game.bounce = null;    // { chest, t, to, h } while she is on a trampoline
 }
 
 function startBoost(id) {
@@ -41,13 +44,18 @@ function startBoost(id) {
 // ---------- Opening a chest ----------
 
 const chestHere = () => {
-  const { deck } = game.at;
-  return game.mode === "platform" && !game.over && !game.aim && !game.opening && deck.chest && !deck.chest.open && chestNear(deck, game.at.a) * 150 < 46 ? deck.chest : null;
+  if (game.mode !== "platform") return null;
+  const { deck, a, rad } = game.at, { chest } = deck;
+  if (game.over || game.aim || game.opening || game.bounce || !chest || (chest.open && !chest.trampoline)) return null;
+  return Math.abs(turnBetween(chest.a, a)) * (chest.trampoline ? rad : R) < 46 ? chest : null;
 };
 
-function openChest() {
+// The key E: open a chest, or step on the trampoline that came out of it
+function useChest() {
   const chest = chestHere();
-  if (chest) game.opening = { chest, t: 0 };
+  if (!chest) return;
+  if (chest.trampoline) stepOn(chest);
+  else game.opening = { chest, t: 0 };
 }
 
 // She first walks to the middle of the chest. Says which way: -1, 0 or 1.
@@ -59,7 +67,8 @@ function towardsChest() {
 // How far she is bent down to the chest, from 0 to 1
 const bentDown = () => (game.opening ? smooth(game.opening.t / 0.3) * (1 - smooth((game.opening.t - 0.7) / 0.35)) : 0);
 
-const LID_TIME = 0.4, ITEM_TIME = 1.4;   // seconds until the lid is open, and until she has the boost
+// Seconds until the lid is open, until she has the boost, and until a chest turns into a trampoline
+const LID_TIME = 0.4, ITEM_TIME = 1.4, POOF_TIME = 0.95;
 
 function updateBoosts(dt) {
   const { opening } = game;
@@ -76,11 +85,13 @@ function updateBoosts(dt) {
   for (const { chest } of tree.platforms) {
     if (!chest || !chest.open) continue;
     chest.t += dt;
-    if (chest.t > ITEM_TIME && !chest.given) {
+    if (chest.t > (boostById(chest.boost).inPlace ? POOF_TIME : ITEM_TIME) && !chest.given) {
       chest.given = true;
-      if (!game.over) startBoost(chest.boost);
+      if (boostById(chest.boost).inPlace) appear(chest);
+      else if (!game.over) startBoost(chest.boost);
     }
   }
+  updateBounce(dt);
   for (const id in boosts) {
     if (boosts[id] <= 0 || game.over || !boostById(id).runs()) continue;
     boosts[id] -= dt;
@@ -107,6 +118,80 @@ function pullCoins(dt) {
     c.h += up * (step / far);
     c.rad += out * (step / far);
   }
+}
+
+// ---------- The trampoline ----------
+
+const TRAMPOLINE = { wide: 23, high: 13 };   // from the middle to the edge, and how high the mat is
+const STEP_TIME = 0.7, SINK_TIME = 0.24;     // seconds to step on, and to sink into the mat
+
+// The chest is gone in a puff of smoke, and there is a trampoline in its place
+function appear(chest) {
+  const { at } = game, near = at.deck && at.deck.chest === chest, was = near ? walkRad(at.deck, at.a) : 0;
+  chest.trampoline = { a: chest.a, rad: chest.rad + 6, since: chest.t };
+  if (near) at.aside = (at.aside || 0) + was - walkRad(at.deck, at.a);   // the path moved, but she did not
+  const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 20 }), middle = new THREE.Vector3(s.x, s.h, s.z);
+  puff(middle, 26, { colour: "#f4f1ea", size: 46, speed: 120, long: 1.1, opacity: 0.9, fall: -30 });
+  puff(middle, 10, { colour: "#ffe08a", size: 12, speed: 210, long: 0.9 });
+  sound.poof();
+  say(boostById("trampoline").text);
+}
+
+// Where it throws her: a hold about five holds up that is nearly straight above
+function throwTo(chest, wide = 1) {
+  const want = chest.h + SETTINGS.trampolineMetres * PX;
+  let best = null, least = Infinity;
+  for (const p of tree.points) {
+    if ((p.kind !== "small" && p.kind !== "big") || p.goat || Math.abs(p.h - want) > 130 * wide) continue;
+    const across = Math.abs(turnBetween(p.a, chest.a)) * R;
+    if (across > 150 * wide) continue;
+    const cost = Math.abs(p.h - want) + across * 0.8 + (reachable(p).some((q) => q.h > p.h + 12 && !q.goat && !isDyno(p, q)) ? 0 : 90);
+    if (cost < least) { least = cost; best = p; }
+  }
+  return best || (wide < 2 ? throwTo(chest, 2) : null);   // nothing there: look farther
+}
+
+function stepOn(chest) {
+  const to = throwTo(chest);
+  if (!to) { sound.no(); return; }
+  game.target = null;
+  game.bounce = { chest, t: 0, to, h: game.at.h, a: game.at.a, rad: game.at.rad };
+}
+
+// How far she is down in her knees on the mat, from 0 to 1
+const readyToJump = () => smooth((game.bounce.t - STEP_TIME) / SINK_TIME);
+
+function updateBounce(dt) {
+  const { at, bounce, walk } = game;
+  if (!bounce) {
+    // Walking over it is enough
+    const chest = chestHere(), mat = chest && chest.trampoline;
+    if (mat && Math.abs(turnBetween(mat.a, at.a)) * at.rad < 13 && at.rad - mat.rad < TRAMPOLINE.wide) stepOn(chest);
+    return;
+  }
+  if (game.mode !== "platform" || game.over) { game.bounce = walk.slide = null; return; }
+  bounce.t += dt;
+  // She stands still in the walking code while this moves her to the middle of the mat, and down with it
+  const mat = bounce.chest.trampoline, on = smooth(bounce.t / (STEP_TIME - 0.12));
+  walk.slide = { a: bounce.a + turnBetween(bounce.a, mat.a) * on, rad: mix(bounce.rad, Math.max(mat.rad, R + 36), on) };
+  at.h = bounce.h + TRAMPOLINE.high * smooth(bounce.t / 0.35) - 9 * readyToJump();
+  if (bounce.t < STEP_TIME + SINK_TIME) return;
+
+  // Up! The rest of it is a dyno that always arrives
+  const { to } = bounce, start = body.chest.p.clone(), end = hangPoint(to, 74), distance = start.distanceTo(end);
+  at.h = bounce.h;
+  mat.left = view.time;
+  game.bounce = walk.slide = null;
+  const hand = flat(to).x > start.x ? 1 : 0;
+  game.move = {
+    to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: true, trampoline: true, handFrom: body.hands[hand].p.clone(),
+    distance, seconds: 0.5 + distance * 0.0012, gravity: 1100, start, end,
+  };
+  game.mode = "dyno";
+  game.moves++;
+  cam.shake = 5;
+  sound.boing();
+  puff(body.feet[0].p, 8, { size: 16, speed: 130 });
 }
 
 // ---------- Shapes ----------
@@ -141,12 +226,63 @@ const boostShapes = {
   },
 };
 
+const trampolineParts = () => {
+  const { wide, high } = TRAMPOLINE, g = new THREE.Group();
+  const add = (shape, colour, more) => {
+    const m = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.5, ...more }));
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    return m;
+  };
+  add(new THREE.TorusGeometry(wide, 2.6, 12, 44).rotateX(Math.PI / 2).translate(0, high - 1, 0), "#2f86e0");
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * Math.PI * 2;
+    add(new THREE.CylinderGeometry(1.5, 1.8, high - 1, 10).translate(Math.sin(a) * wide, (high - 1) / 2, Math.cos(a) * wide), "#dfe6ee", { metalness: 0.4, roughness: 0.3 });
+  }
+  // The mat, in rings so that its middle can go down
+  const mat = add(new THREE.RingGeometry(0.01, wide - 1, 40, 8).rotateX(-Math.PI / 2), "#33302f", { side: THREE.DoubleSide, roughness: 0.8 });
+  const star = add(new THREE.RingGeometry(6, 9, 36, 2).rotateX(-Math.PI / 2), "#ffc93c", { side: THREE.DoubleSide });
+  for (const m of [mat, star]) m.userData.flat = m.geometry.attributes.position.array.slice();
+  g.userData.bend = (down) => {
+    for (const m of [mat, star]) {
+      const p = m.geometry.attributes.position, was = m.userData.flat;
+      for (let i = 0; i < p.count; i++) {
+        const out = Math.hypot(was[i * 3], was[i * 3 + 2]) / wide;
+        p.setY(i, high - 0.5 + (m === star ? 0.5 : 0) - down * (1 - out * out));
+      }
+      p.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+    }
+  };
+  return g;
+};
+
+function drawTrampoline(chest) {
+  const { model, trampoline: mat } = chest;
+  if (!model.trampoline) {
+    for (const part of model.root.children) part.visible = false;
+    model.trampoline = trampolineParts();
+    model.trampoline.position.z = mat.rad - chest.rad;
+    model.root.add(model.trampoline);
+  }
+  const t = chest.t - mat.since, free = mat.left === undefined ? 9 : view.time - mat.left;
+  // It pops up, and the mat shakes after a jump
+  model.trampoline.scale.setScalar(t < 0.5 ? smooth(t / 0.22) * (1 + Math.sin(clamp(t / 0.5, 0, 1) * Math.PI * 2) * 0.12) : 1);
+  model.trampoline.userData.bend(game.bounce && game.bounce.chest === chest ? 9 * readyToJump() : 11 * Math.exp(-3.5 * free) * Math.cos(free * 30));
+}
+
 // Runs every frame: lids that swing open, and the boosts that come out
 function drawChests() {
   for (const { chest } of tree.platforms) {
     if (!chest || !chest.open || !chest.model) continue;
     const { root, lid } = chest.model, t = chest.t, turn = clamp(t / LID_TIME, 0, 1);
     lid.rotation.x = -1.25 * (1 - Math.pow(1 - turn, 3)) - Math.sin(Math.min(1, t / 0.7) * Math.PI * 2) * 0.09;
+    if (chest.trampoline) { drawTrampoline(chest); continue; }
+    if (boostById(chest.boost).inPlace) {
+      // It shakes harder and harder before it goes
+      root.rotation.z = Math.sin(t * 55) * 0.09 * smooth((t - 0.3) / 0.6);
+      continue;
+    }
     if (t < ITEM_TIME && !chest.model.item) {
       chest.model.item = boostShapes[chest.boost]();
       root.add(chest.model.item);
@@ -174,7 +310,7 @@ function drawBoosts() {
     ctx.font = "24px 'Lilita One', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    const words = "Open", wide = 34 + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
+    const words = chest.trampoline ? "Jump" : "Open", wide = 34 + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
     ctx.fillStyle = "rgba(38,22,14,.84)";
     ctx.beginPath(); ctx.roundRect(x - 13, y - 25, wide + 26, 50, 15); ctx.fill();
     ctx.fillStyle = "#fff6df";

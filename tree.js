@@ -111,8 +111,8 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // Is this side of the tree covered by the planks?
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
 const coveredBy = (deck, a, extra = 0) => (deck.ledge ? Math.abs(turnBetween((deck.lo + deck.hi) / 2, a)) < (deck.hi - deck.lo) / 2 + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
-const chestNear = (deck, a) => (deck.chest ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
-// How far out you walk: near the trunk, but around the outside of the gaps and of a chest
+const chestNear = (deck, a) => (deck.chest && !deck.chest.trampoline ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
+// How far out you walk: near the trunk, but around the outside of the gaps and of a chest. You walk over a trampoline.
 const walkRad = (deck, a) => (deck.ground ? R + 70 : mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
 
 // Some platforms and ledges have a chest at the back, in one of these spots. Chests have their own random
