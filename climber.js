@@ -252,10 +252,15 @@ const model = (() => {
       let m;
       if (!g) m = new THREE.Group();
       else if (fitted) {
-        if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) * 0.3 + abs(x, y, z); }
-        const cut = fitTo(shape, g, slot), garment = makeShape(g.parts, { step: 1.25, ...cut, scale: SIZE }), cloth = g.material || painted(0.88);
-        m = bend(garment, slot === "pants" ? waistMaterial(cut.trim ? trimMaterial(cloth) : cloth) : cut.trim ? trimMaterial(cloth) : cloth);
-        Object.assign(m.userData, { covers: coveredSpots(shape, garment, cut.trim), bulk: g.bulk || 0, short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
+        const cut = fitTo(shape, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
+        if (cut.trim) openEnds(garment);
+        drape(garment, shape, cut.hang);
+        if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
+        if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
+        const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
+        m = bend(garment, slot === "pants" ? waistMaterial(ended) : ended);
+        Object.assign(m.userData, { covers: coveredSpots(shape, garment, cut.trim), bulk: g.bulk || 0, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
@@ -937,6 +942,7 @@ function drawClimberModel() {
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
   if (mode === "title") { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (model.worn.top && model.worn.top.userData.collar) lookX = Math.max(lookX, -0.12);   // the chin stays above a high collar
   const k = 1 - Math.exp(-8 * step);
   headTurn.x += (lookX - headTurn.x) * k;
   headTurn.y += (lookY - headTurn.y) * k;

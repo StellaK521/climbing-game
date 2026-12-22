@@ -5,9 +5,11 @@
 //   { a: [x,y,z], b: [x,y,z], ra, rb }   a rounded tube from a to b
 //   { a: [x,y,z], ra }                   a ball
 //   { box: [x,y,z], size: [x,y,z] }      a soft box
+//   { shape, a, b, ra }                  any shape: shape(x,y,z) is how far a spot is from it. a, b and ra say where it is.
 // and can also have:
 //   squash   [x,y,z] to stretch or flatten it
 //   cut      true for a flat end at b, like the end of a sleeve
+//   flat     a distance it may not come out of, for straps that lie flat on the skin
 
 // The larger of two numbers, with the corner between them rounded off
 function softMax(a, b, round) {
@@ -16,6 +18,7 @@ function softMax(a, b, round) {
 }
 
 function partDistance(part, x, y, z) {
+  if (part.shape) return part.shape(x, y, z);
   if (part.box) {
     const [cx, cy, cz] = part.box, [sx, sy, sz] = part.size;
     const qx = Math.abs(x - cx) - sx, qy = Math.abs(y - cy) - sy, qz = Math.abs(z - cz) - sz;
@@ -35,6 +38,7 @@ function partDistance(part, x, y, z) {
   const dx = px - bx * t, dy = py - by * t, dz = pz - bz * t;
   let d = (Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t)) * least;
   if (part.cut) d = softMax(d, (along - 1) * Math.sqrt(long), 1.6);
+  if (part.flat && d < 2) d = softMax(d, part.flat(x, y, z), 0.7);
   return d;
 }
 
@@ -60,7 +64,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
     for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
     if (limit) d = Math.max(d, limit(x, y, z));
     if (edge && !trim) d = softMax(d, -edge(x, y, z), 0.5);
-    for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
+    for (const p of more) d = p.round ? -softMax(-d, -partDistance(p, x, y, z), p.round) : Math.min(d, partDistance(p, x, y, z));
     return d;
   };
 
