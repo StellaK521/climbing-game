@@ -154,7 +154,7 @@ function pickTarget(pressed) {
   const again = pressed && direction === game.lastDirection && now >= 0;
   game.target = options[again ? (now + 1) % options.length : 0].p;
   game.lastDirection = direction;
-  if (pressed) sound.tick();
+  if (pressed) sound.choose();
 }
 
 // After each move, the next hold up is picked for you. W A S D changes it.
@@ -207,10 +207,8 @@ function updateAim(dt) {
   aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
   aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
   aim.z = mix(s.z + 16, e.z + 18, grow);
-  const was = aim.on;
   aim.on = aim.t >= SETTINGS.aimExtendSeconds && Math.hypot(aim.x - e.x, aim.h - e.h) <= game.target.r;
   if (aim.on) aim.lastOn = aim.t;
-  if (aim.on && !was) sound.green();
 }
 
 // Where her free hand is while she aims a reach: it follows the end of the line
@@ -343,7 +341,7 @@ function land() {
       game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
       say(p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
-      sound.bigGrab();
+      sound.dynoGrab();
       puff(g, 13, { size: 17, speed: 95 });
       body.chest.v.multiplyScalar(0.75);
     } else if (p.kind === "rung") sound.step();
