@@ -401,11 +401,13 @@ function walk(dt) {
   game.walk.speed += clamp(dir * SETTINGS.walkSpeed - game.walk.speed, -change, change);
   if (game.walk.speed) {
     const before = at.a;
+    if (at.aside === undefined) at.aside = at.rad - walkRad(at.deck, before);   // she climbs up a little beside the path
+    at.aside *= Math.exp(-5 * dt);
     at.a += (game.walk.speed * dt) / at.rad;
     if (at.ground) at.a = clamp(at.a, -0.45, 0.45);
     game.walk.moved = at.a - before;
     at.camA = at.a;
-    at.rad = walkRad(at.deck, at.a);
+    at.rad = walkRad(at.deck, at.a) + at.aside;
     game.walk.look -= dt;
     if (game.walk.look < 0 && !game.aim) { game.walk.look = 0.12; suggestTarget(); }
   } else if (game.walk.look !== 0 && !game.aim) {
