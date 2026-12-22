@@ -281,6 +281,22 @@ function takeCoin(c, n = 0) {
   purse.classList.add("bump");
 }
 
+// Grabbing a hold with an energy bar on it gives strength back
+function eatSnack(p) {
+  const s = tree.snacks.find((o) => o.at === p && !o.eaten);
+  if (!s) return;
+  Object.assign(s, { eaten: true, since: view.time });
+  game.strength = Math.min(maxStrength(), game.strength + SETTINGS.snackEnergy);
+  sound.eat();
+  puff(s.home, 7, { colour: "#8fe2ff", size: 10, speed: 90 });
+  say("Energy bar!");
+  const bar = $("strength");
+  bar.classList.remove("boost");
+  void bar.offsetWidth;   // lets it play again
+  bar.classList.add("boost");
+  bar.onanimationend = () => bar.classList.remove("boost");
+}
+
 function collectCoins() {
   if (game.over || game.mode === "title" || game.mode === "swept") return;
   const hand = body.hands[game.move ? game.move.hand : game.hand].p, chest = body.chest.p;
@@ -333,6 +349,7 @@ function land() {
       sound.grab();
       puff(g, 4, { size: 11 });
     }
+    eatSnack(p);
   }
   suggestTarget();
 }

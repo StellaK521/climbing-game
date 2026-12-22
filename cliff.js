@@ -317,6 +317,7 @@ function makeCliffModel(section) {
     group.add(m);
   }
   addCoinModels(section, group);
+  addSnackModels(section, group);
   for (const g of section.goats) startGoat(g, group);
   group.userData = { own };
   treeGroup.add(group);

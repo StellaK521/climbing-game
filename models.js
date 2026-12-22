@@ -321,6 +321,79 @@ function makeCoin() {
   return g;
 }
 
+// ---------- Energy bars ----------
+
+// A shiny wrapper, thick in the middle and pressed flat at both ends
+const snackShape = (() => {
+  const g = new THREE.BoxGeometry(46, 19, 2, 46, 12, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), end = smooth((23 - Math.abs(x) - 4) / 5), side = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(y) / 9.5, 4)));
+    p.setZ(i, Math.sign(p.getZ(i)) * (0.4 + end * side * 4.6) + (1 - end) * Math.sin(x * 3.1) * 0.35);
+    p.setY(i, y * (1 - end * 0.07));
+    if (Math.abs(x) > 22.9) p.setX(i, x + Math.sign(x) * (Math.round((y + 9.5) / 1.583) % 2 ? 1.5 : 0));   // the zigzag edge
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const snackTexture = (() => {
+  const c = document.createElement("canvas"), g = c.getContext("2d");
+  c.width = 460; c.height = 190;
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  const paint = () => {
+    g.fillStyle = "#1aa7e8"; g.fillRect(0, 0, 460, 190);
+    g.fillStyle = "#0b6fc4";
+    g.beginPath(); g.moveTo(0, 190); g.lineTo(0, 140); g.lineTo(460, 95); g.lineTo(460, 190); g.fill();
+    g.fillStyle = "#e9f3f8"; g.fillRect(0, 0, 40, 190); g.fillRect(420, 0, 40, 190);
+    // A lightning bolt
+    g.beginPath();
+    [[112, 22], [62, 104], [96, 104], [80, 168], [140, 78], [104, 78], [130, 22]].forEach(([x, y]) => g.lineTo(x, y));
+    g.closePath();
+    g.lineJoin = "round"; g.lineWidth = 12; g.strokeStyle = "#0a3f78"; g.stroke();
+    g.fillStyle = "#ffe03a"; g.fill();
+    g.font = "66px 'Lilita One', 'Arial Black', sans-serif";
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.lineWidth = 13; g.strokeText("ENERGY", 281, 98, 250);
+    g.fillStyle = "#ffffff"; g.fillText("ENERGY", 281, 98, 250);
+    t.needsUpdate = true;
+  };
+  paint();
+  if (document.fonts) document.fonts.load("66px 'Lilita One'").then(paint, () => {});   // once more with the right letters
+  return t;
+})();
+const snackMaterial = new THREE.MeshStandardMaterial({ map: snackTexture, roughness: 0.3, metalness: 0.15, emissive: "#ffffff", emissiveMap: snackTexture, emissiveIntensity: 0.22 });
+
+function addSnackModels(section, group) {
+  for (const s of section.snacks) {
+    const { a, h } = s.at;
+    s.model = new THREE.Mesh(snackShape, snackMaterial);
+    s.model.castShadow = true;
+    s.home = place(a, trunkRadius(a, h + 26) + 19, h + 27);
+    s.model.position.copy(s.home);
+    group.add(s.model);
+  }
+}
+
+const _mouth = new THREE.Vector3(), _bite = new THREE.Vector3(0, 40, 4);
+function updateSnacks() {
+  for (const { model, home, at, eaten, since } of tree.snacks) {
+    if (!eaten) {
+      const beat = view.time * 2 + at.h;
+      model.position.y = home.y + Math.sin(beat) * 2;
+      model.rotation.set(0, at.a + Math.sin(beat * 0.7) * 0.35, 0.16 + Math.sin(beat * 0.5) * 0.06, "YXZ");
+      continue;
+    }
+    // To her mouth, smaller with every bite
+    const t = (view.time - since) / 0.55;
+    model.visible = t < 1;
+    if (!model.visible) continue;
+    _mouth.copy(body.chest.p).add(_bite);
+    model.position.copy(home).lerp(_mouth, smooth(t * 1.6));
+    model.scale.setScalar(1 - Math.floor(t * 4) * 0.22);
+  }
+}
+
 // ---------- One section of tree ----------
 
 const treeGroup = new THREE.Group();
@@ -445,6 +518,7 @@ function makeSectionModel(section) {
   group.add(leafMesh);
 
   addCoinModels(section, group);
+  addSnackModels(section, group);
 
   group.userData = { own, leafMesh };
   treeGroup.add(group);
@@ -591,6 +665,7 @@ function removeSectionModel(section) {
 
 function updateTreeModel() {
   leafTime.value = view.time;
+  updateSnacks();
   for (const c of tree.coins) {
     if (!c.model) continue;
     if (c.taken) {

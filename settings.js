@@ -16,6 +16,10 @@ const SETTINGS = {
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
 
+  // Energy bars lie on some holds. Grab the hold to eat the bar.
+  snackEnergy: 35,         // strength you get back from one
+  snackEvery: 9,           // metres between them, more or less
+
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
   dynoDistance: 235,       // the farthest dyno without strength upgrades
