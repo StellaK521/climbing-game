@@ -327,3 +327,65 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch .on-play #open-chest:not([hidden]) { bottom: calc(var(--low) + 156px); height: 50px; }
   .touch .on-play #touch-help { max-width: calc(100vw - 350px); }
 }
+
+/* Racing friends (party.js) */
+#party { display: none; position: fixed; left: max(3vw, 20px); top: 50%; transform: translateY(-50%); width: min(390px, 92vw); max-height: 96dvh; overflow-y: auto; padding: 24px 28px; border-radius: 28px; background: var(--panel); text-align: center; }
+.on-party #party { display: block; }
+#party h2 { margin: 0 0 14px; font-size: 31px; line-height: 1.1; }
+#party p { margin: 16px 0 8px; font-size: 16px; }
+#party label { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; font-size: 17px; }
+#party input { min-width: 0; width: 180px; padding: 11px 14px; border: 0; border-radius: 12px; background: rgba(255, 246, 223, .16); color: var(--cream); font: inherit; font-size: 18px; user-select: text; }
+#party input::placeholder { color: rgba(255, 246, 223, .45); }
+#party form { display: flex; gap: 10px; justify-content: center; }
+#party #party-code { width: 150px; text-align: center; text-transform: uppercase; letter-spacing: .16em; }
+#party-lobby, .in #party-menu { display: none; }
+.in #party-lobby { display: block; }
+#party.busy #party-menu { opacity: .5; pointer-events: none; }
+#party-copy { padding: 4px 22px 6px; background: rgba(255, 246, 223, .12); color: var(--sun); font: 400 50px/1.15 "Lilita One", sans-serif; letter-spacing: .12em; text-indent: .12em; }
+#party-copy:hover { background: rgba(255, 246, 223, .2); }
+#party-people { list-style: none; display: grid; gap: 7px; margin: 16px 0; padding: 0; }
+#party-people li { display: flex; align-items: center; gap: 11px; padding: 8px 14px; border-radius: 10px; background: rgba(255, 246, 223, .1); font-size: 18px; }
+#party-people li.you { background: rgba(255, 201, 60, .24); }
+#party-people li.empty { opacity: .55; }
+#party-people i { width: 17px; height: 17px; border-radius: 50%; background: rgba(255, 246, 223, .25); }
+#party button:disabled, #over button:disabled { opacity: .5; pointer-events: none; }
+#party #party-start.wait, #over #again:disabled { background: none; color: var(--cream); opacity: 1; font-size: 21px; box-shadow: none; }
+#party #party-words { color: var(--sun); }
+#party-words:empty { display: none; }
+#party-leave, #over-leave { margin-top: 12px; }
+#over-leave { display: none; }
+.race-over #over-leave:not([hidden]) { display: inline-block; }
+#count { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); font: 400 clamp(90px, 22vh, 190px)/1 "Lilita One", sans-serif; color: var(--sun); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); pointer-events: none; opacity: 0; }
+#count.show { animation: count .95s both; }
+@keyframes count { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } 20%, 75% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } }
+#race-bar { display: none; position: fixed; right: 26px; top: 50%; transform: translateY(-50%); text-align: right; pointer-events: none; }
+.party-race #race-bar { display: block; }
+#race-bar div { position: relative; width: 10px; height: 42vh; margin: 0 0 22px auto; border-radius: 5px; background: rgba(38, 22, 14, .55); }
+#race-bar span { position: absolute; right: -4px; transform: translateY(50%); padding: 3px 28px 3px 11px; border-radius: 14px; background: rgba(38, 22, 14, .78); font-size: 15px; white-space: nowrap; transition: bottom .4s linear; }
+#race-bar span::after { content: ""; position: absolute; right: 6px; top: 50%; width: 14px; height: 14px; border-radius: 50%; transform: translateY(-50%); background: var(--dot); }
+#race-bar span.you { color: var(--sun); }
+#race-bar p { margin: 0 0 8px; color: var(--sun); font-size: 17px; text-shadow: 0 2px 6px rgba(20, 10, 0, .9); }
+#race-bar button { padding: 7px 13px; font-size: 14px; pointer-events: auto; opacity: .85; }
+@media (max-aspect-ratio: 1/1) {
+  #party { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); padding: 16px 20px; }
+  #race-bar { right: 12px; top: 31%; }
+  #race-bar div { height: 30vh; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #party { padding: 12px 20px; }
+  #party h2 { margin-bottom: 8px; font-size: 24px; }
+  #party-copy { font-size: 32px; }
+  #party-people { margin: 8px 0; gap: 4px; }
+  #party-people li, #results li { padding: 4px 12px; font-size: 15px; }
+  #party .big, .race-over #over .big { font-size: 22px; padding: 8px 20px; }
+  .race-over #over { left: 14px; top: 50%; transform: translate(0, -50%); animation: none; width: min(320px, 46vw); padding: 12px 18px; }
+  .race-over #over h2 { font-size: 23px; }
+  .race-over #results { gap: 4px; margin-top: 8px; }
+  .race-over #again { margin-top: 8px; }
+  /* No room for the bar: a short list under the coins, the highest first */
+  #race-bar { right: 14px; top: 62px; transform: none; }
+  #race-bar div { display: grid; justify-items: end; gap: 3px; width: auto; height: auto; margin: 0; background: none; }
+  #race-bar span { position: relative; right: 0; bottom: auto !important; order: var(--rank); transform: none; padding: 1px 26px 1px 10px; font-size: 13px; }
+  #race-bar p { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; }
+  #race-bar button { position: fixed; left: 14px; top: 62px; padding: 4px 10px; font-size: 12px; }
+}

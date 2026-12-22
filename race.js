@@ -1,7 +1,8 @@
 // Races: a fall takes you back to the last platform, and there is a finish line around the tree.
-// For now you can only try it on your own, by adding ?race to the address of the game.
+// Friends race each other in a party (party.js). Adding ?race to the address of the game is for trying a race on your own.
 
-const race = { on: new URLSearchParams(location.search).has("race"), time: 0, won: false, tape: null, rise: null };
+const RACE_ALONE = new URLSearchParams(location.search).has("race");
+const race = { on: RACE_ALONE, time: 0, wait: 0, won: false, tape: null, rise: null };
 
 // ---------- Falling back to the last platform ----------
 
@@ -331,8 +332,12 @@ function newRace() {
 
 const raceClock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
+// Everyone finds the same boost in the same chest. The magnet is only for coins, so it stays out.
+const raceBoost = (deck) => (makeRandom(tree.seed + Math.round(deck.h))() < 0.5 ? "chalk" : "trampoline");
+
 function winRace() {
   race.won = true;
+  if (party.on) party.finished();
   throwConfetti(body.chest.p, 90);
   endGame("You won the race!");
   say("Finish!");
@@ -340,10 +345,15 @@ function winRace() {
 
 function updateRace(dt) {
   if (!race.on || game.mode === "title") return;
-  if (!race.won && game.moves) race.time += dt;
+  if (party.on) party.clock();
+  else if (!race.won && game.moves) race.time += dt;
   updateTape(dt);
   updateConfetti(dt);
-  if (race.won) { if (game.overTime > 2.2) toPodium(); return; }
+  if (podium.coming) toPodium(dt);
+  if (race.won) {
+    if (!party.on && !podium.coming && game.overTime > 2.2) goToPodium(pretendResults());
+    return;
+  }
   if (game.mode !== "fall" || game.over) return;
   if (ragdoll.landed) game.landTime += dt;
   if (game.landTime < SETTINGS.raceLieSeconds) return;

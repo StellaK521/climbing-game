@@ -921,7 +921,7 @@ let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
 const _push = V();
 
 function drawClimberModel() {
-  const { mode } = game, front = mode === "title" || mode === "podium", { bones, starts, head, hands, shoes } = model;
+  const { mode } = game, front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";

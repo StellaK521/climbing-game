@@ -463,8 +463,8 @@ function updateCamera(dt) {
       _look.set(s.x - 78 * wide, 164, s.z);
       if (touch.on && document.body.classList.contains("on-title")) { _eye.x = s.x - 205; _look.x = s.x - 205; }   // the title is in the middle there, so she stands beside it
     }
-  } else if (mode === "podium") {
-    // The results are on the left, or below in a narrow window
+  } else if (mode === "podium" || mode === "party") {
+    // The results, or the party code, are on the left, or below in a narrow window
     const { x, z } = podium.spot, wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1);
     _eye.set(x - 125 * wide, 185, z + mix(850, 590 * Math.max(1, 1.75 / camera.aspect), wide));
     _look.set(x - 125 * wide, mix(-45, 142, wide), z);

@@ -91,15 +91,18 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
+// In a race everyone climbs with the same upgrades: the strength of a chubby climber and the first pair of shoes
+const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: STEPS };
+const powers = () => (race.on ? RACE_UPGRADES : save.upgrades);
 // What the upgrades do
-const dynoReach = () => SETTINGS.dynoDistance + save.upgrades.strength * SETTINGS.dynoPerStep + (bigLevel("strength") ? SETTINGS.dynoNotFat : 0);
-const maxStrength = () => 100 + save.upgrades.strength * SETTINGS.strengthPerStep;
-const restSpeed = () => SETTINGS.restPerSecond + save.upgrades.strength * SETTINGS.restPerStep;
+const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerStep + (powers().strength >= STEPS ? SETTINGS.dynoNotFat : 0);
+const maxStrength = () => 100 + powers().strength * SETTINGS.strengthPerStep;
+const restSpeed = () => SETTINGS.restPerSecond + powers().strength * SETTINGS.restPerStep;
 // How much of a strong climber she is: 0 up to chubby, 1 at ripped
-const muscle = () => clamp((save.upgrades.strength - STEPS) / (STEPS * 2), 0, 1);
+const muscle = () => clamp((powers().strength - STEPS) / (STEPS * 2), 0, 1);
 const snackEnergy = () => mix(SETTINGS.snackEnergy, SETTINGS.snackEnergyRipped, muscle());
-const moveCost = () => 1 - save.upgrades.chalk * SETTINGS.chalkPerStep;
+const moveCost = () => 1 - powers().chalk * SETTINGS.chalkPerStep;
 const gripTime = () => {
-  const pairs = save.upgrades.shoes / STEPS;   // 1.4 is the first pair, and 2 of the 5 steps to the second
+  const pairs = powers().shoes / STEPS;   // 1.4 is the first pair, and 2 of the 5 steps to the second
   return pairs < 1 ? SETTINGS.barefootGrip + (1 - SETTINGS.barefootGrip) * pairs : 1 + (pairs - 1) * SETTINGS.shoesPerPair;
 };

@@ -46,6 +46,7 @@
     <h1>Dyno <br>Dash</h1>
     <p id="map-words"></p>
     <button id="play" class="big">Climb <small>Space</small></button>
+    <div class="row"><button id="open-party">Race friends</button></div>
     <div class="row"><button id="open-shop">Shop</button><button data-code>Save code</button></div>
     <p id="best"></p>
   </div>
@@ -73,6 +74,27 @@
     <div class="row"><button id="code-use">Use this code</button><button id="code-close">Close</button></div>
   </div>
 
+  <!-- Racing friends: see party.js -->
+  <div id="party">
+    <div id="party-menu">
+      <h2>Race friends</h2>
+      <label>Your name <input id="party-name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Climber"></label>
+      <button id="party-make" class="big">Make a party</button>
+      <p>Or join a friend with their code:</p>
+      <form id="party-join"><input id="party-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE" aria-label="Party code"><button>Join</button></form>
+    </div>
+    <div id="party-lobby">
+      <h2>Party code</h2>
+      <button id="party-copy" title="Copy the code"></button>
+      <ol id="party-people"></ol>
+      <button id="party-start" class="big">Start the race</button>
+    </div>
+    <p id="party-words" role="status"></p>
+    <button id="party-leave">Back</button>
+  </div>
+  <div id="count"></div>
+  <div id="race-bar"><div></div><p></p><button>Leave race</button></div>
+
   <!-- After a fall -->
   <div id="over">
     <h2></h2>
@@ -81,6 +103,7 @@
     <p class="record"></p>
     <p class="earned"></p>
     <button id="again" class="big">Climb again <small>Space</small></button>
+    <button id="over-leave">Leave the party</button>
     <div class="row"><button id="over-shop">Shop</button></div>
   </div>
 
@@ -137,6 +160,7 @@
   <script src="boosts.js"></script>
   <script src="race.js"></script>
   <script src="podium.js"></script>
+  <script src="party.js"></script>
   <script src="game.js"></script>
   <script src="goat-push.js"></script>
   <script src="gulls.js"></script>

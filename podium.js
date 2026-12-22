@@ -1,8 +1,8 @@
 // After a race: the first three climbers stand on tree stumps at the bottom of the tree, beside the results.
 
-const podium = { on: false, spot: { x: 0, z: 0 }, group: null, others: [], racers: [], shown: false };
+const podium = { on: false, spot: { x: 0, z: 0 }, group: null, racers: [], shown: false, coming: null };
 
-// Until friends can join, these climbers are made up. "behind" is how many seconds after you they finish.
+// When you try a race on your own (?race), these climbers are made up. "behind" is how many seconds after you they finish.
 const PRETEND_RACERS = [
   { name: "Player 2", behind: 9, look: { who: "boy", build: 3, skin: 1, colour: 3, hair: "curls", shoes: 1, wearing: { pants: "pants-navy", top: "top-blue", hat: "hat-none", eyes: "eyes-none" } } },
   { name: "Player 3", behind: 41, look: { who: "girl", build: 1, skin: 5, colour: 0, hair: "afro", shoes: 1, wearing: { pants: "shorts-violet", top: "top-sun", hat: "hat-none", eyes: "eyes-none" } } },
@@ -84,40 +84,61 @@ function makePodium() {
 // The fastest first. Who did not reach the finish comes after that, the highest first.
 const inOrder = (racers) => [...racers].sort((a, b) => (a.seconds ?? Infinity) - (b.seconds ?? Infinity) || (b.metres || 0) - (a.metres || 0));
 
-// A cloud covers the screen while everyone goes back to the bottom of the tree. The others are dressed one by one meanwhile.
-function toPodium() {
-  $("cloud").classList.add("show");
-  if (game.overTime < 2.5) return;
-  if (!podium.racers.length) {
-    podium.racers = inOrder([{ name: "You", you: true, seconds: race.time }, ...PRETEND_RACERS.map((r) => ({ ...r, seconds: r.metres ? undefined : race.time + r.behind }))]);
-    podium.group = podium.group || makePodium();
-    podium.group.visible = false;
-    return;
-  }
-  const next = podium.racers.find((r) => !r.you && !r.climber);
-  if (next) {
-    const k = podium.racers.filter((r) => r.climber).length;
-    next.climber = podium.others[k] = podium.others[k] || makeClimber();
-    asClimber(next.climber, () => dressModel(next.look));
-    return;
-  }
-  openPodium();
+const pretendResults = () => inOrder([{ name: "You", you: true, seconds: race.time }, ...PRETEND_RACERS.map((r) => ({ ...r, seconds: r.metres ? undefined : race.time + r.behind }))]);
+
+// Climbers that nobody uses are kept, because making one takes a moment
+const spareClimbers = [];
+function takeClimber(look) {
+  const c = spareClimbers.pop() || makeClimber();
+  asClimber(c, () => dressModel(look));
+  return c;
+}
+function leaveClimber(c) {
+  c.model.root.visible = false;
+  spareClimbers.push(c);
 }
 
-function openPodium() {
-  const { racers } = podium;
+// A cloud covers the screen while everyone goes back to the bottom of the tree. Who has no climber yet is dressed meanwhile, one by one.
+function goToPodium(racers) {
+  podium.coming = { t: 0, racers };
+  game.over = true;
+}
+function toPodium(dt) {
+  const { coming } = podium;
+  if (race.won && game.overTime < 2.2) return;
+  $("cloud").classList.add("show");
+  coming.t += dt;
+  if (coming.t < 0.3) return;
+  podium.group = podium.group || makePodium();
+  const next = coming.racers.find((r) => !r.you && !r.climber);
+  if (next) Object.assign(next, { climber: takeClimber(next.look), borrowed: true });
+  else openPodium(coming.racers);
+}
+
+function openPodium(racers) {
   newGame(tree.seed);   // back at the bottom of the same tree
-  Object.assign(podium, { on: true, racers, shown: false });
-  Object.assign(game, { mode: "podium", over: true, spinView: 0 });
+  podium.group.visible = true;
+  podium.on = true;
+  Object.assign(game, { over: true });
+  lineUp(racers, "podium", STUMPS);
+  podium.group.position.set(podium.spot.x, 0, podium.spot.z);
+  for (let i = 0; i < 20; i++) racers.forEach((r, place) => asRacer(r, () => cheer(place, 1 / 60)));
+  $("cloud").classList.remove("show");
+  showScreen("podium");
+  throwConfetti(_cheer.set(podium.spot.x, 350, podium.spot.z + 60), 110);
+}
+
+// Puts climbers side by side in front of the tree, facing you
+function lineUp(people, mode, spots) {
+  podium.racers = people;
+  Object.assign(game, { mode, spinView: 0 });
   view.cam = 0;
   view.h = game.at.h + STAND - 20;
   const s = flat({ a: 0, rad: R + 175, h: 0 });
   podium.spot = { x: s.x, z: s.z };
-  podium.group.position.set(s.x, 0, s.z);
-  podium.group.visible = true;
-  racers.forEach((r, i) => asRacer(r, () => {
+  people.forEach((r, i) => asRacer(r, () => {
     model.root.visible = true;
-    const { x, high } = STUMPS[i], put = (w, dx, y, dz) => { w.p.set(s.x + x + dx, high + y, s.z + dz); w.v.set(0, 0, 0); };
+    const { x, high } = spots[i], put = (w, dx, y, dz) => { w.p.set(s.x + x + dx, high + y, s.z + dz); w.v.set(0, 0, 0); };
     put(body.chest, 0, STAND - 3, 0);
     put(body.hips, 0, STAND - 47, 3);
     body.hands.forEach((w, k) => put(w, k ? 31 : -31, STAND - 48, 5));
@@ -127,17 +148,17 @@ function openPodium() {
     model.tails.forEach((t) => t.links.forEach((l) => { l.ready = false; }));
   }));
   cam.ready = false;
-  for (let i = 0; i < 20; i++) racers.forEach((r, place) => asRacer(r, () => cheer(place, 1 / 60)));
-  $("cloud").classList.remove("show");
-  showScreen("podium");
-  throwConfetti(_cheer.set(s.x, 350, s.z + 60), 110);
 }
 
 function closePodium() {
+  for (const r of podium.racers) {
+    if (r.climber) r.climber.model.root.visible = false;
+    if (r.borrowed) leaveClimber(r.climber);
+  }
   podium.on = podium.shown = false;
+  podium.coming = null;
   podium.racers = [];
   if (podium.group) podium.group.visible = false;
-  for (const c of podium.others) c.model.root.visible = false;
   document.documentElement.classList.remove("race-over");
 }
 
@@ -179,7 +200,7 @@ function updatePodium(dt) {
 
 // The player is drawn with everything else, this draws the others
 function drawPodium() {
-  if (podium.on) for (const r of podium.racers) if (r.climber) asClimber(r.climber, drawClimberModel);
+  for (const r of podium.racers) if (r.climber) asClimber(r.climber, drawClimberModel);
 }
 
 // A name above every head
@@ -198,7 +219,7 @@ function drawNames() {
 
 function showResults() {
   const { racers } = podium, mine = racers.findIndex((r) => r.you), you = racers[mine], [first] = racers, box = $("over");
-  const behind = Math.round(you.seconds - first.seconds);
+  const behind = Math.floor(you.seconds) - Math.floor(first.seconds);
   document.documentElement.classList.add("race-over");
   box.querySelector("h2").textContent = mine ? `${first.name} wins!` : "You won the race!";
   box.querySelector(".record").textContent = !mine ? `Your time: ${raceClock(you.seconds)}`
@@ -207,10 +228,14 @@ function showResults() {
     const line = document.createElement("li"), add = (tag, words) => { const e = document.createElement(tag); e.textContent = words; line.append(e); return e; };
     if (r.you) line.className = "you";
     add("b", PLACES[i]);
-    add("i", "").style.background = RACER_COLOURS[i];
+    add("i", "").style.background = r.colour || RACER_COLOURS[i];
     add("em", r.name);
     add("span", r.seconds === undefined ? `${r.metres}m` : raceClock(r.seconds));
     return line;
   }));
-  $("again").firstChild.textContent = "Race again ";
+  const waits = party.on && !party.host;
+  $("again").disabled = waits;
+  $("again").firstChild.textContent = waits ? "Waiting for the next race" : "Race again ";
+  $("again").lastElementChild.hidden = waits;
+  $("over-leave").hidden = !party.on;
 }

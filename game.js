@@ -56,9 +56,13 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
 }
 
 function startClimb() {
+  if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
   const fromTitle = game.mode === "title";
   if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }
+  readyToClimb();
+}
+function readyToClimb() {
   dressClimber();
   game.mode = "platform";
   game.shopping = false;
@@ -138,7 +142,7 @@ for (const b of $("sounds").children) {
 }
 window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
 
-const canMove = () => !game.over && (game.mode === "platform" || game.mode === "hold");
+const canMove = () => !game.over && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
 
 // Holds in a direction, best first
 function holdsTowards(dx, dy, widest) {
@@ -195,6 +199,7 @@ function suggestTarget() {
 
 function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
+  if (game.mode === "party") return;
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || game.opening || game.bounce) return;
@@ -489,6 +494,10 @@ function update(realDt) {
   view.time += dt;
   toastTimer -= realDt;
   if (toastTimer < 0) $("toast").classList.remove("show");
+  if (game.mode === "party") {
+    updateLobby(dt);   // see party.js
+    return;
+  }
   if (game.mode === "podium") {
     updatePodium(dt);   // see podium.js
     sound.update();
@@ -506,7 +515,7 @@ function update(realDt) {
     if (game.landed) game.landTime += realDt;
     if (game.mode === "fall") skipLongFall();
     // The score comes up once she lies on the ground, or the shark is gone
-    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && game.overTime > 1.05)) {
+    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && !podium.coming && game.overTime > 1.05)) {
       game.scored = true;
       showScreen("over");
       game.newBest ? sound.best() : sound.over();
@@ -662,8 +671,8 @@ function draw(dt = 1 / 60) {
   if (touch.on) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
-  if (game.mode === "podium") drawNames();
-  if (game.mode === "title" || game.mode === "podium") return;
+  if (game.mode === "podium" || game.mode === "party") drawNames();
+  if (game.mode === "title" || game.mode === "podium" || game.mode === "party") return;
   drawTargets();
   drawGrip();
   drawAimLine();
