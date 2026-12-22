@@ -97,10 +97,10 @@ const model = (() => {
 
   // Hair. Each style is made twice: with and without a hat on top.
   const hairs = {};
-  let style = HAIRS[0];
+  let style = HAIRS[0], hat = "none";   // which kind of hat is on
   function fitHair() {
-    const hat = Boolean(worn.hat && worn.hat.geometry), key = style.id + hat;
-    hairs[key] = hairs[key] || solid(face, one({ step: 0.62, ...style, limit: hat ? underHat : undefined }), strands);
+    const key = style.id + hat;
+    hairs[key] = hairs[key] || solid(face, one({ step: 0.62, ...style, limit: hat === "none" ? undefined : underHat(hat, style.knot) }), strands);
     for (const k in hairs) hairs[k].visible = k === key;
   }
   function setLook(look) {
@@ -189,7 +189,7 @@ const model = (() => {
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = m;
     worn[slot].visible = true;
-    if (slot === "hat") fitHair();
+    if (slot === "hat") { hat = item.make; fitHair(); }
     if (slot === "pants") legs.visible = worn.pants.userData.bareLegs;
     if (slot === "top") {
       shoulders.visible = worn.top.userData.sleeveless;

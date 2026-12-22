@@ -303,21 +303,30 @@ const KNITS = {
     }
   },
 };
-function knitMaterial({ knit, color, ink }) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
-  const picture = makeTexture(makeCanvas(2048, 512, (g, w, h) => {
+// The edge of a beanie: above the eyebrows in front, lower at the back
+const hatEdge = (z) => 30.4 - z * 0.26;
+function knitMaterial({ knit, color, ink, cuff = color }) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+  const picture = makeTexture(makeCanvas(knit ? 2048 : 4, knit ? 512 : 4, (g) => {
     g.lineCap = g.lineJoin = "round";
-    KNITS[knit](g, 2048, 512, ink);
+    if (knit) KNITS[knit](g, 2048, 512, ink);
   }));
   m.customProgramCacheKey = () => "knit";
   m.onBeforeCompile = (shader) => {
     shader.uniforms.picture = { value: picture };
+    shader.uniforms.cuff = { value: new THREE.Color(cuff) };
     shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
-    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
-      vec2 onHat = vec2(0.5 - atan(vRest.x, 1.6 - vRest.z) / 6.28319, (vRest.y - 30.0) / 20.8);
-      vec4 ink = textureLod(picture, onHat, log2(max(length(fwidth(vRest)) * 20.0, 1.0)));
+    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture; uniform vec3 cuff;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
+      vec2 onHat = vec2(0.5 - atan(vRest.x, 1.2 - vRest.z) / 6.28319, (vRest.y - 31.2) / 17.0);
+      vec4 ink = textureLod(picture, onHat, log2(max(length(fwidth(vRest)) * 28.0, 1.0)));
+      float fromEdge = vRest.y - (30.4 - vRest.z * 0.26);
+      diffuseColor.rgb = mix(cuff, diffuseColor.rgb, smoothstep(3.5, 3.7, fromEdge));
       diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb / max(ink.a, 0.001), ink.a);
-      diffuseColor.rgb *= 0.94 + 0.06 * sin(vRest.y * 9.0) * sin(onHat.x * 760.0);`);
+      // Fine ribs that run up to the crown, fewer of them near the top
+      float around = length(vRest.xz - vec2(0.0, 1.2));
+      float ribs = mix(sin(onHat.x * 6.28319 * 24.0), sin(onHat.x * 6.28319 * 72.0), smoothstep(5.0, 6.5, around));
+      ribs *= smoothstep(0.6, 3.0, around) * (1.0 - smoothstep(0.25, 0.7, length(fwidth(vRest))));
+      diffuseColor.rgb *= 0.95 + 0.09 * ribs;`);
   };
   return m;
 }
@@ -513,26 +522,13 @@ const GARMENTS = {
 
   // Hats sit on the head: its middle is at y 32
   none: () => null,
-  beanie: ({ color, cuff }) => ({
-    parts: [
-      { a: [0, 35.5, 1.6], ra: 13.2, squash: [1, 1.06, 1.02] },
-      { a: [0, 48.5, 2.2], ra: 3 },
-      { a: [0, 37.4, 1.4], b: [0, 33.8, 1.2], ra: 13.9, squash: [1, 0.24, 1.02] },
-    ],
-    carve: [{ box: [0, 20, 0], size: [30, 10.6, 30] }],
-    blend: 1.4,
-    ripple: (x, y, z) => Math.sin(Math.atan2(z - 1.6, x) * 34) * 0.32,
-    paint: (x, y) => (y < 39.8 ? cuff : color),
-  }),
-  // A close beanie without a cuff, with a picture knitted in
-  knitted: (item) => ({
-    parts: [
-      { a: [0, 35.5, 1.6], ra: 13.3, squash: [1, 1.1, 1.02] },
-      { a: [0, 34.6, 1.5], b: [0, 31, 1.4], ra: 13.3, squash: [1, 0.4, 1.02] },
-    ],
-    carve: [{ box: [0, 20, 0], size: [30, 10.6, 30] }],
-    blend: 2,
-    ripple: (x, y) => (y < 32.4 ? -0.35 : 0),
+  // Thin beanies that sit close to the head, down to the eyebrows and over the ears.
+  // With a "cuff" the edge is folded up in that colour.
+  beanie: (item) => ({
+    parts: [{ a: [0, 33.2, 1.2], ra: 11.8, squash: [0.99, 1.09, 1.03] }],
+    limit: (x, y, z) => hatEdge(z) - y,
+    ripple: (x, y, z) => 0.4 * smooth((hatEdge(z) + (item.cuff ? 3.6 : 1.5) - y) / 0.5),
+    step: 0.6,
     material: knitMaterial(item),
   }),
 
@@ -633,9 +629,9 @@ const CLOTHES = [
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
   { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
-  { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "knitted", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
-  { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "knitted", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
-  { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "knitted", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
+  { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
+  { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
+  { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
   { id: "eyes-none", slot: "eyes", name: "No sunglasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
   { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },
@@ -743,8 +739,8 @@ const curls = (x, y, z) => Math.sin(x * 1.15 + Math.sin(y * 0.8) * 1.2) * Math.s
 // "tails" are the parts that swing: two braids, or one ponytail
 const HAIRS = [
   { id: "braids", name: "Braids", tails: "braids", ...combed(both((s) => [{ a: [s * 6.6, 26, 8], ra: 5.6 }, { a: [s * 7.2, 21, 9.6], ra: 4.2 }]), [{ box: [0, 14, -6], size: [30, 7, 9] }]) },
-  { id: "ponytail", name: "Ponytail", tails: "ponytail", ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 27, 11], b: [0, 27, 13.4], ra: 4, rb: 2.4 }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
-  { id: "bun", name: "Bun", ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 25.5, 14.4], ra: 5, squash: [1.1, 1, 0.9] }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
+  { id: "ponytail", name: "Ponytail", tails: "ponytail", knot: true, ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 27, 11], b: [0, 27, 13.4], ra: 4, rb: 2.4 }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
+  { id: "bun", name: "Bun", knot: true, ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 25.5, 14.4], ra: 5, squash: [1.1, 1, 0.9] }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
   { id: "long", name: "Long", ...combed([
     { a: [0, 27, 6], b: [0, 9, 12.6], ra: 8, rb: 6, squash: [1.35, 1, 0.62] },
     ...both((s) => [{ a: [s * 9, 27, 4], b: [s * 9.6, 10, 9.6], ra: 3.6, rb: 2.6 }]),
@@ -782,8 +778,12 @@ const HAIRS = [
     paint: () => strand(0.45),
   },
 ];
-// Under a hat, no hair may come out further than this
-const underHat = (x, y, z) => (y < 31 ? -1e9 : Math.hypot(x, (y - 35.5) / 0.94, z - 1.6) - 12.1);
+// Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
+// A bun or a ponytail ("knot") sticks out at the back, under the edge.
+const underHat = (hat, knot) => (x, y, z) => {
+  const below = (hat === "cap" ? 32.2 : hatEdge(z)) + 0.4 - y, back = knot ? smooth((z - 8) / 3) : 0;
+  return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
+};
 
 // Half-closed, ready to grab. The wrist is at 0, fingers point up and the palm faces -z.
 const handShape = (s) => ({
