@@ -1,9 +1,10 @@
-// The game only plays real recordings, from recordings.js. For now those are hitting the ground, and the trampoline.
+// The game only plays the sounds from recordings.js. For now those are hitting the ground, and the trampoline.
+// The wind while you fall is made here, because it has to follow the fall.
 // The other files also say when other sounds could play, such as sound.grab() or sound.coin().
-// Those stay silent until there is a recording for them.
+// Those stay silent until there is a sound for them.
 
 const sound = (() => {
-  let ctx = null, out = null;
+  let ctx = null, out = null, wind = null;
   const ready = {};   // the recordings, once the browser has unpacked them
 
   // Browsers only allow sound after a click or key press, so nothing starts before that
@@ -15,10 +16,47 @@ const sound = (() => {
     out = ctx.createGain();
     out.gain.value = save.muted ? 0 : 1;
     out.connect(ctx.destination);
+    wind = makeWind();
     for (const name in RECORDINGS) {
       const file = Uint8Array.from(atob(RECORDINGS[name]), (c) => c.charCodeAt(0));
       ctx.decodeAudioData(file.buffer, (buffer) => { ready[name] = buffer; }, () => {});
     }
+  }
+
+  // Air rushing past: soft, low noise. No bright hiss in it, because that sounds like a waterfall.
+  function makeWind() {
+    const long = 5, noise = ctx.createBuffer(1, ctx.sampleRate * long, ctx.sampleRate), d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const source = ctx.createBufferSource(), loud = ctx.createGain(), dull = ctx.createBiquadFilter();
+    source.buffer = noise;
+    source.loop = true;
+    dull.type = "lowpass";
+    dull.frequency.value = 900;
+    loud.gain.value = 0;
+    // A wide rush, and a narrow howl a bit higher
+    const parts = [[1.1, 1], [9, 0.9]].map(([narrow, much]) => {
+      const f = ctx.createBiquadFilter(), g = ctx.createGain();
+      f.type = "bandpass";
+      f.Q.value = narrow;
+      g.gain.value = much;
+      source.connect(f).connect(g).connect(dull);
+      return f;
+    });
+    dull.connect(loud).connect(out);
+    source.start();
+    return { rush: parts[0], howl: parts[1], loud };
+  }
+
+  // Runs every frame. The wind gets stronger the longer she falls, comes in gusts, and stops when she lands.
+  function update() {
+    if (!wind) return;
+    const falling = game.mode === "fall" && !ragdoll.landed, t = game.overTime, now = ctx.currentTime;
+    const gust = 0.5 + 0.3 * Math.sin(t * 5.3 + 1) + 0.2 * Math.sin(t * 11.9);
+    const strong = falling ? smooth(t / 1.6) : 0;
+    wind.loud.gain.setTargetAtTime(strong * (0.5 + 0.35 * gust), now, falling ? 0.09 : 0.035);
+    if (!falling) return;
+    wind.rush.frequency.setTargetAtTime(170 + 260 * strong + 90 * gust, now, 0.1);
+    wind.howl.frequency.setTargetAtTime(330 + 260 * strong + 120 * gust, now, 0.12);
   }
 
   const last = {};
@@ -34,7 +72,7 @@ const sound = (() => {
   }
 
   const sounds = {
-    start,
+    start, update,
     mute(on) { if (out) out.gain.value = on ? 0 : 1; },
     splat() { play("ground"); },   // once in every fall, see ragdoll.js
     poof() { play("poof", 0.6); },

@@ -1,8 +1,8 @@
 # Climbing game roadmap
 
-The game gets built in five phases: a first playable climb, coins and shops, a cliff map, a finished world, then online races. The first two versions are ready to play. The cliff map is the next version.
+The game gets built in five phases: a first playable climb, coins and shops, a cliff map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Finishing touches come next, starting with sounds.
 
-You climb a giant tree in the browser, from the forest floor up into space. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
+You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
 The game is 3D. The climbers look like the riders in [Cork7](https://cork7.com/): smooth, rounded figures in plain colours, but without helmets or goggles, so you can see their faces and hair. You choose a boy or a girl, a skin colour, a hairstyle and a hair colour. Climbers start barefoot in a white tank top and skinny jeans, and coins buy the rest.
 
@@ -41,19 +41,19 @@ Give players something to earn and spend, and make each move feel closer to New 
 - [x] An upgrade shop with three upgrades:
     - **Chalk:** less fatigue
     - **Shoes:** more grip
-    - **Strength:** a stronger climber
+    - **Strength:** a stronger climber, with dynos that reach further
 
 ### Also in this version
 
 - [x] A choice of boy or girl, skin colour, hairstyle and hair colour
 - [x] Holds all the way around the tree, vines you can climb, and ladders
-- [x] Platforms you can walk around
-- [x] Falls that end with a thud on the ground
+- [x] Platforms you can walk around, with smooth, natural steps
+- [x] Falls where the climber tumbles and lands on the ground
 
 ### Climbing feel
 
 - [x] Smooth arm and body movement for reaches
-- [ ] A dyno that looks and feels like a real jump, with legs that push off
+- [x] A dyno that looks like a real jump, with legs that crouch and push off
 - [ ] Aim line speed tuned so far holds are hard but fair
 - [ ] Strength loss, platform recovery and dragon timing tuned by playing
 
@@ -63,25 +63,45 @@ Give players something to earn and spend, and make each move feel closer to New 
 
 Add a second map to buy with coins: a cliff, where you climb rock and avoid mountain goats.
 
-- [ ] A way to choose your map, with the tree as the free one
-- [ ] The cliff map, for 200 coins
-- [ ] A rock cliff to climb, with holds in the rock
-- [ ] Mountain goats standing on some of the rocks, which knock you off if you don't avoid them
-- [ ] A check that there is always a way past the goats
+### The cliff
+
+- [x] A way to choose your map, with the tree as the free one
+- [x] A rock cliff with holds and ledges all the way around, and a lake and flowers below
+- [x] Mountain goats that move around on their rocks and kick you off with their back legs
+- [x] The arrow challenge: stop the arrow on the red to knock the goat off instead, for 5 coins
+- [x] A check that there is always a way past the goats
+- [ ] The 200 coin price, which is switched off for now so the cliff is free
+
+### Energy bars and chests
+
+- [x] Energy bars on some holds, which give strength back
+- [x] Chests on some platforms, which you open with E
+- [x] Chalk boost: for 5 seconds of climbing, moves cost no strength and you can hold on twice as long
+- [x] Magnet boost: for 5 seconds of climbing, nearby coins fly to you
+- [x] Trampoline boost, which throws you up about five holds when you press Space on it
+- [x] Choosing which three boosts can be in the chests, in the Boosts part of the shop
+- [ ] More boosts to buy in the shop
+
+### New clothes
+
+- [x] More tops and sunglasses, and slim jackets, based on Stella's photos
 
 **Done when:** you can buy the cliff for 200 coins, choose it, and climb past the goats.
 
 ## Phase 4: Finished world
 
-Give both maps their final look.
+Give both maps their final look and sound.
 
-- [x] New holds, branches and platforms that keep appearing as you climb the tree
-- [ ] A check that there is always a reachable next hold
-- [ ] A jungle or forest tree that is slightly animated, based on the pictures in the design doc
+- [x] Stella's own recording for hitting the ground
+- [ ] A sound for grabbing a hold
+- [x] A wind sound while you fall
+- [x] New holds and platforms that keep appearing as you climb, on both maps
+- [x] A check that there is always a route you can climb
+- [x] A jungle or forest tree that is slightly animated, with leaves that sway
 - [ ] Finished backgrounds for both maps, with the tree's blending smoothly from forest to space
 - [ ] Finished 3D climbers in the Cork7 style, and a finished dragon and goats
 
-**Done when:** both maps look finished from the ground up.
+**Done when:** both maps look and sound finished from the ground up.
 
 ## Phase 5: Multiplayer race
 
@@ -108,8 +128,5 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 
 | Decision | Assumed for now | Settle by |
 | --- | --- | --- |
-| Do the goats move? | No, they stand still on their rocks and knock you off if you climb onto one | Phase 3 |
-| Do you buy the cliff once, or pay each time? | Once, and you keep it | Phase 3 |
-| Does the cliff have the same rules as the tree? | Yes: it never ends, and it has coins, platforms and the dragon | Phase 3 |
-| What do you see as you climb the cliff? | Not set | Phase 3 |
+| When does the cliff go back to 200 coins? | It stays free until Stella says so | Phase 3 |
 | How high is the race finish? | Not set | Phase 5 |
