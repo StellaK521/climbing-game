@@ -1,4 +1,4 @@
-// The clothes shop, the upgrade shop, the boosts, and the maps.
+// The shop: maps, the climber, clothes, upgrades and boosts.
 
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
@@ -7,7 +7,7 @@ const UPGRADES = [
   { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. Every 5 upgrades open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
 ];
 // The shelves of the clothes shop
-const SHELVES = [["look", "Climber"], ["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"], ["bag", "Chalk bags"]];
+const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"], ["bag", "Chalk bags"]];
 let shelf = "pants";
 
 // Turns her around in the shop, to show the chalk bag on her back
@@ -15,7 +15,7 @@ const showBack = (on) => { cam.orbit = 0; game.spinView = on ? Math.PI : 0; };
 let shopTab = "clothes";
 let trying = null;   // something she is trying on but does not own yet
 
-// Boy or girl. The first time it is asked before anything else, and it can be changed in the clothes shop.
+// Boy or girl. The first time it is asked before anything else, and it can be changed in the shop.
 function chooseWho(who) {
   save.who = who;
   // Some clothes are only for the girl: go back to the first outfit for those
@@ -29,7 +29,7 @@ function chooseWho(who) {
 }
 for (const b of document.querySelectorAll("[data-who]")) b.onclick = () => { b.blur(); chooseWho(b.dataset.who); };
 
-// Skin, hair style and hair colour. They are free, on the first screen and in the clothes shop.
+// Skin, hair style and hair colour. They are free, on the first screen and in the shop.
 function drawLook(place) {
   place.replaceChildren();
   const row = (title, options) => {
@@ -294,7 +294,7 @@ function drawShop() {
       make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
     }
   }
-  if (shopTab === "clothes" && shelf === "look") {
+  if (shopTab === "climber") {
     const who = make("div", "who");
     for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
       const b = make("button", save.who === id ? "on" : "", word, who);

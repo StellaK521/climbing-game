@@ -29,7 +29,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
-- Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
+- Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades. Every 5 shoe upgrades get you the next pair, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
 - The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
