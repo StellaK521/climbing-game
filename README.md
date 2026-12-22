@@ -13,6 +13,8 @@ A 3D climbing game in the browser. Climb one giant tree from the forest floor to
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
 - Rest on platforms, but leave before the eagle comes
+- Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later in the clothes shop
+- Every strength upgrade gives bigger muscles
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades
 - **M** turns the sound off, **R** starts again
 

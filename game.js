@@ -429,7 +429,6 @@ function update(realDt) {
   if (toastTimer < 0) $("toast").classList.remove("show");
   if (game.mode === "title") {
     updateClimber(dt);
-    if (game.shopping && !dragging) cam.orbit += dt * 0.12;
     return;
   }
   game.swing = Math.max(0, game.swing - dt);

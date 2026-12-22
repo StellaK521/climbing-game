@@ -3,10 +3,10 @@
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength." },
-  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a new pair." },
+  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every level is a better pair." },
   { id: "strength", name: "Strength", text: "A stronger climber: a bigger strength bar." },
 ];
-const SLOTS = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"]];
+const SLOTS = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"]];
 
 let shopTab = "clothes";
 let trying = null;   // something she is trying on but does not own yet
@@ -15,14 +15,39 @@ let trying = null;   // something she is trying on but does not own yet
 function chooseWho(who) {
   save.who = who;
   // Some clothes are only for the girl: go back to the first outfit for those
-  const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none" };
+  const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" };
   for (const slot in first) if (!canWear(clothesById(save.wearing[slot]), who)) save.wearing[slot] = first[slot];
   if (trying && !canWear(trying, who)) trying = null;
   sound.tick();
   dressClimber();
   for (const b of document.querySelectorAll("[data-who]")) b.classList.toggle("on", b.dataset.who === who);
+  drawLook($("first-look"));
 }
 for (const b of document.querySelectorAll("[data-who]")) b.onclick = () => { b.blur(); chooseWho(b.dataset.who); };
+
+// Skin, hair style and hair colour. They are free, on the first screen and in the clothes shop.
+function drawLook(place) {
+  place.replaceChildren();
+  const row = (title, options) => {
+    const h = document.createElement("h3"), line = document.createElement("div");
+    h.textContent = title;
+    line.className = "choices";
+    for (const { name, colour, on, pick } of options) {
+      const b = document.createElement("button");
+      b.title = name;
+      b.className = (colour ? "dot" : "") + (on ? " on" : "");
+      if (colour) b.style.background = colour; else b.textContent = name;
+      b.onclick = () => { b.blur(); pick(); sound.tick(); storeSave(); pickedAgain(); drawLook(place); };
+      line.append(b);
+    }
+    place.append(h, line);
+  };
+  const { look } = save, who = save.who || "girl";
+  row("Skin colour", SKINS.map((colour, i) => ({ name: "Skin colour " + (i + 1), colour, on: look.skin === i, pick: () => { look.skin = i; } })));
+  row("Hair style", HAIRS.map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
+  row("Hair colour", HAIR_COLOURS.map((colour, i) => ({ name: "Hair colour " + (i + 1), colour, on: look.colour === i, pick: () => { look.colour = i; } })));
+}
+
 function doneChoosing() {
   storeSave();
   sound.start();
@@ -35,6 +60,10 @@ const thumbs = {};
 const thumbSize = 192;
 let thumbStage = null;
 function makeThumb(item) {
+  if (item.shoes) return takePicture(model.makeShoe(item.shoes), new THREE.Vector3(900, 260, -260));
+  return takePicture(model.make(item.id), new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
+}
+function takePicture(source, from) {
   if (!thumbStage) {
     const stage = new THREE.Scene(), lamp = new THREE.DirectionalLight("#fff4e0", 2.6);
     lamp.position.set(-1, 1.4, 0);
@@ -42,17 +71,15 @@ function makeThumb(item) {
     thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000), target: new THREE.WebGLRenderTarget(thumbSize, thumbSize, { samples: 4 }) };
   }
   const { stage, eye, target } = thumbStage;
-  model.make(item.id);
-  const source = model.made[item.id];
   if (!source.geometry) return "";
   const m = new THREE.Mesh(source.geometry, source.material), box = source.geometry.boundingBox || (source.geometry.computeBoundingBox(), source.geometry.boundingBox);
-  const middle = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), half = Math.max(size.x, size.y) * 0.54;
+  const middle = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
   eye.updateProjectionMatrix();
-  eye.position.copy(middle).add(new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
+  eye.position.copy(middle).add(from);
   eye.lookAt(middle);
   stage.add(m);
-  stage.children[0].position.z = item.back ? 2 : -2;
+  stage.children[0].position.set(from.x > 0 ? 2 : -1, 1.4, from.z > 0 ? 2 : -2);
   const clear = renderer.getClearAlpha();
   renderer.setClearAlpha(0);
   renderer.setRenderTarget(target);
@@ -88,7 +115,7 @@ function openShop(tab) {
   if (game.mode !== "title") newGame();
   game.mode = "title";
   game.shopping = true;
-  cam.orbit = tab === "clothes" ? 0.25 : -0.4;
+  cam.orbit = 0;   // from the front
   showScreen("shop");
   drawShop();
 }
@@ -129,7 +156,7 @@ function pickClothes(item) {
 
 function buyUpgrade(id) {
   const level = save.upgrades[id];
-  if (level >= SETTINGS.upgradePrices.length || !pay(SETTINGS.upgradePrices[level])) return;
+  if (level >= pricesFor(id).length || !pay(pricesFor(id)[level])) return;
   save.upgrades[id]++;
   storeSave();
   dressClimber();
@@ -164,6 +191,7 @@ function drawShop() {
       b.dataset.who = id;
       b.onclick = () => { chooseWho(id); storeSave(); drawShop(); pickedAgain(); };
     }
+    drawLook(make("div", "look"));
     for (const [slot, title] of SLOTS) {
       make("h3", "", title);
       const row = make("div", "goods");
@@ -181,12 +209,14 @@ function drawShop() {
     }
   } else {
     for (const u of UPGRADES) {
-      const level = save.upgrades[u.id], cost = SETTINGS.upgradePrices[level];
+      const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];
       const box = make("div", "upgrade");
       make("b", "", u.name, box);
       make("p", "", u.text, box);
+      // The next pair of shoes, or the best pair once you have it
+      if (u.id === "shoes") { const pair = Math.min(level + 1, prices.length); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
       const dots = make("div", "dots", undefined, box);
-      SETTINGS.upgradePrices.forEach((_, i) => make("i", i < level ? "on" : "", undefined, dots));
+      prices.forEach((_, i) => make("i", i < level ? "on" : "", undefined, dots));
       const b = make("button", cost > save.coins ? "poor" : "", cost === undefined ? "Full" : undefined, box);
       if (cost !== undefined) { make("i", "coin", undefined, b); b.append(" " + cost); }
       b.disabled = cost === undefined;

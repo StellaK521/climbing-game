@@ -40,9 +40,10 @@ function partDistance(part, x, y, z) {
 }
 
 // options: step = detail (smaller is finer), blend = how softly parts join,
-// ripple(x,y,z) = folds in cloth, carve = parts to take away, more = parts added after that, paint(x,y,z) = colour,
+// ripple(x,y,z) = folds in cloth, carve = parts to take away, more = parts added after that,
+// limit(x,y,z) = a distance the shape may not come out of, paint(x,y,z) = colour,
 // scale = final size, bones = names in order for a shape that bends
-function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], paint, scale = 1, bones } = {}) {
+function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], limit, paint, scale = 1, bones } = {}) {
   const field = (x, y, z) => {
     let d = 1e9;
     for (const p of parts) {
@@ -54,6 +55,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
     }
     if (d < 6 && ripple) d += ripple(x, y, z);
     for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
+    if (limit) d = Math.max(d, limit(x, y, z));
     for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
     return d;
   };

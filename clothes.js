@@ -7,8 +7,7 @@
 // Shoulders are at y 4, hips at y -42, knees at y -75 and ankles at y -108.
 
 const LOOK = {
-  skin: "#d8a07c", blush: "#d58a70", lips: "#b9655a", eyes: "#4b3120",
-  hair: "#6a4327", hairDark: "#4c2d18", hairTies: "#f0803c",
+  eyes: "#4b3120", hairTies: "#f0803c",
 };
 
 const both = (make) => [-1, 1].flatMap((s) => make(s, s < 0 ? "Left" : "Right"));
@@ -90,13 +89,82 @@ Object.assign(PATTERNS, {
     c = line(c, C, p.y + 38.0 + abs(p.x) * 0.12, 0.35);`,
 });
 
-const patternMaterial = ({ pattern, color, A, B, C }) => {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.86 });
+Object.assign(PATTERNS, {
+  // Trail trousers: a webbing belt, slanted zips, darts across the thighs and a patch beside each knee
+  trail: `
+    c *= 0.985 + 0.03 * sin(p.y * 0.7 + turn * 2.0);
+    c = line(c, A, abs(turn) - 1.6, 0.04);
+    if (p.z < 0.0) {
+      c = over(c, B, min(0.5 - abs(side - 0.75), 7.5 - abs(p.y + 71.0 - side * 5.0)));
+      c = line(c, A, max(p.y + 61.0 + side * 9.0, -1.2 - side), 0.3);
+      c = line(c, A, max(p.y + 80.0 - side * 6.0, -1.2 - side), 0.3);
+      if (p.y < -40.0 && p.y > -53.0) c = line(c, C, side - 0.3 - (-40.0 - p.y) * 0.045, 0.06);
+    }
+    c = over(c, B, 1.7 - abs(p.y + 37.2));
+    c = line(c, A, abs(p.y + 37.2) - 1.7, 0.18);
+    if (p.z < 0.0) {
+      c = over(c, A, min(2.6 - abs(p.x), 1.9 - abs(p.y + 37.2)));
+      c = over(c, B, min(1.3 - abs(p.x + 6.0), 4.2 - abs(p.y + 41.0)));
+      c = line(c, A, max(abs(p.x + 6.0) - 1.3, abs(p.y + 41.0) - 4.2), 0.15);
+    }`,
+  // Plain shorts with a woven zigzag belt that hangs down on one side, and a pocket on the leg
+  zigzagBelt: `
+    c *= 0.97 + 0.05 * sin(p.y * 0.5 + turn * 3.0) * sin(p.y * 0.23 - turn * 2.0);
+    c = line(c, B, abs(turn) - 1.5, 0.035);
+    if (p.z < 0.0) c = line(c, B, side - 0.35, 0.03);
+    if (p.x < 0.0) c = line(c, B, max(abs(turn - 1.1) - 0.42, abs(p.y + 55.0) - 0.9), 0.25);
+    float belt = 1.9 - abs(p.y + 37.2);
+    if (p.z < 0.0) belt = max(belt, min(1.4 - abs(p.x - 5.5), 5.0 - abs(p.y + 42.0)));
+    c = over(c, A, belt);
+    if (belt > 0.35) c = line(c, C, abs(fract(p.x * 0.42) - 0.5) * 2.2 + fract(p.y * 0.55) * 1.8 - 1.4, 0.22);
+    if (p.z < 0.0) c = over(c, A * 0.5, min(2.7 - abs(p.x - 0.5), 2.2 - abs(p.y + 37.2)));`,
+  // A dark middle, a pale band that curves around it, and a grey panel on the outside with three eyelets
+  curves: `
+    float bow = 0.5 * smoothstep(-40.0, -50.0, p.y) - 0.4 * smoothstep(-51.0, -63.0, p.y);
+    float inner = side - 0.12 - bow;
+    if (p.y > -46.0) inner = max(inner, length(vec2(max(abs(p.x) - 5.0, 0.0), (p.y + 46.0) * 1.15)) - 7.6);
+    c = over(c, A, inner);
+    float panel = min(turn - 0.95 - 0.3 * smoothstep(-46.0, -60.0, p.y), 2.3 - turn);
+    c = over(c, B, min(panel, (p.y + 66.5 - 4.5 * pow(abs(turn - 1.62), 2.0) * 4.0) * 0.1));
+    for (int i = 0; i < 3; i++) c = over(c, C * 1.7, 0.42 - length(vec2((turn - 1.42 - float(i) * 0.09) * 11.0, p.y + 58.0 + float(i) * 2.4)));
+    c = over(c, C, p.y + 37.4);`,
+  // Each leg its own colour, tan pockets and inside leg, pale stitches, and a black belt with a pale buckle
+  twoColour: `
+    c = over(c, A, -p.x);
+    vec3 stitch = mix(c, vec3(0.9, 0.86, 0.78), 0.65);
+    c = over(c, B, min(-0.72 - side, -49.0 - p.y));
+    float pocket = 7.6 - length(vec2(abs(p.x) - 18.6, (p.y + 39.0) * 0.8));
+    if (p.z < 1.5) { c = over(c, B, pocket); c = line(c, stitch, pocket + 1.0, 0.13); }
+    c = line(c, stitch, p.y + 60.2, 0.13);
+    c = line(c, stitch, p.y + 61.4, 0.13);
+    c = line(c, stitch, p.y + 66.0, 0.13);
+    c = over(c, A, p.y + 34.6);
+    c = over(c, C, 1.6 - abs(p.y + 37.0));
+    if (p.z < 0.0) c = over(c, vec3(0.86, 0.82, 0.74), min(2.5 - abs(p.x), 2.3 - abs(p.y + 37.0)));`,
+});
+
+// Sunglasses: the lens is A at the top and B at the bottom, with a soft shine across it
+const lensPattern = (inner, outer, low, high, tall) => `
+    vec2 from = vec2(${inner}, ${low}), along = vec2(${outer}, ${high}) - from, q = vec2(abs(p.x), p.y) - from;
+    float lens = ${tall} - length(q - along * clamp(dot(q, along) / dot(along, along), 0.0, 1.0));
+    if (p.z < -3.0) {
+      vec3 glass = mix(B, A, smoothstep(27.0, 32.5, p.y));
+      glass = mix(glass, C, 0.55 * smoothstep(1.1, 0.0, abs(p.x * 0.8 + (p.y - 29.6) - (p.x < 0.0 ? -3.4 : 4.2))));
+      c = over(c, glass, lens);
+    }`;
+Object.assign(PATTERNS, {
+  slimLens: lensPattern("3.6", "7.4", "29.3", "30.3", "1.95"),
+  wideLens: lensPattern("3.7", "7.3", "29.5", "29.8", "2.5"),
+});
+
+// "scale" is how much bigger the shape was made than the measurements above. Hats and sunglasses are made at 1.
+const patternMaterial = ({ pattern, color, A, B, C, scale = SIZE, roughness = 0.86 }) => {
+  const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern];
   m.customProgramCacheKey = () => pattern;
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
-    shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvRest = position / ${SIZE.toFixed(3)};`);
+    shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvRest = position / ${scale.toFixed(3)};`);
     shader.fragmentShader = (`varying vec3 vRest;
       uniform vec3 colourA; uniform vec3 colourB; uniform vec3 colourC;
       vec3 over(vec3 c, vec3 colour, float d) { float w = min(fwidth(d) * 0.75, 1.2) + 0.0001; return mix(c, colour, smoothstep(-w, w, d)); }
@@ -178,9 +246,85 @@ function printMaterial() {
   return m;
 }
 
+// Pictures knitted into beanies. They wrap all the way around the head: the front is in the
+// middle of the canvas and the back is at its two ends. About 25 pixels is one measure on the head.
+const KNITS = {
+  // A dragon in one loose line, on the front and on the back
+  dragon: (g, w, h, ink) => {
+    g.strokeStyle = ink;
+    g.lineWidth = 15;
+    for (const x of [0, w / 2, w]) {
+      const path = (...d) => { g.beginPath(); g.moveTo(x + d[0], d[1]); for (let i = 2; i < d.length; i += 4) g.quadraticCurveTo(x + d[i], d[i + 1], x + d[i + 2], d[i + 3]); g.stroke(); };
+      path(-400, 330, -350, 440, -250, 400, -120, 340, 0, 372, 110, 400, 160, 320, 190, 262, 250, 276);   // tail, back and neck
+      path(250, 276, 330, 280, 350, 318, 300, 330, 256, 326);                                              // head
+      path(262, 274, 240, 240, 206, 236);                                                                  // horn
+      path(-230, 440, -120, 420, -20, 438, 110, 470, 196, 380);                                            // belly
+      path(40, 366, 20, 240, -70, 168);                                                                    // wing
+      for (const [tx, ty] of [[-250, 230], [-200, 292], [-120, 326]]) path(-70, 168, tx * 0.6 - 30, ty - 60, tx, ty);
+      path(-250, 230, -200, 240, -200, 292, -150, 280, -120, 326);
+      path(-400, 330, -430, 300, -400, 280);
+    }
+  },
+  // Fern leaves
+  fern: (g, w, h, ink) => {
+    g.strokeStyle = ink;
+    const ferns = [[640, 450, 0.95, 520], [1250, 470, 0.25, 330], [1500, 455, 0.95, 420], [1900, 440, 0.4, 300], [180, 460, 0.6, 430], [500, 250, -1.1, 260]];
+    for (const [x, y, turn, long] of [...ferns, ...ferns.map(([x, ...rest]) => [x + (x > w / 2 ? -w : w), ...rest])]) {
+      g.save();
+      g.translate(x, y);
+      g.rotate(turn);
+      g.lineWidth = 15;
+      const bend = (t) => Math.sin(t * 2.2) * 46;
+      g.beginPath();
+      for (let t = 0; t <= 1.001; t += 0.05) g.lineTo(bend(t), -t * long);
+      g.stroke();
+      g.lineWidth = 12;
+      for (let d = 60; d < long - 20; d += 42) {
+        const t = d / long, leaf = 82 * Math.sin(Math.PI * (0.22 + t * 0.72));
+        for (const s of [-1, 1]) { g.beginPath(); g.moveTo(bend(t), -d); g.quadraticCurveTo(bend(t) + s * leaf * 0.7, -d - 8, bend(t) + s * leaf, -d - 44); g.stroke(); }
+      }
+      g.restore();
+    }
+  },
+  // Stars and a border, made of square stitches
+  star: (g, w, h, ink) => {
+    const cell = 16, stitch = (i, j) => g.fillRect(((i * cell) % w + w) % w, j * cell, cell - 1, cell - 1);
+    g.fillStyle = ink;
+    for (let i = 0; i < w / cell; i++) { stitch(i, 24); if (i % 4 < 2) stitch(i, 25); if (i % 4 === 2) stitch(i, 23); }
+    for (let k = 0; k < 4; k++) {
+      const x = 64 + k * 32, y = 15;
+      for (let a = -7; a <= 7; a++) {
+        for (let b = -7; b <= 7; b++) {
+          const p = Math.abs(a), q = Math.abs(b), far = Math.max(p, q), near = Math.min(p, q);
+          const point = far <= 6 && near === 0 && far > 1, slant = p === q && p > 1 && p < 6, ring = p + q === 4, tip = far === 6 && near === 1;
+          if (point || slant || ring || tip) stitch(x + a, y + b);
+        }
+      }
+    }
+  },
+};
+function knitMaterial({ knit, color, ink }) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+  const picture = makeTexture(makeCanvas(2048, 512, (g, w, h) => {
+    g.lineCap = g.lineJoin = "round";
+    KNITS[knit](g, 2048, 512, ink);
+  }));
+  m.customProgramCacheKey = () => "knit";
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.picture = { value: picture };
+    shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
+      vec2 onHat = vec2(0.5 - atan(vRest.x, 1.6 - vRest.z) / 6.28319, (vRest.y - 30.0) / 20.8);
+      vec4 ink = textureLod(picture, onHat, log2(max(length(fwidth(vRest)) * 20.0, 1.0)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb / max(ink.a, 0.001), ink.a);
+      diffuseColor.rgb *= 0.94 + 0.06 * sin(vRest.y * 9.0) * sin(onHat.x * 760.0);`);
+  };
+  return m;
+}
+
 const HIPS = [
   { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 11, squash: [1, 0.7, 0.82], bone: "hips" },
-  { a: [-6.5, -43, 1.2], b: [6.5, -43, 1.2], ra: 12.6, squash: [1, 1, 0.92], bone: "hips" },
+  { a: [-6.5, -43, 0.8], b: [6.5, -43, 0.8], ra: 12.3, squash: [1, 1, 0.9], bone: "hips" },
 ];
 const clothFolds = (loose, cuffAt) => (x, y, z) => {
   const around = Math.atan2(z, Math.abs(x) - 12);
@@ -313,6 +457,20 @@ const GARMENTS = {
     material: patternMaterial(item),
   }),
 
+  // Shorts, down to "hem". The legs are hollow at the bottom, and bare below that.
+  shorts: (item) => ({
+    bareLegs: true,
+    parts: [
+      { a: [-4.5, -31, 0], b: [4.5, -31, 0], ra: 10.4, squash: [1, 0.7, 0.8], bone: "hips" },
+      { a: [-6, -43, 0.9], b: [6, -43, 0.9], ra: 11.9, squash: [1, 1, 0.9], bone: "hips" },
+      ...both((s, name) => [{ a: [s * 10, -49, 0.6], b: [s * 13.4, item.hem, 0.4], ra: 10.6, rb: 11.7, bone: "thigh" + name, cut: true }]),
+    ],
+    carve: both((s) => [{ a: [s * 13.1, item.hem + 6, 0.4], b: [s * 13.5, item.hem - 6, 0.4], ra: 8.4, rb: 9 }]),
+    blend: 2.6, step: 1,
+    ripple: clothFolds(0.6, -130),
+    material: patternMaterial(item),
+  }),
+
   // A loose T-shirt
   tee: ({ color, trim = color, stripe, print }) => ({
     parts: [
@@ -365,6 +523,32 @@ const GARMENTS = {
     ripple: (x, y, z) => Math.sin(Math.atan2(z - 1.6, x) * 34) * 0.32,
     paint: (x, y) => (y < 39.8 ? cuff : color),
   }),
+  // A close beanie without a cuff, with a picture knitted in
+  knitted: (item) => ({
+    parts: [
+      { a: [0, 35.5, 1.6], ra: 13.3, squash: [1, 1.1, 1.02] },
+      { a: [0, 34.6, 1.5], b: [0, 31, 1.4], ra: 13.3, squash: [1, 0.4, 1.02] },
+    ],
+    carve: [{ box: [0, 20, 0], size: [30, 10.6, 30] }],
+    blend: 2,
+    ripple: (x, y) => (y < 32.4 ? -0.35 : 0),
+    material: knitMaterial(item),
+  }),
+
+  // Sunglasses that wrap around the face. "tall" is half the height of a lens.
+  shades: (item) => ({
+    parts: both((s) => [{ a: [s * 3.7, 29.5, -10.3], b: [s * 7.3, 30, -8.1], ra: item.tall, squash: [1, 1, 0.42] }]),
+    more: [
+      { a: [-1.6, 30.5, -11.1], b: [1.6, 30.5, -11.1], ra: 0.75 },
+      ...both((s) => [
+        { a: [s * 9.4, 30.6, -7], b: [s * 11.3, 30.8, -3], ra: 1, rb: 0.8 },
+        { a: [s * 11.3, 30.8, -3], b: [s * 11.4, 30.6, 0], ra: 0.8, rb: 0.6 },
+      ]),
+    ],
+    blend: 0.6, step: 0.4,
+    material: patternMaterial({ ...item, scale: 1, roughness: 0.22 }),
+  }),
+
   cap: ({ color, brim }) => ({
     parts: [
       { a: [0, 34.2, 1.4], ra: 13, squash: [1, 1.02, 1.03] },
@@ -377,6 +561,21 @@ const GARMENTS = {
   }),
 };
 
+// Tops are cut to fit. A boy's top falls straight from the chest, and strong shoulders and arms need more room.
+// The first three parts of a top are the chest, the middle and the bottom.
+function fitTop(g, boy, m) {
+  let [chest, middle, bottom, ...sleeves] = g.parts;
+  chest = { ...chest, a: [chest.a[0] - m * 2, ...chest.a.slice(1)], b: [chest.b[0] + m * 2, ...chest.b.slice(1)] };
+  if (boy && bottom) {
+    chest.squash = [1, 1, chest.squash[2] * 0.9];
+    middle = { a: [0, -2, 0.5], b: [0, -15, 0.6], ra: bottom.ra - 2.2, rb: bottom.ra - 0.9, squash: bottom.squash, bone: "chest" };
+  }
+  sleeves = sleeves.map((p) => ({ ...p, ra: p.ra + m * 1.8, rb: p.rb + m * 1.5 }));
+  const lift = (p) => [p[0], p[1] + 0.7 + m * 0.4, p[2] * (1.05 + m * 0.02)];
+  const more = g.more && g.more.map((p) => ({ ...p, a: lift(p.a), b: lift(p.b), ra: p.ra + 0.3 + m * 0.4, rb: p.rb && p.rb + 0.3 + m * 0.4 }));   // straps
+  return { ...g, more, parts: [chest, middle, bottom, ...sleeves].filter(Boolean), blend: boy ? Math.min(g.blend, 3.4) : g.blend };
+}
+
 const CLOTHES = [
   { id: "pants-jeans", slot: "pants", name: "Skinny jeans", price: 0, make: "skinny", pattern: "denim", color: "#3d5f8f", A: "#7c9fc9", B: "#2b466f", C: "#d9a45c" },
   { id: "pants-mauve", slot: "pants", name: "Mauve cargos", price: 30, make: "cargo", color: "#96797f", dark: "#78606a" },
@@ -386,6 +585,10 @@ const CLOTHES = [
   { id: "pants-desert", slot: "pants", name: "Desert parachutes", price: 60, make: "balloon", pattern: "desert", color: "#eadfcd", A: "#94694c", B: "#e8977b", C: "#4a372b" },
   { id: "pants-green", slot: "pants", name: "Sage parachutes", price: 50, make: "balloon", pattern: "parachute", color: "#94a682", A: "#74876a", B: "#4d5a45", C: "#859874" },
   { id: "pants-navy", slot: "pants", name: "Navy flares", price: 50, make: "flare", pattern: "oneStripe", color: "#34476b", A: "#f1ede2", B: "#7fb4e6", C: "#24334f", only: "girl" },
+  { id: "pants-stone", slot: "pants", name: "Stone trail pants", price: 50, make: "track", pattern: "trail", color: "#c9c0b2", A: "#8f877b", B: "#b8afa2", C: "#26262a" },
+  { id: "shorts-violet", slot: "pants", name: "Violet shorts", price: 35, make: "shorts", hem: -61, pattern: "zigzagBelt", color: "#41429a", A: "#1d1a20", B: "#2f3078", C: "#a58a63" },
+  { id: "shorts-plum", slot: "pants", name: "Plum curve shorts", price: 45, make: "shorts", hem: -72, pattern: "curves", color: "#42262b", A: "#7d86ab", B: "#69696d", C: "#4c2329" },
+  { id: "shorts-colour", slot: "pants", name: "Two-colour shorts", price: 45, make: "shorts", hem: -68, pattern: "twoColour", color: "#b03a24", A: "#8ba9c6", B: "#b79f7d", C: "#1c1c20" },
   { id: "top-tank", slot: "top", name: "White tank top", price: 0, make: "tank", color: "#fbfaf6" },
   { id: "top-white", slot: "top", name: "White tee", price: 20, make: "tee", color: "#fbfaf5", trim: "#ece9e0" },
   { id: "top-keep", slot: "top", name: "Keep climbing tee", price: 40, make: "tee", color: "#dd9a3a", trim: "#cd8a2c", back: true, print: true },
@@ -396,46 +599,65 @@ const CLOTHES = [
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
   { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
+  { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "knitted", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
+  { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "knitted", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
+  { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "knitted", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
+  { id: "eyes-none", slot: "eyes", name: "No sunglasses", price: 0, make: "none" },
+  { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
+  { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
 const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 
 // ---------- The body, for wherever clothes do not cover it ----------
 
-const BODY = {
+// m is how strong the climber is, from 0 to 1. More strength is more muscle.
+const BODY = (m) => ({
   parts: [
-    { a: [0, 8, 0.8], b: [0, 21, 0], ra: 5, rb: 4.7, bone: "chest" },
+    { a: [0, 8, 0.8], b: [0, 21, 0], ra: 5 + m * 1.4, rb: 4.7 + m * 0.6, bone: "chest" },
     ...both((s, name) => [
-      { a: [s * 24, 4, 0], b: [s * 46, 4, 0], ra: 4.9, rb: 4.2, bone: "arm" + name },
-      { a: [s * 47, 4, 0], b: [s * 56, 4, 0], ra: 4.3, rb: 4.4, bone: "fore" + name },
-      { a: [s * 56, 4, 0], b: [s * 78, 4, 0], ra: 4.4, rb: 2.8, bone: "fore" + name },
+      { a: [s * 24, 4, 0], b: [s * 46, 4, 0], ra: 4.9 + m, rb: 4.2 + m * 0.5, bone: "arm" + name },
+      { a: [s * 28, 4, 0], b: [s * 37, 4, 0], ra: 4 + m * 3.3, rb: 3.6 + m * 2.8, bone: "arm" + name },
+      { a: [s * 47, 4, 0], b: [s * 56, 4, 0], ra: 4.3 + m * 0.8, rb: 4.4 + m * 1.9, bone: "fore" + name },
+      { a: [s * 56, 4, 0], b: [s * 78, 4, 0], ra: 4.4 + m * 1.9, rb: 2.8 + m * 0.3, bone: "fore" + name },
       { a: [s * 10.3, -95, 0.2], b: [s * 10.5, -109, 0.4], ra: 3.8, rb: 3.3, bone: "shin" + name },
     ]),
   ],
   blend: 3,
-};
+});
 
 // Shoulders and chest, shown with tops that have no sleeves
-const SHOULDERS = {
+const SHOULDERS = (m, boy) => ({
   parts: [
-    { a: [-6.6, 0.4, 0.4], b: [6.6, 0.4, 0.4], ra: 10.6, squash: [1, 1, 0.76], bone: "chest" },
-    { a: [0, 5, 0.6], b: [0, 14, 0.4], ra: 6.6, rb: 4.8, bone: "chest" },
+    { a: [-6.6, 0.4, 0.4], b: [6.6, 0.4, 0.4], ra: 10.6, squash: [1, 1, boy ? 0.69 : 0.76], bone: "chest" },
+    { a: [0, 5, 0.6], b: [0, 14, 0.4], ra: 6.6 + m * 0.4, rb: 4.8 + m * 0.7, bone: "chest" },
     ...both((s, name) => [
-      { a: [s * 14.4, 3.2, 0], b: [s * 20, 3.9, 0], ra: 6.2, rb: 5.3, bone: "arm" + name },
-      { a: [s * 20, 3.9, 0], b: [s * 32, 4, 0], ra: 5.3, rb: 4.2, bone: "arm" + name },
+      { a: [s * (14.4 + m * 2.6), 3.2, 0], b: [s * (20 + m), 3.9, 0], ra: 6.2 + m * 0.9, rb: 5.3 + m * 2.6, bone: "arm" + name },
+      { a: [s * (20 + m), 3.9, 0], b: [s * 38, 4, 0], ra: 5.3 + m * 2, rb: 3 + m * 1.6, bone: "arm" + name },
     ]),
   ],
   blend: 5,
-};
+});
 
 // Her middle, shown with short tops
 const MIDDLE = {
   parts: [
     { a: [0, -9, 0.4], b: [0, -20, 0.4], ra: 13.8, rb: 12.2, squash: [1, 1, 0.64], bone: "chest" },
-    { a: [0, -20, 0.4], b: [0, -33, 0.6], ra: 12.2, rb: 12.6, squash: [1, 1, 0.66], bone: "hips" },
+    { a: [0, -20, 0.4], b: [0, -33, -0.2], ra: 12, rb: 10.4, squash: [1, 1, 0.66], bone: "hips" },
   ],
   blend: 5,
 };
+
+// Whole legs, shown with shorts
+const LEGS = (m) => ({
+  parts: both((s, name) => [
+    { a: [s * 8.4, -47, 0.6], b: [s * 9.6, -74, 0], ra: 8.2 + m * 0.8, rb: 5.5 + m * 0.8, bone: "thigh" + name },
+    { a: [s * 9.6, -75, -0.4], ra: 5.5, bone: "shin" + name },
+    { a: [s * 9.7, -78, 0.2], b: [s * 10, -87, 1.4], ra: 4.9 + m, rb: 5.3 + m * 1.7, bone: "shin" + name },
+    { a: [s * 10, -87, 1.4], b: [s * 10.4, -107, 0.4], ra: 5.3 + m * 1.7, rb: 3.4, bone: "shin" + name },
+  ]),
+  blend: 3,
+});
 
 const HEAD = (boy) => ({
   parts: [
@@ -454,56 +676,78 @@ const HEAD = (boy) => ({
   step: 0.62,
   paint: (x, y, z) => {
     const cheek = Math.exp(-(((Math.abs(x) - 5.6) / 2.3) ** 2 + ((y - 26.8) / 1.9) ** 2)) * (z < 0 ? 0.65 : 0);
-    return new THREE.Color(LOOK.skin).lerp(new THREE.Color(LOOK.blush), cheek * (boy ? 0.5 : 1));
+    return new THREE.Color("#ffffff").lerp(new THREE.Color("#f2c4b4"), cheek * (boy ? 0.5 : 1));   // laid over the skin colour
   },
 });
 
-const HAIR = {
+// ---------- Hair and skin ----------
+// These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
+
+const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26"];
+const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
+const strand = (dark) => new THREE.Color("#ffffff").lerp(new THREE.Color("#7d6a62"), dark);
+
+// Hair that is parted in the middle and combed to the back
+const combed = (more = [], carve = []) => ({
   parts: [
     { a: [0, 33.4, 1.9], ra: 11.9, squash: [0.97, 1.03, 1.04] },
-    ...both((s) => [
-      { a: [s * 6.6, 26, 8], ra: 5.6 },
-      { a: [s * 7.2, 21, 9.6], ra: 4.2 },
-      { a: [s * 9.4, 31, -1.6], b: [s * 9.2, 25.4, 3], ra: 2.5, rb: 2 },
-    ]),
+    ...both((s) => [{ a: [s * 9.4, 31, -1.6], b: [s * 9.2, 25.4, 3], ra: 2.5, rb: 2 }]),
+    ...more,
   ],
-  carve: [
-    { a: [0, 25, -13], ra: 11.6, squash: [0.86, 1.14, 0.95] },
-    { box: [0, 14, -6], size: [30, 7, 9] },
-  ],
+  carve: [{ a: [0, 25, -13], ra: 11.6, squash: [0.86, 1.14, 0.95] }, ...carve],
   blend: 3,
-  step: 0.62,
   ripple: (x, y, z) => {
     const part = Math.exp(-((x / 0.75) ** 2)) * 1.15 * smooth((y - 25) / 6);
-    const strands = Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4) * 0.24;
-    return part + strands;
+    return part + Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4) * 0.24;
   },
-  paint: (x, y, z) => {
-    const s = 0.5 + 0.5 * Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4);
-    return new THREE.Color(LOOK.hair).lerp(new THREE.Color(LOOK.hairDark), s * 0.55 + (Math.abs(x) < 0.6 ? 0.4 : 0));
-  },
-};
+  paint: (x, y, z) => strand((0.5 + 0.5 * Math.sin((Math.atan2(z - 6, y - 22) * 5 + Math.abs(x) * 0.9) * 2.4)) * 0.55 + (Math.abs(x) < 0.6 ? 0.4 : 0)),
+});
+const curls = (x, y, z) => Math.sin(x * 1.15 + Math.sin(y * 0.8) * 1.2) * Math.sin(y * 1.15 + Math.sin(z * 0.8) * 1.2) * Math.sin(z * 1.15 + Math.sin(x * 0.8) * 1.2);
 
-// Short hair, longer and messy on top
-const SHORT_HAIR = {
-  parts: [
-    { a: [0, 33.6, 2], ra: 11.5, squash: [0.96, 1.02, 1.02] },
-    ...[[-6, 42, -4], [-1, 44, -5.4], [4.6, 43, -4.6], [-7.5, 41.5, 3], [0, 45, 2], [7, 42, 3], [-3, 42.6, 8], [4, 42.4, 8]].map(([x, y, z], i) => (
-      { a: [x, y - 3, z], b: [x + 2.4 + (i % 2), y + 1.4, z - 3.4], ra: 4.3, rb: 1.5 })),
-    ...both((s) => [{ a: [s * 9.7, 32, -1.6], b: [s * 9.7, 27, -0.8], ra: 1.9, rb: 1.1 }]),
-  ],
-  carve: [
-    { a: [0, 25.4, -13], ra: 11.6, squash: [0.88, 1.18, 0.95] },
-    { box: [0, 12, 0], size: [30, 9.5, 30] },
-  ],
-  blend: 2.2,
-  step: 0.62,
-  ripple: (x, y, z) => Math.sin(x * 1.5 + z * 0.9 + y * 0.4) * 0.26,
-  paint: (x, y, z) => {
-    const s = 0.5 + 0.5 * Math.sin(x * 1.5 + z * 0.9 + y * 0.4);
-    return new THREE.Color(LOOK.hair).lerp(new THREE.Color(LOOK.hairDark), s * 0.5 + (y < 31 ? 0.35 : 0));
+// "tails" are the parts that swing: two braids, or one ponytail
+const HAIRS = [
+  { id: "braids", name: "Braids", tails: "braids", ...combed(both((s) => [{ a: [s * 6.6, 26, 8], ra: 5.6 }, { a: [s * 7.2, 21, 9.6], ra: 4.2 }]), [{ box: [0, 14, -6], size: [30, 7, 9] }]) },
+  { id: "ponytail", name: "Ponytail", tails: "ponytail", ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 27, 11], b: [0, 27, 13.4], ra: 4, rb: 2.4 }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
+  { id: "bun", name: "Bun", ...combed([{ a: [0, 26, 6], ra: 7.4 }, { a: [0, 25.5, 14.4], ra: 5, squash: [1.1, 1, 0.9] }], [{ box: [0, 10, 0], size: [30, 9, 30] }]) },
+  { id: "long", name: "Long", ...combed([
+    { a: [0, 27, 6], b: [0, 9, 12.6], ra: 8, rb: 6, squash: [1.35, 1, 0.62] },
+    ...both((s) => [{ a: [s * 9, 27, 4], b: [s * 9.6, 10, 9.6], ra: 3.6, rb: 2.6 }]),
+  ]) },
+  {
+    id: "curly", name: "Curly",
+    parts: [
+      { a: [0, 35, 3], ra: 13.2, squash: [1, 0.98, 1] },
+      ...both((s) => [{ a: [s * 9.6, 29, 3.4], ra: 5.4 }, { a: [s * 7, 24.6, 8], ra: 5 }, { a: [s * 5, 43, -4], ra: 4.4 }]),
+    ],
+    carve: [{ a: [0, 25.2, -13.4], ra: 11.8, squash: [0.9, 1.12, 0.98] }, { box: [0, 9, 0], size: [30, 9, 30] }],
+    blend: 3,
+    ripple: (x, y, z) => curls(x, y, z) * 1.5,
+    paint: (x, y, z) => strand(clamp(0.35 + curls(x, y, z) * 1.1, 0, 1)),
   },
-};
+  {
+    // Longer and messy on top
+    id: "short", name: "Short",
+    parts: [
+      { a: [0, 33.6, 2], ra: 11.5, squash: [0.96, 1.02, 1.02] },
+      ...[[-6, 42, -4], [-1, 44, -5.4], [4.6, 43, -4.6], [-7.5, 41.5, 3], [0, 45, 2], [7, 42, 3], [-3, 42.6, 8], [4, 42.4, 8]].map(([x, y, z], i) => (
+        { a: [x, y - 3, z], b: [x + 2.4 + (i % 2), y + 1.4, z - 3.4], ra: 4.3, rb: 1.5 })),
+      ...both((s) => [{ a: [s * 9.7, 32, -1.6], b: [s * 9.7, 27, -0.8], ra: 1.9, rb: 1.1 }]),
+    ],
+    carve: [{ a: [0, 25.4, -13], ra: 11.6, squash: [0.88, 1.18, 0.95] }, { box: [0, 12, 0], size: [30, 9.5, 30] }],
+    blend: 2.2,
+    ripple: (x, y, z) => Math.sin(x * 1.5 + z * 0.9 + y * 0.4) * 0.26,
+    paint: (x, y, z) => strand((0.5 + 0.5 * Math.sin(x * 1.5 + z * 0.9 + y * 0.4)) * 0.5 + (y < 31 ? 0.35 : 0)),
+  },
+  {
+    id: "buzz", name: "Buzz cut",
+    parts: [{ a: [0, 32.6, 1.7], ra: 11.2, squash: [0.96, 1.01, 1.02] }],
+    carve: [{ a: [0, 25, -13], ra: 11.6, squash: [0.9, 1.2, 0.95] }, { box: [0, 12, 0], size: [30, 10.4, 30] }],
+    ripple: (x, y, z) => Math.sin(x * 4) * Math.sin(y * 4) * Math.sin(z * 4) * 0.12,
+    paint: () => strand(0.45),
+  },
+];
+// Under a hat, no hair may come out further than this
+const underHat = (x, y, z) => (y < 31 ? -1e9 : Math.hypot(x, (y - 35.5) / 0.94, z - 1.6) - 12.1);
 
 // Half-closed, ready to grab. The wrist is at 0, fingers point up and the palm faces -z.
 const handShape = (s) => ({
@@ -535,26 +779,158 @@ const footShape = (s) => ({
   ],
   blend: 1.1,
   step: 0.5,
-  paint: () => LOOK.skin,
 });
 
-// Climbing shoes get a new colour with each upgrade. Level 0 is barefoot, so level 1 is the first pair.
-const SHOE_COLOURS = [["#e8743b", "#f6ead4"], ["#2f9fb0", "#f6ead4"], ["#8a55c8", "#ffd45e"], ["#d23c50", "#ffffff"], ["#2b2d38", "#6ff0c8"]];
-const shoeShape = (level) => {
-  const [main, strap] = SHOE_COLOURS[level - 1];
-  return {
-    parts: [
-      { a: [0, 4, 1.6], b: [0, -1.4, 2.4], ra: 4.5, rb: 4.4 },
-      { a: [0, -1.4, 2.4], b: [0, -2.4, -7], ra: 4.4, rb: 4.7, squash: [1, 0.94, 1] },
-      { a: [0, -2.6, -7], b: [0.4, -4.4, -13.6], ra: 4.5, rb: 2.5, squash: [1.04, 0.9, 1] },
-    ],
-    blend: 2.4,
-    step: 0.55,
-    ripple: (x, y, z) => (y > -4.4 && Math.abs(((z + 6.2) % 4.4 + 4.4) % 4.4 - 2.2) < 1.2 && z > -7 && z < 0.4 ? -0.35 : 0),
-    paint: (x, y, z) => {
-      if (y < -4.7 || z < -10.4 || (z > 4.6 && y < 1)) return "#25211f";
-      if (z > -7 && z < 0.4 && Math.abs(((z + 6.2) % 4.4 + 4.4) % 4.4 - 2.2) < 1.2) return strap;
-      return main;
-    },
+// Climbing shoes. Level 0 is barefoot, so level 1 is the first pair. To add a better
+// pair, add a picture to SHOE_PICTURES and a price to shoePrices in settings.js.
+//
+// Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
+// sides of the shoe. The heel is at 15 across, the toe at 850, the sole at 410 down and the ankle at 100.
+function shoeKit(g) {
+  const area = (colour, ...p) => { g.fillStyle = colour; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
+  const stroke = (colour, wide, ...p) => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
+  return { area, stroke };
+}
+const SHOE_PICTURES = [
+  // Blue, white and sand, with laces
+  (g, name) => {
+    const { area, stroke } = shoeKit(g), blue = "#234f8c", sand = "#d9cabb", white = "#f3f1ea", black = "#29292c";
+    area(sand, -60, -160, 920, -160, 920, 510, -60, 510);
+    area(white, 420, 330, 500, 150, 560, 60, 640, 60, 665, 330);
+    area(sand, 520, 285, 535, 262, 590, 275, 588, 290);
+    area(blue, 215, 215, 385, 90, 400, -160, 500, -160, 520, 190, 440, 290, 310, 305);
+    area(sand, 300, 245, 345, 222, 435, 220, 445, 232, 400, 264, 335, 270);
+    g.setLineDash([9, 7]);
+    stroke("#8fb0d8", 3, 235, 214, 385, 108, 495, 160, 505, 190, 432, 280, 318, 292);
+    g.setLineDash([]);
+    for (const x of [445, 520, 595]) { stroke(blue, 21, x - 24, 20, x + 26, 172); stroke("#e8eef8", 4, x - 20, 32, x + 22, 160); }
+    area(blue, 250, -160, 440, -160, 440, 88, 250, 88);
+    stroke(white, 24, 70, 96, 130, 125, 200, 165, 300, 155, 385, 92);
+    area(black, -60, 110, 118, 112, 400, 315, 640, 306, 920, 300, 920, 510, -60, 510);
+    area(sand, 62, 300, 80, 262, 104, 262, 175, 345, 160, 352, 62, 348);
+    area(blue, -60, -160, 230, -160, 230, 78, 150, 118, 70, 100, -60, 100);
+    for (const y of [-60, -10, 40]) stroke("#dfe8f4", 7, 40, y, 70, y - 14, 100, y + 6);
+    name(228, 235, 0.62, 41, white, 268);
+  },
+  // Green, grey and white, with a strap
+  (g, name) => {
+    const { area, stroke } = shoeKit(g), green = "#5d9a5b", grey = "#7d7c80", white = "#ece6e1", black = "#222225";
+    area(grey, -60, -160, 920, -160, 920, 510, -60, 510);
+    area(green, 215, 415, 285, 255, 620, 262, 520, 415);
+    area(black, 500, 70, 560, -160, 920, -160, 920, 300, 700, 250, 610, 225);
+    area(white, 455, 195, 470, 90, 512, 80, 520, 200);
+    area(white, 300, -160, 385, -160, 400, 40, 300, 100);
+    area(white, 60, 60, 110, 80, 170, 150, 300, 235, 238, 340, 150, 270, 95, 312, 55, 160);
+    area(black, 430, 510, 545, 275, 720, 258, 920, 262, 920, 510);
+    area(black, -60, 130, 82, 150, 105, 215, 92, 300, 150, 268, 215, 340, 290, 385, 330, 510, -60, 510);
+    for (let y = 285; y < 420; y += 21) stroke("#3d3d42", 5, 0, y, 100, y + 8, 190, y + 14);
+    for (let x = 610; x < 780; x += 34) for (let y = 310; y < 385; y += 26) stroke("#3a3a3f", 5, x, y + 12, x + 12, y, x + 24, y + 12);
+    area("#96959a", 262, 235, 282, 175, 400, 30, 470, 62, 470, 80, 350, 250);
+    stroke("#5e5d61", 4, 274, 226, 292, 180, 402, 44, 456, 68, 344, 238);
+    for (const k of [0, 24, 48]) stroke("#cf3b46", 10, 322 + k, 178 - k * 1.18, 352 + k, 196 - k * 1.18);
+    area(green, -60, -160, 230, -160, 230, 60, 175, 130, 110, 80, -60, 70);
+    area(green, 385, -160, 440, -160, 420, 20, 385, 30);
+    stroke("#4a8049", 5, 40, -30, 200, -30);
+    name(196, 222, 0.56, 33, black, 215);
+  },
+  // Blue and turquoise, with a strap and an orange loop
+  (g, name) => {
+    const { area, stroke } = shoeKit(g), blue = "#1f80bd", navy = "#17233f", sky = "#4cc3d6", black = "#212124";
+    area(blue, -60, -160, 920, -160, 920, 510, -60, 510);
+    area(navy, 120, -160, 470, -160, 455, 70, 380, 120, 270, 128, 190, 110);
+    area(navy, 270, 235, 470, 175, 560, 160, 510, 330, 390, 320);
+    area("#eef2f4", 545, 60, 640, 70, 690, 175, 640, 190, 560, 140);
+    stroke("#155f90", 4, 535, 60, 552, 150, 640, 204, 706, 186);
+    area(black, 360, 345, 480, 300, 600, 312, 740, 335, 800, 330, 740, 200, 790, 160, 920, 200, 920, 510, 360, 510);
+    area(blue, 285, 262, 440, 80, 520, 40, 560, 90, 440, 270, 350, 295);
+    stroke("#8fc6e8", 4, 300, 260, 444, 92, 516, 54, 546, 92, 432, 260, 352, 283);
+    area(navy, 345, 235, 450, 118, 500, 98, 512, 122, 425, 240, 360, 262);
+    area(black, -60, 110, 70, 110, 90, 250, 150, 300, 250, 400, 420, 420, 420, 510, -60, 510);
+    area(blue, 72, 180, 100, 180, 160, 312, 95, 300);
+    area(sky, 62, 40, 170, 60, 300, 245, 440, 420, 210, 420, 130, 280, 70, 130);
+    area("#ee8a1c", -60, -160, 230, -160, 230, 62, 160, 110, 90, 78, -60, 60);
+    name(222, 250, 0.86, 44, "#ffffff", 285);
+  },
+  // Yellow and purple, with a strap
+  (g, name) => {
+    const { area, stroke } = shoeKit(g), yellow = "#f2cd12", purple = "#8a45a6", black = "#252527", dark = "#161618";
+    area(purple, -60, -160, 920, -160, 920, 510, -60, 510);
+    area(dark, 130, -160, 330, -160, 330, 92, 210, 112);
+    area(dark, 330, 130, 420, 126, 420, 180, 345, 178);
+    area(dark, 355, 215, 440, 205, 400, 262, 385, 262);
+    area(yellow, 590, 70, 650, 80, 705, 190, 650, 210);
+    for (const [x, y] of [[610, 100], [640, 130], [660, 170], [622, 140]]) stroke(purple, 7, x, y, x + 20, y + 10, x + 14, y + 30);
+    area(black, 370, 290, 470, 262, 560, 280, 620, 200, 660, 215, 712, 195, 660, 60, 720, -160, 920, -160, 920, 510, 370, 510);
+    stroke("#3c3c40", 6, 720, 120, 760, 190, 750, 235, 800, 250);
+    stroke("#3c3c40", 6, 760, 190, 830, 200);
+    area(dark, 440, 178, 600, 130, 560, 235, 505, 232);
+    area(purple, 408, 60, 600, 20, 640, 90, 450, 172, 418, 130);
+    stroke("#6d3286", 4, 420, 72, 596, 34, 626, 86, 454, 160, 428, 126);
+    area(yellow, 432, 84, 462, 74, 454, 104);
+    area(yellow, 470, 72, 520, 84, 474, 116);
+    area(yellow, 446, 118, 466, 120, 462, 146);
+    area(yellow, 482, 122, 532, 92, 540, 108, 492, 138);
+    area(black, -60, 110, 70, 110, 90, 250, 150, 300, 250, 400, 420, 420, 420, 510, -60, 510);
+    stroke("#3e3e42", 6, 5, 230, 60, 260, 130, 290);
+    stroke("#3e3e42", 6, 60, 260, 40, 340, 90, 390);
+    area(yellow, 62, 40, 170, 60, 290, 235, 455, 420, 210, 420, 130, 280, 70, 130);
+    area("#d9dadd", -60, -160, 230, -160, 230, 62, 160, 110, 90, 78, -60, 60);
+    stroke("#77787c", 6, 30, 20, 200, 20);
+    name(222, 250, 0.86, 44, dark, 285);
+  },
+];
+const SHOE_WIDE = 960, SHOE_TALL = 670;
+function shoeMaterial(draw) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.72 });
+  const picture = makeTexture(makeCanvas(SHOE_WIDE * 2, SHOE_TALL, (g) => {
+    for (const s of [0, 1]) {
+      g.save();
+      g.beginPath(); g.rect(SHOE_WIDE * s, 0, SHOE_WIDE, SHOE_TALL); g.clip();
+      g.translate(SHOE_WIDE * s, 0);
+      if (s) { g.translate(SHOE_WIDE, 0); g.scale(-1, 1); }   // the other side is a mirror picture
+      g.translate(50, 160);
+      g.lineCap = g.lineJoin = "round";
+      draw(g, (x, y, turn, size, colour, long) => {
+        g.save();
+        g.translate(x, y);
+        if (s) g.scale(-1, 1);   // but its letters still read the right way
+        g.rotate(s ? -turn : turn);
+        g.fillStyle = colour;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = `900 ${size}px "Arial Black", "Arial Rounded MT Bold", sans-serif`;
+        g.fillText("GIRTH BOSS", 0, 0, long);
+        g.restore();
+      });
+      g.restore();
+    }
+  }));
+  m.customProgramCacheKey = () => "shoe";
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.picture = { value: picture };
+    shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
+    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
+      vec2 onShoe = clamp(vec2((65.0 + (6.8 - vRest.z) * 37.0) / ${SHOE_WIDE}.0, 1.0 - (570.0 - (vRest.y + 6.8) * 37.0) / ${SHOE_TALL}.0), 0.003, 0.997);
+      if (vRest.x < 0.0) onShoe.x = 2.0 - onShoe.x;
+      onShoe.x *= 0.5;
+      float blur = log2(max(length(fwidth(vRest)) * 30.0, 1.0));
+      diffuseColor.rgb = vRest.y < -6.3 ? vec3(0.02) : textureLod(picture, onShoe, blur).rgb;`);
   };
-};
+  return m;
+}
+const shoeShape = (level) => ({
+  parts: [
+    { a: [0, 5, 1.4], b: [0, -1.4, 2.4], ra: 4.4, rb: 4.4 },
+    { a: [0, -1.6, 2.4], b: [0, level > 2 ? -1.5 : -2.3, -6.6], ra: 4.4, rb: 4.6, squash: [1, 0.96, 1] },   // the best pairs are arched
+    { a: [0, level > 2 ? -1.8 : -2.6, -7], b: [0, level > 2 ? -4.9 : -4.4, -13.4], ra: 4.4, rb: 2.4, squash: [1.04, 0.9, 1] },
+  ],
+  carve: [{ box: [0, 12.4, 2], size: [12, 9.4, 12] }],
+  more: [
+    { a: [0, 0.6, -3.4], b: [0, 3.2, -3.9], ra: 1.5, squash: [1.7, 1, 0.6] },   // tongue
+    ...[[1.6, 6.2, 5, 7.3], [5, 7.3, 6.3, 6.4], [6.3, 6.4, 5.2, 5.2], [5.2, 5.2, 1.4, 5]].map(([y1, z1, y2, z2]) => (
+      { a: [0, y1, z1], b: [0, y2, z2], ra: 0.5, squash: [2.4, 1, 1] })),   // the loop to pull it on
+  ],
+  blend: 2.4,
+  step: 0.45,
+  material: shoeMaterial(SHOE_PICTURES[level - 1]),
+});
