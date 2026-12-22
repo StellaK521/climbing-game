@@ -181,6 +181,7 @@ const model = (() => {
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
+      if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
@@ -999,7 +1000,7 @@ function drawClimberModel() {
 // Braids are chains: each link keeps moving, falls, and stays close to the one above it.
 // They lie on her back between the shoulder blades, and never touch her arms or each other.
 const LINK = 5.5 * SIZE;
-const _root = V(), _spine = V();
+const _root = V(), _spine = V(), _tied = V();
 const _flip = new THREE.Quaternion();
 
 const hairArms = SIDES.flatMap(() => [{ a: V(), b: V(), thick: 14.5 * SIZE }, { a: V(), b: V(), thick: 9.5 * SIZE }]);
@@ -1026,7 +1027,7 @@ function updateHair(step) {
     toBack(hands[k].position, lower.b);
   });
   const { bulk, back } = model.worn.top.userData;   // jackets are thicker, and hang straight down
-  const layOnBack = (at, { lie, high, room }) => {
+  const layOnBack = (at, { lie, high, room }, i) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
     if (high) {
@@ -1038,7 +1039,9 @@ function updateHair(step) {
       for (const arm of hairArms) liftOff(_spine, arm, 0.55);
     } else {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
-      const under = back ? Math.max(backAt(model.shape, y), backAt(back, y) - 0.4) : backAt(model.shape, y);
+      // Out over a collar or a hood little by little: when a link has to go further than it can reach, the braid folds
+      const reach = (_tied.z + i * LINK * 0.72) / SIZE - room;
+      const under = back ? Math.max(backAt(model.shape, y), Math.min(backAt(back, y) - 0.4, reach)) : backAt(model.shape, y);
       _spine.z = Math.max(_spine.z, (under + room) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
@@ -1056,6 +1059,7 @@ function updateHair(step) {
       });
     }
     links[0].at.copy(_root);
+    toBack(_root, _tied);
     if (step > 0) {
       for (const l of links.slice(1)) {
         _dir.subVectors(l.at, l.was).multiplyScalar(Math.pow(0.0001, step)).clampLength(0, 7);
@@ -1071,7 +1075,7 @@ function updateHair(step) {
         const above = links[i - 1].at;
         _dir.subVectors(l.at, above).setLength(LINK);
         l.at.copy(above).add(_dir);
-        layOnBack(l.at, t);
+        layOnBack(l.at, t, i);
       });
     }
     links.forEach((l, i) => {

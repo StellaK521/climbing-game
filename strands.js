@@ -179,12 +179,12 @@ function sculptedShape(name, body, press, bulk, back) {
     for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500 + (shift ? shift[k] : 0);
     if (!root) move(q);
     const hold = tail[i] === 3 ? onBack(q[1]) : root ? onTail(q[1], root, tail[i] - 1) : onFace;
+    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root)));
     if (tail[i] === 3 && q[1] < 23) {
       // Loose locks lie on the shoulders, and over the collar and the back of a jacket
       const down = smooth((17 - q[1]) / 6), far = distance(...q), behind = back ? smooth((q[2] + 1) / 5) : 0, on = mix(far, lieOn(far, 0.4 + bulk * (1 - behind)), down);
       if (on - far > 0.01) onSkin(distance, q, on).forEach((v, k) => { q[k] = v; });
     }
-    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root)));
     put(light / 200, hold);
   });
   if (back) overCollar(position, cap.at.length, tail, back);
