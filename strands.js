@@ -144,9 +144,11 @@ function headMover(body) {
   const moved = Array.from(old, (v, i) => body.at[spots[i / 3 | 0] * 3 + (i % 3)] - v / 500);
   return (q) => {
     let all = 0, x = 0, y = 0, z = 0;
-    const high = Math.max(q[1], 19);
+    // High above the head it goes along with the skin under it
+    const high = Math.max(q[1], 19), over = Math.hypot(q[0] / 9, (q[1] - 26) / 9.5, (q[2] + 1) / 11), near = mix(1, 1 / Math.max(over, 1), smooth((q[1] - 32) / 3));
+    const x0 = q[0] * near, y0 = 26 + (high - 26) * near, z0 = -1 + (q[2] + 1) * near;
     for (let i = 0; i < old.length; i += 3) {
-      const far = (q[0] - old[i] / 500) ** 2 + (high - old[i + 1] / 500) ** 2 + (q[2] - old[i + 2] / 500) ** 2;
+      const far = (x0 - old[i] / 500) ** 2 + (y0 - old[i + 1] / 500) ** 2 + (z0 - old[i + 2] / 500) ** 2;
       if (far > REACH * REACH) continue;
       const w = (1 - far / (REACH * REACH)) ** 3;
       all += w;

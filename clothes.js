@@ -674,7 +674,7 @@ const HAIRS = [
   { id: "pigtails", name: "Pigtails", tails: "high", room: -2 },
   { id: "waves", name: "Long waves" },
   { id: "curtains", name: "Curtains" },
-  { id: "curls", name: "Curly top" },
+  { id: "curls", name: "Short curly" },
   { id: "cornrows", name: "Cornrows" },
   { id: "afro", name: "Afro", dull: true },
   { id: "bun", name: "Bun", shape: "tied", knot: true },
