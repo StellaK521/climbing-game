@@ -188,7 +188,7 @@ const model = (() => {
     const materials = strands ? [sculpted ? sculptedMaterial : strandMaterial(Boolean(style.dull))] : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
     for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
     if (strands) {
-      const g = sculpted ? sculptedShape(name, shape, squeeze) : strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
+      const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0, worn.top && worn.top.userData.back), { roots } = strandParts(name);
       const still = new THREE.Matrix4(), rest = [still, still, still];
       tails.forEach((t, i) => {
         const r = roots[i] || [0, 14, 6];
