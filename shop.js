@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength. Every 5 upgrades you get a new chalk bag to wear." },
-  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot, and every 5 upgrades you get a better pair." },
+  { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot. The first upgrade gets your first pair, and later ones get better pairs." },
   { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. Every 5 upgrades open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
 ];
 // The shelves of the clothes shop
@@ -326,11 +326,12 @@ function drawShop() {
       make("p", "", u.text, box);
       if (u.id === "chalk") showThumb(clothesById("bag-" + Math.min(bigLevel("chalk") + 1, prices.length / STEPS)), make("div", "swatch bag", undefined, box));
       // The next pair of shoes, or the best pair once you have it
-      if (u.id === "shoes") { const pair = Math.min(bigLevel("shoes") + 1, prices.length / STEPS); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
+      if (u.id === "shoes") { const pair = Math.min(shoePair() + 1, prices.length / STEPS); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
       const dots = make("div", "dots", undefined, box);
-      // The steps towards the next big level
-      const full = cost === undefined, big = bigLevel(u.id), done = full ? STEPS : level % STEPS, left = STEPS - done;
-      for (let i = 0; i < STEPS; i++) make("i", i < done ? "on" : "", undefined, dots);
+      // The steps towards the next big level. The first pair of shoes takes one step, and the second comes at the second big level
+      const full = cost === undefined, big = u.id === "shoes" ? shoePair() : bigLevel(u.id);
+      const from = u.id === "shoes" && big < 2 ? big : big * STEPS, steps = u.id === "shoes" && big < 2 ? (big ? STEPS * 2 - 1 : 1) : STEPS, done = full ? steps : level - from, left = steps - done;
+      for (let i = 0; i < steps; i++) make("i", i < done ? "on" : "", undefined, dots);
       const next = { chalk: big ? "the next chalk bag" : "your first chalk bag", shoes: big ? "the next pair" : "your first pair", strength: BUILDS[big + 1] }[u.id];
       make("p", "next", full ? "You have it all!" : `${left} more ${left === 1 ? "upgrade" : "upgrades"} to ${next}`, box);
       const b = make("button", cost > save.coins ? "poor" : "", cost === undefined ? "Full" : undefined, box);

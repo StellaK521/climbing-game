@@ -5,6 +5,8 @@
 const STEPS = SETTINGS.stepsPerLevel;
 const pricesFor = (upgrade) => SETTINGS.stepPrices[upgrade].flatMap((price) => Array(STEPS).fill(price));   // one for every step
 const bigLevel = (upgrade) => Math.floor(save.upgrades[upgrade] / STEPS);
+// The pair of climbing shoes she wears: 0 is barefoot. The first upgrade gets the first pair, and every big level after that a better one.
+const shoePair = () => (save.upgrades.shoes ? Math.max(1, bigLevel("shoes")) : 0);
 
 const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 

@@ -90,7 +90,7 @@ const SETTINGS = {
   // What one step costs, for each big level: a build, a pair of shoes, or a chalk level
   stepPrices: {
     chalk: [5, 15, 25, 40, 60],
-    shoes: [5, 15, 30, 60],       // one for each pair of shoes
+    shoes: [5, 15, 30, 60],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
     strength: [5, 30, 90],        // chubby, fit, ripped
   },
 };
