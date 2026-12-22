@@ -14,7 +14,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Magnet**: for 5 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. More boosts to buy are coming later
-- Orange rings are dynos: big jumps to branches and large holds. They use a lot of strength, and reach further with every strength upgrade. A fat climber cannot jump far
+- Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength upgrade. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
@@ -46,6 +46,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `strands.js` | Turns those strands into hair that fits any head, goes under hats and swings |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
+| `prints.js` | The pictures printed on tops: the mountains, and the vizsla with "Gurthy Murphy" |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `maps.js` | The maps, their names and prices |
@@ -61,7 +62,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `chalk-bag.js` | The chalk bags, their designs, and how they hang and swing |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
 | `shadows.js` | The soft shadows where the climber is close to the tree, the wall or the ground |
-| `quake.js` | The ground shaking and splitting open when a fat climber lands |
+| `quake.js` | The ground shaking when a fat climber lands |
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `vines.js` | The vines: twisted stems, leaves, curly tendrils and the knots to grab |
