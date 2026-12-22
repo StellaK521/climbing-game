@@ -126,7 +126,7 @@ function stepRagdoll() {
     }
     // Planks are solid too: she lands on them, and slides off the edge
     if (deck && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
-      if (!ragdoll.slide) { ragdoll.slide = true; sound.thud(0.35); }
+      if (!ragdoll.slide) { ragdoll.slide = true; sound.brush(); }
       j.p.y = j.was.y = deck.h + j.wide;
     }
     // The ground stops her, rubs, and gives back a very small bounce
@@ -142,11 +142,11 @@ function stepRagdoll() {
   }
   if (hardest > 140 && ragdoll.hits < 5 && (!ragdoll.landed || ragdoll.time - ragdoll.lastHit > 0.16)) {
     const hard = clamp(hardest / 900, 0.15, 1);
+    if (!ragdoll.landed) sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
     ragdoll.landed = true;
     ragdoll.hits++;
     ragdoll.lastHit = ragdoll.time;
     game.landed = true;
-    sound.thud(hard);
     cam.shake = Math.max(cam.shake, 13 * hard);
     puff(where, Math.round(4 + 12 * hard), { size: 15 + 22 * hard, speed: 60 + 130 * hard, colour: "#cfc49a" });
   }
