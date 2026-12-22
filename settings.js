@@ -15,11 +15,16 @@ const SETTINGS = {
   dynoCost: 22,            // strength used by a dyno
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
+  // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts
+  // after chubby and is complete at ripped, so fat and chubby climbers do not feel it.
+  tiredPerMetre: 0.03,     // every metre since the last rest makes moves cost this much more (0.03 = 3%)
+  tiredRestSeconds: 4,     // seconds on a platform until that is gone
   weakWarning: 0.2,        // the warning shows when this much of the bar is left (0.2 = a fifth)
   emptyBar: 0.03,          // the bar counts as empty when this much of it is left
 
   // Energy bars lie on some holds. Grab the hold to eat the bar.
   snackEnergy: 35,         // strength you get back from one
+  snackEnergyRipped: 22,   // the same for a ripped climber: big muscles need more than a snack
   snackEvery: 9,           // metres between them, more or less
 
   // Moves (40 = 1 metre)
@@ -35,8 +40,8 @@ const SETTINGS = {
   aimExtendSeconds: 0.28,  // time for the line to get to the target
   aimSwing: 9,             // swing width for the closest target
   aimSwingPerUnit: 0.235,  // extra swing width for extra distance
-  aimSpeed: 2.3,           // swing speed for the closest target
-  aimSpeedPerUnit: 0.0098, // extra swing speed for extra distance
+  aimSpeed: 3.45,          // swing speed for the closest target
+  aimSpeedPerUnit: 0.0147, // extra swing speed for extra distance
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
   // The dragon comes if you stay on a platform too long

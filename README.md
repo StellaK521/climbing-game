@@ -21,6 +21,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - The higher you are, the less time you can stay on each hold
 - When your strength runs out, you fall
 - Rest on platforms to get your strength back, faster with every strength upgrade. But if you stay too long, a dragon takes you and drops you to the ground
+- From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
 - Energy bars lie on some holds. Grab the hold to get strength back
 - **Maps** in the shop: the cliff costs 200 coins, once, but it is free for now
   (`freeMaps` in `settings.js`)
@@ -55,6 +56,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `quake.js` | The ground shaking when a fat climber lands |
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
+| `vines.js` | The vines: twisted stems, leaves, curly tendrils and the knots to grab |
 | `world.js` | Camera, light, sky, forest, clouds and space |
 | `dragon.js` | The dragon, for staying on a platform too long |
 | `sound.js` | Plays the recorded sounds |
