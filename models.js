@@ -19,12 +19,14 @@ function makeTexture(canvas, repeat) {
 
 // Branches and leaves between the camera and the climber fade out, so you can always see her.
 // spot is where she is on the screen, how big the clear circle is, and how far away she is.
-const spot = { value: new THREE.Vector4(0, 0, 0, 0) };
+// On a phone held upright the camera is far back, so everything closer to it than closeBy fades out too.
+const spot = { value: new THREE.Vector4(0, 0, 0, 0) }, closeBy = { value: 0 };
 function seeThrough(shader) {
-  shader.uniforms.spot = spot;
-  shader.fragmentShader = ("uniform vec4 spot;\n" + shader.fragmentShader).replace("#include <map_fragment>", `
+  Object.assign(shader.uniforms, { spot, closeBy });
+  shader.fragmentShader = ("uniform vec4 spot; uniform float closeBy;\n" + shader.fragmentShader).replace("#include <map_fragment>", `
     if (vViewPosition.z < spot.w) {
       float clear = smoothstep(spot.z, spot.z * 0.55, distance(gl_FragCoord.xy, spot.xy));
+      clear = max(clear, 1.0 - smoothstep(closeBy * 0.7, closeBy + 0.001, vViewPosition.z));
       if (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) < clear) discard;
     }
     #include <map_fragment>`);

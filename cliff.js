@@ -274,7 +274,7 @@ function makeLedge(d, most = PLATFORM_RAD) {
 }
 
 function makeCliffModel(section) {
-  const group = new THREE.Group(), own = [], { rock, small, big, perch } = onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
+  const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch } = onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
   const add = (shape) => {
     const m = new THREE.Mesh(shape, rock);
     m.castShadow = m.receiveShadow = true;
@@ -285,20 +285,22 @@ function makeCliffModel(section) {
   for (const d of section.platforms) add(makeLedge(d));
   for (const d of section.platforms) if (d.chest) addChest(d, group);
 
-  // Many copies of one shape are drawn together, which is much faster
+  // Many copies of one shape are drawn together, which is much faster. The holds are in groups by
+  // side and height, so that the ones around the back or out of the picture are not drawn: see hideBack()
   const copies = new Map(), o = new THREE.Object3D();
-  const copy = (shape, material, position, a, tilt, size = 1) => {
-    if (!copies.has(shape)) copies.set(shape, { material, list: [] });
+  const copy = (shape, material, position, a, tilt, size = 1, part = "") => {
+    const id = shape.uuid + part;
+    if (!copies.has(id)) copies.set(id, { shape, material, list: [], a: part && a });
     o.position.copy(position);
     o.rotation.set(0, a, tilt, "YXZ");
     o.scale.setScalar(size);
     o.updateMatrix();
-    copies.get(shape).list.push(o.matrix.clone());
+    copies.get(id).list.push(o.matrix.clone());
   };
   for (const p of section.points) {
     if (p.kind === "platform") continue;
     const shapes = p.kind === "big" ? big : small;
-    copy(p.goat ? perch : shapes[p.look % shapes.length], holdMaterial, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6);
+    copy(p.goat ? perch : shapes[p.look % shapes.length], holdMaterial, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
   // Grass on the ledges and in the cracks
   const tuft = getTuft();
@@ -313,19 +315,29 @@ function makeCliffModel(section) {
     if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
   }
-  for (const [shape, { material, list }] of copies) {
+  for (const { shape, material, list, a } of copies.values()) {
     const m = new THREE.InstancedMesh(shape, material, list.length);
     list.forEach((matrix, i) => m.setMatrixAt(i, matrix));
     m.castShadow = shape !== tuft;
     m.receiveShadow = true;
+    if (shape !== tuft) { m.userData.side = (sideOf(a) + 0.5) * SIDE; sides.push(m); }
     group.add(m);
   }
   addCoinModels(section, group);
   addSnackModels(section, group);
   for (const g of section.goats) startGoat(g, group);
-  group.userData = { own };
+  group.userData = { own, sides };
   treeGroup.add(group);
   return group;
+}
+
+// The holds around the back of the cliff are not drawn
+const SIDE = Math.PI / 5, sideOf = (a) => Math.floor(a / SIDE);
+function hideBack() {
+  const most = Math.acos(R / (R + 1500)) + SIDE / 2 + 0.3;   // the camera is never farther away than that
+  for (const { userData } of treeGroup.children) {
+    if (userData.sides) for (const m of userData.sides) m.visible = Math.abs(turnBetween(view.cam, m.userData.side)) < most;
+  }
 }
 
 let tuftShape = null;

@@ -6,6 +6,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 
 - **W A S D** choose a hold (or a direction)
 - **Space** hold to aim, let go when the ring is green
+- On a phone or a tablet, tap a hold (or use the arrows) to choose it, keep the big button pressed to aim, and let go on green. The same buttons walk, climb ladders, jump on trampolines and push goats
 - If you miss, you fall
 - If your time on a hold runs out, you fall
 - On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
@@ -32,6 +33,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
+- **Save code** on the start screen turns your progress into a code. Paste it on another device to go on there
 - The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
 
 ## Which file does what
@@ -49,6 +51,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `prints.js` | The pictures printed on tops: the mountains, and the vizsla and "Gurthy Murphy" |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
+| `touch.js` | Playing on a phone or a tablet: the arrows, the big button, and tapping holds |
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
@@ -71,6 +74,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `sound.js` | Plays the recorded sounds |
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
+| `save-code.js` | The save code: progress as text, to copy to another device |
 | `style.css`, `index.html` | Buttons, menus and words |
 | `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
 

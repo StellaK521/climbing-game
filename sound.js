@@ -10,7 +10,7 @@ const sound = (() => {
 
   // Browsers only allow sound after a click or key press, so nothing starts before that
   function start() {
-    if (ctx) { if (ctx.state === "suspended") ctx.resume(); return; }
+    if (ctx) { if (ctx.state !== "running") ctx.resume(); return; }
     const Audio = window.AudioContext || window.webkitAudioContext;
     if (!Audio) return;
     try { ctx = new Audio(); } catch (e) { ctx = null; return; }
