@@ -493,6 +493,7 @@ const helper = new THREE.Object3D(), _sun = new THREE.Vector3(), moteColour = ne
 
 function updateWorld(dt) {
   const metres = view.h / PX;
+  treeGroup.visible = !(game.mode === "title" && game.shopping);   // the tree or the cliff is not in the way when you try things on
   setSky(metres);
   scene.fog.color.copy(skyNow.bottom);
   scene.fog.near = mix(420, 1200, clamp(metres / 60, 0, 1));

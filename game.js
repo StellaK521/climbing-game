@@ -19,6 +19,7 @@ const game = {
   move: null,      // the move being made
   hand: 1,         // the hand holding on: 0 is left, 1 is right
   strength: 100,
+  tired: 0,         // metres climbed since the last rest
   holdLeft: 1,     // part of the time on this hold that is left, 1 to 0
   swing: 0, speed: 1, earned: 0, moves: 0,
 };
@@ -42,7 +43,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   Object.assign(game, {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
-    hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
+    hand: 1, strength: maxStrength(), tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
@@ -230,7 +231,9 @@ function releaseSpace() {
 
   const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive && aim.lastOn > 0;
   const to = game.target, from = game.at;
-  const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * moveCost() * (1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost);
+  const high = 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
+  const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * (moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle());
+  if (caught) game.tired += Math.max(0, to.h - from.h) / PX;
   if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
   const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h, barkZ(aim.x, aim.h) + 14);
   game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
@@ -292,7 +295,7 @@ function eatSnack(p) {
   const s = tree.snacks.find((o) => o.at === p && !o.eaten);
   if (!s) return;
   Object.assign(s, { eaten: true, since: view.time });
-  game.strength = Math.min(maxStrength(), game.strength + SETTINGS.snackEnergy);
+  game.strength = Math.min(maxStrength(), game.strength + snackEnergy());
   sound.eat();
   puff(s.home, 7, { colour: "#8fe2ff", size: 10, speed: 90 });
   say("Energy bar!");
@@ -491,6 +494,7 @@ function update(realDt) {
     if (game.holdLeft <= 0) { game.holdLeft = 0; fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + restSpeed() * dt);
+    game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
   } else if (game.move) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
   }

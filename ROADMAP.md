@@ -1,6 +1,6 @@
 # Climbing game roadmap
 
-The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and it hasn't been started.
+The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and only its chalk bag is ready so far.
 
 You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 

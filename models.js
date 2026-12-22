@@ -258,13 +258,6 @@ for (const kind in HOLD_SHAPES) {
   }));
 }
 const holdMaterial = catchShadow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-const vineMaterial = catchShadow(new THREE.MeshStandardMaterial({ color: "#7f9a3e", roughness: 0.85 }));
-// A loop of vine to grab
-const vineKnotMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-const vineKnot = makeShape([
-  { a: [-11, -4, 1], b: [0, 3, 6], ra: 4.4 }, { a: [0, 3, 6], b: [11, -3, 1], ra: 4.4 },
-  { a: [-8, 4, 2], b: [9, 5, 3], ra: 3.8 }, { a: [0, -8, 1], b: [0, 9, 1], ra: 5.4 },
-], { step: 1.5, blend: 2.4, paint: holdPaint("#a5bd55", "#66802f", 0.55) });
 
 // ---------- Platforms ----------
 
@@ -469,9 +462,7 @@ function makeSectionModel(section) {
 
   for (const deck of section.platforms) makePlatform(deck, add, group);
   for (const p of section.points) {
-    if (p.kind === "vine") {
-      copy(vineKnot, vineKnotMaterial, place(p.a, trunkRadius(p.a, p.h) + 5, p.h), p.a, p.turn * 0.1);
-    } else if (p.kind === "small" || p.kind === "big") {
+    if (p.kind === "small" || p.kind === "big") {
       const shapes = HOLD_SHAPES[p.kind];
       copy(shapes[p.look % shapes.length], holdMaterial, place(p.a, trunkRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6);
     } else if (p.kind === "branch") {
@@ -509,25 +500,7 @@ function makeSectionModel(section) {
     }
   }
 
-  // Vines: one winds around the trunk with a thin one beside it, and some hang down. All can be climbed.
-  const vines = [
-    { angle: vinePlace, from: section.from - 6, to: section.to + 14, width: 7.5 },
-    { angle: (h) => vinePlace(h) + 0.13 + Math.sin(h * 0.03) * 0.09, from: section.from - 6, to: section.to + 14, width: 3 },
-    ...section.vines.map((v) => ({ angle: v.swing, from: v.from, to: v.to, width: 7, hangs: true })),
-  ];
-  for (const v of vines) {
-    const points = [];
-    for (let h = v.from; h < v.to + 20; h += 26) {
-      const y = Math.min(h, v.to), a = v.angle(y);
-      points.push(place(a, trunkRadius(a, y) + (v.hangs && y === v.to ? -6 : 4), y));
-    }
-    add(makeTube(points, v.hangs ? 4 : v.width, v.width, points.length * 2, 8), vineMaterial, true);
-    if (v.width < 5) continue;
-    for (let h = v.from + 10; h < v.to; h += 24) {
-      const s = rnd() < 0.5 ? -1 : 1, a = v.angle(h) + s * (0.09 + rnd() * 0.09), out = new THREE.Vector3(Math.sin(a), 0.25, Math.cos(a));
-      leaves.push({ p: place(a, trunkRadius(a, h) + 7, h), size: 21 + rnd() * 13, out, colour: new THREE.Color().setHSL(0.26, 0.45, 0.76 + rnd() * 0.2) });
-    }
-  }
+  makeVines(section, add, group, makeRandom(Math.floor(section.to) + 5));   // in vines.js
 
   for (const l of section.ladders) {
     const rail = (s) => {
