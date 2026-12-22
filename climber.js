@@ -437,21 +437,10 @@ function standFeet(x, y, z, dt, speed = 12) {
   body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
 }
 
-// One foot in front of the other: on the ground it goes back, in the air it comes forward
-function walkFeet(x, y, z, dir, phase, dt) {
-  body.feet.forEach((f, i) => {
-    const t = phase + (i ? 0 : Math.PI), lift = Math.max(0, Math.cos(t));
-    if (f.walkLift > 0 && !lift) sound.step();
-    f.walkLift = lift;
-    f.step = f.place = null;
-    glide(f, _w.set(x + dir * Math.sin(t) * 26, y + 8 + lift * 13, z + (i ? 8 : -8) * dir), 26, dt);
-  });
-}
-
 function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
   const c = body.chest.p;
   const feet = (body.feet[0].p.x + body.feet[1].p.x) / 2;
-  spring(body.hips, _w.set(mix(c.x, feet, 0.22) + (game.mode === "platform" ? game.walk.dir * 17 : 0), c.y - 44, c.z + 3 + tuck), stiff, damp, dt);
+  spring(body.hips, _w.set(mix(c.x, feet, 0.22), c.y - 44, c.z + 3 + tuck), stiff, damp, dt);
   // The back cannot stretch
   _t.subVectors(body.hips.p, c);
   const long = _t.length();
@@ -490,42 +479,27 @@ function updateClimber(dt) {
   const lead = hands[leadHand()], free = hands[1 - leadHand()], freeSide = leadHand() ? -1 : 1;
   let lean = 0;
 
-  if (mode === "platform" || mode === "title" || mode === "won") {
+  if (mode !== "platform") gait.deck = null;
+  if (mode === "platform") {
+    updateWalk(dt);   // see walk.js
+    if (aim && !aim.dyno) {
+      handToAim(hands[aim.hand], dt);
+      follow(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, chest.p.z - 14), 10, dt);
+    } else if (aim) hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 52, chest.p.z + 32), 9, dt));
+  } else if (mode === "title" || mode === "won") {
     const s = flat(at), breathe = Math.sin(view.time * 2.2) * 1.2;
-    let up = STAND - 3 + breathe;
-    _hang.set(s.x, 0, s.z);
-    if (aim) {
-      const load = smooth(aim.t / 0.25), dyno = aim.dyno;
-      up += dyno ? -44 * load : 7 * load;
-      if (!dyno) _hang.z = mix(s.z, barkZ(s.x, at.h + 120) + 32, load * 0.8);
-    }
-    const step = mode === "platform" ? game.walk.dir : 0, { phase } = game.walk;
-    if (step) { _hang.x += step * 30; up += Math.abs(Math.sin(phase)) * 4 - 3; }   // lean into the walk
-    _hang.y = at.h + up;
+    _hang.set(s.x, at.h + STAND - 3 + breathe, s.z);
     spring(chest, _hang, 90, 12, dt);
-    hipsFollow(dt, aim && aim.dyno ? 18 : 0);
-    if (step) walkFeet(chest.p.x, at.h, s.z, step, phase, dt);
-    else standFeet(s.x, at.h, s.z, dt);
-    if (step) {
-      hands.forEach((w, i) => {
-        const swing = Math.sin(phase) * (i ? 1 : -1) * 24;
-        glide(w, _w.set(chest.p.x + step * (swing + 5), chest.p.y - 58 + Math.abs(swing) * 0.3, chest.p.z + (i ? 33 : -33) * step), 16, dt);
-      });
-    } else if (mode === "won") {
+    hipsFollow(dt);
+    standFeet(s.x, at.h, s.z, dt);
+    if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
     } else if (mode === "title" && !game.shopping) {
       follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
       else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
-    } else if (aim && !aim.dyno) {
-      const hand = hands[aim.hand];
-      handToAim(hand, dt);
-      follow(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, s.z - 14), 10, dt);
-    } else {
-      const swing = aim ? 26 : 0;
-      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62 + swing * 0.4, s.z + 6 + swing), 9, dt));
-    }
+    } else hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62, s.z + 6), 9, dt));
   } else if (mode === "hold") {
     gripPoint(at, _grip);
     const crouch = aim && aim.dyno ? smooth(aim.t / 0.3) : 0;
@@ -745,10 +719,12 @@ function drawClimberModel() {
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
-  const facing = mode === "title" ? Math.PI + game.spinView : mode === "platform" ? -1.35 * game.walk.dir : 0;   // she faces you on the title screen, and where she walks
+  const facing = mode === "title" ? Math.PI + game.spinView : 0;   // she faces you on the title screen
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
   if (mode === "title") body.turn = facing;
-  const yaw = body.turn, turned = Math.cos(yaw) < 0 ? -1 : 1;
+  const walking = mode === "platform" && gait.deck;
+  if (walking) body.turn = game.at.a - view.cam + gait.yaw;   // see walk.js
+  const yaw = body.turn, turned = !walking && Math.cos(yaw) < 0 ? -1 : 1;
 
   if (mode === "fall" && ragdoll.on) {
     drawRagdoll();
@@ -764,10 +740,12 @@ function drawClimberModel() {
   bones.chest.position.copy(c);
   const ease = mode === "title" ? 0 : step;
   _want.setFromUnitVectors(UP, _a);
-  _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw, twist * 0.55)));
+  _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw + (walking ? gait.chestYaw : 0), twist * 0.55)));
   turnTo(bones.chest, _want, ease, 20);
   _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
-  turnTo(bones.hips, _want, ease, 16);
+  if (walking) _want.setFromEuler(_e.set(0, yaw + gait.pelvisYaw, gait.pelvisRoll, "YXZ"));
+  _e.order = "XYZ";
+  turnTo(bones.hips, _want, ease, walking ? 30 : 16);
   // The hips turn around their own middle, joined to the back
   bones.hips.position.copy(c).add(_b.copy(starts.hips).applyQuaternion(bones.chest.quaternion));
 
@@ -790,7 +768,7 @@ function drawClimberModel() {
       _w.set(s * mix(0.35, 1, up), mix(-1, -0.45, up), mix(-0.3, 0.05, up));
     }
     if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
-    if (mode === "platform") _w.applyAxisAngle(UP, yaw);
+    if (walking) _w.set(s * 0.75, 0.1, w.p.y < c.y ? 1 : 0.2).applyAxisAngle(UP, yaw);
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
@@ -804,7 +782,7 @@ function drawClimberModel() {
     // Palms face the tree, or her legs when she stands
     _pole.set(0, 0, 1);
     if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
-    if (mode === "platform" && !grip) _pole.applyAxisAngle(UP, yaw);
+    if (walking) _pole.applyAxisAngle(UP, yaw);
     if (mode === "title" && w.p.y > c.y) _pole.set(0, 0, -1);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
@@ -819,21 +797,23 @@ function drawClimberModel() {
     const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
     if (onWall) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
-    if (mode === "platform") _w.applyAxisAngle(UP, yaw);
+    if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
     poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
     shoe.position.copy(_b);
     _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
     if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
+    else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
     else if (mode === "platform" || mode === "title" || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
-    turnTo(shoe, _want, ease, 14);
+    _e.order = "XYZ";
+    turnTo(shoe, _want, ease, walking ? 60 : 14);
   });
 
   // Head: looks at the target, or at you
   const t = game.target && game.mode !== "title" ? flat(game.target) : null;
   let lookY = 0, lookX = climbing ? 0.42 : 0.08;
-  if (t) {
+  if (t && !(walking && gait.amount > 0.3)) {
     lookY = clamp((c.x - t.x) * 0.011, -0.6, 0.6);
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }

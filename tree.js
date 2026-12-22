@@ -108,7 +108,7 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // Is this side of the tree covered by the planks?
 const coveredBy = (deck, a, extra = 0) => gapNear(deck, a) > GAP - extra;
 // How far out you walk: near the trunk, but around the outside of the gaps
-const walkRad = (deck, a) => (deck.ground ? R + 70 : R + 42 + 32 * smooth((0.34 - gapNear(deck, a)) / 0.15));
+const walkRad = (deck, a) => (deck.ground ? R + 70 : R + 42 + 32 * smooth((0.46 - gapNear(deck, a)) / 0.27));
 
 // The two vines that wind around the whole trunk
 const vineAngle = (h) => h * 0.0034 + Math.sin(h * 0.009) * 0.35 + 0.75;
