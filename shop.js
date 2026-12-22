@@ -13,6 +13,26 @@ let shelf = "pants";
 // Turns her around in the shop, to show the chalk bag on her back
 const showBack = (on) => { cam.orbit = 0; game.spinView = on ? Math.PI : 0; };
 let shopTab = "clothes";
+
+// On a phone there is little room, so the camera goes close to what you are choosing: "pants", "shoes" or "bag".
+// Among the upgrades that is the one you have scrolled to. The camera itself is in world.js.
+let upgradeInView = "chalk";
+function closeUp() {
+  if (!touch.on) return null;
+  if (shopTab === "clothes") return shelf === "pants" || shelf === "bag" ? shelf : null;
+  return shopTab === "upgrades" ? { chalk: "bag", shoes: "shoes" }[upgradeInView] || null : null;
+}
+function viewUpgrade(id) {
+  if (upgradeInView === id) return;
+  upgradeInView = id;
+  if (touch.on) showBack(id === "chalk" && hasBag());
+}
+$("goods").addEventListener("scroll", () => {
+  if (shopTab !== "upgrades") return;
+  const { top, height } = $("goods").getBoundingClientRect(), line = top + height * 0.4;
+  const box = [...document.querySelectorAll("#goods [data-upgrade]")].find((b) => b.getBoundingClientRect().bottom > line);
+  if (box) viewUpgrade(box.dataset.upgrade);
+});
 let trying = null;   // something she is trying on but does not own yet
 
 // Boy or girl. The first time it is asked before anything else, and it can be changed in the shop.
@@ -322,6 +342,7 @@ function drawShop() {
     for (const u of UPGRADES) {
       const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];
       const box = make("div", "upgrade");
+      box.dataset.upgrade = u.id;
       make("b", "", u.name, box);
       make("p", "", u.text, box);
       if (u.id === "chalk") showThumb(clothesById("bag-" + Math.min(bigLevel("chalk") + 1, prices.length / STEPS)), make("div", "swatch bag", undefined, box));
@@ -337,7 +358,7 @@ function drawShop() {
       const b = make("button", cost > save.coins ? "poor" : "", cost === undefined ? "Full" : undefined, box);
       if (cost !== undefined) { make("i", "coin", undefined, b); b.append(" " + cost); }
       b.disabled = cost === undefined;
-      b.onclick = () => buyUpgrade(u.id);
+      b.onclick = () => { viewUpgrade(u.id); buyUpgrade(u.id); };
       if (u.id === "strength") {
         const builds = make("div", "builds", undefined, box);
         BUILDS.forEach((name, i) => {
@@ -354,7 +375,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; showBack(shopTab === "clothes" && shelf === "bag"); sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
