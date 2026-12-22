@@ -122,11 +122,11 @@ const model = (() => {
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
-      return y > (hat === "cap" ? 36 : hatEdge(z) + 0.8);
+      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + 0.8);
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
-    const hidden = (i) => (hat !== "none" && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
+    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
     const shown = [];
     for (let i = 0; i < index.length; i += 3) {
       if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
@@ -175,7 +175,7 @@ const model = (() => {
   const knot = V();
   function fitHair() {
     const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
-    const press = hat !== "none" && underHat(hat, style.knot);
+    const press = coversHair(hat) && underHat(hat, style.knot);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
@@ -205,7 +205,7 @@ const model = (() => {
       hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
       [hairMesh.material, wisps.material] = materials;
     }
-    bun.visible = style.id === "bun";
+    bun.visible = style.id === "bun" && !["frog", "bucket", "fur"].includes(hat);
     if (bun.visible) {
       // Where the hair is tied: the spot furthest back
       const { index, attributes: { position } } = headThing(name, shape);
@@ -213,6 +213,25 @@ const model = (() => {
       for (const i of index.array) if (position.getZ(i) > knot.z) knot.set(0, position.getY(i), position.getZ(i));
       bun.position.copy(knot).multiplyScalar(SIZE);
     }
+  }
+  // Puts the flower behind the ear, on top of the hair
+  const FLOWER_WAY = V(-0.96, 0.24, -0.12).normalize(), FLOWER_FACE = V(-0.74, 0.12, -0.66).normalize(), FLOWER_FROM = V(0, 32, 1);
+  function placeFlower() {
+    const { flower } = (worn.hat && worn.hat.userData) || {};
+    if (!flower || !shape || !(hairMesh.geometry || strandHair.geometry)) return;
+    const { scale, move } = measureHead(shape).hat, { position } = (strandHair.visible ? strandHair : hairMesh).geometry.attributes, spot = V(), skinFar = headReach(shape)(...FLOWER_WAY.toArray());
+    const far = [];
+    for (let i = 0; i < position.count; i++) {
+      spot.fromBufferAttribute(position, i);
+      if (strandHair.visible) spot.divideScalar(SIZE);
+      spot.set(...spot.toArray().map((v, k) => (v - move[k]) / scale[k])).sub(FLOWER_FROM);
+      const along = spot.dot(FLOWER_WAY);
+      if (along > 0 && spot.lengthSq() - along * along < 9) far.push(along);
+    }
+    far.sort((a, b) => b - a);
+    flower.position.copy(FLOWER_FROM).addScaledVector(FLOWER_WAY, Math.max(skinFar, far[Math.floor(far.length * 0.01)] || 0) + 1.9);
+    flower.quaternion.setFromUnitVectors(V(0, 0, -1), FLOWER_FACE);
+    flower.rotateZ(0.35);
   }
   function setLook(look) {
     skinColour = look.skin;
@@ -222,6 +241,7 @@ const model = (() => {
     bun.material.color.copy(hair.color).multiplyScalar(1.5);
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     fitHair();
+    placeFlower();
     tails.forEach((t) => {
       t.lie = style.tails === "two" || style.tails === "high" ? t.side : 0;
       t.high = style.tails === "high";
@@ -240,12 +260,17 @@ const model = (() => {
   const made = {};
   function make(id) {
     const item = clothesById(id), { slot } = item;
-    const fitted = slot === "top" || slot === "pants", key = fitted ? id + shape.key : id;
+    const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key : id;
     if (!made[key]) {
-      const g = GARMENTS[item.make](item);
+      const g = GARMENTS[item.make](item, shape);
       let m;
       if (!g) m = new THREE.Group();
-      else if (fitted) {
+      else if (g.object) {
+        m = g.object;
+        m.scale.setScalar(SIZE);
+        if (g.flower) m.userData.flower = g.flower;
+        hatPlace.add(m);
+      } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
         const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
@@ -270,6 +295,7 @@ const model = (() => {
     worn[slot].visible = true;
     if (slot === "hat") hat = item.make;
     if (slot === "hat" || (slot === "top" && style.id === "waves")) fitHair();
+    placeFlower();
   }
   const shoesMade = {};
   let shoeLevel = 0;
