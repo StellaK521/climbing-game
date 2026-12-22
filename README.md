@@ -21,7 +21,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - When your strength runs out, you fall
 - Rest on platforms to get your strength back, faster with every strength upgrade. But if you stay too long, a dragon takes you and drops you to the ground
 - Energy bars lie on some holds. Grab the hold to get strength back
-- **Maps** on the start screen: the cliff costs 200 coins, once, but it is free for now
+- **Maps** in the shop: the cliff costs 200 coins, once, but it is free for now
   (`freeMaps` in `settings.js`)
 - On the cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins

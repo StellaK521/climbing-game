@@ -131,7 +131,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .on-shop #shop { display: flex; flex-direction: column; }
 #goods { overflow-y: auto; flex: 1; margin-right: -14px; padding-right: 14px; }
 #shop header { display: flex; gap: 6px; margin-bottom: 18px; }
-.tab { background: rgba(255, 246, 223, .14); color: var(--cream); box-shadow: none; font-size: 19px; padding: 9px 10px; }
+.tab { background: rgba(255, 246, 223, .14); color: var(--cream); box-shadow: none; font-size: 22px; padding: 9px 10px; }
 .tab:hover { background: rgba(255, 246, 223, .26); }
 .tab.on { background: var(--sun); color: var(--bark); }
 #close { margin-left: auto; padding-left: 14px; padding-right: 14px; }
