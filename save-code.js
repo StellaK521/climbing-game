@@ -1,7 +1,7 @@
 // The save code: everything save.js remembers, squeezed into text that a player can copy to another device.
 
 const saveCode = (() => {
-  const START = "GB1.";   // so it is easy to recognise, and a later version can work differently
+  const START = "DD1.";   // so it is easy to recognise, and a later version can work differently
 
   async function squeeze(bytes, how) {
     const through = new Blob([bytes]).stream().pipeThrough(how);
