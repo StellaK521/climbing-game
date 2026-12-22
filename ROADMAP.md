@@ -1,6 +1,6 @@
 # Climbing game roadmap
 
-The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and its chalk bag and new map are ready so far.
+The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and its chalk bag, new map and hairstyles are ready so far.
 
 You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
@@ -90,10 +90,10 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 
 ## Phase 4: New looks and a new map
 
-Make the climbers look better, and add a third map. The chalk bag and the new map are ready. The rest starts when Stella says so.
+Make the climbers look better, and add a third map. The chalk bag, the new map and the hairstyles are ready. The rest starts when Stella says so.
 
 - [ ] Improved look of clothes on the character
-- [ ] Improved hairstyles
+- [x] Improved hairstyles, with nine new ones
 - [ ] Improved shadows
 - [ ] Improved sunglasses
 - [x] A chalk bag that appears on your climber when you reach chalk level 1: turquoise, with a black rim and a black waist strap, based on Stella's picture

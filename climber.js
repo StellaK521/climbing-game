@@ -124,7 +124,9 @@ const model = (() => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
       return y > (hat === "cap" ? 36 : hatEdge(z) + 0.8);
     };
-    const hidden = (i) => (hat !== "none" && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || (shoeLevel && onFoot[i] > 0.35);
+    // The foot is left out in a shoe, but not the ankle, which shows in the opening
+    const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
+    const hidden = (i) => (hat !== "none" && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
     const shown = [];
     for (let i = 0; i < index.length; i += 3) {
       if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
@@ -280,19 +282,26 @@ const model = (() => {
   }
   const shoesMade = {};
   let shoeLevel = 0;
-  function makeShoe(level) {
+  // The right shoe of a pair, or the left one, which is its mirror image
+  function makeShoe(level, left = false) {
     if (!shoesMade[level]) {
       const s = shoeShape(level);
       shoesMade[level] = { geometry: makeShape(s.parts, s), material: s.material };
     }
-    return shoesMade[level];
+    const right = shoesMade[level];
+    if (!left) return right;
+    if (!right.mirror) {
+      right.mirror = right.geometry.clone().scale(-1, 1, 1);
+      right.mirror.index.array.reverse();   // so that its outside stays outside
+    }
+    return { geometry: right.mirror, material: right.material };
   }
   function setShoes(level) {
     shoeLevel = level;
-    for (const g of shoes) {
+    shoes.forEach((g, i) => {
       g.children[0].visible = level > 0;   // or barefoot
-      if (level) Object.assign(g.children[0], makeShoe(level));
-    }
+      if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
+    });
   }
   return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, setShoes, makeShoe };
 })();
@@ -303,7 +312,7 @@ function dressClimber(wearing = save.wearing) {
   model.setBuild(who, currentBuild());
   model.setLook({ skin: SKINS[look.skin], colour: HAIR_COLOURS[look.colour], hair: look.hair[who] });
   for (const slot in wearing) if (slot !== "bag") model.wear(slot, wearing[slot]);
-  model.setShoes(bigLevel("shoes"));
+  model.setShoes(shoePair());
   model.hideCovered();
   chalkBag.wear(wearing.bag);   // see chalk-bag.js
 }

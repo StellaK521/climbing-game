@@ -625,7 +625,7 @@ const underHat = (hat, knot) => (x, y, z) => {
   return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };
 
-// Climbing shoes. Level 0 is barefoot, so level 1 is the first pair. To add a better
+// Climbing shoes. Pair 0 is barefoot, and the first upgrade in the shop gets pair 1 (see shoePair in save.js). To add a better
 // pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js.
 //
 // Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
@@ -636,25 +636,28 @@ function shoeKit(g) {
   return { area, stroke };
 }
 const SHOE_PICTURES = [
-  // Blue, white and sand, with laces
+  // Blue, white and sand: knitted, with straps that cross and rubber around the toe
   (g, name) => {
-    const { area, stroke } = shoeKit(g), blue = "#234f8c", sand = "#d9cabb", white = "#f3f1ea", black = "#29292c";
-    area(sand, -60, -160, 920, -160, 920, 510, -60, 510);
-    area(white, 420, 330, 500, 150, 560, 60, 640, 60, 665, 330);
-    area(sand, 520, 285, 535, 262, 590, 275, 588, 290);
-    area(blue, 215, 215, 385, 90, 400, -160, 500, -160, 520, 190, 440, 290, 310, 305);
-    area(sand, 300, 245, 345, 222, 435, 220, 445, 232, 400, 264, 335, 270);
-    g.setLineDash([9, 7]);
-    stroke("#8fb0d8", 3, 235, 214, 385, 108, 495, 160, 505, 190, 432, 280, 318, 292);
+    const { area, stroke } = shoeKit(g), blue = "#234f8c", navy = "#1a2c54", sand = "#d9cabb", white = "#f3f1ea", black = "#29292c";
+    area("#3f74b8", -60, -160, 920, -160, 920, 510, -60, 510);
+    for (let y = -20; y < 290; y += 9) for (let x = (y % 2) * 6; x < 880; x += 13) stroke((x * 7 + y * 13) % 5 < 2 ? "#a9c4e4" : "#2f5f9f", 3, x, y, x + 6, y + 4);
+    area(navy, -60, -160, 340, -160, 340, 150, 180, 128, 60, 100, -60, 90);   // the edge you put your foot in
+    area(navy, 335, -160, 700, -160, 640, 176, 520, 200, 385, 178, 335, 120);
+    area(sand, 372, -160, 640, -160, 596, 160, 515, 174, 402, 156);
+    for (let y = -20; y < 170; y += 10) g.setLineDash([3, 6]), stroke("#b9a793", 3, 392, y, 590, y);
     g.setLineDash([]);
-    for (const x of [445, 520, 595]) { stroke(blue, 21, x - 24, 20, x + 26, 172); stroke("#e8eef8", 4, x - 20, 32, x + 22, 160); }
-    area(blue, 250, -160, 440, -160, 440, 88, 250, 88);
-    stroke(white, 24, 70, 96, 130, 125, 200, 165, 300, 155, 385, 92);
-    area(black, -60, 110, 118, 112, 400, 315, 640, 306, 920, 300, 920, 510, -60, 510);
-    area(sand, 62, 300, 80, 262, 104, 262, 175, 345, 160, 352, 62, 348);
-    area(blue, -60, -160, 230, -160, 230, 78, 150, 118, 70, 100, -60, 100);
-    for (const y of [-60, -10, 40]) stroke("#dfe8f4", 7, 40, y, 70, y - 14, 100, y + 6);
-    name(228, 235, 0.62, 41, white, 268);
+    for (const [x1, y1, x2, y2] of SHOE_STRAPS[0]) {
+      stroke(navy, 40, x1, y1, x2, y2);
+      stroke(blue, 34, x1, y1, x2, y2);
+      g.setLineDash([11, 9]);
+      stroke(white, 4, x1, y1, x2, y2);
+      g.setLineDash([]);
+    }
+    area(white, 256, 204, 306, 204, 326, 300, 262, 300);
+    area(white, 474, 204, 518, 204, 522, 300, 472, 300);
+    area(black, -60, 150, 74, 160, 145, 218, 122, 284, 178, 262, 226, 330, 250, 300, 290, 274, 700, 270, 760, 246, 800, 190, 920, 190, 920, 510, -60, 510);   // rubber
+    stroke("#46464b", 3, 74, 168, 137, 220, 112, 296, 174, 272, 222, 342, 214, 372);
+    name(470, 322, 0, 44, white, 300);
   },
   // Green, grey and white, with a strap
   (g, name) => {
@@ -723,6 +726,10 @@ const SHOE_PICTURES = [
     name(222, 250, 0.86, 44, dark, 285);
   },
 ];
+// Where a spot on a shoe is in its picture
+const onShoePicture = (y, z) => [15 + (6.8 - z) * 34, 410 - (y + 6.8) * 37];
+// Straps that lie on top of the shoe, for each pair: lines in its picture
+const SHOE_STRAPS = [[[80, 135, 270, 196], [282, 214, 446, 60], [495, 214, 470, 60]]];
 const SHOE_WIDE = 960, SHOE_TALL = 670;
 function shoeMaterial(draw) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.72 });
@@ -754,27 +761,70 @@ function shoeMaterial(draw) {
     shader.uniforms.picture = { value: picture };
     shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
     shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
-      vec2 onShoe = clamp(vec2((65.0 + (6.8 - vRest.z) * 37.0) / ${SHOE_WIDE}.0, 1.0 - (570.0 - (vRest.y + 6.8) * 37.0) / ${SHOE_TALL}.0), 0.003, 0.997);
+      vec2 onShoe = clamp(vec2((65.0 + (6.8 - vRest.z) * 34.0) / ${SHOE_WIDE}.0, 1.0 - (570.0 - (vRest.y + 6.8) * 37.0) / ${SHOE_TALL}.0), 0.003, 0.997);
       if (vRest.x < 0.0) onShoe.x = 2.0 - onShoe.x;
       onShoe.x *= 0.5;
       float blur = log2(max(length(fwidth(vRest)) * 30.0, 1.0));
-      diffuseColor.rgb = vRest.y < -6.3 ? vec3(0.02) : textureLod(picture, onShoe, blur).rgb;`);
+      diffuseColor.rgb = vRest.y < -6.25 ? vec3(0.02) : textureLod(picture, onShoe, blur).rgb;`);
   };
   return m;
 }
-const shoeShape = (level) => ({
-  parts: [
-    { a: [0, 5, 1.4], b: [0, -1.4, 2.4], ra: 4.4, rb: 4.4 },
-    { a: [0, -1.6, 2.4], b: [0, level > 2 ? -1.5 : -2.3, -6.6], ra: 4.4, rb: 4.6, squash: [1, 0.96, 1] },   // the best pairs are arched
-    { a: [0, level > 2 ? -1.8 : -2.6, -7], b: [0, level > 2 ? -4.9 : -4.4, -13.4], ra: 4.4, rb: 2.4, squash: [1.04, 0.9, 1] },
-  ],
-  carve: [{ box: [0, 12.4, 2], size: [12, 9.4, 12] }],
-  more: [
-    { a: [0, 0.6, -3.4], b: [0, 3.2, -3.9], ra: 1.5, squash: [1.7, 1, 0.6] },   // tongue
-    ...[[1.6, 6.2, 5, 7.3], [5, 7.3, 6.3, 6.4], [6.3, 6.4, 5.2, 5.2], [5.2, 5.2, 1.4, 5]].map(([y1, z1, y2, z2]) => (
-      { a: [0, y1, z1], b: [0, y2, z2], ra: 0.5, squash: [2.4, 1, 1] })),   // the loop to pull it on
-  ],
-  blend: 2.4,
-  step: 0.45,
-  material: shoeMaterial(SHOE_PICTURES[level - 1]),
-});
+// The shape of the right shoe. The left one is its mirror image. Across is x (the little toe is above 0),
+// height is y, and z runs from the heel (above 0) to the toe. The ankle is at 0, 0, 0.
+const SHOE_SOLE = [   // the edge of the sole seen from above: wide at the toes, with a blunt end at the big toe
+  [0.4, 6.9], [2.9, 6], [4.5, 3.6], [4.9, 0.6], [4.8, -3], [5, -6.6], [5.5, -9.8], [5.2, -12.6], [4, -15.2], [1.7, -17.1],
+  [-1, -17.9], [-3.2, -17.3], [-4.5, -15.4], [-4.8, -12.6], [-4.3, -9.4], [-3.7, -6], [-3.6, -2.8], [-3.9, 0.6], [-3.6, 3.6], [-2.1, 6],
+];
+const soleEdge = new THREE.CatmullRomCurve3(SHOE_SOLE.map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getPoints(60);
+function soleDistance(x, z) {
+  let near = 1e9, inside = false;
+  for (let i = 1; i < soleEdge.length; i++) {
+    const a = soleEdge[i - 1], b = soleEdge[i], bx = b.x - a.x, bz = b.z - a.z;
+    const t = clamp(((x - a.x) * bx + (z - a.z) * bz) / (bx * bx + bz * bz), 0, 1);
+    near = Math.min(near, (x - a.x - bx * t) ** 2 + (z - a.z - bz * t) ** 2);
+    if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / bz) * bx) inside = !inside;
+  }
+  return inside ? -Math.sqrt(near) : Math.sqrt(near);
+}
+// A smooth line through heights: [z, height], from the heel to the toe
+const heights = (...list) => (z) => {
+  let i = 1;
+  while (i < list.length - 1 && z < list[i][0]) i++;
+  const [z1, h1] = list[i - 1], [z2, h2] = list[i];
+  return mix(h1, h2, smooth(clamp((z - z1) / (z2 - z1), 0, 1)));
+};
+const shoeTop = heights([-2, 4.6], [-6, 2.4], [-10.6, -0.2], [-15.4, -2], [-18, -2.6]);
+const shoeCollar = heights([6.4, 2], [1.6, 0.8], [-2.6, 3.4], [-6, 5]);
+const flatSole = heights([4, -6.8], [-3, -6.45], [-9.5, -6.8], [-18, -6.6]), archedSole = heights([4, -6.6], [-3, -5.5], [-11, -6.5], [-18, -7]);
+// Two sides of a shape that meet in a round edge
+const roundEdge = (a, b, r) => Math.min(Math.max(a + r, b + r), 0) + Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) - r;
+const shoeShape = (level) => {
+  const sole = level > 2 ? archedSole : flatSole, straps = SHOE_STRAPS[level - 1] || [];   // the best pairs are arched
+  const upper = (x, y, z) => {
+    const low = sole(z), up = y - low, rubber = 0.22 * (1 - smooth((up - 0.75) / 0.3));   // the sole sticks out a little
+    const side = soleDistance(x, z) + 0.35 + 0.012 * Math.max(up - 2.5, 0) ** 2 + 0.25 * (1 - smooth(up / 1.6)) - rubber;
+    const roof = y - shoeTop(z) + 0.05 * (x - 0.4) ** 2;
+    return softMax(softMax(roundEdge(side, roof, 3), low - y, 0.9), y - shoeCollar(z), 0.6);
+  };
+  const inside = (x, y, z) => Math.max(soleDistance(x, z) + 1.25, -1.5 - y, -3.4 - z);   // room for the foot
+  const loop = (x, y, z) => {   // the loop to pull it on, a flat band
+    const h = (y - 3.8) / 2.8, b = (z - 6.3 - (y - 3.8) * 0.12) / 1.3, r = Math.hypot(h, b) || 1e-6;
+    return softMax(Math.abs(((r - 1) * r) / Math.hypot(h / 2.8, b / 1.3)) - 0.36, Math.abs(x - 0.4) - 1.05, 0.3);
+  };
+  return {
+    parts: [{ shape: upper, a: [0.4, -1, 3], b: [0.4, -1.5, -14], ra: 6 }],
+    ripple: straps.length && ((x, y, z) => {
+      const [across, down] = onShoePicture(y, z);
+      let near = 1e9;
+      for (const [x1, y1, x2, y2] of straps) {
+        const bx = x2 - x1, by = y2 - y1, t = clamp(((across - x1) * bx + (down - y1) * by) / (bx * bx + by * by), 0, 1);
+        near = Math.min(near, Math.hypot(across - x1 - bx * t, down - y1 - by * t));
+      }
+      return -0.3 * (1 - smooth((near - 12) / 12));
+    }),
+    carve: [{ shape: inside }],
+    more: [{ shape: loop, a: [0.4, 2.6, 6], b: [0.4, 5.2, 6.5], ra: 1.6 }],
+    step: 0.4,
+    material: shoeMaterial(SHOE_PICTURES[level - 1]),
+  };
+};
