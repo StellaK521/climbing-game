@@ -28,8 +28,11 @@ const BOOSTS = [
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
 
 // The equipped boosts are the ones that can be in a chest. There is always at least one.
-save.boosts = [...new Set(save.boosts)].filter(boostById).slice(0, SETTINGS.boostSlots);
-if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
+function tidyBoosts() {
+  save.boosts = [...new Set(save.boosts)].filter(boostById).slice(0, SETTINGS.boostSlots);
+  if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
+}
+tidyBoosts();
 
 function equipBoost(id) {
   const on = save.boosts.includes(id);

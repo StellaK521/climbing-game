@@ -32,6 +32,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
+- **Save code** on the start screen turns your progress into a code. Paste it on another device to go on there
 - The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
 
 ## Which file does what
@@ -71,6 +72,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `sound.js` | Plays the recorded sounds |
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
+| `save-code.js` | The save code: progress as text, to copy to another device |
 | `style.css`, `index.html` | Buttons, menus and words |
 | `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
 

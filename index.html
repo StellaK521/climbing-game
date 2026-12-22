@@ -38,7 +38,7 @@
     <h1>Girth<br>Boss</h1>
     <p id="map-words"></p>
     <button id="play" class="big">Climb <small>Space</small></button>
-    <div class="row"><button id="open-shop">Shop</button></div>
+    <div class="row"><button id="open-shop">Shop</button><button data-code>Save code</button></div>
     <p id="best"></p>
   </div>
 
@@ -48,6 +48,21 @@
     <div class="row"><button data-who="girl">Girl</button><button data-who="boy">Boy</button></div>
     <div id="first-look" class="look"></div>
     <button id="chosen" class="big">Let's go <small>Space</small></button>
+    <button data-code>I have a save code</button>
+  </div>
+
+  <!-- Taking progress to another device -->
+  <div id="code">
+    <h2>Save code</h2>
+    <div id="code-mine">
+      <p>This code holds your coins, clothes, upgrades and best climbs up to now. Keep it somewhere safe, and copy a new one after you play more.</p>
+      <textarea readonly rows="4" aria-label="Your save code"></textarea>
+      <button id="code-copy">Copy my code</button>
+    </div>
+    <p>Got a code from another device? Paste it here.</p>
+    <textarea id="code-paste" rows="4" aria-label="Paste a save code" autocomplete="off" spellcheck="false"></textarea>
+    <p id="code-words" role="status"></p>
+    <div class="row"><button id="code-use">Use this code</button><button id="code-close">Close</button></div>
   </div>
 
   <!-- After a fall -->
@@ -112,5 +127,6 @@
   <script src="game.js"></script>
   <script src="goat-push.js"></script>
   <script src="gulls.js"></script>
+  <script src="save-code.js"></script>
 </body>
 </html>
