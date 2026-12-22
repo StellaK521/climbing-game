@@ -5,23 +5,40 @@ const whileClimbing = () => game.mode !== "platform" && game.mode !== "mantle"; 
 
 const BOOSTS = [
   {
-    id: "chalk", name: "Chalk", text: "Chalk! Full strength and a stronger grip",
+    id: "chalk", name: "Chalk", about: `Full strength at once, and you can stay on holds for longer. Lasts ${SETTINGS.chalkSeconds} seconds.`, text: "Chalk! Full strength and a stronger grip",
     seconds: () => SETTINGS.chalkSeconds,
     runs: whileClimbing,
     icon: '<path d="M6 12h20l-2.2 14.5a3 3 0 0 1-3 2.5h-9.6a3 3 0 0 1-3-2.5z" fill="#4f8fd9"/><path d="M5.5 12.500C5 7 9 8 10 5.500c1-2.5 5-2.5 6-.5 1.5-2 5-1.5 5.5 1C22 8.5 27 7 26.5 12.500z" fill="#fff"/><path d="M5 11h22v3.600H5z" fill="#2f66ab"/>',
     start() { game.strength = maxStrength(); },
   },
   {
-    id: "magnet", name: "Magnet", text: "Magnet! Coins fly to you",
+    id: "magnet", name: "Magnet", about: `Coins close to you fly to you. Lasts ${SETTINGS.magnetSeconds} seconds.`, text: "Magnet! Coins fly to you",
     seconds: () => SETTINGS.magnetSeconds,
     runs: whileClimbing,
     icon: '<path d="M5 6v11a11 11 0 0 0 22 0V6h-7v11a4 4 0 0 1-8 0V6z" fill="#e2412f"/><path d="M5 4h7v6H5zM20 4h7v6h-7z" fill="#e9edf2"/>',
     start() {},
   },
   // Takes the place of the chest instead of going to her
-  { id: "trampoline", name: "Trampoline", text: "A trampoline! Jump with Space", inPlace: true },
+  {
+    id: "trampoline", name: "Trampoline", about: "Takes the place of the chest. Press Space on it to jump about five holds up.", text: "A trampoline! Jump with Space",
+    inPlace: true,
+    icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
+  },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
+
+// The equipped boosts are the ones that can be in a chest. There is always at least one.
+save.boosts = [...new Set(save.boosts)].filter(boostById).slice(0, SETTINGS.boostSlots);
+if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
+
+function equipBoost(id) {
+  const on = save.boosts.includes(id);
+  if (on ? save.boosts.length === 1 : save.boosts.length >= SETTINGS.boostSlots) { sound.no(); return; }
+  save.boosts = on ? save.boosts.filter((b) => b !== id) : [...save.boosts, id];
+  sound.tick();
+  storeSave();
+  drawShop();
+}
 
 let boosts = {};   // the ones that are on: id -> seconds left
 const boosted = (id) => boosts[id] > 0;
@@ -74,7 +91,7 @@ function updateBoosts(dt) {
     else if (opening.t > 0 || (!towardsChest() && Math.abs(game.walk.speed) < 30)) opening.t += dt;
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
-      Object.assign(chest, { open: true, t: 0, boost: BOOSTS[Math.floor(Math.random() * BOOSTS.length)].id });
+      Object.assign(chest, { open: true, t: 0, boost: save.boosts[Math.floor(Math.random() * save.boosts.length)] });
       sound.chest();
     }
     if (opening.t > 1.05) game.opening = null;

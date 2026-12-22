@@ -129,11 +129,11 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 #shop { display: none; position: fixed; right: 0; top: 0; bottom: 0; width: min(500px, 100vw); padding: 80px 24px 24px; background: linear-gradient(90deg, rgba(38, 22, 14, .8), rgba(38, 22, 14, .93)); }
 .on-shop #shop { display: flex; flex-direction: column; }
 #goods { overflow-y: auto; flex: 1; margin-right: -14px; padding-right: 14px; }
-#shop header { display: flex; gap: 8px; margin-bottom: 18px; }
-.tab { background: rgba(255, 246, 223, .14); color: var(--cream); box-shadow: none; font-size: 22px; padding: 9px 17px; }
+#shop header { display: flex; gap: 6px; margin-bottom: 18px; }
+.tab { background: rgba(255, 246, 223, .14); color: var(--cream); box-shadow: none; font-size: 19px; padding: 9px 10px; }
 .tab:hover { background: rgba(255, 246, 223, .26); }
 .tab.on { background: var(--sun); color: var(--bark); }
-#close { margin-left: auto; }
+#close { margin-left: auto; padding-left: 14px; padding-right: 14px; }
 #turn { display: none; position: fixed; left: calc((100vw - 500px) / 2); bottom: 22px; transform: translateX(-50%); padding: 7px 15px; border-radius: 14px; background: rgba(38, 22, 14, .6); font-size: 15px; pointer-events: none; }
 .on-shop #turn { display: block; }
 #shop h3 { margin: 18px 0 9px; font-size: 18px; }
@@ -161,9 +161,19 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
 .upgrade button { grid-column: 2; grid-row: 1 / span 3; min-width: 98px; background: var(--sun); }
 .upgrade button.poor { background: rgba(255, 246, 223, .2); color: var(--cream); }
+.equip { grid-template-columns: 56px 1fr auto; padding: 10px 14px; margin-bottom: 9px; border: 3px solid transparent; }
+.equip.on { border-color: var(--leaf); }
+.equip .icon { grid-row: 1 / span 2; }
+.equip svg { display: block; width: 56px; height: 56px; }
+.equip p { grid-column: 2; }
+.equip button { grid-column: 3; grid-row: 1 / span 2; }
+.equip button:disabled { opacity: .5; cursor: default; }
+#shop .note { margin: 0 0 12px; font-size: 15px; }
+.soon { padding: 20px; border: 3px dashed rgba(255, 246, 223, .3); border-radius: 17px; text-align: center; font: 400 25px "Lilita One", sans-serif; color: var(--sun); }
 .dots { display: flex; gap: 5px; margin-top: 5px; }
 .dots i { width: 29px; height: 9px; border-radius: 5px; background: rgba(255, 246, 223, .2); }
 .dots i.on { background: var(--leaf); }
+@media (max-width: 460px) { .tab, #close { padding-left: 7px; padding-right: 7px; font-size: 16px; } }
 @media (max-width: 800px) {
   #title { top: auto; bottom: 26px; transform: none; }
   #title p { margin: 10px 0 14px; }
