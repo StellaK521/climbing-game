@@ -44,6 +44,7 @@ const barkMaterial = new THREE.MeshStandardMaterial({
   normalScale: new THREE.Vector2(1.35, 1.35), roughness: 0.92, vertexColors: true,
 });
 barkMaterial.onBeforeCompile = seeThrough;
+catchShadow(barkMaterial);
 const BARK_TALL = 420;     // the bark picture repeats after this height
 const BARK_AROUND = 2;     // and this many times around the trunk
 
@@ -256,8 +257,8 @@ for (const kind in HOLD_SHAPES) {
     step: 1.7, blend: 5, ripple: (x, y, z) => wobble(x * 0.6, y * 0.6, z * 0.6) * 0.8 + wobble(x * 1.9, y * 0.5, z * 1.9) * 0.3, ...s,
   }));
 }
-const holdMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-const vineMaterial = new THREE.MeshStandardMaterial({ color: "#7f9a3e", roughness: 0.85 });
+const holdMaterial = catchShadow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+const vineMaterial = catchShadow(new THREE.MeshStandardMaterial({ color: "#7f9a3e", roughness: 0.85 }));
 // A loop of vine to grab
 const vineKnotMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
 const vineKnot = makeShape([
@@ -295,7 +296,7 @@ const makePlank = (inner) => {
   return g;
 };
 const plankShape = makePlank(R - 14), shortPlank = makePlank(R + 57);   // short ones go around the outside of the gaps
-const plankMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.82 });
+const plankMaterial = catchShadow(new THREE.MeshStandardMaterial({ map: woodTexture, roughness: 0.82 }));
 const postShape = new THREE.CylinderGeometry(6, 6.6, 1, 10);
 const postMaterial = new THREE.MeshStandardMaterial({ map: woodTexture, color: "#a7815f", roughness: 0.9 });
 const rungShape = new THREE.CylinderGeometry(3.9, 3.9, 56, 10).rotateZ(Math.PI / 2);
