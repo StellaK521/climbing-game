@@ -35,23 +35,6 @@ const onHead = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "head"
 const onHand = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "handLeft", "handRight"));
 const onFoot = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "footLeft", "footRight"));
 
-// The ripped guy from MakeHuman has a very thin waist. This gives him a strong, natural one:
-// at each height, how many times wider his body gets, and how many times deeper.
-const onBody = Float32Array.from({ length: SPOTS }, (_, i) => mostlyOn(i, "chest", "hips", "thighLeft", "thighRight"));
-const STRONG_WAIST = [
-  [-8, 1, 1], [-15, 1, 1.02], [-20, 1.14, 1.06], [-25, 1.35, 1.12], [-30, 1.2, 1.13],
-  [-36, 1.13, 1.08], [-44, 1.12, 1.04], [-52, 1.05, 1.03], [-62, 1.06, 1.03], [-76, 1, 1],
-];
-function strongWaist(at) {
-  for (let i = 0; i < SPOTS; i++) {
-    const y = at[i * 3 + 1], k = STRONG_WAIST.findIndex(([height]) => height < y);
-    if (k < 1) continue;   // above or below it
-    const [a, b] = [STRONG_WAIST[k - 1], STRONG_WAIST[k]], t = smooth((a[0] - y) / (a[0] - b[0]));
-    at[i * 3] *= 1 + (mix(a[1], b[1], t) - 1) * onBody[i];
-    at[i * 3 + 2] *= 1 + (mix(a[2], b[2], t) - 1) * onBody[i];
-  }
-}
-
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped)
 const bodyShape = (() => {
   const made = {};
@@ -60,7 +43,6 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
-    if (key === "boy3") strongWaist(at);
     const normal = new Float32Array(SPOTS * 3), a = V(), b = V(), c = V();
     for (let i = 0; i < index.length; i += 3) {
       const [p, q, r] = [from[index[i]], from[index[i + 1]], from[index[i + 2]]];
