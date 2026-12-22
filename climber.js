@@ -177,7 +177,7 @@ const model = (() => {
   const bun = solid(face, new THREE.SphereGeometry(3.9, 28, 20), new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
   const knot = V();
   function fitHair() {
-    const name = style.shape || style.id, strands = isStrands(name), light = strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
+    const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
     const press = hat !== "none" && underHat(hat, style.knot);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
@@ -187,11 +187,12 @@ const model = (() => {
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
-    for (const m of strandHair) m.visible = strands;
-    const materials = strands ? strandMaterials(Boolean(style.dull)) : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
+    strandHair[0].visible = strands;
+    strandHair[1].visible = strands && !sculpted;
+    const materials = sculpted ? [sculptedMaterial, sculptedMaterial] : strands ? strandMaterials(Boolean(style.dull)) : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
     for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
     if (strands) {
-      const g = strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
+      const g = sculpted ? sculptedShape(name, shape, squeeze) : strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
       if (strandHair[0].geometry) strandHair[0].geometry.dispose();
       const still = new THREE.Matrix4(), rest = [still, still, still];
       tails.forEach((t, i) => {
