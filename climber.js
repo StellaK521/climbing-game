@@ -162,15 +162,10 @@ const model = (() => {
   }));
   root.add(sway);
   const hairBones = [face, bones.chest, sway, ...tails.flatMap((t) => t.links.map((l) => l.link))];
-  const strandHair = [0, 1].map((soft) => {
-    const m = new THREE.SkinnedMesh();
-    m.frustumCulled = false;
-    m.receiveShadow = true;
-    m.castShadow = !soft;
-    m.renderOrder = soft;
-    root.add(m);
-    return m;
-  });
+  const strandHair = new THREE.SkinnedMesh();
+  strandHair.frustumCulled = false;
+  strandHair.castShadow = strandHair.receiveShadow = true;
+  root.add(strandHair);
   // Long strands, for a bun
   const streaks = makeTexture(makeCanvas(128, 32, (g, size) => {
     for (let x = 0; x < size; x++) { g.fillStyle = `hsl(20 6% ${62 + 22 * Math.sin(x * 0.7) * Math.sin(x * 0.23) + 16 * Math.sin(x * 2.9 + 1)}%)`; g.fillRect(x, 0, 1, 32); }
@@ -179,7 +174,7 @@ const model = (() => {
   const bun = solid(face, new THREE.SphereGeometry(3.9, 28, 20), new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
   const knot = V();
   function fitHair() {
-    const name = style.shape || style.id, strands = isStrands(name), light = strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
+    const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
     const press = hat !== "none" && underHat(hat, style.knot);
     const squeeze = press && ((q, tail) => {
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
@@ -189,12 +184,11 @@ const model = (() => {
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : 1);   // out of sight
     });
     hairMesh.visible = wisps.visible = !strands;
-    for (const m of strandHair) m.visible = strands;
-    const materials = strands ? strandMaterials(Boolean(style.dull)) : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
+    strandHair.visible = strands;
+    const materials = strands ? [sculpted ? sculptedMaterial : strandMaterial(Boolean(style.dull))] : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
     for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
     if (strands) {
-      const g = strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
-      if (strandHair[0].geometry) strandHair[0].geometry.dispose();
+      const g = sculpted ? sculptedShape(name, shape, squeeze) : strandShape(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0), { roots } = strandParts(name);
       const still = new THREE.Matrix4(), rest = [still, still, still];
       tails.forEach((t, i) => {
         const r = roots[i] || [0, 14, 6];
@@ -202,13 +196,11 @@ const model = (() => {
         t.links.forEach((l) => { l.ready = false; });
         t.links.forEach((l, k) => rest.push(new THREE.Matrix4().makeTranslation(-r[0] * SIZE, -r[1] * SIZE + k * LINK, -r[2] * SIZE)));
       });
-      const skeleton = new THREE.Skeleton(hairBones, rest);
-      strandHair.forEach((m, i) => {
-        if (m.skeleton) m.skeleton.dispose();
-        m.geometry = g;
-        m.material = materials[i];
-        m.bind(skeleton, new THREE.Matrix4());
-      });
+      if (strandHair.geometry) strandHair.geometry.dispose();
+      if (strandHair.skeleton) strandHair.skeleton.dispose();
+      strandHair.geometry = g;
+      [strandHair.material] = materials;
+      strandHair.bind(new THREE.Skeleton(hairBones, rest), still);
     } else {
       hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
       [hairMesh.material, wisps.material] = materials;
@@ -262,7 +254,7 @@ const model = (() => {
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = bend(garment, slot === "pants" ? waistMaterial(ended) : ended);
-        Object.assign(m.userData, { covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        Object.assign(m.userData, { covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
@@ -1007,7 +999,7 @@ function updateHair(step) {
     lower.a.copy(upper.b);
     toBack(hands[k].position, lower.b);
   });
-  const { bulk } = model.worn.top.userData;   // jackets are thicker
+  const { bulk, back } = model.worn.top.userData;   // jackets are thicker, and hang straight down
   const layOnBack = (at, { lie, high, room }) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
@@ -1020,7 +1012,8 @@ function updateHair(step) {
       for (const arm of hairArms) liftOff(_spine, arm, 0.55);
     } else {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
-      _spine.z = Math.max(_spine.z, (backAt(model.shape, y) + room + bulk * 1.5) * SIZE + bentDown() * 9);
+      const under = back ? Math.max(backAt(model.shape, y), backAt(back, y) - 0.4) : backAt(model.shape, y);
+      _spine.z = Math.max(_spine.z, (under + room) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
     at.copy(_spine).applyQuaternion(quaternion).add(position);
