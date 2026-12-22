@@ -189,7 +189,7 @@ Object.assign(PATTERNS, {
 
 // "scale" is how much bigger the shape was made than the measurements above. Hats and sunglasses are made at 1.
 // "print" is a picture on the front or the back of a top, or a list of them: see printCode.
-const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print }) => {
+const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot }) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
@@ -215,6 +215,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
         ${cloth ? "float middle = vLeg.x, wide = max(vLeg.y, 0.01);" : "float middle = 0.0, wide = 9.8;"}
         float side = clamp((abs(p.x) - middle) / wide, -1.3, 1.3);
         float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
+        ${slot === "pants" ? `float lowered = ${(-33.6 - WAIST).toFixed(2)} - 0.26 * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
         ${code}
         ${prints.map(printCode).join("")}
         diffuseColor.rgb = c;
@@ -340,6 +341,17 @@ const KNITS = {
       g.restore();
     }
   },
+  // One long word, on the front and on the back
+  word: (g, w, h, ink) => {
+    const cell = 6, small = makeCanvas(w / cell, h / cell, (s) => {
+      s.fillStyle = "#fff";
+      s.textAlign = "center";
+      s.font = `900 ${Math.round(204 / cell)}px Rockwell, Georgia, 'Times New Roman', serif`;
+      for (const [x, y] of [[w / 2, 388], [0, 452], [w, 452]]) s.fillText("patagirth", x / cell, y / cell, 690 / cell);
+    }), dots = small.getContext("2d").getImageData(0, 0, small.width, small.height).data;
+    g.fillStyle = ink;   // stitch by stitch
+    for (let j = 0; j < small.height; j++) for (let i = 0; i < small.width; i++) if (dots[(i + j * small.width) * 4 + 3] > 105) g.fillRect(i * cell, j * cell, cell + 0.5, cell + 0.5);
+  },
   // Stars and a border, made of square stitches
   star: (g, w, h, ink) => {
     const cell = 16, stitch = (i, j) => g.fillRect(((i * cell) % w + w) % w, j * cell, cell - 1, cell - 1);
@@ -359,7 +371,7 @@ const KNITS = {
 };
 // The edge of a beanie: above the eyebrows in front, lower at the back
 const hatEdge = (z) => 30.4 - z * 0.26;
-function knitMaterial({ knit, color, ink, cuff = color }) {
+function knitMaterial({ knit, color, ink, cuff = color, band = 3.6 }) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
   const picture = makeTexture(makeCanvas(knit ? 2048 : 4, knit ? 512 : 4, (g) => {
     g.lineCap = g.lineJoin = "round";
@@ -369,12 +381,13 @@ function knitMaterial({ knit, color, ink, cuff = color }) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.picture = { value: picture };
     shader.uniforms.cuff = { value: new THREE.Color(cuff) };
+    shader.uniforms.band = { value: band };
     shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
-    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture; uniform vec3 cuff;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
+    shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture; uniform vec3 cuff; uniform float band;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
       vec2 onHat = vec2(0.5 - atan(vRest.x, 1.2 - vRest.z) / 6.28319, (vRest.y - 31.2) / 17.0);
       vec4 ink = textureLod(picture, onHat, log2(max(length(fwidth(vRest)) * 28.0, 1.0)));
       float fromEdge = vRest.y - (30.4 - vRest.z * 0.26);
-      diffuseColor.rgb = mix(cuff, diffuseColor.rgb, smoothstep(3.5, 3.7, fromEdge));
+      diffuseColor.rgb = mix(cuff, diffuseColor.rgb, smoothstep(band - 0.1, band + 0.1, fromEdge));
       diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb / max(ink.a, 0.001), ink.a);
       // Fine ribs that run up to the crown, fewer of them near the top
       float around = length(vRest.xz - vec2(0.0, 1.2));
@@ -395,6 +408,8 @@ const CUTS = {
   balloon: [[-38, 0.98, 0.9, 0.2], [-46, 1.12, 1.02, 0.4], [-60, 1.34, 1.06, 0.6], [-78, 1.52, 1.1, 0.7], [-93, 1.56, 1.14, 0.9], [-101, 1.46, 1.08, 1.8], [-105.5, 1.14, 0.74, 5.4], [-108, 1.02, 0.6, 6.6], [-113, 1.02, 0.6, 6.8]],
   // Work trousers with room for pockets, gathered at the ankles
   cargo: [[-38, 0.98, 0.9, 0.2], [-46, 1.08, 1, 0.4], [-60, 1.24, 1.02, 0.7], [-78, 1.36, 1.04, 1], [-95, 1.4, 1.08, 1.5], [-102, 1.3, 1, 2.8], [-106, 1.06, 0.68, 6], [-113, 1, 0.6, 6.8]],
+  // As wide as it gets, all the way down to the shoes
+  skate: [[-38, 0.99, 0.92, 0.2], [-46, 1.16, 1.04, 0.3], [-60, 1.42, 1.12, 0.4], [-78, 1.62, 1.2, 0.5], [-95, 1.72, 1.28, 0.6], [-109, 1.74, 1.32, 0.8], [-113, 1.74, 1.32, 0.8]],
   flare: [[-38, 0.96, 0.86, 0.3], [-46, 1.02, 0.96, 0.6], [-60, 1, 0.92, 1.4], [-76, 1.02, 0.8, 2.4], [-92, 1.2, 0.98, 2.2], [-109, 1.46, 1.24, 1.4], [-113, 1.48, 1.26, 1.4]],
   shorts: [[-38, 0.98, 0.9, 0.2], [-46, 1.12, 1.04, 0.4], [-58, 1.24, 1.08, 0.8], [-72, 1.34, 1.12, 1.2], [-80, 1.36, 1.12, 1.4]],
 };
@@ -514,7 +529,7 @@ const GARMENTS = {
   cargo: ({ color, dark }) => ({
     parts: [], cut: CUTS.cargo, hem: -107, crotch: -50, gathered: true, fabric: "cotton",
     hang: { slack: [0.04, 0.07], size: 10, most: 2.2 },
-    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark }),
+    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants" }),
   }),
 
   // Hats sit on the head: its middle is at y 32
@@ -524,7 +539,9 @@ const GARMENTS = {
   beanie: (item) => ({
     parts: [{ a: [0, 33.2, 1.2], ra: 11.8, squash: [0.99, 1.09, 1.03] }],
     limit: (x, y, z) => hatEdge(z) - y,
-    ripple: (x, y, z) => 0.4 * smooth((hatEdge(z) + (item.cuff ? 3.6 : 1.5) - y) / 0.5),
+    ripple: (x, y, z) => 0.4 * smooth((hatEdge(z) + (item.band || (item.cuff ? 3.6 : 1.5)) - y) / 0.5)
+      // Folds that are sewn into the crown
+      + (item.darts ? 0.55 * smooth((y - 38.5) / 4) * Math.exp(-((Math.min(Math.abs(x), Math.abs(z - 1.2)) / 0.5) ** 2)) : 0),
     step: 0.6,
     material: knitMaterial(item),
   }),
@@ -573,6 +590,8 @@ const CLOTHES = [
   { id: "pants-green", slot: "pants", name: "Sage parachutes", price: 50, make: "balloon", pattern: "parachute", color: "#94a682", A: "#74876a", B: "#4d5a45", C: "#859874" },
   { id: "pants-navy", slot: "pants", name: "Navy flares", price: 50, make: "flare", pattern: "oneStripe", color: "#34476b", A: "#f1ede2", B: "#7fb4e6", C: "#24334f", only: "girl" },
   { id: "pants-stone", slot: "pants", name: "Stone trail pants", price: 50, make: "track", pattern: "trail", color: "#c9c0b2", A: "#8f877b", B: "#b8afa2", C: "#26262a" },
+  { id: "pants-leopard", slot: "pants", name: "Leopard skate pants", price: 70, make: "skate", cut: "skate", pattern: "leopard", color: "#935528", A: "#17120f", B: "#4e301b", C: "#0d0a08" },
+  { id: "pants-camo", slot: "pants", name: "Camo cargos", price: 70, make: "skate", cut: "barrel", pattern: "camo", color: "#938676", A: "#5c5a60", B: "#28262a", C: "#1b1a1c", print: { draw: (g, w, h) => drawThighWords(g, w, h), size: [1024, 1024], front: true, low: -72, wide: 44 } },
   { id: "shorts-violet", slot: "pants", name: "Violet shorts", price: 35, make: "shorts", hem: -61, pattern: "zigzagBelt", color: "#41429a", A: "#1d1a20", B: "#2f3078", C: "#a58a63" },
   { id: "shorts-plum", slot: "pants", name: "Plum curve shorts", price: 45, make: "shorts", hem: -72, pattern: "curves", color: "#42262b", A: "#7d86ab", B: "#69696d", C: "#4c2329" },
   { id: "shorts-colour", slot: "pants", name: "Two-colour shorts", price: 45, make: "shorts", hem: -68, pattern: "twoColour", color: "#b03a24", A: "#8ba9c6", B: "#b79f7d", C: "#1c1c20" },
@@ -590,6 +609,8 @@ const CLOTHES = [
   { id: "top-lime", slot: "top", name: "Lime wrap top", price: 40, make: "wrapTop", pattern: "wrapTop", color: "#8bab24", A: "#6f8c18", B: "#f1f3ea", C: "#2f5a3a", only: "girl" },
   { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },
   { id: "top-night", slot: "top", name: "Midnight racer tank", price: 45, make: "racer", neck: "V", pattern: "racerPanels", color: "#1c2233", A: "#6fa583", B: "#eef2e4", C: "#2b3349", only: "girl" },
+  { id: "top-hoodie", slot: "top", name: "Blue button hoodie", price: 70, make: "hoodie", pattern: "henley", color: "#1d50b8", A: "#163f97", B: "#d9dce0", C: "#12347e" },
+  { id: "top-fleece", slot: "top", name: "Plum patagirth fleece", price: 75, make: "fleece", pattern: "snapFleece", color: "#7c2c55", A: "#432038", B: "#c274b0", C: "#2c141f" },
   { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
   { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
@@ -599,11 +620,20 @@ const CLOTHES = [
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
   { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
+  { id: "hat-pato-lime", slot: "hat", name: "Lime patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#bcc038", ink: "#24292b", cuff: "#24292b", band: 0.9, darts: true },
+  { id: "hat-pato-pink", slot: "hat", name: "Pink patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#f08bb6", ink: "#33232d", cuff: "#33232d", band: 0.9, darts: true },
+  { id: "hat-sand", slot: "hat", name: "Sand bucket hat", price: 60, make: "bucket", fit: true, color: "#bba98c", dark: "#7a6950", light: "#ddceb1", band: "#46505b", cord: "#4b3c2a", brim: [1.6, 0.8, 3.4], wide: 7, wave: 0.6 },
+  { id: "hat-blue", slot: "hat", name: "Blue bucket hat", price: 60, make: "bucket", fit: true, color: "#2f62c2", dark: "#1b3f8c", light: "#6f9ae6", cord: "#2450a8", brim: [1.4, 6.2, 5.6], wide: 5.6, wave: 0.5, soft: 1 },
+  { id: "hat-fur", slot: "hat", name: "Fur hat", price: 80, make: "fur" },
+  { id: "hat-frog", slot: "hat", name: "Frog hat", price: 90, make: "frog", fit: true, color: "#43c421", dark: "#2f9c17" },
+  { id: "hat-flower", slot: "hat", name: "Hibiscus flower", price: 40, make: "flower" },
   { id: "eyes-none", slot: "eyes", name: "No sunglasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
   { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },
   { id: "eyes-sunset", slot: "eyes", name: "Sunset shield", price: 65, make: "shield", pattern: "shield", color: "#a7adb5", A: "#ef9a2e", B: "#ffd27a", C: "#17181b" },
   { id: "eyes-cola", slot: "eyes", name: "Cola wraps", price: 60, make: "wrap", pattern: "wrap", color: "#5f2913", A: "#24130d", B: "#5b3423", C: "#b98a6a" },
+  { id: "eyes-alien", slot: "eyes", name: "Alien shades", price: 75, make: "alien", pattern: "alien", color: "#3fe02a", A: "#2b2fb0", B: "#4a2a5c", C: "#39607a" },
+  { id: "eyes-purple", slot: "eyes", name: "Purple wraps", price: 60, make: "oval", pattern: "oval", color: "#3b0f63", A: "#8a3fae", B: "#b06acb", C: "#17131b" },
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
@@ -634,9 +664,11 @@ const HAIRS = [
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
-const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hatEdge(z));
+// The frog hood covers the ears and the back of the head too. The flower covers nothing.
+const coversHair = (hat) => hat !== "none" && hat !== "flower";
+const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
 const underHat = (hat, knot) => (x, y, z) => {
-  const below = brimAt(hat, z) + 0.4 - y, back = knot ? smooth((z - 8) / 3) : 0;
+  const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + 0.4) - y, back = knot ? smooth((z - 8) / 3) : 0;
   return Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11 - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };
 

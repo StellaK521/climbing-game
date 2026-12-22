@@ -180,6 +180,23 @@ const clothPicture = (() => {
 // Colour under one light bit of code, used by the patterns in clothes.js. Where two panels meet there is a seam,
 // with stitches next to it, and every line is a little sunk into the cloth.
 const SEWING = `
+  vec3 hash3(vec3 q) { return fract(sin(vec3(dot(q, vec3(127.1, 311.7, 74.7)), dot(q, vec3(269.5, 183.3, 246.1)), dot(q, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
+  // Soft blobs, from 0 to 1
+  float blobs(vec3 q) {
+    vec3 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f);
+    vec2 o = vec2(0.0, 1.0);
+    return mix(mix(mix(hash3(i).x, hash3(i + o.yxx).x, f.x), mix(hash3(i + o.xyx).x, hash3(i + o.yyx).x, f.x), f.y),
+               mix(mix(hash3(i + o.xxy).x, hash3(i + o.yxy).x, f.x), mix(hash3(i + o.xyy).x, hash3(i + o.yyy).x, f.x), f.y), f.z);
+  }
+  // Spots like those of a leopard: how far the nearest middle is, and the one after it
+  vec2 spots(vec3 q) {
+    vec3 i = floor(q), f = fract(q); vec2 near = vec2(9.0);
+    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+      vec3 o = vec3(float(x), float(y), float(z)); float d = length(o + 0.15 + 0.7 * hash3(i + o) - f);
+      if (d < near.x) near = vec2(d, near.x); else near.y = min(near.y, d);
+    }
+    return near;
+  }
   float seamDeep = 0.0, thread = 0.0;
   float realDistance(float d) {   // patterns measure in different ways, this makes it the same everywhere
     vec2 a = vec2(dFdx(d), dFdy(d)); vec3 px = dFdx(vRest), py = dFdy(vRest);

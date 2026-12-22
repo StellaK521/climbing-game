@@ -314,7 +314,7 @@ const chalkBag = (() => {
   }
 
   // The strap follows the hips, over whatever she wears
-  const HEIGHT = -37, SIDES_OF_STRAP = 56;
+  const HEIGHT = -40.5, SIDES_OF_STRAP = 56;
   const strap = new THREE.Mesh(undefined, new THREE.MeshStandardMaterial({ color: "#1b1b1f", roughness: 0.8, side: THREE.DoubleSide }));
   strap.castShadow = strap.receiveShadow = true;
   const holder = new THREE.Group(), swing = new THREE.Group();
