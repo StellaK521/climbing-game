@@ -353,6 +353,8 @@ function land() {
       puff(g, 4, { size: 11 });
     }
     eatSnack(p);
+    // No strength left: her hand slips off. An energy bar on the hold saves her
+    if (game.strength <= 0) { fall("You ran out of strength!"); return; }
   }
   suggestTarget();
 }
@@ -601,8 +603,9 @@ function drawHud() {
   strengthBar.style.width = Math.round(s * 100) + "%";
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0), dive = game.dragon && game.dragon.state === "dive";
-  $("warning").textContent = dive ? "Dragon! Climb!" : "Dragon coming! Keep climbing!";
-  $("warning").classList.toggle("show", game.mode === "platform" && !game.at.ground && left < 6);
+  const weak = game.mode === "hold" && s < SETTINGS.weakWarning;
+  $("warning").textContent = weak ? "Almost out of strength! Find a place to rest" : dive ? "Dragon! Climb!" : "Dragon coming! Keep climbing!";
+  $("warning").classList.toggle("show", weak || game.mode === "platform" && !game.at.ground && left < 6);
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 

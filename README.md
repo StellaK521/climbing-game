@@ -18,6 +18,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
+- When your strength runs out, you fall
 - Rest on platforms to get your strength back, faster with every strength upgrade. But if you stay too long, a dragon takes you and drops you to the ground
 - Energy bars lie on some holds. Grab the hold to get strength back
 - **Maps** on the start screen: the cliff costs 200 coins, once, but it is free for now

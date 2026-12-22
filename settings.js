@@ -6,15 +6,16 @@ const SETTINGS = {
   startMetres: 0,          // start higher to test the clouds (200) or space (420)
   hardMetres: 500,         // the climb gets harder up to here
 
-  // Strength (0 to 100). Less strength means less time on each hold.
+  // Strength (0 to 100). Less strength means less time on each hold, and with none left you fall.
   holdSecondsStrong: 9,    // time on a hold with full strength
-  holdSecondsWeak: 3,      // time on a hold with no strength left
+  holdSecondsWeak: 3,      // time on a hold with almost no strength left
   timeShrinkMetres: 300,   // the higher you are, the less time you get: half as much at this height
   holdSecondsLeast: 1.5,   // but never less than this
   reachCost: 2.7,          // strength used by a reach
   dynoCost: 22,            // strength used by a dyno
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
+  weakWarning: 0.2,        // the warning shows when this much of the bar is left (0.2 = a fifth)
 
   // Energy bars lie on some holds. Grab the hold to eat the bar.
   snackEnergy: 35,         // strength you get back from one
