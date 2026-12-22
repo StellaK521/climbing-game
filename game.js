@@ -39,7 +39,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   Object.assign(game, {
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
-    eagle: null, dragon: null, landed: false, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
+    eagle: null, dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
@@ -58,6 +58,8 @@ function startClimb() {
   view.h = game.at.h + STAND - 20;
   $("help").classList.remove("gone");
   $("shade").className = "";
+  $("cloud").classList.remove("show");
+  ragdoll.on = false;
   showScreen("play");
   suggestTarget();
 }
@@ -83,7 +85,9 @@ window.addEventListener("keydown", (e) => {
   if (e.code in DIRECTIONS || e.code === "Space") e.preventDefault();
   if (e.repeat) return;
   sound.start();
-  if (e.code in DIRECTIONS) {
+  if (e.code in DIRECTIONS && document.body.classList.contains("on-choose")) {
+    chooseWho(save.who === "girl" ? "boy" : "girl");
+  } else if (e.code in DIRECTIONS) {
     held.add(e.code);
     pickTarget(true);
   } else if (e.code === "Space") {
@@ -160,6 +164,7 @@ function suggestTarget() {
 // ---------- Aiming ----------
 
 function pressSpace() {
+  if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || !game.target) return;
@@ -321,15 +326,16 @@ function land() {
   suggestTarget();
 }
 
-function fall(reason, move) {
-  game.mode = "fall";
+function fall(reason, move, speed) {
   game.aim = game.target = game.move = null;
   game.fallTurn = Math.random() < 0.5 ? -1 : 1;
   const c = body.chest;
   if (!move || !move.dyno) c.v.set(-40 * game.fallTurn, move ? 50 : -20, 120);
   else { c.v.z = 90; c.v.y = Math.min(c.v.y, 30); }
   for (const w of [body.hips, ...body.hands, ...body.feet]) w.v.copy(c.v);
-  body.spin = body.tilt * 0.4;
+  if (speed) c.v.copy(speed);
+  startRagdoll(c.v);
+  game.mode = "fall";
   body.tilt = 0;
   if (move) {
     sound.miss();
@@ -337,6 +343,26 @@ function fall(reason, move) {
   }
   cam.shake = 5;
   endGame(reason);
+}
+
+// From high up, the middle of the fall is skipped behind a cloud, so she lands within a few seconds
+function skipLongFall() {
+  const from = body.chest.p.y;
+  if (!game.skip && game.overTime < 1 && from > 2700) game.skip = 1;
+  if (game.skip === 1 && game.overTime > 1.2) {
+    $("cloud").classList.add("show");
+    game.skip = 2;
+  } else if (game.skip === 2 && game.overTime > 1.5) {
+    const down = 1500 - from, oldH = view.h;
+    shiftRagdoll(0, down, 0);
+    for (const w of allWeights) w.p.y += down;
+    view.h += down;
+    shiftClimber(view.cam, oldH);
+    shiftCamera(down);
+    model.braids.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
+    $("cloud").classList.remove("show");
+    game.skip = 3;
+  }
 }
 
 function endGame(reason) {
@@ -351,7 +377,7 @@ function endGame(reason) {
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.best}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
-  best && metres > 0 ? sound.best() : sound.over();
+  game.newBest = best && metres > 0;
 }
 
 function updateEagle(dt) {
@@ -408,9 +434,15 @@ function update(realDt) {
   game.swing = Math.max(0, game.swing - dt);
 
   if (game.over) {
-    const before = game.overTime;
     game.overTime += realDt;
-    if (before < 1.05 && game.overTime >= 1.05) showScreen("over");
+    if (game.landed) game.landTime += realDt;
+    if (game.mode === "fall") skipLongFall();
+    // The score comes up once she lies on the ground
+    if (!game.scored && (game.mode === "fall" ? game.landTime > 1.3 || game.overTime > 9 : game.overTime > 1.05)) {
+      game.scored = true;
+      showScreen("over");
+      game.newBest ? sound.best() : sound.over();
+    }
   }
 
   if (game.mode === "hold") {
@@ -434,7 +466,7 @@ function update(realDt) {
     let goal = body.chest.p.y + 38;
     if (game.mode === "platform") goal = game.at.h + STAND - 10;
     view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
-  }
+  } else if (game.mode === "fall") view.h += (body.chest.p.y + 24 - view.h) * (1 - Math.exp(-9 * dt));
   shiftClimber(oldCam, oldH);
   shiftCamera(view.h - oldH);
 
@@ -444,7 +476,7 @@ function update(realDt) {
   updateClimber(dt);
   collectCoins();
   if (game.move && game.move.t >= 1) land();
-  sound.update(view.h / PX, game.mode === "fall");
+  sound.update(view.h / PX);
 }
 
 // ---------- Drawing ----------
@@ -581,9 +613,14 @@ resize();
 
 newGame();
 game.mode = "title";
-dressClimber();
 drawMute();
-showScreen("title");
+if (save.who) {
+  dressClimber();
+  showScreen("title");
+} else {
+  chooseWho("girl");
+  showScreen("choose");
+}
 
 let lastTime = performance.now();
 function loop(now) {
