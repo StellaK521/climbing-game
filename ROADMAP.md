@@ -1,6 +1,6 @@
 # Climbing game roadmap
 
-The game gets built in five phases: a first playable climb, coins and shops, a cliff map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Finishing touches come next, starting with sounds.
+The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and it hasn't been started.
 
 You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
@@ -88,9 +88,22 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 
 **Done when:** you can buy the cliff for 200 coins, choose it, and climb past the goats.
 
-## Phase 4: Finished world
+## Phase 4: New looks and a new map
 
-Give both maps their final look and sound.
+Make the climbers look better, and add a third map. This is the next version, and it starts when Stella says so.
+
+- [ ] Improved look of clothes on the character
+- [ ] Improved hairstyles
+- [ ] Improved shadows
+- [ ] Improved sunglasses
+- [ ] A chalk bag
+- [ ] A new map
+
+**Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
+
+## Phase 5: Finished world
+
+Give every map its final look and sound.
 
 - [x] Stella's own recording for hitting the ground
 - [x] Stella's own recordings for grabbing a hold and for climbing a ladder
@@ -98,12 +111,12 @@ Give both maps their final look and sound.
 - [x] New holds and platforms that keep appearing as you climb, on both maps
 - [x] A check that there is always a route you can climb
 - [x] A jungle or forest tree that is slightly animated, with leaves that sway
-- [ ] Finished backgrounds for both maps, with the tree's blending smoothly from forest to space
+- [ ] Finished backgrounds for every map, with the tree's blending smoothly from forest to space
 - [ ] Finished 3D climbers in the Cork7 style, and a finished dragon and goats
 
-**Done when:** both maps look and sound finished from the ground up.
+**Done when:** every map looks and sounds finished from the ground up.
 
-## Phase 5: Multiplayer race
+## Phase 6: Multiplayer race
 
 Let friends join a party with a code and race to a finish at the top.
 
@@ -129,4 +142,6 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 | Decision | Assumed for now | Settle by |
 | --- | --- | --- |
 | When does the cliff go back to 200 coins? | It stays free until Stella says so | Phase 3 |
-| How high is the race finish? | Not set | Phase 5 |
+| What is the new map, and does it cost coins? | Not set | Phase 4 |
+| Is the chalk bag just for looks, or does it do something? | Not set | Phase 4 |
+| How high is the race finish? | Not set | Phase 6 |
