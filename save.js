@@ -3,18 +3,31 @@
 
 const SAVE_KEY = "girth-boss-2";
 const save = {
+  who: null,   // "girl" or "boy", once chosen
   coins: 0, best: 0, runs: 0, muted: false,
   upgrades: { chalk: 0, shoes: 0, strength: 0 },
-  owned: ["pants-mauve", "top-white", "hat-none"],
-  wearing: { pants: "pants-mauve", top: "top-white", hat: "hat-none" },
+  owned: ["pants-jeans", "top-tank", "hat-none"],
+  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none" },
 };
 try {
   const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
   for (const k of ["coins", "best", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   save.muted = Boolean(old.muted);
   for (const k in save.upgrades) save.upgrades[k] = Math.max(0, Math.min(5, Math.floor(old.upgrades?.[k]) || 0));
-  if (Array.isArray(old.owned)) save.owned = [...new Set([...save.owned, ...old.owned])];
-  Object.assign(save.wearing, old.wearing);
+  if (old.who === "girl" || old.who === "boy") {
+    save.who = old.who;
+    if (Array.isArray(old.owned)) save.owned = [...new Set([...save.owned, ...old.owned])];
+    Object.assign(save.wearing, old.wearing);
+  } else if (Array.isArray(old.owned)) {
+    // Saved before there was a boy and a girl: start in the new outfit, keep what was bought,
+    // and give back the coins for clothes that are no longer sold
+    const start = ["pants-mauve", "top-white"];
+    const refund = { "pants-black": 40, "pants-sand": 40, "pants-sky": 60, "top-berry": 30, "top-forest": 30, "top-stripe": 50 };
+    for (const id of old.owned) {
+      if (refund[id]) save.coins += refund[id];
+      else if (!start.includes(id) && !save.owned.includes(id)) save.owned.push(id);
+    }
+  }
 } catch (e) { /* nothing saved yet, or saving is turned off */ }
 
 function storeSave() {
@@ -24,4 +37,4 @@ function storeSave() {
 // What the upgrades do
 const maxStrength = () => 100 + save.upgrades.strength * SETTINGS.strengthPerLevel;
 const moveCost = () => 1 - save.upgrades.chalk * SETTINGS.chalkPerLevel;
-const gripTime = () => 1 + save.upgrades.shoes * SETTINGS.shoesPerLevel;
+const gripTime = () => (save.upgrades.shoes ? 1 + (save.upgrades.shoes - 1) * SETTINGS.shoesPerLevel : SETTINGS.barefootGrip);

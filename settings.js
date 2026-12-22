@@ -19,6 +19,7 @@ const SETTINGS = {
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
   dynoDistance: 235,       // the farthest dyno
+  fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
   // The aim line. Farther targets make it swing wider and faster.
@@ -46,7 +47,8 @@ const SETTINGS = {
 
   // Upgrades. Each level adds this much.
   chalkPerLevel: 0.11,     // chalk: moves cost 11% less strength
-  shoesPerLevel: 0.12,     // shoes: hold on 12% longer
+  barefootGrip: 0.55,      // without shoes you only get about half the time on each hold
+  shoesPerLevel: 0.12,     // shoes: every pair after the first holds on 12% longer
   strengthPerLevel: 15,    // strength: 15 more strength
-  upgradePrices: [25, 60, 110, 180, 280],
+  upgradePrices: [15, 50, 110, 180, 280],
 };

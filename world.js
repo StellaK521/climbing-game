@@ -96,6 +96,7 @@ function plantPicture(draw) {
   // Light both sides the same, so no plant has a black side
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
+    seeThrough(shader);
   };
   return m;
 }
@@ -187,8 +188,7 @@ const flowerMaterial = plantPicture((g) => {
   // Bushes, ferns, grass and flowers near the start
   const bushes = [];
   for (let i = 0; i < 90; i++) {
-    const a = rnd() * 6.28, d = 760 + rnd() * 1100, size = 40 + rnd() * 62;
-    if (Math.cos(a) > 0.55 && d < 1050) continue;
+    const a = rnd() * 6.28, d = 980 + rnd() * 1000, size = 40 + rnd() * 62;
     leafBunch(bushes, new THREE.Vector3(Math.sin(a) * d, size * 0.5, Math.cos(a) * d), size, 13, rnd, 0.24 + rnd() * 0.06);
   }
   forestLand.add(makeLeaves(bushes, false));
@@ -196,7 +196,7 @@ const flowerMaterial = plantPicture((g) => {
   card.translate(0, 0.5, 0);
   const up = card.attributes.normal;
   for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
-  for (const [material, count, size, nearest, spreadOut, tall] of [[grassMaterial, 2600, 44, 300, 1500, 0.7], [fernMaterial, 330, 105, 330, 1300, 0.8], [flowerMaterial, 170, 48, 430, 700, 1]]) {
+  for (const [material, count, size, nearest, spreadOut, tall] of [[grassMaterial, 2600, 44, 300, 1500, 0.7], [fernMaterial, 330, 105, 470, 1200, 0.8], [flowerMaterial, 170, 48, 430, 700, 1]]) {
     const m = new THREE.InstancedMesh(card, material, count);
     for (let i = 0; i < count; i++) {
       const pair = i >> 1, r = makeRandom(pair * 77 + count);
@@ -431,11 +431,13 @@ function updateCamera(dt) {
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
     if (mode === "dyno") { fov = 54; quick = 7; }
     if (mode === "fall") {
-      // Stay up here and watch her fall
-      _eye.set(c.x * 0.3, view.h + 210, front + 430 * narrow);
-      _look.set(c.x * 0.85, Math.max(c.y, view.h - 520), mix(front, c.z, 0.8));
-      quick = 3.4;
-      fov = 58;
+      // Follow her down, then watch her lie on the ground. The score goes on the left, so she is on the right.
+      const ground = smooth(game.landTime / 1.2), aside = ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
+      _eye.set(c.x * mix(0.7, 1, ground), Math.max(130, c.y + mix(200, 210, ground)), c.z + mix(400, 300, ground) * narrow);
+      _look.set(c.x - aside, c.y, c.z);
+      _eye.x -= aside;
+      quick = 7;
+      fov = mix(60, 48, ground);
     } else if (mode === "swept") {
       // Step back, so the whole dragon or eagle fits
       _eye.set(c.x * 0.6, view.h + 40, front + (game.dragon ? 800 : 560) * narrow);

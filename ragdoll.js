@@ -1,0 +1,193 @@
+// How she falls: a ragdoll. Her joints are weights joined by sticks. They fall, bump into
+// the trunk and the ground, and drag each other along. Nothing about a fall is planned.
+
+const ragdoll = { on: false, joints: null, sticks: [], landed: false, hits: 0, time: 0, spare: 0 };
+
+{
+  // How wide she is at each joint, so that no part of her sinks into the ground
+  const wide = { shoulder: 12, hip: 14, elbow: 5.5, hand: 5, knee: 10.5, foot: 6, head: 13 };
+  ragdoll.joints = {};
+  const add = (name, kind) => { ragdoll.joints[name] = { p: new THREE.Vector3(), was: new THREE.Vector3(), wide: wide[kind] * SIZE, kind }; };
+  add("head", "head");
+  for (const s of SIDES) for (const kind of ["shoulder", "elbow", "hand", "hip", "knee", "foot"]) add(kind + s, kind);
+
+  const J = ragdoll.joints;
+  // A stick keeps two joints at a distance. "least" and "most" let it give, as a share of its length.
+  const stick = (a, b, long, least = 1, most = 1) => ragdoll.sticks.push({ a: J[a], b: J[b], least: long * SIZE * least, most: long * SIZE * most });
+  stick("shoulderLeft", "shoulderRight", 31);
+  stick("hipLeft", "hipRight", 16);
+  const back = 46;
+  for (const s of SIDES) {
+    const o = s === "Left" ? "Right" : "Left";
+    stick("shoulder" + s, "hip" + s, Math.hypot(back, 7.5), 0.94);
+    stick("shoulder" + s, "hip" + o, Math.hypot(back, 23.5), 0.94);
+    stick("shoulder" + s, "elbow" + s, 31);
+    stick("elbow" + s, "hand" + s, 31);
+    stick("hip" + s, "knee" + s, 33);
+    stick("knee" + s, "foot" + s, 33);
+    stick("shoulder" + s, "head", Math.hypot(15.5, 27), 0.9, 1.04);
+    stick("hip" + s, "head", Math.hypot(8, 74), 0.82, 1.03);
+    // Arms and legs cannot fold flat, and stay out of her body
+    stick("shoulder" + s, "hand" + s, 62, 0.4);
+    stick("hip" + s, "foot" + s, 66, 0.5);
+    stick("shoulder" + s, "knee" + s, 60, 0.6, 9);
+    stick("hand" + s, "hip" + o, 26, 1, 9);
+    stick("elbow" + s, "shoulder" + o, 34, 1, 9);
+  }
+  stick("kneeLeft", "kneeRight", 19, 1, 2.9);
+  stick("footLeft", "footRight", 13, 1, 9);
+}
+
+const allJoints = Object.values(ragdoll.joints);
+
+// Lets go of everything. velocity is how she is moving at that moment.
+function startRagdoll(velocity) {
+  const J = ragdoll.joints, { bones, hands, shoes, head } = model;
+  const centre = body.chest.p;
+  drawClimberModel();   // so the joints start exactly where she is now
+  SIDES.forEach((s, i) => {
+    J["shoulder" + s].p.copy(bones["arm" + s].position);
+    J["elbow" + s].p.copy(bones["fore" + s].position);
+    J["hand" + s].p.copy(hands[i].position);
+    J["hip" + s].p.copy(bones["thigh" + s].position);
+    J["knee" + s].p.copy(bones["shin" + s].position);
+    J["foot" + s].p.copy(shoes[i].position);
+  });
+  J.head.p.copy(head.position).add(new THREE.Vector3(0, 13 * SIZE, 0).applyQuaternion(head.quaternion));
+
+  const turn = new THREE.Vector3(1.6 + Math.random() * 1.6, Math.random() * 1.6 - 0.8, game.fallTurn * (1.2 + Math.random() * 1.4));
+  for (const j of allJoints) {
+    const v = turn.clone().cross(j.p.clone().sub(centre)).add(velocity);
+    j.was.copy(j.p).addScaledVector(v, -RAG_STEP);
+  }
+  Object.assign(ragdoll, { on: true, landed: false, hits: 0, time: 0, spare: 0 });
+}
+
+const RAG_STEP = 1 / 240;
+const _move = new THREE.Vector3(), _axis = new THREE.Vector3();
+
+function stepRagdoll() {
+  const dt = RAG_STEP;
+  ragdoll.time += dt;
+  let hardest = 0, where = null;
+  for (const j of allJoints) {
+    _move.subVectors(j.p, j.was);
+    if (game.landTime > 1) _move.multiplyScalar(0.96);   // settle down and lie still
+    const fast = _move.length(), most = SETTINGS.fallSpeed * dt;
+    if (fast > most) _move.multiplyScalar(most / fast);
+    j.was.copy(j.p);
+    j.p.add(_move);
+    j.p.y -= 1150 * dt * dt;
+    if (!ragdoll.landed) {
+      // Arms and legs wave about a little in the air
+      const wave = j.kind === "hand" ? 900 : j.kind === "foot" ? 600 : 0;
+      if (wave) {
+        const side = j === ragdoll.joints.handLeft || j === ragdoll.joints.footRight ? 1 : -1;
+        j.p.y += Math.sin(ragdoll.time * 13) * side * wave * dt * dt;
+        j.p.x += Math.cos(ragdoll.time * 11) * side * wave * dt * dt;
+      }
+      // Drift out from the tree, clear of the platforms
+      const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
+      if (out < 330 && j.p.y > 260) { j.p.x += (x / out) * 420 * dt * dt; j.p.z += (z / out) * 420 * dt * dt; }
+    }
+  }
+
+  for (let round = 0; round < 6; round++) {
+    for (const s of ragdoll.sticks) {
+      _move.subVectors(s.b.p, s.a.p);
+      const long = _move.length() || 0.001, goal = clamp(long, s.least, s.most);
+      if (goal === long) continue;
+      _move.multiplyScalar((long - goal) / long / 2);
+      s.a.p.add(_move);
+      s.b.p.sub(_move);
+    }
+  }
+
+  for (const j of allJoints) {
+    // The trunk and its roots
+    const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
+    const bark = out < R + 260 ? trunkRadius(Math.atan2(x, z) + view.cam, Math.max(0, j.p.y)) + j.wide : 0;
+    if (out < bark) {
+      j.p.x = a.x + (x / out) * bark;
+      j.p.z = a.z + (z / out) * bark;
+      j.was.lerp(j.p, 0.02);
+    }
+    // The ground stops her, rubs, and gives back a very small bounce
+    if (j.p.y < j.wide) {
+      const speed = (j.was.y - j.p.y) / dt;
+      if (speed > hardest) { hardest = speed; where = j.p; }
+      j.p.y = j.wide;
+      j.was.y = j.p.y - Math.min(speed * 0.16, 150) * dt;
+      j.was.x += (j.p.x - j.was.x) * 0.055;
+      j.was.z += (j.p.z - j.was.z) * 0.055;
+      if (ragdoll.landed && speed < 60) j.was.lerp(j.p, 0.06);   // come to rest
+    }
+  }
+  if (hardest > 140 && ragdoll.hits < 5 && (!ragdoll.landed || ragdoll.time - ragdoll.lastHit > 0.16)) {
+    const hard = clamp(hardest / 900, 0.15, 1);
+    ragdoll.landed = true;
+    ragdoll.hits++;
+    ragdoll.lastHit = ragdoll.time;
+    game.landed = true;
+    sound.thud(hard);
+    cam.shake = Math.max(cam.shake, 13 * hard);
+    puff(where, Math.round(4 + 12 * hard), { size: 15 + 22 * hard, speed: 60 + 130 * hard, colour: "#cfc49a" });
+  }
+}
+
+function updateRagdoll(dt) {
+  if (!ragdoll.on) return;
+  ragdoll.spare = Math.min(ragdoll.spare + dt, 0.06);
+  while (ragdoll.spare >= RAG_STEP) { ragdoll.spare -= RAG_STEP; stepRagdoll(); }
+  const J = ragdoll.joints;
+  // The camera follows her chest
+  _move.copy(body.chest.p);
+  body.chest.p.addVectors(J.shoulderLeft.p, J.shoulderRight.p).multiplyScalar(0.5);
+  body.chest.v.subVectors(body.chest.p, _move).divideScalar(dt);
+  body.hips.p.addVectors(J.hipLeft.p, J.hipRight.p).multiplyScalar(0.5);
+}
+
+// Moves the whole ragdoll: when the view turns, or to skip part of a very long fall
+function shiftRagdoll(dx, dy, dz) {
+  if (!ragdoll.on) return;
+  for (const j of allJoints) for (const v of [j.p, j.was]) { v.x += dx; v.y += dy; v.z += dz; }
+}
+
+// Puts the 3D model on the joints
+const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _from = new THREE.Vector3(), _to = new THREE.Vector3(), _basis = new THREE.Matrix4();
+function drawRagdoll() {
+  const J = ragdoll.joints, { bones, starts, head, hands, shoes } = model;
+  const turnOf = (left, right, out) => {
+    _x.subVectors(right.p, left.p).normalize();
+    _z.crossVectors(_x, _y).normalize();
+    out.setFromRotationMatrix(_basis.makeBasis(_x, _from.crossVectors(_z, _x).normalize(), _z));
+  };
+  _to.addVectors(J.hipLeft.p, J.hipRight.p).multiplyScalar(0.5);
+  _y.addVectors(J.shoulderLeft.p, J.shoulderRight.p).multiplyScalar(0.5).sub(_to).normalize();
+  const up = _y.clone();
+  turnOf(J.shoulderLeft, J.shoulderRight, bones.chest.quaternion);
+  turnOf(J.hipLeft, J.hipRight, bones.hips.quaternion);
+  bones.chest.position.addVectors(J.shoulderLeft.p, J.shoulderRight.p).multiplyScalar(0.5).addScaledVector(up, -4 * SIZE);
+  bones.hips.position.copy(_to).addScaledVector(up, 6 * SIZE);
+
+  const point = (bone, base, rest, from, to) => {
+    bones[bone].position.copy(from.p);
+    _from.copy(rest).applyQuaternion(base);
+    bones[bone].quaternion.setFromUnitVectors(_from, _to.subVectors(to.p, from.p).normalize()).multiply(base);
+  };
+  SIDES.forEach((s, i) => {
+    const chest = bones.chest.quaternion, hips = bones.hips.quaternion;
+    point("arm" + s, chest, restArm[i], J["shoulder" + s], J["elbow" + s]);
+    point("fore" + s, chest, restArm[i], J["elbow" + s], J["hand" + s]);
+    point("thigh" + s, hips, restThigh[i], J["hip" + s], J["knee" + s]);
+    point("shin" + s, hips, restShin[i], J["knee" + s], J["foot" + s]);
+    hands[i].position.copy(J["hand" + s].p);
+    hands[i].quaternion.setFromUnitVectors(UP, _to.subVectors(J["hand" + s].p, J["elbow" + s].p).normalize());
+    shoes[i].position.copy(J["foot" + s].p);
+    shoes[i].quaternion.copy(bones["shin" + s].quaternion);
+  });
+  head.position.set(0, 20 * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(bones.chest.position);
+  _to.subVectors(J.head.p, head.position).normalize();
+  head.quaternion.setFromUnitVectors(up, _to).multiply(bones.chest.quaternion);
+  head.updateMatrix();
+}

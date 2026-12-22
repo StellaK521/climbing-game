@@ -185,9 +185,7 @@ function updateDragon(dt) {
     d.z += 95 * dt;
     if (d.time > SETTINGS.dragonCarry) {
       Object.assign(d, { state: "leave", vx: d.dir * 420, vh: 300 });
-      const v = body.chest.v.clone();
-      fall("The dragon got you!");
-      body.chest.v.set(v.x * 0.3, 40, 20);
+      fall("The dragon got you!", null, new THREE.Vector3(d.vx * 0.25, 40, 20));
     }
   } else d.vh += 260 * dt;
   d.x += d.vx * dt;

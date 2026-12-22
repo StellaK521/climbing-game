@@ -51,6 +51,9 @@ const model = (() => {
 
   bend(makeShape(BODY.parts, { ...BODY, step: 1.2, scale: SIZE, bones: BONES }), skin);
 
+  const shoulders = bend(makeShape(SHOULDERS.parts, { ...SHOULDERS, step: 1.2, scale: SIZE, bones: BONES }), skin);
+  const middle = bend(makeShape(MIDDLE.parts, { ...MIDDLE, step: 1.2, scale: SIZE, bones: BONES }), skin);
+
   // Head. It turns around the top of the neck.
   const head = new THREE.Group();
   root.add(head);
@@ -58,20 +61,31 @@ const model = (() => {
   face.position.y = -20 * SIZE;
   head.add(face);
   const one = (def) => makeShape(def.parts, def);
-  solid(face, one(HEAD), painted(0.6)).receiveShadow = false;
-  const smile = solid(face, new THREE.TorusGeometry(3.6, 0.5, 8, 18, 1.15), paint(LOOK.lips, 0.5), 0, 26.7, -9.9, 0.9, 0.9, 0.8);
-  smile.rotation.set(0.12, 0, -Math.PI / 2 - 0.575);
-  solid(face, one(HAIR), painted(0.55));
-  const lash = new THREE.TorusGeometry(2.25, 0.4, 8, 18, 2.5);
-  for (const s of [-1, 1]) {
-    solid(face, ball, paint("#ffffff", 0.25), s * 4, 29.7, -8.35, 2.15, 1.75, 1.5);
-    solid(face, ball, paint(LOOK.eyes, 0.2), s * 3.85, 29.7, -9.3, 1.3, 1.4, 0.75);
-    solid(face, ball, paint("#130c08", 0.1), s * 3.82, 29.7, -9.75, 0.7, 0.8, 0.45);
-    solid(face, ball, new THREE.MeshBasicMaterial({ color: "#ffffff" }), s * 3.82 - 0.5, 30.4, -10.05, 0.32);
-    const l = solid(face, lash, paint("#2a1710", 0.6), s * 4, 29.4, -9.1, 1, 0.92, 1);
-    l.rotation.set(0.12, s * -0.2, 0.32);
-    const brow = solid(face, new THREE.CapsuleGeometry(0.5, 3.4, 4, 10), paint(LOOK.hairDark), s * 4.3, 33.4, -9.3);
-    brow.rotation.set(0, s * -0.25, Math.PI / 2 + s * 0.12);
+  function makeHead(boy) {
+    const g = new THREE.Group();
+    face.add(g);
+    solid(g, one(HEAD(boy)), painted(0.6)).receiveShadow = false;
+    const smile = solid(g, new THREE.TorusGeometry(3.6, boy ? 0.4 : 0.5, 8, 18, 1.15), paint(boy ? "#a9614f" : LOOK.lips, 0.5), 0, 26.7, -9.9, 0.9, 0.9, 0.8);
+    smile.rotation.set(0.12, 0, -Math.PI / 2 - 0.575);
+    solid(g, one(boy ? SHORT_HAIR : HAIR), painted(0.55));
+    const lash = new THREE.TorusGeometry(2.25, boy ? 0.24 : 0.4, 8, 18, 2.5);
+    for (const s of [-1, 1]) {
+      solid(g, ball, paint("#ffffff", 0.25), s * 4, 29.7, -8.35, 2.15, 1.75, 1.5);
+      solid(g, ball, paint(LOOK.eyes, 0.2), s * 3.85, 29.7, -9.3, 1.3, 1.4, 0.75);
+      solid(g, ball, paint("#130c08", 0.1), s * 3.82, 29.7, -9.75, 0.7, 0.8, 0.45);
+      solid(g, ball, new THREE.MeshBasicMaterial({ color: "#ffffff" }), s * 3.82 - 0.5, 30.4, -10.05, 0.32);
+      const l = solid(g, lash, paint("#2a1710", 0.6), s * 4, 29.4, -9.1, 1, 0.92, 1);
+      l.rotation.set(0.12, s * -0.2, 0.32);
+      const brow = solid(g, new THREE.CapsuleGeometry(boy ? 0.72 : 0.5, 3.4, 4, 10), paint(LOOK.hairDark), s * 4.3, boy ? 33 : 33.4, -9.3);
+      brow.rotation.set(0, s * -0.25, Math.PI / 2 + s * 0.12);
+    }
+    return g;
+  }
+  const heads = {};
+  function setWho(who) {
+    heads[who] = heads[who] || makeHead(who === "boy");
+    for (const k in heads) heads[k].visible = k === who;
+    braids.forEach((b) => b.links.forEach((l) => { l.link.visible = who !== "boy"; }));
   }
 
   // Two braids. Each link is a pair of plaits. See updateBraids().
@@ -110,33 +124,46 @@ const model = (() => {
   const worn = {};
   // Puts clothes on. Shapes are remembered, so changing back is quick.
   const made = {};
-  function wear(slot, id) {
-    const item = clothesById(id);
-    if (!item || item.slot !== slot) return;
+  function make(id) {
+    const item = clothesById(id), { slot } = item;
     if (!made[id]) {
       const g = GARMENTS[item.make](item);
       if (!g) made[id] = new THREE.Group();
       else if (slot === "hat") {
         made[id] = solid(face, makeShape(g.parts, { step: 0.7, ...g }), painted(0.85));
       } else {
-        made[id] = bend(makeShape(g.parts, { step: 1.25, ...g, scale: SIZE, bones: BONES }), painted(0.88));
+        made[id] = bend(makeShape(g.parts, { step: 1.25, ...g, scale: SIZE, bones: BONES }), g.material || painted(0.88));
+        Object.assign(made[id].userData, { sleeveless: Boolean(g.sleeveless), short: Boolean(g.short) });
       }
+      made[id].visible = false;
     }
+  }
+  function wear(slot, id) {
+    const item = clothesById(id);
+    if (!item || item.slot !== slot) return;
+    make(id);
     if (worn[slot]) worn[slot].visible = false;
     worn[slot] = made[id];
     worn[slot].visible = true;
+    if (slot === "top") {
+      shoulders.visible = worn.top.userData.sleeveless;
+      middle.visible = worn.top.userData.short;
+    }
   }
   const shoeShapes = [];
   function setShoes(level) {
-    const s = shoeShape(level);
-    shoeShapes[level] = shoeShapes[level] || makeShape(s.parts, s);
-    shoes.forEach((g) => { g.children[0].geometry = shoeShapes[level]; });
+    shoes.forEach((g, i) => {
+      const key = level ? level : i ? "right" : "left", s = level ? shoeShape(level) : footShape(i ? 1 : -1);
+      shoeShapes[key] = shoeShapes[key] || makeShape(s.parts, s);
+      g.children[0].geometry = shoeShapes[key];
+    });
   }
-  return { root, bones, starts, head, hands, shoes, braids, wear, setShoes };
+  return { made, make, setWho, root, bones, starts, head, hands, shoes, braids, wear, setShoes };
 })();
 rig.add(model.root);
 
 function dressClimber(wearing = save.wearing) {
+  model.setWho(save.who || "girl");
   for (const slot in wearing) model.wear(slot, wearing[slot]);
   model.setShoes(save.upgrades.shoes);
 }
@@ -148,7 +175,7 @@ const weight = () => ({ p: V(), v: V() });
 const body = {
   chest: weight(), hips: weight(),
   hands: [weight(), weight()], feet: [weight(), weight()],
-  tilt: 0, spin: 0, turn: 0,
+  tilt: 0, turn: 0,
 };
 const allWeights = [body.chest, body.hips, ...body.hands, ...body.feet];
 allWeights.slice(-2).forEach((f) => { f.step = null; });
@@ -171,6 +198,7 @@ function glide(w, target, speed, dt) {
 
 // When the camera turns or rises, everything attached to the tree moves with it
 function shiftClimber(dx, dz) {
+  shiftRagdoll(dx, 0, dz);
   for (const w of allWeights) {
     w.p.x += dx;
     w.p.z += dz;
@@ -188,7 +216,7 @@ function placeClimber(at) {
   body.hips.p.set(s.x, at.h + STAND - 45, s.z);
   body.hands.forEach((w, i) => w.p.set(s.x + (i ? 34 : -34), at.h + 88, s.z));
   body.feet.forEach((w, i) => { w.p.set(s.x + (i ? 15 : -15), at.h + 8, s.z); w.step = null; });
-  body.tilt = body.spin = body.turn = 0;
+  body.tilt = body.turn = 0;
   model.braids.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
 }
 
@@ -420,28 +448,8 @@ function updateClimber(dt) {
     if (move.t < 0.18 && move.from.kind !== "platform") body.feet.forEach((f) => { f.step = null; });
     else dangleFeet(dt, true);
   } else if (mode === "fall") {
-    chest.v.y -= 1150 * dt;
-    chest.v.z += 60 * dt;
-    chest.p.addScaledVector(chest.v, dt);
-    if (Math.abs(chest.p.x - flat({ a: 0, rad: 0, h: chest.p.y }).x) < R + 40) chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 34);
-    if (chest.p.y < 26) {
-      // The ground
-      if (chest.v.y < -200) { puff(_w.copy(chest.p), 16, { size: 34, speed: 170, colour: "#d8cfa8" }); sound.thud(); cam.shake = 8; }
-      chest.p.y = 26;
-      chest.v.set(0, 0, 0);
-      game.landed = true;
-    }
-    if (!game.landed) body.spin += dt * 1.5 * game.fallTurn * smooth(game.overTime * 2);
-    const wave = Math.sin(view.time * 15), c = Math.cos(body.spin), s = Math.sin(body.spin);
-    const around = (w, x, y, z, k) => {
-      spring(w, _w.set(chest.p.x + x * c - y * s, chest.p.y + x * s + y * c, chest.p.z + z), 260, 14, dt);
-      w.p.addScaledVector(chest.v, dt * k);
-    };
-    around(hips, 0, -45, 8, 0.9);
-    around(hands[0], -52, 44 + wave * 20, 10, 0.9);
-    around(hands[1], 52, 44 - wave * 20, 10, 0.9);
-    around(feet[0], -30, -108 + wave * 22, 26, 0.9);
-    around(feet[1], 30, -104 - wave * 22, 14, 0.9);
+    updateRagdoll(dt);
+    return;
   } else if (mode === "swept") {
     // Hanging from the claws of the eagle or the dragon
     const e = game.dragon || game.eagle, low = game.dragon ? DRAGON_HANG : 40;
@@ -497,6 +505,12 @@ function drawClimberModel() {
   if (mode === "title") body.turn = facing;
   const yaw = body.turn, turned = Math.cos(yaw) < 0 ? -1 : 1;
 
+  if (mode === "fall" && ragdoll.on) {
+    drawRagdoll();
+    updateBraids(step);
+    return;
+  }
+
   // Chest and hips
   const c = body.chest.p, h = body.hips.p;
   _a.subVectors(c, h).normalize();
@@ -504,10 +518,9 @@ function drawClimberModel() {
   const chestLean = climbing ? -0.1 : 0;
   bones.chest.position.copy(c);
   bones.chest.quaternion.setFromUnitVectors(UP, _a);
-  if (mode === "fall") bones.chest.quaternion.setFromEuler(_e.set(0.3, 0, body.spin));
   bones.chest.quaternion.multiply(_q.setFromEuler(_e.set(chestLean, yaw, twist * 0.55)));
   bones.hips.quaternion.copy(bones.chest.quaternion);
-  if (mode !== "fall") bones.hips.quaternion.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
+  bones.hips.quaternion.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
   // The hips turn around their own middle, joined to the back
   bones.hips.position.copy(c).add(_b.copy(starts.hips).applyQuaternion(bones.chest.quaternion));
 
@@ -523,7 +536,6 @@ function drawClimberModel() {
     const high = clamp((w.p.y - c.y) / 60, -1, 1);
     _w.set(s * (0.7 + 0.3 * high), -0.75, climbing ? 0.5 : -0.1 * turned);
     if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
-    if (mode === "fall") _w.set(s * 0.3, -1, 0.3).applyAxisAngle(_t.set(0, 0, 1), body.spin);
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
     if (grip) { _b.y -= 11; _b.z += 6; }
@@ -549,7 +561,6 @@ function drawClimberModel() {
     const onWall = mode === "hold" || mode === "reach";
     if (onWall) _b.z += 6;
     _w.set(s * (onWall ? 1 : 0.28), onWall ? 0.35 : 0, onWall ? 0.35 : -turned);
-    if (mode === "fall") _w.set(s * 0.6, 0, -1);
     poseLimb(bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion);
     const shoe = shoes[i];
     shoe.position.copy(_b);
@@ -567,7 +578,6 @@ function drawClimberModel() {
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
   if (mode === "title") { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
-  if (mode === "fall") { lookX = 0.7; lookY = 0; }
   const k = 1 - Math.exp(-8 * step);
   headTurn.x += (lookX - headTurn.x) * k;
   headTurn.y += (lookY - headTurn.y) * k;
@@ -608,6 +618,7 @@ function updateBraids(step) {
         const above = links[i - 1].at;
         _dir.subVectors(l.at, above).setLength(LINK);
         l.at.copy(above).add(_dir);
+        l.at.y = Math.max(l.at.y, 4);
         l.link.quaternion.setFromUnitVectors(DOWN, _dir.normalize()).multiply(_q.setFromAxisAngle(UP, body.turn));
       } else l.link.quaternion.copy(quat);
       l.link.position.copy(l.at);
