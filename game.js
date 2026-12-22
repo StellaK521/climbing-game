@@ -229,8 +229,6 @@ function releaseSpace() {
     game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80, barkZ(aim.x, aim.h) + 48);
     game.mode = "dyno";
     sound.jump();
-    puff(body.feet[0].p, 5, { colour: "#d9c4a4" });
-    puff(body.feet[1].p, 5, { colour: "#d9c4a4" });
   } else {
     game.move.seconds = 0.13;
     game.mode = "reach";
