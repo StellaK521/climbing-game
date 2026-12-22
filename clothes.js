@@ -1,7 +1,8 @@
 // The climber's clothes, hair and feet, and what the clothes shop sells.
 //
 // To add something to the shop, add a line to CLOTHES. only: "girl" sells it to the girl alone. "make" says which shape to use,
-// and the colours after it are given to that shape. New shapes go in GARMENTS.
+// and the colours after it are given to that shape. New shapes go in GARMENTS
+// (more of them are in more-clothes.js).
 //
 // Measurements: her chest is at 0, 0, 0. y is up, x is to the side and -z is the front.
 // Shoulders are at y 4, hips at y -42, knees at y -75 and ankles at y -108.
@@ -21,6 +22,8 @@ const both = (make) => [-1, 1].flatMap((s) => make(s, s < 0 ? "Left" : "Right"))
 //   over(c, colour, d)      paints where d is more than 0
 //   line(c, colour, d, w)   paints a line where d is 0
 //   A, B, C                 the other colours of the trousers
+//   edge                    how far the spot is from the neckline or armholes, for clothes that have an edge()
+//   seg(q, a, b)            how far the flat spot q is from the line between a and b
 const PATTERNS = {
   // Denim: a soft fade on the thighs, stitched seams and pockets
   denim: `
@@ -164,11 +167,12 @@ const patternMaterial = ({ pattern, color, A, B, C, scale = SIZE, roughness = 0.
   m.customProgramCacheKey = () => pattern;
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
-    shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvRest = position / ${scale.toFixed(3)};`);
-    shader.fragmentShader = (`varying vec3 vRest;
+    shader.vertexShader = ("attribute float edge; varying float vEdge; varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvRest = position / ${scale.toFixed(3)}; vEdge = edge;`);
+    shader.fragmentShader = (`varying vec3 vRest; varying float vEdge;
       uniform vec3 colourA; uniform vec3 colourB; uniform vec3 colourC;
       vec3 over(vec3 c, vec3 colour, float d) { float w = min(fwidth(d) * 0.75, 1.2) + 0.0001; return mix(c, colour, smoothstep(-w, w, d)); }
       vec3 line(vec3 c, vec3 colour, float d, float w) { return over(c, colour, w - abs(d)); }
+      float seg(vec2 q, vec2 a, vec2 b) { vec2 l = b - a; return length(q - a - l * clamp(dot(q - a, l) / dot(l, l), 0.0, 1.0)); }
       vec3 cord(vec3 c, vec3 colour, vec3 p) {
         if (p.z > 0.0 || p.y < -52.0 + step(0.0, p.x) * 3.0) return c;
         return line(c, colour, abs(p.x) - 2.0 - (-31.0 - p.y) * 0.1 - sin(p.y * 0.55 + step(0.0, p.x) * 2.0) * 0.8, 0.5);
@@ -178,7 +182,7 @@ const patternMaterial = ({ pattern, color, A, B, C, scale = SIZE, roughness = 0.
         vec3 p = vRest, c = diffuseColor.rgb, A = colourA, B = colourB, C = colourC;
         float middle = mix(8.6, 12.4, clamp((-46.0 - p.y) / 28.0, 0.0, 1.0));
         float side = clamp((abs(p.x) - middle) / 9.8, -1.3, 1.3);
-        float turn = atan(abs(p.x) - middle, -p.z);
+        float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
         ${code}
         diffuseColor.rgb = c;
       }`);
@@ -231,19 +235,34 @@ function drawKeepClimbing(g, size) {
   g.font = "900 64px 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
   g.fillText("KEEP CLIMBING", 0, 494, 480);
 }
-function printMaterial() {
+// Puts a picture on a top, on the back or the front
+function printMaterial({ draw, front }) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-  const picture = makeTexture(makeCanvas(512, 512, drawKeepClimbing));
-  m.customProgramCacheKey = () => "print";
+  const picture = makeTexture(makeCanvas(512, 512, draw));
+  m.customProgramCacheKey = () => "print" + Boolean(front);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.picture = { value: picture };
     shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvRest = position / ${SIZE.toFixed(3)};`);
     shader.fragmentShader = ("varying vec3 vRest; uniform sampler2D picture;\n" + shader.fragmentShader).replace("#include <color_fragment>", `#include <color_fragment>
-      vec2 spotOnShirt = vec2(vRest.x / 29.0 + 0.5, (vRest.y + 30.0) / 29.0);
+      vec2 spotOnShirt = vec2(vRest.x / ${front ? "-26.0" : "29.0"} + 0.5, (vRest.y + 30.0) / 29.0);
       vec4 ink = texture2D(picture, clamp(spotOnShirt, 0.0, 1.0));
-      if (vRest.z > 2.0 && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb / max(ink.a, 0.001), ink.a);`);
+      if (${front ? "vRest.z < -2.0" : "vRest.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb / max(ink.a, 0.001), ink.a);`);
   };
   return m;
+}
+
+// The words on the front of the "Girth Bosses" tee
+function drawGirthBosses(g, size) {
+  g.fillStyle = "#1c1b20";
+  g.textAlign = "center";
+  g.lineJoin = "round";
+  g.strokeStyle = g.fillStyle;
+  g.lineWidth = 9;
+  g.font = "900 128px 'Arial Black', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
+  for (const draw of ["fillText", "strokeText"]) {
+    g[draw]("GIRTH", size / 2, 128, 400);
+    g[draw]("BOSSES", size / 2, 256, 460);
+  }
 }
 
 // Pictures knitted into beanies. They wrap all the way around the head: the front is in the
@@ -490,7 +509,7 @@ const GARMENTS = {
       ...both((s, name) => [{ a: [s * 12, 3.6, 0], b: [s * 33, 2.6, 0], ra: 7.6, rb: 9, squash: [1, 1, 0.94], bone: "arm" + name, cut: true }]),
     ],
     blend: 6,
-    material: print && printMaterial(),
+    material: print && printMaterial(print),
     ripple: (x, y, z) => Math.sin(y * 0.42 + Math.abs(x) * 0.3 + Math.sin(x * 0.21 + z * 0.3) * 1.6) * 0.5 * smooth((-y - 12) / 16) +
       Math.sin(x * 0.33 - y * 0.12 + z * 0.4) * 0.35 * smooth((-y - 8) / 20),
     paint: (x, y) => (Math.abs(x) > 30.6 || y < -31.6 ? trim : stripe && y < -6 && y > -14 && Math.abs(x) < 22 ? stripe : color),
@@ -621,10 +640,18 @@ const CLOTHES = [
   { id: "shorts-colour", slot: "pants", name: "Two-colour shorts", price: 45, make: "shorts", hem: -68, pattern: "twoColour", color: "#b03a24", A: "#8ba9c6", B: "#b79f7d", C: "#1c1c20" },
   { id: "top-tank", slot: "top", name: "White tank top", price: 0, make: "tank", color: "#fbfaf6" },
   { id: "top-white", slot: "top", name: "White tee", price: 20, make: "tee", color: "#fbfaf5", trim: "#ece9e0" },
-  { id: "top-keep", slot: "top", name: "Keep climbing tee", price: 40, make: "tee", color: "#dd9a3a", trim: "#cd8a2c", back: true, print: true },
+  { id: "top-keep", slot: "top", name: "Keep climbing tee", price: 40, make: "tee", color: "#dd9a3a", trim: "#cd8a2c", back: true, print: { draw: drawKeepClimbing } },
   { id: "top-blue", slot: "top", name: "Cobalt tee", price: 30, make: "fitted", color: "#1f62d6" },
   { id: "top-sun", slot: "top", name: "Sunny strap top", price: 35, make: "strappy", color: "#ffb21f", trim: "#f09a10", only: "girl", back: true },
   { id: "top-mustard", slot: "top", name: "Mustard tank", price: 25, make: "tank", color: "#a67f1c", trim: "#8a6614", only: "girl" },
+  { id: "top-bosses", slot: "top", name: "Girth Bosses tee", price: 40, make: "tee", color: "#fbfaf5", trim: "#ece9e0", print: { draw: drawGirthBosses, front: true } },
+  { id: "top-greens", slot: "top", name: "Two-green tee", price: 35, make: "panelTee", pattern: "twoGreens", color: "#7f8a1c", A: "#bcc277", B: "#d3d79a", C: "#6c7517" },
+  { id: "top-zip", slot: "top", name: "Forest zip top", price: 40, make: "zipTop", pattern: "zipTop", color: "#3b4238", A: "#f0efe4", B: "#f0b23c", C: "#8d949b", only: "girl" },
+  { id: "top-lime", slot: "top", name: "Lime wrap top", price: 40, make: "wrapTop", pattern: "wrapTop", color: "#8bab24", A: "#6f8c18", B: "#f1f3ea", C: "#2f5a3a", only: "girl" },
+  { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },
+  { id: "top-night", slot: "top", name: "Midnight racer tank", price: 45, make: "racer", neck: "V", pattern: "racerPanels", color: "#1c2233", A: "#6fa583", B: "#eef2e4", C: "#2b3349", only: "girl" },
+  { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, elbow: 8.6, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
+  { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", elbow: 10.4, pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
@@ -635,6 +662,9 @@ const CLOTHES = [
   { id: "eyes-none", slot: "eyes", name: "No sunglasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
   { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },
+  { id: "eyes-sunset", slot: "eyes", name: "Sunset shield", price: 65, make: "shield", pattern: "shield", color: "#a7adb5", A: "#ef9a2e", B: "#ffd27a", C: "#17181b" },
+  { id: "eyes-cola", slot: "eyes", name: "Cola wraps", price: 60, make: "wrap", pattern: "wrap", color: "#5f2913", A: "#24130d", B: "#5b3423", C: "#b98a6a" },
+  { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
 const clothesById = (id) => CLOTHES.find((c) => c.id === id);

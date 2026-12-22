@@ -42,8 +42,9 @@ function partDistance(part, x, y, z) {
 // options: step = detail (smaller is finer), blend = how softly parts join,
 // ripple(x,y,z) = folds in cloth, carve = parts to take away, more = parts added after that,
 // limit(x,y,z) = a distance the shape may not come out of, paint(x,y,z) = colour,
+// edge(x,y,z) = how far a spot is from an opening, like a neckline: below 0 is cut away, and patterns can use it for trim,
 // scale = final size, bones = names in order for a shape that bends
-function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], limit, paint, scale = 1, bones } = {}) {
+function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = [], limit, edge, paint, scale = 1, bones } = {}) {
   const field = (x, y, z) => {
     let d = 1e9;
     for (const p of parts) {
@@ -56,6 +57,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
     if (d < 6 && ripple) d += ripple(x, y, z);
     for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
     if (limit) d = Math.max(d, limit(x, y, z));
+    if (edge) d = softMax(d, -edge(x, y, z), 0.5);
     for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
     return d;
   };
@@ -134,6 +136,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos.map((v) => v * scale), 3));
   g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   if (paint) g.setAttribute("color", new THREE.BufferAttribute(colour, 3));
+  if (edge) g.setAttribute("edge", new THREE.Float32BufferAttribute(Array.from({ length: count }, (_, i) => edge(...pos.slice(i * 3, i * 3 + 3))), 1));
   g.setIndex(index);
 
   if (bones) {

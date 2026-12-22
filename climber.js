@@ -36,6 +36,22 @@ const model = (() => {
     root.add(m);
     return m;
   }
+  // A copy of a top with its arms hanging down, for its picture in the shop
+  function armsDown({ geometry, material }) {
+    const m = new THREE.SkinnedMesh(geometry, material);
+    const posed = Object.fromEntries(BONES.map((n) => [n, new THREE.Bone()]));
+    for (const n of BONES) {
+      const upper = n.startsWith("fore") && n.replace("fore", "arm");
+      posed[n].position.copy(starts[n]);
+      if (upper) posed[n].position.sub(starts[upper]);
+      (upper ? posed[upper] : m).add(posed[n]);
+      if (n.startsWith("arm")) posed[n].rotation.z = n === "armLeft" ? 1.2 : -1.2;
+    }
+    m.bind(new THREE.Skeleton(BONES.map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
+    m.updateMatrixWorld(true);
+    m.computeBoundingBox();
+    return m;
+  }
   function solid(parent, shape, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
     const m = new THREE.Mesh(shape, material);
     m.position.set(x, y, z).multiplyScalar(SIZE);
@@ -175,7 +191,7 @@ const model = (() => {
         m = solid(face, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       } else {
         m = bend(makeShape(g.parts, { step: 1.25, ...g, scale: SIZE, bones: BONES }), g.material || painted(0.88));
-        Object.assign(m.userData, { sleeveless: Boolean(g.sleeveless), short: Boolean(g.short), bareLegs: Boolean(g.bareLegs) });
+        Object.assign(m.userData, { sleeveless: Boolean(g.sleeveless), short: Boolean(g.short), bareLegs: Boolean(g.bareLegs), bulk: g.bulk || 0, longSleeves: Boolean(g.longSleeves) });
       }
       m.visible = false;
       made[key] = m;
@@ -208,7 +224,7 @@ const model = (() => {
   function setShoes(level) {
     shoes.forEach((g, i) => Object.assign(g.children[0], makeShoe(level, i)));
   }
-  return { make, setWho, setBuild, setLook, root, bones, starts, head, hands, shoes, braids, wear, setShoes, makeShoe };
+  return { make, worn, armsDown, setWho, setBuild, setLook, root, bones, starts, head, hands, shoes, braids, wear, setShoes, makeShoe };
 })();
 rig.add(model.root);
 
@@ -872,11 +888,12 @@ function updateBraids(step) {
     lower.a.copy(upper.b);
     toBack(hands[k].position, lower.b);
   });
+  const { bulk } = model.worn.top.userData;   // jackets are thicker
   const layOnBack = (at, side) => {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
     _spine.x = side ? side * clamp(_spine.x * side, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x, -5 * SIZE, 5 * SIZE);
-    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)), smooth((22 - y) / 14)) * SIZE);
+    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)) + bulk, smooth((22 - y) / 14)) * SIZE);
     for (const arm of braidArms) liftOff(_spine, arm);
     at.copy(_spine).applyQuaternion(quaternion).add(position);
   };
