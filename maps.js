@@ -1,13 +1,15 @@
-// The maps: the giant tree, and the cliff you can buy. This file knows what is different between them.
+// The maps: the giant tree, and the cliffs you can buy. This file knows what is different between them.
 // Both are climbed in the same way, on something round that never ends:
-//   tree.js plans the tree, cliff.js plans the cliff, and both use the same kinds of places.
+//   tree.js plans the tree, cliff.js plans the cliffs, and both use the same kinds of places.
 
 const MAPS = [
   { id: "tree", name: "Giant tree", price: 0, radius: 150, wander: 1, words: "One giant tree. No top.", text: "Holds, vines and ladders all the way around." },
   { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Rock holds and ledges all the way around. Goats knock you off their rocks, unless you stop the arrow on the red." },
+  { id: "sea", name: "Shark cliff", price: 300, radius: 560, wander: 0.6, words: "One giant cliff in the sea. Mind the shark.", text: "Layers and pillars of rock all the way around, with the sea below. Fall, and a great white shark eats you." },
 ];
 let map = MAPS[0];
-const onCliff = () => map.id === "cliff";
+const onCliff = () => map.id === "cliff", onSea = () => map.id === "sea";
+const onRock = () => map.id !== "tree";   // both cliffs are planned and climbed in the same way
 
 let R = map.radius;            // how far the tree or the cliff comes out from its middle
 let PLATFORM_RAD = R + 92;     // and how far its platforms or ledges do
