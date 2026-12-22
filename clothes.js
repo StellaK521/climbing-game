@@ -25,6 +25,7 @@ const both = (make) => [-1, 1].flatMap((s) => make(s, s < 0 ? "Left" : "Right"))
 //   edge                    how far the spot is from the neckline or armholes, for clothes that have an edge()
 //   seg(q, a, b)            how far the flat spot q is from the line between a and b
 const PATTERNS = {
+  plain: "",
   // Denim: a soft fade on the thighs, stitched seams and pockets
   denim: `
     c *= 0.93 + 0.07 * sin(p.y * 9.0 + p.x * 2.0) * sin(p.x * 11.0);
@@ -189,11 +190,11 @@ Object.assign(PATTERNS, {
 
 // "scale" is how much bigger the shape was made than the measurements above. Hats and sunglasses are made at 1.
 // "print" is a picture on the front or the back of a top, or a list of them: see printCode.
-const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot }) => {
+const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot, who = "girl" }) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
-  m.customProgramCacheKey = () => pattern + prints.map((q) => ["print", q.front, q.around, q.low, q.wide].join()).join("");
+  m.customProgramCacheKey = () => pattern + (slot === "pants" ? who : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide].join()).join("");
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
     pictures.forEach((value, i) => { shader.uniforms["picture" + i] = { value }; });
@@ -215,7 +216,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
         ${cloth ? "float middle = vLeg.x, wide = max(vLeg.y, 0.01);" : "float middle = 0.0, wide = 9.8;"}
         float side = clamp((abs(p.x) - middle) / wide, -1.3, 1.3);
         float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
-        ${slot === "pants" ? `float lowered = ${(-33.6 - WAIST).toFixed(2)} - 0.26 * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
+        ${slot === "pants" ? `float lowered = ${(-33.6 - WAIST[who].y).toFixed(2)} - ${WAIST[who].back.toFixed(2)} * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
         ${code}
         ${prints.map(printCode).join("")}
         diffuseColor.rgb = c;
@@ -279,8 +280,27 @@ const aroundCode = (picture) => `
           vec4 ink = textureLod(${picture}, vec2(strip.x, clamp(strip.y, 0.0, 1.0)), log2(max(length(fwidth(vRest)) * 13.0, 1.0)));
           if (strip.y > 0.0 && strip.y < 1.0) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.9);
         }`;
+// The waistband of his underwear: the picture comes four times around him
+const BELT = 3.5;
+const beltCode = (picture) => `
+        {
+          float up = p.y - (${WAIST.boy.y.toFixed(2)} + ${WAIST.boy.back.toFixed(2)} * clamp(p.z, -6.0, 14.0)) - ${(BAND - BELT).toFixed(2)};
+          vec4 ink = textureLod(${picture}, vec2(fract(atan(p.x, -p.z) / -1.570796 + 0.5), clamp(up / ${BELT.toFixed(2)}, 0.02, 0.98)), log2(max(length(fwidth(vRest)) * 38.0, 1.0)));
+          c = mix(c, ink.rgb, step(0.0, up));
+        }`;
+function drawUnderwear(g, w, h) {
+  g.fillStyle = "#f6f6f4";
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = "#17181b";
+  for (const y of [0.05, 0.89]) g.fillRect(0, h * y, w, h * 0.06);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = `800 ${Math.round(h * 0.7)}px "Helvetica Neue", Arial, sans-serif`;
+  g.fillText("Calvin Gurth", w / 2, h * 0.52, w * 0.9);
+}
+const underwear = () => patternMaterial({ pattern: "plain", color: "#26272b", print: { belt: true, draw: drawUnderwear, size: [1024, 192] } });
 // Puts a picture on a top, on the back or the front. "low" is the height of its bottom and "wide" how wide it is.
-const printCode = ({ front, around, low = -30, wide = front ? 26 : 29 }, i) => around ? aroundCode("picture" + i) : `
+const printCode = ({ front, around, belt, low = -30, wide = front ? 26 : 29 }, i) => belt ? beltCode("picture" + i) : around ? aroundCode("picture" + i) : `
         {
           vec2 spotOnShirt = vec2(p.x / ${(front ? -wide : wide).toFixed(2)} + 0.5, (p.y - (${low.toFixed(1)})) / ${(front ? wide * 29 / 26 : wide).toFixed(2)});
           vec4 ink = texture2D(picture${i}, clamp(spotOnShirt, 0.0, 1.0));
@@ -511,25 +531,23 @@ const GARMENTS = {
     ripple: gathers(0.7), material: patternMaterial(item),
   }),
 
-  // A loose T-shirt that lies on the shoulders
+  // A T-shirt that goes in at the waist (see FITTED in more-clothes.js)
   tee: ({ color, trim = color, print }) => ({
-    fabric: "jersey", rests: true, ease: 0.7, slope: 0.4, across: 0.75,
-    hang: { slack: [0.025, 0.035], size: 10, most: 1.1, ease: 0.6 },
+    ...FITTED, fabric: "jersey",
     parts: [
       { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 10.6, squash: [1, 1, 0.76] },
       { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 10.2, squash: [1, 1, 0.76] },
-      { a: [0, -20, 0.6], b: [0, -38.5, 0.6], ra: 13.4, rb: 14.2, squash: [1, 1, 0.74], cut: true },
-      ...both((s) => [{ a: [s * 12, 2.6, 0], b: [s * 36, 1.4, 0], ra: 6.4, rb: 9.2, squash: [1, 1, 0.94], cut: true }]),
+      { a: [0, -20, 0.6], b: [0, -37, 0.6], ra: 13.4, rb: 14.2, squash: [1, 1, 0.74], cut: true },
+      ...both((s) => [{ a: [s * 12, 2.6, 0], b: [s * 35, 2.2, 0], ra: 6.2, rb: 7.2, cut: true }]),
     ],
-    blend: 6,
     material: patternMaterial({ pattern: "tee", color, A: trim, print }),
   }),
 
   // Baggy cargo pants with a pocket on each leg, pulled in at the ankles
-  cargo: ({ color, dark }) => ({
+  cargo: ({ color, dark, who }) => ({
     parts: [], cut: CUTS.cargo, hem: -107, crotch: -50, gathered: true, fabric: "cotton",
     hang: { slack: [0.04, 0.07], size: 10, most: 2.2 },
-    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants" }),
+    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants", who }),
   }),
 
   // Hats sit on the head: its middle is at y 32

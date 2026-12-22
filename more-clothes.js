@@ -259,7 +259,7 @@ const sleevelessTop = (item, edge) => ({
 
 // Tops that skim the body: they come back in below the chest, with a little room and small folds
 const SLIM = { close: true, ease: 1, slope: 0.5, blend: 5.5, step: 0.95, hang: { slack: [0.03, 0.02], size: 7, most: 1, ease: 0.6 } };
-// Thick sweatshirts need to be closer still: they go in at the waist, or they look like a box
+// How every T-shirt, sweatshirt and jacket is cut: they go in at the waist, or they look like a box
 const FITTED = { ...SLIM, ease: 0.75, slope: 0.95, across: 0.3 };
 const slimParts = (bottom, sleeve) => [
   { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 10.8, squash: [1, 1, 0.77] },
@@ -295,14 +295,14 @@ Object.assign(GARMENTS, {
     return { ...top, blend: 4, step: 0.85 };
   },
 
-  // A loose T-shirt made from panels
-  panelTee: (item) => ({ ...GARMENTS.tee(item), edge: (x, y) => Math.hypot(x, (y - 15) / 1.1) - 6.9, step: 1.1, material: patternMaterial(item) }),
+  // A T-shirt made from panels
+  panelTee: (item) => ({ ...GARMENTS.tee(item), edge: (x, y) => Math.hypot(x, (y - 15) / 1.1) - 6.9, material: patternMaterial(item) }),
 
   // A T-shirt that is neither tight nor wide
-  slimTee: ({ color, trim = color, print }) => ({ ...GARMENTS.tee({ color, trim }), ...SLIM, parts: slimParts(-37, [{ a: 12, b: 32, ra: 5.8, rb: 6.2, cut: true }]), material: patternMaterial({ pattern: "tee", color, A: trim, print }) }),
+  slimTee: ({ color, trim = color, print }) => ({ ...GARMENTS.tee({ color, trim }), parts: slimParts(-37, [{ a: 12, b: 32, ra: 5.8, rb: 6.2, cut: true }]), material: patternMaterial({ pattern: "tee", color, A: trim, print }) }),
   // The same with long sleeves
   longTop: (item) => ({
-    ...SLIM, longSleeves: true, fabric: "jersey",
+    ...FITTED, longSleeves: true, fabric: "jersey",
     edge: (x, y) => Math.hypot(x, (y - 14.6) / 1.12) - 7,
     parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.6 }, { a: 45, b: 74, ra: 3.6, rb: 2.6, cut: true }]),
     material: patternMaterial(item),
