@@ -355,9 +355,7 @@ function drawShop() {
 
 for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; showBack(shopTab === "clothes" && shelf === "bag"); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
-for (const [id, tab] of [["open-shop", "maps"], ["over-maps", "maps"], ["over-clothes", "clothes"], ["over-upgrades", "upgrades"], ["over-boosts", "boosts"]]) {
-  $(id).onclick = () => { sound.start(); openShop(tab); };
-}
+for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
 // Drag to look at her from all sides
 let dragging = false;
