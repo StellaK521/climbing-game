@@ -93,7 +93,7 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 Give both maps their final look and sound.
 
 - [x] Stella's own recording for hitting the ground
-- [ ] A sound for grabbing a hold
+- [x] Stella's own recordings for grabbing a hold and for climbing a ladder
 - [x] A wind sound while you fall
 - [x] New holds and platforms that keep appearing as you climb, on both maps
 - [x] A check that there is always a route you can climb
