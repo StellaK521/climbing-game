@@ -1,19 +1,30 @@
 // What the game remembers between visits, kept in this browser only:
 // coins, best climb, upgrades, and clothes.
 
+const pricesFor = (upgrade) => (upgrade === "shoes" ? SETTINGS.shoePrices : SETTINGS.upgradePrices);
+
+const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
+
 const SAVE_KEY = "girth-boss-2";
 const save = {
   who: null,   // "girl" or "boy", once chosen
+  look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "short" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, best: 0, runs: 0, muted: false,
   upgrades: { chalk: 0, shoes: 0, strength: 0 },
-  owned: ["pants-jeans", "top-tank", "hat-none"],
-  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none" },
+  owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
+  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" },
 };
 try {
   const old = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
   for (const k of ["coins", "best", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   save.muted = Boolean(old.muted);
-  for (const k in save.upgrades) save.upgrades[k] = Math.max(0, Math.min(5, Math.floor(old.upgrades?.[k]) || 0));
+  if (old.look) {
+    save.look.skin = whole(old.look.skin, 5);
+    save.look.colour = whole(old.look.colour, 8);
+    Object.assign(save.look.hair, old.look.hair);
+  }
+  for (const k in save.upgrades) save.upgrades[k] = whole(old.upgrades?.[k], pricesFor(k).length);
+  if (old.upgrades?.shoes > 4 && pricesFor("shoes").length === 4) save.coins += 280;   // there were five pairs once
   if (old.who === "girl" || old.who === "boy") {
     save.who = old.who;
     if (Array.isArray(old.owned)) save.owned = [...new Set([...save.owned, ...old.owned])];

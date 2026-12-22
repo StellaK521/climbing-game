@@ -48,7 +48,8 @@ const SETTINGS = {
   // Upgrades. Each level adds this much.
   chalkPerLevel: 0.11,     // chalk: moves cost 11% less strength
   barefootGrip: 0.55,      // without shoes you only get about half the time on each hold
-  shoesPerLevel: 0.12,     // shoes: every pair after the first holds on 12% longer
+  shoesPerLevel: 0.16,     // shoes: every pair after the first holds on 16% longer
   strengthPerLevel: 15,    // strength: 15 more strength
   upgradePrices: [15, 50, 110, 180, 280],
+  shoePrices: [15, 60, 140, 280],   // one for each pair of shoes
 };

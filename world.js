@@ -419,6 +419,10 @@ function updateCamera(dt) {
       _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
       _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
       if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
+    } else if (!wide && document.body.classList.contains("on-choose")) {
+      // On a narrow screen the choices cover the bottom half, so she stands above them
+      _eye.set(s.x, 120, s.z + 460);
+      _look.set(s.x, 12, s.z);
     } else {
       _eye.set(s.x - 70 * wide, 72, s.z + 340 * mix(1.35, 1, wide));
       _look.set(s.x - 78 * wide, 164, s.z);
