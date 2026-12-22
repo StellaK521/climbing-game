@@ -579,6 +579,7 @@ function addCoinModels(section, group) {
 // its own that turns around the hinge at the back, so that a chest can open.
 const chestWood = new THREE.MeshStandardMaterial({ map: woodTexture, color: "#b9743c", roughness: 0.75 });
 const chestGold = new THREE.MeshStandardMaterial({ color: "#f0b429", roughness: 0.32, metalness: 0.45, emissive: "#7a4600", emissiveIntensity: 0.4 });
+const chestGlow = new THREE.MeshBasicMaterial({ color: "#ffd97a" });   // light from inside, when it is open
 const chestDark = new THREE.MeshStandardMaterial({ color: "#3a2415", roughness: 0.9 });
 
 // The rounded top of the lid: half a tube, "more" thicker than the wood
@@ -595,12 +596,14 @@ function lidShape(wide, more) {
   return g;
 }
 
-function chestBox(wide, high, deep, x, y, z) {
+// A box with rounded edges. With "wall" it is open, with walls that thick
+function chestBox(wide, high, deep, x, y, z, wall = 0) {
   const s = new THREE.Shape(), w = wide / 2 - 0.8, d = deep / 2 - 0.8;
   s.moveTo(-w, -d);
   s.lineTo(w, -d);
   s.lineTo(w, d);
   s.lineTo(-w, d);
+  if (wall) s.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([i, j]) => new THREE.Vector2(i * (w - wall), j * (d - wall)))));
   const g = new THREE.ExtrudeGeometry(s, { depth: high - 1.6, bevelEnabled: true, bevelSize: 0.8, bevelThickness: 0.8, bevelSegments: 2 });
   g.rotateX(-Math.PI / 2);
   g.translate(x, y + 0.8, z);
@@ -613,10 +616,11 @@ const chestParts = (() => {
   const { wide, deep, high } = CHEST, bands = [-17, 17];
   return {
     body: [
-      [chestBox(wide, high, deep, 0, 2, 0), chestWood],
+      [chestBox(wide, high, deep, 0, 2, 0, 3), chestWood],
+      [new THREE.PlaneGeometry(wide - 6, deep - 6).rotateX(-Math.PI / 2).translate(0, 12, 0), chestGlow],
       [chestBox(wide + 2.4, 3.4, deep + 2.4, 0, 0, 0), chestDark],
-      ...bands.map((x) => [chestBox(6, high + 0.4, deep + 2.2, x, 1.8, 0), chestGold]),
-      [chestBox(wide + 1.6, 3, deep + 1.6, 0, high - 1, 0), chestGold],
+      ...bands.flatMap((x) => [-1, 1].map((side) => [chestBox(6, high + 0.4, 2.6, x, 1.8, side * (deep / 2)), chestGold])),
+      [chestBox(wide + 1.6, 3, deep + 1.6, 0, high - 1, 0, 4), chestGold],
     ],
     lid: [
       [lidShape(wide, 0), chestWood],
@@ -643,6 +647,7 @@ function addChest(deck, group) {
   chest.position.copy(place(deck.chest.a, deck.chest.rad, deck.h));
   chest.rotation.y = deck.chest.a;
   group.add(chest);
+  deck.chest.model = { root: chest, lid };   // boosts.js opens it
 }
 
 function makePlatform(p, add, group) {

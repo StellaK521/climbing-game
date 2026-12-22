@@ -756,7 +756,7 @@ function drawClimberModel() {
   const c = body.chest.p, h = body.hips.p;
   _a.subVectors(c, h).normalize();
   const twist = climbing ? clamp((body.hands[1].p.y - body.hands[0].p.y) * 0.0035, -0.35, 0.35) : 0;
-  const chestLean = climbing ? -0.1 : 0;
+  const chestLean = climbing ? -0.1 : mode === "platform" ? -0.28 * bentDown() : 0;
   bones.chest.position.copy(c);
   const ease = mode === "title" ? 0 : step;
   _want.setFromUnitVectors(UP, _a);
@@ -896,7 +896,7 @@ function updateBraids(step) {
     toBack(at, _spine);
     const y = _spine.y / SIZE;
     _spine.x = side ? side * clamp(_spine.x * side, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x, -5 * SIZE, 5 * SIZE);
-    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)) + bulk, smooth((22 - y) / 14)) * SIZE);
+    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)) + bulk, smooth((22 - y) / 14)) * SIZE + bentDown() * 9);
     for (const arm of braidArms) liftOff(_spine, arm);
     at.copy(_spine).applyQuaternion(quaternion).add(position);
   };
