@@ -168,7 +168,7 @@ function buyUpgrade(id) {
 
 // Climb this map from now on. The first time, it has to be bought.
 function pickMap(m) {
-  if (!save.maps.includes(m.id)) {
+  if (!canClimb(m.id)) {
     if (!pay(m.price)) return;
     save.maps.push(m.id);
   } else if (map === m) return;
@@ -205,13 +205,13 @@ function drawShop() {
 
   if (shopTab === "maps") {
     for (const m of MAPS) {
-      const owned = save.maps.includes(m.id), b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
+      const owned = canClimb(m.id), b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
       if (save.bests[m.id]) make("p", "", `Best climb: ${save.bests[m.id]}m`, b);
       if (map === m) make("em", "", "You climb this one", b);
-      else if (owned) make("em", "", "Click to climb this one", b);
+      else if (owned) make("em", "", save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
       else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
       b.onclick = () => pickMap(m);
     }

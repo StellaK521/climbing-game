@@ -3,8 +3,8 @@
 // This file adds to goats.js and game.js, so it has to come after them.
 
 const GOAT_PUSH = {
-  red: 0.07,       // how much of the line is red (0.07 = 7%)
-  seconds: 0.64,   // for the arrow to get from one end to the other
+  red: 0.08,       // how much of the line is red (0.08 = 8%)
+  seconds: 0.68,   // for the arrow to get from one end to the other
   passes: 3,       // the goat pushes when the arrow has crossed this many times
   start: 0.45,     // seconds before the arrow starts to move
   coins: 5,        // what you get for a goat
@@ -45,8 +45,9 @@ function knockOff(g) {
 }
 
 {
-  const before = { updateGoats, pressSpace, pickTarget, drawTargets, drawGoats, drawHud, gripPoint };
+  const before = { updateGoats, pressSpace, pickTarget, drawTargets, drawGoats, drawHud, gripPoint, newGame };
 
+  newGame = (seed) => { duel = null; flyingGoats.length = 0; before.newGame(seed); };
   updateGoats = (dt) => {
     const goat = game.mode === "hold" && tree.goats.find((g) => g.rock === game.at);
     if (goat && !duel) duel = { goat, t: 0, red: 0.36 + Math.random() * 0.28, result: null, left: game.holdLeft };
