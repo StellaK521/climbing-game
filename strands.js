@@ -143,10 +143,12 @@ function sculptedShape(name, body, press) {
     hidden.push(Boolean(press) && press([...q]));
     put(cap.shade, onFace);
   });
+  // A tail keeps its shape, and moves along with the spot where it is tied
+  const shifts = roots.map((root) => { const spot = [...root]; move(spot); return spot.map((v, k) => v - root[k]); });
   shade.forEach((light, i) => {
-    for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500;
-    move(q);
-    const root = roots[tail[i] - 1];
+    const root = roots[tail[i] - 1], shift = shifts[tail[i] - 1];
+    for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500 + (shift ? shift[k] : 0);
+    if (!root) move(q);
     hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(q, Boolean(root)));
     put(light / 200, root ? onTail(q[1], root, tail[i] - 1) : onFace);
   });
