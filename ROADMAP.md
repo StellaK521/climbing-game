@@ -97,6 +97,7 @@ Make the climbers look better, and add a third map. This is the next version, an
 - [ ] Improved shadows
 - [ ] Improved sunglasses
 - [ ] A chalk bag that appears on your climber when you reach chalk level 1: turquoise, with a black rim and a black waist strap, based on Stella's picture
+- [ ] New chalk bag designs to buy in the shop, once you have the chalk bag
 - [ ] A new map
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
