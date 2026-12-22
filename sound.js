@@ -93,45 +93,55 @@ const sound = (() => {
     return buffer;
   }
 
-  // Voices. A voice is a buzz from the throat that gets its colour from the mouth: a half open "uh" for a
-  // grunt, and a wide open "aah" for a scream. The girl has a higher and lighter voice than the boy.
-  //   long: seconds, pitch: girl and boy, bend: how the pitch goes from start to end (1 = not at all),
-  //   mouth: the three tones that make the vowel, as [height, width, loudness], bright and rough: 0 to 1
-  const UH = [[560, 90, 1], [1080, 130, 2.4], [2450, 220, 1.6]], AAH = [[820, 130, 1], [1280, 160, 1.5], [2750, 260, 2.2]];
+  // Voices. A voice is a rough buzz from the throat, and the mouth and throat make five tones in it louder.
+  // Where those tones are decides which vowel you hear: here from one vowel to another, for a girl and a boy.
+  //   long: seconds, pitch: girl and boy, bend: the pitch at the start, soon after, and at the end (1 = pitch)
+  const VOWELS = {
+    aah: [[880, 1280, 2800, 3900, 4900], [740, 1110, 2450, 3400, 4400]],
+    uh: [[640, 1230, 2700, 3800, 4800], [560, 1080, 2400, 3300, 4300]],
+  };
   const VOICES = {
-    grunt: { long: 0.3, pitch: [230, 125], bend: [1.1, 0.93, 0.76], mouth: UH, bright: 0.5, rough: 0.9, loud: 0.42 },
-    scream: { long: 0.62, pitch: [470, 265], bend: [0.82, 1.12, 0.66], mouth: AAH, bright: 0.85, rough: 1.6, loud: 0.62 },
+    grunt: { long: 0.24, pitch: [195, 108], bend: [1.08, 1.02, 0.72], vowels: ["uh", "uh"], rough: 1, breath: 1.2, loud: 0.34 },
+    scream: { long: 0.55, pitch: [280, 168], bend: [0.92, 1.12, 0.58], vowels: ["aah", "uh"], rough: 1.7, breath: 1, loud: 0.62 },
   };
   function makeVoice(boy, kind) {
-    const { long, pitch: pitches, bend, mouth: vowel, bright, rough } = VOICES[kind];
-    const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.floor(rate * (long + 0.12)), rate), d = buffer.getChannelData(0);
-    const pitch = pitches[boy ? 1 : 0] * (0.93 + Math.random() * 0.14), size = boy ? 1 : 1.17, rnd = () => Math.random() * 2 - 1;
-    const mouth = vowel.map(([f, wide, loud]) => ({ f: f * size * (0.95 + Math.random() * 0.1), wide, loud, a: 0, b: 0 }));
-    let turn = 0, shiver = 0, soft = 0, was = 0;
+    const { long, pitch: pitches, bend, vowels, rough, breath } = VOICES[kind], who = boy ? 1 : 0, rnd = () => Math.random() * 2 - 1;
+    const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.floor(rate * (long + 0.2)), rate), d = buffer.getChannelData(0);
+    const pitch = pitches[who] * (0.94 + Math.random() * 0.12), size = 0.97 + Math.random() * 0.06;
+    const tones = [90, 110, 170, 260, 340].map((wide, n) => ({ wide: wide * (boy ? 1 : 1.2), from: VOWELS[vowels[0]][who][n] * size, to: VOWELS[vowels[1]][who][n] * size, a: 0, b: 0, k: 0, c: 0 }));
+    let turn = 0, step = pitch / rate, push = 1, shiver = 0, was = 0, air = 0, peak = 0, odd = 0, dull = 0;
     for (let i = 0; i < d.length; i++) {
-      const t = i / rate, along = t / long;
-      shiver += (rnd() - shiver) * 0.004;
-      const at = Math.min(1, along), height = at < 0.25 ? mix(bend[0], bend[1], smooth(at * 4)) : mix(bend[1], bend[2], smooth((at - 0.25) / 0.75));
-      turn += (pitch * (height + shiver * rough)) / rate;
-      // The throat opens and closes once each turn
-      const p = turn % 1, open = p < 0.6 ? Math.sin((Math.PI * p) / 0.6) ** 2 : 0;
-      const voice = Math.min(1, t / 0.018) * Math.exp(-(Math.max(0, along - 0.3) ** 2) * 4.5), breath = Math.min(1, t / 0.03) * Math.exp(-t / (long * 0.75));
-      soft += (open * voice - soft) * bright;
-      const from = (soft - was) * 9 + rnd() * (0.05 + open * 0.07) * breath;
-      was = soft;
-      let out = 0;
-      for (const m of mouth) {
-        // The mouth closes a little at the end
-        const f = m.f * (1 - 0.16 * Math.min(1, along)), k = Math.exp((-Math.PI * m.wide) / rate), y = (1 - k) * from + 2 * k * Math.cos((2 * Math.PI * f) / rate) * m.a - k * k * m.b;
-        m.b = m.a;
-        m.a = y;
-        out += y * m.loud;
+      const t = i / rate, along = Math.min(1, t / long);
+      shiver += (rnd() - shiver) * 0.002;
+      turn += step;
+      if (turn >= 1) {
+        // No two turns of a real throat are the same, least of all when it hurts
+        turn -= 1;
+        odd = 1 - odd;
+        const height = along < 0.18 ? mix(bend[0], bend[1], smooth(along / 0.18)) : mix(bend[1], bend[2], ((along - 0.18) / 0.82) ** 1.3);
+        step = (pitch * height * (1 + rnd() * 0.014 * rough + shiver * rough)) / rate;
+        push = 1 + rnd() * 0.1 * rough - odd * 0.14 * rough * along;
       }
-      d[i] = out * Math.min(1, (d.length - i) / (rate * 0.03));
+      // The throat opens slowly and snaps shut: the snap is what makes it a voice and not a whistle
+      const flow = turn < 0.42 ? 0.5 - 0.5 * Math.cos((Math.PI * turn) / 0.42) : turn < 0.56 ? Math.cos((Math.PI / 2) * ((turn - 0.42) / 0.14)) : 0;
+      const loud = smooth(t / 0.025) * (1 - smooth((along - 0.45) / 0.55)), sigh = smooth(t / 0.04) * Math.exp(-Math.max(0, t - long * 0.6) / 0.07);
+      air += (rnd() - air) * 0.4;
+      let x = (flow * push - was) * loud * (0.055 / step) * 0.1 + air * (0.006 + flow * 0.03) * sigh * breath;
+      was = flow * push;
+      for (const m of tones) {
+        if (i % 64 === 0) {
+          m.k = Math.exp((-Math.PI * m.wide) / rate);
+          m.c = 2 * m.k * Math.cos((2 * Math.PI * mix(m.from, m.to, smooth((along - 0.3) / 0.7))) / rate);
+        }
+        x = x * (1 - m.c + m.k * m.k) + m.c * m.a - m.k * m.k * m.b;
+        m.b = m.a;
+        m.a = x;
+      }
+      dull += (x - dull) * 0.21;   // what is left after this is the bright part: a loud voice has more of it
+      d[i] = (x + (x - dull) * 9) * Math.min(1, (d.length - i) / (rate * 0.04));
+      peak = Math.max(peak, Math.abs(d[i]));
     }
-    let peak = 0;
-    for (const v of d) peak = Math.max(peak, Math.abs(v));
-    for (let i = 0; i < d.length; i++) d[i] *= 0.9 / peak;
+    for (let i = 0; i < d.length; i++) d[i] = 0.9 * Math.tanh((d[i] / peak) * 1.5);
     return buffer;
   }
   function speak(kind, wait = 0.03) {
