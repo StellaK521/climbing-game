@@ -620,8 +620,8 @@ const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b
 // "room" is how far their middle stays from the back. "knot" is hair that is tied at the back. "dull" hair does not shine.
 const HAIRS = [
   { id: "braids", name: "Braids", tails: "two", room: 3.5 },
-  { id: "braid", name: "Single braid", tails: "one", room: 3 },
-  { id: "ponytail", name: "Ponytail", tails: "one", room: 3.6, knot: true },
+  { id: "braid", name: "Single braid", tails: "one", room: 4.3 },
+  { id: "ponytail", name: "Ponytail", tails: "one", room: -2, knot: true },
   { id: "pigtails", name: "Pigtails", tails: "high", room: 2.6 },
   { id: "waves", name: "Long waves" },
   { id: "curtains", name: "Curtains" },
