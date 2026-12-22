@@ -22,7 +22,7 @@ const SETTINGS = {
   fallSpeed: 1500,         // the fastest she can fall
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
-  walkSpeed: 230,          // how fast she walks around a platform
+  walkSpeed: 160,          // how fast she walks around a platform
 
   // The aim line. Farther targets make it swing wider and faster.
   aimExtendSeconds: 0.28,  // time for the line to get to the target

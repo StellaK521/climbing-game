@@ -38,7 +38,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   }
   start = { ...start };   // she can walk away from where she started
   Object.assign(game, {
-    walk: { dir: 0, last: 1, phase: 0, look: 0, aimNext: false },
+    walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
@@ -389,23 +389,28 @@ function endGame(reason) {
 // A and D walk around the tree while she stands on a platform
 function walk(dt) {
   const { at } = game;
-  if (game.mode !== "platform" || game.aim) { game.walk.dir = 0; return; }
+  game.walk.moved = 0;   // how far around the tree she went in this frame
+  if (game.mode !== "platform") { game.walk.dir = game.walk.speed = 0; return; }
   const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
-  let dir = right - left;
+  let dir = game.aim ? 0 : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
-  if (!dir && overGap) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  if (!dir && overGap && !game.aim) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  if (at.ground && dir * at.a >= 0.45) dir = 0;   // roots are in the way of going further
   game.walk.dir = dir;
-  if (dir) {
-    game.walk.last = dir;
-    game.walked = true;
-    game.walk.phase += (dt * SETTINGS.walkSpeed) / 24;
-    at.a += (dir * SETTINGS.walkSpeed * dt) / at.rad;
-    if (at.ground) at.a = clamp(at.a, -0.45, 0.45);   // roots are in the way of going further
+  if (dir) { game.walk.last = dir; game.walked = true; }
+  // She speeds up and slows down over a step or so
+  const change = SETTINGS.walkSpeed * dt * (game.aim ? 9 : dir ? 2.8 : 4);
+  game.walk.speed += clamp(dir * SETTINGS.walkSpeed - game.walk.speed, -change, change);
+  if (game.walk.speed) {
+    const before = at.a;
+    at.a += (game.walk.speed * dt) / at.rad;
+    if (at.ground) at.a = clamp(at.a, -0.45, 0.45);
+    game.walk.moved = at.a - before;
     at.camA = at.a;
     at.rad = walkRad(at.deck, at.a);
     game.walk.look -= dt;
-    if (game.walk.look < 0) { game.walk.look = 0.12; suggestTarget(); }
-  } else if (game.walk.look !== 0) {
+    if (game.walk.look < 0 && !game.aim) { game.walk.look = 0.12; suggestTarget(); }
+  } else if (game.walk.look !== 0 && !game.aim) {
     game.walk.look = 0;
     suggestTarget();
   }
