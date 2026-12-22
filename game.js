@@ -364,7 +364,7 @@ function land() {
       const across = body.chest.v.x, dir = Math.abs(across) > 25 ? Math.sign(across) : move.hand ? 1 : -1;
       game.swing = 1.1 + far * 1.5;
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
-      game.speed = 0.12;      // the world stops for a blink as she catches it
+      if (!p.finish) game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
       say(move.trampoline ? "Boing!" : p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder

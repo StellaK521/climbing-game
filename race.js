@@ -168,7 +168,9 @@ function climbOn() {
 
 // ---------- The finish line ----------
 
-const TAPE = { spans: 8, steps: 12, tall: 34, out: 46 };
+// pegs: how many hold it up, links: pieces between two pegs, out: how far it is from the middle of the bark, give: how far she can push it up before it tears
+const TAPE = { pegs: 8, links: 12, tall: 34, out: 46, give: 30 };
+const TAPE_STEP = 1 / 240;
 const tapeTexture = makeTexture(makeCanvas(1024, 256, (g, w, h) => {
   g.fillStyle = "#fffaf0";
   g.fillRect(0, 0, w, h);
@@ -181,117 +183,204 @@ const tapeTexture = makeTexture(makeCanvas(1024, 256, (g, w, h) => {
   g.textBaseline = "middle";
   for (const x of [0.25, 0.75]) g.fillText("FINISH", w * x, h / 2 + 6);
 }));
+tapeTexture.wrapS = THREE.RepeatWrapping;
 const tapeMaterial = new THREE.MeshStandardMaterial({ map: tapeTexture, side: THREE.DoubleSide, roughness: 0.8 });
 
-// A tape around the whole tree, tied to pegs in the bark
+// A tape around the whole tree, tied to pegs in the bark. It is a chain of links that goes round and ends where it starts.
 function addTape(section) {
-  const { h } = section.finish, group = new THREE.Group(), { own } = section.model.userData, spans = [];
-  const turn = section.finish.a + Math.PI / TAPE.spans, wide = (Math.PI * 2) / TAPE.spans;   // the way up goes through the middle of a piece
-  const tie = (i) => place(turn + i * wide, R + TAPE.out, h);
-  for (let i = 0; i < TAPE.spans; i++) {
-    const a = turn + i * wide, peg = makeTube([place(a, R - 14, h - 16), place(a, R + 20, h - 5), place(a, R + TAPE.out + 5, h + 4)], 6.5, 4.5, 8, 9);
+  const { h } = section.finish, group = new THREE.Group(), { own } = section.model.userData;
+  const count = TAPE.pegs * TAPE.links, turn = section.finish.a + Math.PI / TAPE.pegs, wide = (Math.PI * 2) / count;
+  for (let i = 0; i < TAPE.pegs; i++) {
+    const a = turn + i * TAPE.links * wide, peg = makeTube([place(a, R - 14, h - 16), place(a, R + 20, h - 5), place(a, R + TAPE.out - 7, h + 2)], 6.5, 4.5, 8, 9);
     const m = new THREE.Mesh(peg, postMaterial);
     m.castShadow = m.receiveShadow = true;
     own.push(peg);
     group.add(m);
-    const g = new THREE.BufferGeometry(), n = TAPE.steps + 1, uv = [], index = [];
-    for (let k = 0; k < n; k++) uv.push(k / TAPE.steps, 1, k / TAPE.steps, 0);
-    for (let k = 0; k < TAPE.steps; k++) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
-    g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(n * 6), 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setIndex(index);
-    own.push(g);
-    const cloth = new THREE.Mesh(g, tapeMaterial);
-    cloth.castShadow = cloth.receiveShadow = true;
-    cloth.frustumCulled = false;
-    group.add(cloth);
-    const links = Array.from({ length: n }, (_, k) => {
-      const t = k / TAPE.steps, p = place(a + wide * t, R + TAPE.out, h - Math.sin(t * Math.PI) * 5);
-      return { p, was: p.clone(), rest: p.clone() };
-    });
-    spans.push({ g, links, a, from: tie(i), to: tie(i + 1), cut: -1, long: links[0].p.distanceTo(links[1].p) });
   }
+  const links = Array.from({ length: count }, (_, k) => {
+    const t = (k % TAPE.links) / TAPE.links, p = place(turn + k * wide, R + TAPE.out, h - Math.sin(t * Math.PI) * 5);
+    return { p, was: p.clone(), rest: p.clone(), side: new THREE.Vector3(0, 1, 0), tied: k % TAPE.links === 0, free: Math.sin(t * Math.PI) };
+  });
+  const g = new THREE.BufferGeometry(), uv = [], index = [];
+  for (let k = 0; k <= count; k++) uv.push(k / TAPE.links, 1, k / TAPE.links, 0);
+  for (let k = 0; k < count; k++) index.push(k * 2, k * 2 + 1, k * 2 + 2, k * 2 + 1, k * 2 + 3, k * 2 + 2);
+  g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array((count + 1) * 6), 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(index);
+  own.push(g);
+  const cloth = new THREE.Mesh(g, tapeMaterial);
+  cloth.castShadow = cloth.receiveShadow = true;
+  cloth.frustumCulled = false;
+  group.add(cloth);
   section.model.add(group);
-  race.tape = { h, spans, broken: false };
-  spans.forEach(drawSpan);
+  // hit: she touches it. loose: the links that move, from one peg to another. cut: the tape is torn after this link
+  race.tape = { h, links, g, long: links[0].p.distanceTo(links[1].p), hit: false, loose: null, cut: -1, spare: 0, time: 0 };
+  drawTape();
 }
 
-function drawSpan(s) {
-  const p = s.g.attributes.position, up = new THREE.Vector3(), along = new THREE.Vector3(), last = s.links.length - 1;
-  s.links.forEach((l, k) => {
-    // The tape stands across the way it runs
-    const a = s.links[Math.max(0, s.cut >= 0 && k === s.cut ? k : k - 1)].p, b = s.links[Math.min(last, k === s.cut - 1 ? k : k + 1)].p;
-    along.subVectors(b, a).normalize();
-    up.set(0, 1, 0).addScaledVector(along, -along.y);
-    if (up.lengthSq() < 0.05) up.copy(s.up || up.set(1, 0, 0)); else up.normalize();
-    s.up = up.clone();
-    p.setXYZ(k * 2, l.p.x + up.x * TAPE.tall / 2, l.p.y + up.y * TAPE.tall / 2, l.p.z + up.z * TAPE.tall / 2);
-    p.setXYZ(k * 2 + 1, l.p.x - up.x * TAPE.tall / 2, l.p.y - up.y * TAPE.tall / 2, l.p.z - up.z * TAPE.tall / 2);
-  });
+const linkAt = (k) => race.tape.links[((k % race.tape.links.length) + race.tape.links.length) % race.tape.links.length];
+
+const _tapeAlong = new THREE.Vector3(), _tapeSide = new THREE.Vector3(), _tapeTurn = new THREE.Quaternion(), _tapeBefore = new THREE.Vector3();
+function drawTape() {
+  const { tape } = race, { links, g, loose, cut } = tape, p = g.attributes.position, count = links.length;
+  const put = (k, l) => {
+    p.setXYZ(k * 2, l.p.x + l.side.x * TAPE.tall / 2, l.p.y + l.side.y * TAPE.tall / 2, l.p.z + l.side.z * TAPE.tall / 2);
+    p.setXYZ(k * 2 + 1, l.p.x - l.side.x * TAPE.tall / 2, l.p.y - l.side.y * TAPE.tall / 2, l.p.z - l.side.z * TAPE.tall / 2);
+  };
+  if (loose) {
+    // From each peg to the tear: the tape stands up at the peg, and bends along without sudden turns
+    const bend = (from, to) => {
+      const step = Math.sign(to - from) || 1;
+      _tapeSide.set(0, 1, 0);
+      _tapeBefore.subVectors(linkAt(from + step).rest, linkAt(from).rest).normalize();
+      for (let k = from; k !== to + step; k += step) {
+        const last = k === to;
+        _tapeAlong.subVectors(linkAt(last ? k : k + step).p, linkAt(k === from ? k : k - step).p).normalize();
+        _tapeSide.applyQuaternion(_tapeTurn.setFromUnitVectors(_tapeBefore, _tapeAlong));
+        _tapeBefore.copy(_tapeAlong);
+        // The end curls and twists a little in the air
+        const far = Math.abs(k - from) / Math.max(1, Math.abs(to - from)), torn = cut < 0 ? 0 : smooth(tape.time / 0.5);
+        linkAt(k).side.copy(_tapeSide).applyAxisAngle(_tapeAlong, step * torn * far * far * (0.55 + 0.3 * Math.sin(tape.time * 2.6 - far * 2.5)));
+      }
+    };
+    const middle = cut < 0 ? Math.round((loose[0] + loose[1]) / 2) : cut;
+    bend(loose[0], middle);
+    bend(loose[1], middle + 1);
+  }
+  links.forEach((l, k) => put(k, l));
+  put(count, links[0]);
   p.needsUpdate = true;
-  s.g.computeVertexNormals();
+  g.computeVertexNormals();
 }
 
-// She flies through: the tape tears in front of her, and both ends blow away
-function breakTape() {
-  const { tape } = race, c = body.chest.p, spot = rig.localToWorld(c.clone());
-  tape.broken = true;
-  let best = null;
-  for (const s of tape.spans) s.links.forEach((l, k) => { const d = l.p.distanceTo(spot); if (!best || d < best.d) best = { d, s, k }; });
-  const { s } = best;
-  s.cut = clamp(best.k, 2, TAPE.steps - 1);
-  s.g.setIndex(s.g.index.array.length ? Array.from(s.g.index.array).filter((_, i) => Math.floor(i / 6) !== s.cut - 1) : []);
-  const out = spot.clone().sub(place(s.a, 0, spot.y)).setY(0).normalize();
-  s.links.forEach((l, k) => {
-    const near = Math.exp(-Math.abs(k - s.cut + 0.5) * 0.45);
-    l.was.copy(l.p).addScaledVector(out, -7 * near);
-    l.was.y -= 8 * near;
-  });
-  game.speed = 0.22;
-  cam.shake = 5;
-  throwConfetti(c, 70);
+// What pushes against the tape: her head, body and arms
+const TAPE_PUSH = [
+  [() => model.head, [0, 9, 0], 17], [() => model.bones.chest, [0, -4, 0], 20], [() => model.bones.hips, [0, 0, 0], 20],
+  ...[0, 1].flatMap((i) => [[() => model.hands[i], [0, 0, 0], 8], [() => model.bones["fore" + SIDES[i]], [0, 0, 0], 8]]),
+].map(([find, at, size]) => ({ find, at: new THREE.Vector3(...at).multiplyScalar(SIZE), size: size * SIZE, p: new THREE.Vector3(), was: null, now: new THREE.Vector3() }));
+
+// She touches the tape. It comes off a peg that is right beside her, so there is always some tape on both sides of her
+function touchTape() {
+  const { tape } = race, { links } = tape, spot = rig.localToWorld(body.chest.p.clone()).setY(tape.h);
+  tape.hit = true;
+  tape.middle = links.reduce((best, l, k) => (l.p.distanceTo(spot) < links[best].p.distanceTo(spot) ? k : best), 0);
+  const beside = 5;
+  for (let k = -beside; k <= beside; k++) linkAt(tape.middle + k).tied = false;
+  let from = tape.middle, to = tape.middle + 1;
+  while (!linkAt(from).tied) from--;
+  while (!linkAt(to).tied) to++;
+  tape.loose = [from, to];
+}
+
+// The tape tears where she pushed it. Nothing else changes, so both ends go on the way they were already moving
+function tearTape() {
+  const { tape } = race, count = tape.links.length;
+  tape.cut = tape.middle;
+  const gone = ((tape.cut % count) + count) % count;
+  tape.g.setIndex(Array.from(tape.g.index.array).filter((_, i) => Math.floor(i / 6) !== gone));
+  tape.time = 0;
+  throwConfetti(body.chest.p, 60);
+}
+
+function stepTape() {
+  const { tape } = race, { loose, cut } = tape, d = TAPE_STEP, torn = cut >= 0;
+  for (let k = loose[0] + 1; k < loose[1]; k++) {
+    const l = linkAt(k);
+    _tapeAlong.subVectors(linkAt(torn && k === cut ? k : k + 1).p, linkAt(torn && k === cut + 1 ? k : k - 1).p).normalize();
+    // Air holds back the flat side of the tape much more than its edge
+    const flatSide = _tapeBefore.crossVectors(_tapeAlong, l.side).normalize(), v = _tapeSide.subVectors(l.p, l.was);
+    const across = v.dot(flatSide);
+    v.addScaledVector(flatSide, -across).multiplyScalar(Math.exp(-2.2 * d)).addScaledVector(flatSide, across * Math.exp(-7 * d));
+    v.clampLength(0, 330 * d);
+    l.was.copy(l.p);
+    l.p.add(v);
+    if (torn) {
+      l.p.y -= 430 * d * d;
+      l.p.addScaledVector(flatSide, Math.sin(tape.time * 4.2 - Math.abs(k - cut) * 0.45) * 70 * d * d);   // a light breeze
+    } else l.p.addScaledVector(_tapeAlong.subVectors(l.rest, l.p), 60 * d * d);
+  }
+  for (let round = 0; round < 10; round++) {
+    for (let k = loose[0]; k < loose[1]; k++) {
+      if (torn && k === cut) continue;
+      const a = linkAt(k), b = linkAt(k + 1), long = _tapeAlong.subVectors(b.p, a.p).length() || 0.001;
+      // It stretches a little before it tears
+      const goal = torn ? tape.long : clamp(long, tape.long, tape.long * 1.12), pull = (long - goal) / long;
+      a.p.addScaledVector(_tapeAlong, a.tied ? 0 : pull * (b.tied ? 1 : 0.5));
+      b.p.addScaledVector(_tapeAlong, b.tied ? 0 : -pull * (a.tied ? 1 : 0.5));
+    }
+    // No sharp folds: links that are 2 or 5 apart can't come much closer together. Once torn, the tape is stiffer and straightens itself
+    for (const [apart, least, soft] of torn ? [[2, 1.96, 0.3], [5, 4.6, 0.12]] : [[2, 1.9, 0.25]]) {
+      for (let k = loose[0]; k + apart <= loose[1]; k++) {
+        if (torn && k <= cut && k + apart > cut) continue;
+        const a = linkAt(k), b = linkAt(k + apart), long = _tapeAlong.subVectors(b.p, a.p).length() || 0.001;
+        if (long >= tape.long * least) continue;
+        const push = ((tape.long * least - long) / long) * soft;
+        if (!a.tied) a.p.addScaledVector(_tapeAlong, -push);
+        if (!b.tied) b.p.addScaledVector(_tapeAlong, push);
+      }
+    }
+  }
+  for (let k = loose[0] + 1; k < loose[1]; k++) {
+    const l = linkAt(k);
+    for (const o of TAPE_PUSH) {
+      const far = _tapeAlong.subVectors(l.p, o.p).length() || 0.001;
+      // She pushes it softly out of the way: a part of the way in each small step
+      if (far >= o.size + 8) continue;
+      const push = (o.size + 8 - far) * 0.12;
+      if (!torn) l.p.addScaledVector(_tapeAlong, push / far);
+      else {
+        // A torn end slides over her, away from the tree, and isn't squeezed together sideways
+        const m = place(0, 0, l.p.y);
+        l.p.addScaledVector(_tapeAlong.set(l.p.x - m.x, 0, l.p.z - m.z).normalize(), push);
+      }
+    }
+    const m = place(0, 0, l.p.y), x = l.p.x - m.x, z = l.p.z - m.z, out = Math.hypot(x, z) || 1, least = trunkRadius(Math.atan2(x, z), l.p.y) + 10;
+    if (out < least) {
+      // It rubs along the bark
+      l.p.x = m.x + (x / out) * least;
+      l.p.z = m.z + (z / out) * least;
+      l.was.lerp(l.p, 0.03);
+    }
+  }
 }
 
 function updateTape(dt) {
   const { tape } = race;
   if (!tape) return;
-  const { move } = game;
-  if (!tape.broken && game.mode === "dyno" && move.caught && move.to.finish && body.chest.p.y > tape.h - 22) breakTape();
-  for (const s of tape.spans) {
-    if (s.cut < 0) {
-      // A light wind
-      s.links.forEach((l, k) => { l.p.copy(l.rest); const free = Math.sin((k / TAPE.steps) * Math.PI); l.p.y += Math.sin(view.time * 2.3 + s.a * 3 + k * 0.6) * 1.6 * free; });
-    } else {
-      const n = Math.max(1, Math.ceil(dt / (1 / 120))), d = dt / n;
-      for (let r = 0; r < n; r++) {
-        s.links.forEach((l, k) => {
-          const v = l.p.clone().sub(l.was).multiplyScalar(Math.exp(-1.6 * d));
-          l.was.copy(l.p);
-          l.p.add(v);
-          l.p.y -= 620 * d * d;
-          l.p.x += Math.sin(view.time * 5 + k * 0.7) * 90 * d * d;
-          l.p.z += Math.cos(view.time * 4 + k * 0.5) * 90 * d * d;
-        });
-        for (let round = 0; round < 8; round++) {
-          s.links[0].p.copy(s.from);
-          s.links[TAPE.steps].p.copy(s.to);
-          for (let k = 0; k < TAPE.steps; k++) {
-            if (k === s.cut - 1) continue;
-            const a = s.links[k].p, b = s.links[k + 1].p, gap = b.clone().sub(a), long = gap.length() || 0.001;
-            gap.multiplyScalar((long - s.long) / long / 2);
-            a.add(gap);
-            b.sub(gap);
-          }
-        }
-        // It hangs beside the bark, not in it
-        for (const l of s.links) {
-          const m = place(0, 0, l.p.y), x = l.p.x - m.x, z = l.p.z - m.z, out = Math.hypot(x, z) || 1, least = trunkRadius(Math.atan2(x, z), l.p.y) + 6;
-          if (out < least) { l.p.x = m.x + (x / out) * least; l.p.z = m.z + (z / out) * least; }
-        }
-      }
-    }
-    drawSpan(s);
+  const { move } = game, flying = game.mode === "dyno" && move.caught && move.to.finish;
+  rig.updateMatrixWorld(true);
+  for (const o of TAPE_PUSH) {
+    o.find().localToWorld(o.now.copy(o.at));
+    if (!o.was) o.was = o.now.clone();
   }
+  if (!tape.hit) {
+    const top = Math.max(...TAPE_PUSH.slice(0, 1).concat(TAPE_PUSH.slice(3)).map((o) => o.now.y + o.size));
+    if (flying && top > tape.h - TAPE.tall / 2) touchTape();
+  }
+  // A light wind
+  tape.links.forEach((l, k) => { if (!tape.loose || !inLoose(k)) { l.was.copy(l.p); l.p.copy(l.rest); l.p.y += Math.sin(view.time * 2.3 + k * 0.6) * 1.6 * l.free; } });
+  if (tape.hit) {
+    // Time goes slower while she flies through, and then slowly back to normal
+    const slow = tape.cut < 0 ? 0.42 : mix(0.42, 1, smooth((tape.time - 0.25) / 0.6));
+    if (slow < 1) game.speed = Math.max(slow, game.speed + (slow - game.speed) * 0.25);
+    const from = tape.spare;
+    tape.spare += dt;
+    const steps = Math.floor(tape.spare / TAPE_STEP);
+    for (let i = 0; i < steps; i++) {
+      const t = dt > 0 ? clamp(((i + 1) * TAPE_STEP - from) / dt, 0, 1) : 1;
+      for (const o of TAPE_PUSH) o.p.lerpVectors(o.was, o.now, t);
+      stepTape();
+      tape.time += TAPE_STEP;
+      if (tape.cut < 0 && (linkAt(tape.middle).p.y > tape.h + TAPE.give || body.chest.p.y > tape.h - 8 || !flying)) tearTape();
+    }
+    tape.spare -= steps * TAPE_STEP;
+  }
+  for (const o of TAPE_PUSH) o.was.copy(o.now);
+  drawTape();
+}
+function inLoose(k) {
+  const { loose, links } = race.tape, n = links.length;
+  return ((k - loose[0]) % n + n) % n < loose[1] - loose[0];
 }
 
 // ---------- Confetti ----------
@@ -309,7 +398,7 @@ const confetti = { mesh: null, bits: Array.from({ length: CONFETTI }, () => ({ p
 function throwConfetti(p, count) {
   for (let i = 0; i < count; i++) {
     const b = confetti.bits[confetti.next++ % CONFETTI], a = Math.random() * 6.283, fast = 90 + Math.random() * 260;
-    b.p.copy(p).add(_wind.set(Math.random() * 60 - 30, Math.random() * 40, 20));
+    b.p.copy(p).add(_wind.set(Math.random() * 190 - 95, 20 + Math.random() * 60, 10));
     b.v.set(Math.cos(a) * fast, 120 + Math.random() * 300, Math.sin(a) * fast * 0.5 + 90);
     Object.assign(b, { spin: 4 + Math.random() * 9, turn: Math.random() * 6, life: 3 + Math.random() * 2 });
   }
@@ -347,7 +436,7 @@ const raceClock = () => `${Math.floor(race.time / 60)}:${String(Math.floor(race.
 
 function winRace() {
   race.won = true;
-  throwConfetti(body.chest.p, 110);
+  throwConfetti(body.chest.p, 90);
   endGame("You won the race!");
   say("Finish!");
   $("over").querySelector(".metres").innerHTML = `<b>${raceClock()}</b>`;   // the time counts, not the height
