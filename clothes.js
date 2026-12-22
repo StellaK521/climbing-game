@@ -189,7 +189,7 @@ Object.assign(PATTERNS, {
 
 // "scale" is how much bigger the shape was made than the measurements above. Hats and sunglasses are made at 1.
 // "print" is a picture on the front or the back of a top, or a list of them: see printCode.
-const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print }) => {
+const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scale = SIZE, roughness = 0.86, print, slot }) => {
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
@@ -215,6 +215,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
         ${cloth ? "float middle = vLeg.x, wide = max(vLeg.y, 0.01);" : "float middle = 0.0, wide = 9.8;"}
         float side = clamp((abs(p.x) - middle) / wide, -1.3, 1.3);
         float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
+        ${slot === "pants" ? `float lowered = ${(-33.6 - WAIST).toFixed(2)} - 0.26 * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
         ${code}
         ${prints.map(printCode).join("")}
         diffuseColor.rgb = c;
@@ -345,8 +346,8 @@ const KNITS = {
     const cell = 6, small = makeCanvas(w / cell, h / cell, (s) => {
       s.fillStyle = "#fff";
       s.textAlign = "center";
-      s.font = `900 ${Math.round(168 / cell)}px Rockwell, Georgia, 'Times New Roman', serif`;
-      for (const [x, y] of [[w / 2, 385], [0, 452], [w, 452]]) s.fillText("patogurthonia", x / cell, y / cell, 700 / cell);
+      s.font = `900 ${Math.round(204 / cell)}px Rockwell, Georgia, 'Times New Roman', serif`;
+      for (const [x, y] of [[w / 2, 388], [0, 452], [w, 452]]) s.fillText("patagirth", x / cell, y / cell, 690 / cell);
     }), dots = small.getContext("2d").getImageData(0, 0, small.width, small.height).data;
     g.fillStyle = ink;   // stitch by stitch
     for (let j = 0; j < small.height; j++) for (let i = 0; i < small.width; i++) if (dots[(i + j * small.width) * 4 + 3] > 105) g.fillRect(i * cell, j * cell, cell + 0.5, cell + 0.5);
@@ -528,7 +529,7 @@ const GARMENTS = {
   cargo: ({ color, dark }) => ({
     parts: [], cut: CUTS.cargo, hem: -107, crotch: -50, gathered: true, fabric: "cotton",
     hang: { slack: [0.04, 0.07], size: 10, most: 2.2 },
-    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark }),
+    ripple: gathers(0.7, -107), material: patternMaterial({ pattern: "cargo", color, A: dark, slot: "pants" }),
   }),
 
   // Hats sit on the head: its middle is at y 32
@@ -609,7 +610,7 @@ const CLOTHES = [
   { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },
   { id: "top-night", slot: "top", name: "Midnight racer tank", price: 45, make: "racer", neck: "V", pattern: "racerPanels", color: "#1c2233", A: "#6fa583", B: "#eef2e4", C: "#2b3349", only: "girl" },
   { id: "top-hoodie", slot: "top", name: "Blue button hoodie", price: 70, make: "hoodie", pattern: "henley", color: "#1d50b8", A: "#163f97", B: "#d9dce0", C: "#12347e" },
-  { id: "top-fleece", slot: "top", name: "Plum patogurthonia fleece", price: 75, make: "fleece", pattern: "snapFleece", color: "#7c2c55", A: "#432038", B: "#c274b0", C: "#2c141f" },
+  { id: "top-fleece", slot: "top", name: "Plum patagirth fleece", price: 75, make: "fleece", pattern: "snapFleece", color: "#7c2c55", A: "#432038", B: "#c274b0", C: "#2c141f" },
   { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
   { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
@@ -619,8 +620,8 @@ const CLOTHES = [
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
   { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
-  { id: "hat-pato-lime", slot: "hat", name: "Lime patogurthonia beanie", price: 60, make: "beanie", knit: "word", color: "#bcc038", ink: "#24292b", cuff: "#24292b", band: 0.9, darts: true },
-  { id: "hat-pato-pink", slot: "hat", name: "Pink patogurthonia beanie", price: 60, make: "beanie", knit: "word", color: "#f08bb6", ink: "#33232d", cuff: "#33232d", band: 0.9, darts: true },
+  { id: "hat-pato-lime", slot: "hat", name: "Lime patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#bcc038", ink: "#24292b", cuff: "#24292b", band: 0.9, darts: true },
+  { id: "hat-pato-pink", slot: "hat", name: "Pink patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#f08bb6", ink: "#33232d", cuff: "#33232d", band: 0.9, darts: true },
   { id: "hat-sand", slot: "hat", name: "Sand bucket hat", price: 60, make: "bucket", fit: true, color: "#bba98c", dark: "#7a6950", light: "#ddceb1", band: "#46505b", cord: "#4b3c2a", brim: [1.6, 0.8, 3.4], wide: 7, wave: 0.6 },
   { id: "hat-blue", slot: "hat", name: "Blue bucket hat", price: 60, make: "bucket", fit: true, color: "#2f62c2", dark: "#1b3f8c", light: "#6f9ae6", cord: "#2450a8", brim: [1.4, 6.2, 5.6], wide: 5.6, wave: 0.5, soft: 1 },
   { id: "hat-fur", slot: "hat", name: "Fur hat", price: 80, make: "fur" },
