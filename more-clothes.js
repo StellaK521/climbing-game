@@ -259,6 +259,8 @@ const sleevelessTop = (item, edge) => ({
 
 // Tops that skim the body: they come back in below the chest, with a little room and small folds
 const SLIM = { close: true, ease: 1, slope: 0.5, blend: 5.5, step: 0.95, hang: { slack: [0.03, 0.02], size: 7, most: 1, ease: 0.6 } };
+// Thick sweatshirts need to be closer still: they go in at the waist, or they look like a box
+const FITTED = { ...SLIM, ease: 0.75, slope: 0.95, across: 0.3 };
 const slimParts = (bottom, sleeve) => [
   { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 10.8, squash: [1, 1, 0.77] },
   { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 11.2, squash: [1, 1, 0.79] },
@@ -306,7 +308,7 @@ Object.assign(GARMENTS, {
     material: patternMaterial(item),
   }),
 
-  // A smooth jacket that follows the arms, with a straight body and a collar that stands up under the chin.
+  // A smooth jacket that follows the body and the arms, with a collar that stands up under the chin.
   // A hood can hang down the back.
   jacket: (item) => ({
     bulk: item.hood ? 4 : 3, longSleeves: true, fabric: "nylon",
@@ -324,8 +326,7 @@ Object.assign(GARMENTS, {
         { a: [0, 6, 10], b: [0, -2, 10], ra: 4.4, rb: 3, squash: [1.9, 1, 0.8], fixed: true },
       ] : []),
     ],
-    collar: true, ease: 0.9, slope: 0.16,
-    blend: 4, step: 0.95,
+    ...FITTED, collar: true, ease: 0.85,
     ripple: (x, y, z) => Math.sin(x * 0.3 - y * 0.14 + z * 0.3) * 0.16 * smooth((-y - 6) / 16) * smooth((20 - Math.abs(x)) / 4),
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),
@@ -341,7 +342,7 @@ Object.assign(GARMENTS, {
   hoodie: (item) => {
     const top = GARMENTS.jacket({ ...item, hood: true });
     return {
-      ...top, collar: false, fabric: "jersey", slope: 0.5, ease: 0.9, blend: 4.4, hang: SLIM.hang,
+      ...top, ...FITTED, collar: false, fabric: "jersey",
       edge: (x, y, z) => Math.hypot(x / 1.05, (y - 15) / 1.15) - 6.6,
       parts: [
         ...slimParts(-36, [{ a: 11, b: 45, ra: 5.9, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]),
@@ -366,7 +367,7 @@ Object.assign(GARMENTS, {
   // A soft fleece with a collar that stands up
   fleece: (item) => {
     const top = GARMENTS.jacket(item);
-    return { ...top, bulk: 2, fabric: "jersey", hang: SLIM.hang, parts: slimParts(-36, [{ a: 11, b: 45, ra: 5.8, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]), material: patternMaterial({ ...item, roughness: 1 }) };
+    return { ...top, ...FITTED, bulk: 2, fabric: "jersey", parts: slimParts(-36, [{ a: 11, b: 45, ra: 5.8, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]), material: patternMaterial({ ...item, roughness: 1 }) };
   },
 
   // Big slanted eyes in a bright frame

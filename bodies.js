@@ -354,6 +354,9 @@ function bodyUnder(body, garment, slot) {
 
 function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, garment) : fitTop(body, garment); }
 
+// How high trousers come: low on the hips, and a bit higher at the back. A bigger number makes them higher.
+const WAIST = -40;
+const waistAt = (z) => WAIST + 0.26 * clamp(z, -6, 14);
 function fitPants(body, garment) {
   const { cut, close, hem = -108, crotch = -46, gathered } = garment, distance = skinDistance(body), ease = garment.ease ?? 0.7;
   const leg = cut && legCut(body, cut), parts = garment.parts;
@@ -363,18 +366,18 @@ function fitPants(body, garment) {
   };
   if (leg) for (const side of [-1, 1]) parts.push({ shape: tube(leg, side), a: [side * 17, -46, 0], b: [side * 17, hem, 0], ra: 21 });
   const wave = (x, z) => (gathered ? 0 : 0.35 * Math.sin(Math.atan2(z, Math.abs(x) - 12) * 2 + (x > 0 ? 1 : 0)));
-  const trim = (x, y, z) => Math.min(y - hem - wave(x, z), -27.5 - y);
+  const trim = (x, y, z) => Math.min(y - hem - wave(x, z), waistAt(z) - y);
   const around = (x, y, z, d) => {
-    let skin = distance(x, y, z) - ease;
-    if (close) return Math.max(skin, hem - 2.5 - y, y + 25.5);
+    let skin = distance(x, y, z) - mix(0.15, ease, smooth((waistAt(z) - y) / 3));   // tight at the edge
+    if (close) return Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     // Down the leg the skin only matters where it is bigger than the cut
-    const loose = smooth((-38 - y) / 6);
-    skin = Math.max(skin, hem - 2.5 - y, y + 25.5);
+    const loose = smooth((WAIST - y) / 6);
+    skin = Math.max(skin, hem - 2.5 - y, y - waistAt(z) - 2);
     d = Math.max(d, hem - 2.5 - y);
     const k = clamp(0.5 + (0.5 * (d - skin)) / 3.5, 0, 1);
     return mix(skin, mix(d, skin, k) - 3.5 * k * (1 - k), loose);
   };
-  const held = (x, y) => smooth((-34 - y) / 14) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
+  const held = (x, y) => smooth((WAIST - y) / 12) * (gathered ? smooth((y - hem - 1.5) / 5) : 1);
   return {
     ...garment, parts, around, trim, weigh: skinWeights(body), room: [6, 6, 8], step: close ? 1.05 : 1.2, blend: 2,
     limit: (x, y) => (y < crotch ? 0.7 - Math.abs(x) : -9),   // the legs stay apart
@@ -426,7 +429,7 @@ function fitTop(body, garment) {
   const wide = parts.filter((p) => !p.fixed).map((p) => (p.cut && !p.b[0] ? { ...p, b: [0, p.b[1] - 14, p.b[2]] } : p)).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
   const reach = (x, y, z) => wide.reduce((d, p) => Math.min(d, partDistance(p, x, y, z * 0.5)), 1e9);   // a belly may stick out
   // Where the cloth ends. The shape goes on a little past that, so the end is a clean line on the skin.
-  const holes = sleeveless ? garment.carve || [] : [];
+  const fixed = parts.filter((p) => p.fixed), holes = sleeveless ? garment.carve || [] : [];
   const trim = (x, y, z) => {
     let d = Math.min((close ? 0 : 0.4) - reach(x, y, z), y - bottom);
     if (sleeveless) d = Math.min(d, Math.hypot(Math.abs(x) - 20.2, (y - 2.6) / (y > 2.6 ? 4 : 1.35)) - (y > 2.6 ? 9.8 : 8.4 + 1.4 * smooth((y + 5) / 7.6)));
@@ -443,7 +446,11 @@ function fitTop(body, garment) {
     skin -= (close ? 1.1 : 1.9) * smooth((-y - 25) / 8);   // over the trousers
     if (skin < 4) skin = Math.max(skin, trimmed ? -trim(x, y, z) - past : Math.max(reach(x, y, z), bottom - y));
     skin = Math.max(skin, neck ? y - neck.top(z) : y - 12.5);
-    if (close) return skin;
+    if (close) {
+      // A hood lies on top of a close sweatshirt
+      const hood = fixed.reduce((least, p) => Math.min(least, partDistance(p, x, y, z)), 1e9), k = clamp(0.5 + (hood - skin) / 4, 0, 1);
+      return mix(hood, skin, k) - 2 * k * (1 - k);
+    }
     const k = clamp(0.5 + (d - skin) / 5, 0, 1);
     d = mix(d, skin, k) - 2.5 * k * (1 - k);
     if (rests) d = mix(d, skin, smooth((y + 9) / 8));   // lies right on the shoulders, and hangs from there
