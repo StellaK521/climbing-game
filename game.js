@@ -343,10 +343,11 @@ function land() {
       game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
       say(move.trampoline ? "Boing!" : p.kind === "rung" ? "Ladder! Hold W to climb it" : "Dyno!");
-      sound.dynoGrab();
+      if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
+      else sound.dynoGrab();
       puff(g, 13, { size: 17, speed: 95 });
       body.chest.v.multiplyScalar(0.75);
-    } else if (p.kind === "rung") sound.step();
+    } else if (p.kind === "rung") sound.rung();
     else {
       sound.grab();
       puff(g, 4, { size: 11 });

@@ -1,5 +1,5 @@
-// The game only plays the sounds from recordings.js. For now those are getting a hold, hitting
-// the ground, and the trampoline.
+// The game only plays the sounds from recordings.js. For now those are getting a hold, climbing
+// a ladder, hitting the ground, and the trampoline.
 // The wind while you fall is made here, because it has to follow the fall.
 // The other files also say when other sounds could play, such as sound.goat() or sound.coin().
 // Those stay silent until there is a sound for them.
@@ -74,17 +74,19 @@ const sound = (() => {
     last[name] = s;
   }
 
-  let take = 0;
-  function grab(loud) {
-    take = (take % 4) + 1;
-    play("grab" + take, loud);
+  // Sounds with several takes play them in turn: grab1, grab2 and so on
+  const take = {};
+  function next(name, count, loud) {
+    take[name] = (take[name] || 0) % count + 1;
+    play(name + take[name], loud);
   }
 
   const sounds = {
     start, update,
     mute(on) { if (out) out.gain.value = on ? 0 : 1; },
-    grab() { grab(0.75); },
-    dynoGrab() { grab(1); },
+    grab() { next("grab", 4, 0.75); },
+    dynoGrab() { next("grab", 4, 1); },
+    rung(loud = 0.65) { next("rung", 3, loud); },
     splat() { play("ground"); },   // once in every fall, see ragdoll.js
     poof() { play("poof", 0.6); },
     boing() { play("boing", 0.75); },
