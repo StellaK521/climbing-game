@@ -63,56 +63,60 @@ const sound = (() => {
     s.start(t, Math.random());
     s.stop(t + long + 0.05);
   }
-  // A body that lands on grass and gravel, worked out sample by sample: a dull thump, a wet splat that
-  // comes in a few quick slaps, and lots of little stones and blades of grass that scatter after it
-  function makeSplat({ thump = 1, wet = 1, grit = 1 } = {}) {
-    const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.floor(rate * 0.75), rate), d = buffer.getChannelData(0), rnd = () => Math.random() * 2 - 1;
-    const slaps = [[0, 1, 0.02], [0.028 + Math.random() * 0.012, 0.75, 0.024], [0.07 + Math.random() * 0.02, 0.5, 0.035], [0.125 + Math.random() * 0.03, 0.22, 0.04]];
-    let turn = 0, low1 = 0, low2 = 0, band = 0, slow = 0;
+  // A body that lands on grass and gravel, worked out sample by sample. It is all noise and no notes, because
+  // a note makes it sound like a drum: a heavy "whump", a wet slap, and grass and little stones that scatter.
+  function makeSplat() {
+    const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.floor(rate * 0.8), rate), d = buffer.getChannelData(0), rnd = () => Math.random() * 2 - 1;
+    const share = (f) => 1 - Math.exp((-2 * Math.PI * f) / rate);   // how quickly a filter follows
+    const second = 0.05 + Math.random() * 0.025;   // the rest of the body lands a moment later
+    let low1 = 0, low2 = 0, rumble = 0, slap1 = 0, slap2 = 0, deep = 0, fine = 0, stones = 0, goal = 0, peak = 0;
     for (let i = 0; i < d.length; i++) {
-      const t = i / rate, start = Math.min(1, t / 0.002);
-      turn += (2 * Math.PI * (58 + 75 * Math.exp(-t / 0.016))) / rate;
-      low1 += (rnd() - low1) * 0.055;
-      low2 += (low1 - low2) * 0.055;
-      let env = 0;
-      for (const [at, loud, long] of slaps) if (t > at) env += loud * Math.min(1, (t - at) / 0.0015) * Math.exp(-(t - at) / long);
-      // The splat gets duller as it goes, like something wet
-      const f = 2 * Math.sin((Math.PI * (380 + 1500 * Math.exp(-t / 0.045))) / rate);
-      slow += f * band;
-      band += f * (rnd() - slow - 0.75 * band);
-      d[i] = start * (thump * (0.5 * Math.sin(turn) * Math.exp(-t / 0.06) + 5 * low2 * Math.exp(-t / 0.075)) + wet * 1.7 * band * env);
+      const t = i / rate, t2 = Math.max(0, t - second);
+      const body = Math.min(1, t / 0.005) * Math.exp(-t / 0.055) + (t2 ? 0.55 * Math.min(1, t2 / 0.006) * Math.exp(-t2 / 0.07) : 0);
+      low1 += (rnd() - low1) * share(210);
+      low2 += (low1 - low2) * share(210);
+      rumble += (low2 - rumble) * share(45);
+      // Wet things sound bright for a moment, and then dull
+      const wet = Math.min(1, t / 0.0015) * Math.exp(-t / 0.022) + (t2 ? 0.6 * Math.min(1, t2 / 0.003) * Math.exp(-t2 / 0.035) : 0);
+      slap1 += (rnd() - slap1) * share(500 + 2600 * Math.exp(-t / 0.03));
+      slap2 += (slap1 - slap2) * share(500 + 2600 * Math.exp(-t / 0.03));
+      deep += (slap2 - deep) * share(180);
+      // Grass and stones: hiss that comes and goes many times
+      if (i % Math.floor(rate / 160) === 0) goal = Math.random() ** 3;
+      stones += (goal - stones) * share(110);
+      const hiss = rnd();
+      fine += (hiss - fine) * share(1400);
+      d[i] = (low2 - rumble) * 9 * body + (slap2 - deep) * 2.1 * wet + (hiss - fine) * 0.3 * stones * Math.min(1, t / 0.012) * Math.exp(-t / 0.15);
+      peak = Math.max(peak, Math.abs(d[i]));
     }
-    for (let n = 0; n < 70 * grit; n++) {
-      const at = Math.floor((0.004 - Math.log(1 - Math.random()) * 0.085) * rate), f = 2 * Math.sin((Math.PI * (900 + Math.random() * 3600)) / rate);
-      const long = (0.0015 + Math.random() * 0.005) * rate, loud = 0.5 * Math.random() ** 2 * Math.exp(-at / rate / 0.16);
-      let b = 0, l = 0;
-      for (let i = 0; i < long * 5 && at + i < d.length; i++) {
-        l += f * b;
-        b += f * (rnd() - l - 0.5 * b);
-        d[at + i] += b * loud * Math.exp(-i / long);
-      }
-    }
-    let peak = 0;
-    for (const v of d) peak = Math.max(peak, Math.abs(v));
-    for (let i = 0; i < d.length; i++) d[i] = 0.95 * Math.tanh((d[i] / peak) * 2);   // rounds off the highest peaks, so that all of it is louder
+    for (let i = 0; i < d.length; i++) d[i] = 0.95 * Math.tanh((d[i] / peak) * 1.8);   // rounds off the highest peaks, so that all of it is louder
     return buffer;
   }
 
-  // A short, soft grunt. A voice is a buzz from the throat that gets its colour from the mouth: here a half
-  // open "uh", with some breath. The girl has a higher and lighter voice than the boy.
-  function makeGrunt(boy, big) {
-    const rate = ctx.sampleRate, long = big ? 0.3 : 0.17, buffer = ctx.createBuffer(1, Math.floor(rate * (long + 0.12)), rate), d = buffer.getChannelData(0);
-    const pitch = (boy ? 112 : 205) * (0.93 + Math.random() * 0.14) * (big ? 1.12 : 1), size = boy ? 1 : 1.17, rnd = () => Math.random() * 2 - 1;
-    const mouth = [[560, 90, 1], [1080, 130, 2.4], [2450, 220, 1.6]].map(([f, wide, loud]) => ({ f: f * size * (0.95 + Math.random() * 0.1), wide, loud, a: 0, b: 0 }));
+  // Voices. A voice is a buzz from the throat that gets its colour from the mouth: a half open "uh" for a
+  // grunt, and a wide open "aah" for a scream. The girl has a higher and lighter voice than the boy.
+  //   long: seconds, pitch: girl and boy, bend: how the pitch goes from start to end (1 = not at all),
+  //   mouth: the three tones that make the vowel, as [height, width, loudness], bright and rough: 0 to 1
+  const UH = [[560, 90, 1], [1080, 130, 2.4], [2450, 220, 1.6]], AAH = [[820, 130, 1], [1280, 160, 1.5], [2750, 260, 2.2]];
+  const VOICES = {
+    grunt: { long: 0.3, pitch: [230, 125], bend: [1.1, 0.93, 0.76], mouth: UH, bright: 0.5, rough: 0.9, loud: 0.42 },
+    scream: { long: 0.62, pitch: [470, 265], bend: [0.82, 1.12, 0.66], mouth: AAH, bright: 0.85, rough: 1.6, loud: 0.62 },
+  };
+  function makeVoice(boy, kind) {
+    const { long, pitch: pitches, bend, mouth: vowel, bright, rough } = VOICES[kind];
+    const rate = ctx.sampleRate, buffer = ctx.createBuffer(1, Math.floor(rate * (long + 0.12)), rate), d = buffer.getChannelData(0);
+    const pitch = pitches[boy ? 1 : 0] * (0.93 + Math.random() * 0.14), size = boy ? 1 : 1.17, rnd = () => Math.random() * 2 - 1;
+    const mouth = vowel.map(([f, wide, loud]) => ({ f: f * size * (0.95 + Math.random() * 0.1), wide, loud, a: 0, b: 0 }));
     let turn = 0, shiver = 0, soft = 0, was = 0;
     for (let i = 0; i < d.length; i++) {
       const t = i / rate, along = t / long;
       shiver += (rnd() - shiver) * 0.004;
-      turn += (pitch * (1.1 - 0.34 * Math.min(1, along) + shiver * 0.9)) / rate;
+      const at = Math.min(1, along), height = at < 0.25 ? mix(bend[0], bend[1], smooth(at * 4)) : mix(bend[1], bend[2], smooth((at - 0.25) / 0.75));
+      turn += (pitch * (height + shiver * rough)) / rate;
       // The throat opens and closes once each turn
       const p = turn % 1, open = p < 0.6 ? Math.sin((Math.PI * p) / 0.6) ** 2 : 0;
       const voice = Math.min(1, t / 0.018) * Math.exp(-(Math.max(0, along - 0.3) ** 2) * 4.5), breath = Math.min(1, t / 0.03) * Math.exp(-t / (long * 0.75));
-      soft += (open * voice - soft) * 0.5;
+      soft += (open * voice - soft) * bright;
       const from = (soft - was) * 9 + rnd() * (0.05 + open * 0.07) * breath;
       was = soft;
       let out = 0;
@@ -130,15 +134,15 @@ const sound = (() => {
     for (let i = 0; i < d.length; i++) d[i] *= 0.9 / peak;
     return buffer;
   }
-  function grunt(big) {
+  function speak(kind, wait = 0.03) {
     if (!ctx) return;
-    const boy = save.who === "boy", name = boy + "-" + big, s = ctx.createBufferSource(), g = ctx.createGain();
-    voices[name] = voices[name] || [0, 1, 2, 3].map(() => makeGrunt(boy, big));
+    const boy = save.who === "boy", name = kind + (boy ? "-boy" : "-girl"), s = ctx.createBufferSource(), g = ctx.createGain();
+    voices[name] = voices[name] || [0, 1, 2, 3].map(() => makeVoice(boy, kind));
     s.buffer = voices[name][Math.floor(Math.random() * 4)];
     s.playbackRate.value = 0.96 + Math.random() * 0.08;
-    g.gain.value = big ? 0.42 : 0.24;
+    g.gain.value = VOICES[kind].loud;
     s.connect(g).connect(out);
-    s.start(ctx.currentTime + 0.03);
+    s.start(ctx.currentTime + wait);
   }
 
   function tone(shape, freq, to, long, loud, wait = 0, into = out) {
@@ -180,9 +184,9 @@ const sound = (() => {
   return {
     start, update,
     mute(on) { if (out) { out.gain.value = on ? 0 : 0.8; ground.gain.value = on ? 0 : 0.8; } },
-    // Her hand on a hold, with a soft grunt
-    grab() { hiss("lowpass", 1100, 250, 0.1, 0.4); grunt(false); },
-    dynoGrab() { hiss("lowpass", 1800, 200, 0.24, 0.9); grunt(true); },
+    // A chalky hand on a hold: a soft, dry pat, without a voice. Only big dynos get a grunt.
+    grab() { hiss("lowpass", 900, 260, 0.07, 0.24, 0.5); hiss("bandpass", 2300, 1500, 0.06, 0.035, 0.6, 0.012); },
+    dynoGrab() { hiss("lowpass", 1800, 200, 0.24, 0.9); speak("grunt"); },
     bigGrab() { hiss("lowpass", 1800, 200, 0.24, 0.9); tone("sine", 130, 50, 0.26, 0.8); },
     step() { hiss("bandpass", 900, 500, 0.07, 0.13); },
     jump() { hiss("bandpass", 400, 1500, 0.4, 0.5, 0.8); },
@@ -213,18 +217,21 @@ const sound = (() => {
       const f = 370 + Math.random() * 90;
       for (let i = 0; i < 7; i++) tone("sawtooth", f * (i % 2 ? 0.9 : 1.04) * (1 - i * 0.02), f * (i % 2 ? 1 : 0.92) * (1 - i * 0.02), 0.085, 0.13 * loud * (1 - i * 0.09), i * 0.068);
     },
-    // Hitting the ground. A soft landing is quieter and duller than a hard one.
-    thud(hard = 1) {
+    // Hitting the ground, with an "aah!" right after it. A soft landing is quieter and duller than a hard one.
+    splat(hard = 1) {
       if (!ctx) return;
       const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       src.buffer = splats[Math.floor(Math.random() * splats.length)];
       src.playbackRate.value = 0.94 + Math.random() * 0.12;
       f.type = "lowpass";
       f.frequency.value = 900 + 9000 * hard;
-      g.gain.value = 0.12 + 0.88 * hard;
+      g.gain.value = 0.35 + 0.65 * hard;
       src.connect(f).connect(g).connect(ground);
       src.start();
+      speak("scream", 0.06);
     },
+    // Brushing past planks or a ledge on the way down
+    brush() { hiss("lowpass", 700, 200, 0.12, 0.35); },
     heart() { tone("sine", 66, 44, 0.14, 0.8); tone("sine", 60, 40, 0.16, 0.6, 0.18); },
     over() { [392, 330, 262].forEach((f, i) => tone("triangle", f, f * 0.98, 0.42, 0.16, 0.25 + i * 0.17)); },
     best() { [523, 659, 784, 1046, 1318].forEach((f, i) => tone("triangle", f, f, 0.36, 0.17, 0.3 + i * 0.1)); },
