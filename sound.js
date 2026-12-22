@@ -1,6 +1,7 @@
-// The game only plays the sounds from recordings.js. For now those are hitting the ground, and the trampoline.
+// The game only plays the sounds from recordings.js. For now those are getting a hold, hitting
+// the ground, and the trampoline.
 // The wind while you fall is made here, because it has to follow the fall.
-// The other files also say when other sounds could play, such as sound.grab() or sound.coin().
+// The other files also say when other sounds could play, such as sound.goat() or sound.coin().
 // Those stay silent until there is a sound for them.
 
 const sound = (() => {
@@ -17,6 +18,8 @@ const sound = (() => {
     out.gain.value = save.muted ? 0 : 1;
     out.connect(ctx.destination);
     wind = makeWind();
+    // Quiet while another tab is open, because the game stands still then
+    document.addEventListener("visibilitychange", () => { document.hidden ? ctx.suspend() : ctx.resume(); });
     for (const name in RECORDINGS) {
       const file = Uint8Array.from(atob(RECORDINGS[name]), (c) => c.charCodeAt(0));
       ctx.decodeAudioData(file.buffer, (buffer) => { ready[name] = buffer; }, () => {});
@@ -71,9 +74,17 @@ const sound = (() => {
     last[name] = s;
   }
 
+  let take = 0;
+  function grab(loud) {
+    take = (take % 4) + 1;
+    play("grab" + take, loud);
+  }
+
   const sounds = {
     start, update,
     mute(on) { if (out) out.gain.value = on ? 0 : 1; },
+    grab() { grab(0.75); },
+    dynoGrab() { grab(1); },
     splat() { play("ground"); },   // once in every fall, see ragdoll.js
     poof() { play("poof", 0.6); },
     boing() { play("boing", 0.75); },
