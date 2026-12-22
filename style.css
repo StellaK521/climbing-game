@@ -121,8 +121,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .metres b { font-size: 96px; font-weight: 400; }
 #over p { margin: 4px 0; }
 #over .earned { margin-bottom: 20px; }
-#over .row { justify-content: center; gap: 7px; }
-#over .row button { padding-left: 13px; padding-right: 13px; }
+#over .row { justify-content: center; }
 
 @media (min-width: 900px) { #over { left: 29%; } }
 
