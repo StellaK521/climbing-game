@@ -115,9 +115,26 @@ const model = (() => {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
+  // His underwear, which shows above his trousers
+  function wearUnder() {
+    if (worn.under) worn.under.visible = false;
+    worn.under = null;
+    if (shape.who !== "boy") return;
+    const key = "under" + shape.key;
+    if (!made[key]) {
+      const cut = fitUnderwear(shape), garment = makeShape(cut.parts, { ...cut, scale: SIZE });
+      openEnds(garment);
+      drape(garment, shape, { held: () => 0 });   // it is tight
+      made[key] = bend(garment, waistMaterial(trimMaterial(clothMaterial(underwear(), "stretch"))));
+      made[key].userData.covers = coveredSpots(shape, garment, cut.trim);
+    }
+    worn.under = made[key];
+    worn.under.visible = true;
+  }
   function hideCovered() {
+    wearUnder();
     underTop.value = worn.top && worn.top.userData.short ? 0 : ((worn.top ? worn.top.userData.hem : -34) + 0.7) * SIZE;
-    const { from, index } = bodyParts, covers = [worn.top, worn.pants].map((m) => m && m.userData.covers).filter(Boolean);
+    const { from, index } = bodyParts, covers = [worn.top, worn.pants, worn.under].map((m) => m && m.userData.covers).filter(Boolean);
     // The top of the head is left out under a hat
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
@@ -262,7 +279,7 @@ const model = (() => {
     const item = clothesById(id), { slot } = item;
     const fitted = slot === "top" || slot === "pants", key = fitted || item.fit ? id + shape.key : id;
     if (!made[key]) {
-      const g = GARMENTS[item.make](item, shape);
+      const g = GARMENTS[item.make]({ ...item, who: shape.who }, shape);
       let m;
       if (!g) m = new THREE.Group();
       else if (g.object) {
