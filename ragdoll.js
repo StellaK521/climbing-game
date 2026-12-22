@@ -150,6 +150,7 @@ function stepRagdoll() {
       j.was.y = j.p.y - Math.min(speed * 0.16, 150) * dt;
       j.was.x += (j.p.x - j.was.x) * 0.055;
       j.was.z += (j.p.z - j.was.z) * 0.055;
+      quake.hold(j);
       if (ragdoll.landed && speed < 60) j.was.lerp(j.p, 0.06);   // come to rest
     }
   }

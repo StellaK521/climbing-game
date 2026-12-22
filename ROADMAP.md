@@ -110,7 +110,7 @@ Give every map its final look and sound.
 - [x] Stella's own recording for hitting the ground
 - [x] Stella's own recordings for grabbing a hold and for climbing a ladder
 - [x] A wind sound while you fall
-- [x] New holds and platforms that keep appearing as you climb, on both maps
+- [x] New holds and platforms that keep appearing as you climb, on every map
 - [x] A check that there is always a route you can climb
 - [x] A jungle or forest tree that is slightly animated, with leaves that sway
 - [ ] Finished backgrounds for every map, with the tree's blending smoothly from forest to space
@@ -144,5 +144,5 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 | Decision | Assumed for now | Settle by |
 | --- | --- | --- |
 | When does the cliff go back to 200 coins? | It stays free until Stella says so | Phase 3 |
-| What is the new map, and does it cost coins? | Not set | Phase 4 |
+| Does the Shark cliff cost coins? | 300 coins later, but free for now | Phase 4 |
 | How high is the race finish? | Not set | Phase 6 |

@@ -60,7 +60,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `chalk-bag.js` | The chalk bags, their designs, and how they hang and swing |
 | `walk.js` | How climbers walk around a platform. Based on [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) (MIT, see `walk-LICENSE.txt`) |
 | `shadows.js` | The soft shadows where the climber is close to the tree, the wall or the ground |
-| `quake.js` | The ground shaking when a fat climber lands |
+| `quake.js` | The ground shaking and splitting open when a fat climber lands |
 | `ragdoll.js` | How climbers fall and land |
 | `models.js` | Shapes for bark, holds, leaves, planks, chests, coins and energy bars |
 | `vines.js` | The vines: twisted stems, leaves, curly tendrils and the knots to grab |

@@ -503,6 +503,7 @@ function getCliffLand() {
   const floor = new THREE.Mesh(new THREE.CircleGeometry(11000, 64), catchShadow(new THREE.MeshLambertMaterial({ map: meadow })));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.name = "ground";
   cliffLand.add(floor);
 
   const scatter = (shape, material, count, where, tint) => {
