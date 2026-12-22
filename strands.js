@@ -139,13 +139,14 @@ function overCollar(position, first, tail, back) {
 }
 // How a spot moves when the head has another shape than the one the styles were made on. It goes along with the skin
 // around it, but not with every small bump, so the hair stays smooth.
-function headMover(body) {
+function headMover(body, round) {
   const { at, from } = HAIR_DATA.anchors, spots = unpack(Uint16Array, at), old = unpack(Int16Array, from), REACH = 7;
   const moved = Array.from(old, (v, i) => body.at[spots[i / 3 | 0] * 3 + (i % 3)] - v / 500);
   return (q) => {
     let all = 0, x = 0, y = 0, z = 0;
-    // High above the head it goes along with the skin under it
-    const high = Math.max(q[1], 19), over = Math.hypot(q[0] / 9, (q[1] - 26) / 9.5, (q[2] + 1) / 11), near = mix(1, 1 / Math.max(over, 1), smooth((q[1] - 32) / 3));
+    // High above the head, and all around it for a round style, it goes along with the skin under it
+    const high = Math.max(q[1], 19), over = Math.hypot(q[0] / 9, (high - 26) / 9.5, (q[2] + 1) / 11);
+    const near = mix(1, 1 / Math.max(over, 1), Math.max(smooth((q[1] - 32) / 3), round ? smooth((over - 1.15) / 0.2) : 0));
     const x0 = q[0] * near, y0 = 26 + (high - 26) * near, z0 = -1 + (q[2] + 1) * near;
     for (let i = 0; i < old.length; i += 3) {
       const far = (x0 - old[i] / 500) ** 2 + (y0 - old[i + 1] / 500) ** 2 + (z0 - old[i + 2] / 500) ** 2;
@@ -159,7 +160,7 @@ function headMover(body) {
   };
 }
 function sculptedShape(name, body, press, bulk, back) {
-  const { at, shade, tail, index, roots, cap } = strandParts(name), skin = body.at, move = headMover(body), distance = skinDistance(body), q = [0, 0, 0];
+  const { at, shade, tail, index, roots, cap } = strandParts(name), { round } = HAIR_DATA.styles[name], skin = body.at, move = headMover(body, round), distance = skinDistance(body), q = [0, 0, 0];
   const position = [], colour = [], bone = [], weight = [], hidden = [];
   const put = (light, [a, b, share]) => {
     position.push(...q.map((v) => v * SIZE));
@@ -171,7 +172,7 @@ function sculptedShape(name, body, press, bulk, back) {
   // The scalp under the locks. It stays on the skin under a hat, and is only left out where the hat hides it.
   cap.at.forEach((s) => {
     for (let k = 0; k < 3; k++) q[k] = skin[s * 3 + k] + body.normal[s * 3 + k] * 0.15;
-    hidden.push(Boolean(press) && press([...q]));
+    hidden.push(Boolean(press) && (round || press([...q])));   // a round style covers it all
     put(cap.shade, onFace);
   });
   // A tail keeps its shape, and moves along with the spot where it is tied
