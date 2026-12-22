@@ -233,15 +233,15 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .touch #mute { top: calc(var(--high) + 4px); right: var(--right); }
 .touch #strength { bottom: calc(var(--low) + 170px); padding: 8px 14px; font-size: 15px; }
 .touch #toast, .touch #warning { width: max-content; max-width: 92vw; white-space: normal; text-align: center; font-size: 19px; }
-.touch #toast { top: calc(var(--high) + 122px); }
-.touch #warning { top: calc(var(--high) + 156px); }
+.touch #toast { top: calc(var(--high) + 136px); }
+.touch #warning { top: calc(var(--high) + 170px); }
 .touch #boosts { left: var(--left); top: calc(var(--high) + 66px); bottom: auto; grid-auto-flow: column; }
 .touch .boost { width: 112px; gap: 8px; }
 .touch .boost span { display: none; }
 .touch .boost svg { width: 32px; height: 32px; }
 .touch #choose .choices { flex-wrap: nowrap; margin-right: -24px; padding: 4px 24px 4px 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .touch #choose .choices button { flex: none; }
-.touch .on-play #touch-help { display: grid; gap: 3px; position: fixed; left: 50%; bottom: calc(var(--low) + 222px); transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 9px 15px; border-radius: 15px; background: var(--panel); font-size: 15px; text-align: center; pointer-events: none; transition: opacity .6s; }
+.touch .on-play #touch-help { display: grid; gap: 3px; position: fixed; left: 50%; top: calc(var(--high) + 66px); transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 9px 15px; border-radius: 15px; background: var(--panel); font-size: 15px; text-align: center; pointer-events: none; transition: opacity .6s; }
 .touch .on-play #touch-help.gone { opacity: 0; }
 
 /* A phone on its side: there is width, but hardly any height */
@@ -254,7 +254,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch #strength { top: var(--high); bottom: auto; width: min(300px, 34vw); }
   .touch #toast { top: calc(var(--high) + 50px); }
   .touch #warning { top: calc(var(--high) + 82px); font-size: 16px; padding: 6px 14px; }
-  .touch .on-play #touch-help { bottom: var(--low); max-width: calc(100vw - 350px); font-size: 13px; }
+  .touch .on-play #touch-help { top: auto; bottom: var(--low); max-width: calc(100vw - 350px); font-size: 13px; }
   .touch .on-play #open-chest:not([hidden]) { bottom: calc(var(--low) + 156px); }
   .touch #boosts { grid-auto-flow: row; }
   .touch #choose .choices { margin-right: 0; }
