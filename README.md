@@ -1,4 +1,4 @@
-# Girth Boss
+# Dyno Dash
 
 A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the two other maps: a cliff with mountain goats, and a cliff in the sea with a great white shark.
 
