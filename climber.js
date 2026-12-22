@@ -695,7 +695,8 @@ function updateClimber(dt) {
     } else {
       // Keep the old hold while it is close enough, else share this one
       const old = keepsOld() ? gripPoint(prev, _aim) : null;
-      if (old) _w.copy(old);
+      if (race.won && game.swing < 0.6) _w.set(chest.p.x + freeSide * 34, chest.p.y + 62 + Math.sin(view.time * 9) * 9, chest.p.z + 14);   // a fist in the air
+      else if (old) _w.copy(old);
       else if (game.swing > 0.35) _w.set(chest.p.x + freeSide * 40, chest.p.y - 8 - lineX * freeSide * 14, chest.p.z - 12);   // out to the side for balance
       else _w.copy(_grip).add(_t.set(freeSide * 13, -5, at.kind === "branch" ? 3 : -3));
       if (game.swing <= 0.35) _w.z += Math.min(7, _w.distanceTo(free.p) * 0.2);   // off the bark on the way
@@ -769,6 +770,9 @@ function updateClimber(dt) {
     dynoFeet(dt, move);
   } else if (mode === "fall") {
     updateRagdoll(dt);
+    return;
+  } else if (mode === "getup") {
+    updateRising(dt);   // see race.js
     return;
   } else if (mode === "swept") {
     // Hanging from the claws of the dragon
@@ -858,7 +862,7 @@ function drawClimberModel() {
   if (walking) body.turn = game.at.a - view.cam + gait.yaw;   // see walk.js
   const yaw = body.turn, turned = !walking && Math.cos(yaw) < 0 ? -1 : 1;
 
-  if (mode === "fall" && ragdoll.on) {
+  if ((mode === "fall" || mode === "getup") && ragdoll.on) {
     drawRagdoll();
     model.twistForearms();
     updateHair(step);

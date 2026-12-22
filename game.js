@@ -48,6 +48,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
+  newRace();
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
   cam.ready = false;
@@ -137,7 +138,7 @@ for (const b of $("sounds").children) {
 }
 window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
 
-const canMove = () => game.mode === "platform" || game.mode === "hold";
+const canMove = () => !game.over && (game.mode === "platform" || game.mode === "hold");
 
 // Holds in a direction, best first
 function holdsTowards(dx, dy, widest) {
@@ -323,7 +324,7 @@ function eatSnack(p) {
 }
 
 function collectCoins() {
-  if (game.over || game.mode === "title" || game.mode === "swept") return;
+  if (game.over || ["title", "swept", "fall", "getup"].includes(game.mode)) return;
   const hand = body.hands[game.move ? game.move.hand : game.hand].p, chest = body.chest.p;
   for (const c of tree.coins) {
     if (c.taken || Math.abs(c.h - chest.y) > 160) continue;
@@ -375,6 +376,7 @@ function land() {
       sound.grab();
       puff(g, 4, { size: 11 });
     }
+    if (p.finish) { winRace(); return; }   // see race.js
     eatSnack(p);
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }
@@ -398,7 +400,8 @@ function fall(reason, move, speed) {
     puff(move.spot, 9, { colour: "#e8d9c0", size: 12, fall: 200 });
   }
   cam.shake = 5;
-  endGame(reason);
+  if (race.on) raceFall(reason);   // back to the last platform: see race.js
+  else endGame(reason);
 }
 
 // From high up, the middle of the fall is skipped behind a cloud, so she lands within a few seconds
@@ -424,12 +427,13 @@ function skipLongFall() {
 function endGame(reason) {
   game.over = true;
   game.overTime = 0;
-  const metres = heightMetres(), best = metres > save.bests[map.id];
+  const metres = heightMetres(), best = !race.on && metres > save.bests[map.id];
   if (best) save.bests[map.id] = metres;
   save.runs++;
   storeSave();
   const box = $("over");
   box.querySelector("h2").textContent = reason;
+  box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[map.id]}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
@@ -497,14 +501,15 @@ function update(realDt) {
     if (game.landed) game.landTime += realDt;
     if (game.mode === "fall") skipLongFall();
     // The score comes up once she lies on the ground, or the shark is gone
-    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : game.overTime > 1.05)) {
+    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : game.overTime > (race.won ? 2.6 : 1.05))) {
       game.scored = true;
       showScreen("over");
       game.newBest ? sound.best() : sound.over();
     }
   }
 
-  if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
+  if (game.over && game.mode === "hold");   // she won, and may hang there as long as she likes
+  else if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
   else if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
@@ -527,7 +532,7 @@ function update(realDt) {
   if (!game.over) {
     view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
     let goal = body.chest.p.y + 38;
-    if (game.mode === "platform") goal = game.at.h + STAND - 10;
+    if (game.mode === "platform" || game.mode === "getup") goal = game.at.h + STAND - 10;
     view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
   } else if (game.mode === "fall") view.h += ((onSea() && ragdoll.landed ? SEA : body.chest.p.y) + 24 - view.h) * (1 - Math.exp(-9 * dt));
   shiftClimber(oldCam, oldH);
@@ -539,6 +544,7 @@ function update(realDt) {
   updateClimber(dt);
   shark.update(dt);
   collectCoins();
+  updateRace(dt);
   if (game.move && game.move.t >= 1) land();
   sound.update(view.h / PX);
 }
@@ -612,7 +618,7 @@ function drawAimLine() {
 }
 
 function drawGrip() {
-  if (game.mode !== "hold") return;
+  if (game.mode !== "hold" || game.over) return;
   const s = spotOf(game.at), left = clamp(game.holdLeft, 0, 1);
   ctx.lineCap = "round";
   ring(s.x, s.y, 38, "rgba(40,20,8,.5)", 11);

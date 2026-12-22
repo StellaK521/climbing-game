@@ -141,7 +141,7 @@ function planSection() {
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const side = () => (rnd() < 0.5 ? -1 : 1);
   const points = [], branches = [], coins = [], vines = [], ladders = [], platforms = [];
-  const finish = SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
+  const finish = race.on ? SETTINGS.raceMetres * PX : SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
   const from = tree.last;
 
   function addHold(kind, a, h) {
@@ -170,7 +170,9 @@ function planSection() {
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
   const gap = mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard) * PX;
-  const next = Math.min(from.h + gap, finish);
+  // In a race the last stretch goes to the finish line, and above that the tree just goes on
+  const line = race.on && from.h < finish && from.h + gap > finish - 8 * PX;
+  const next = line ? finish - 20 : race.on ? from.h + gap : Math.min(from.h + gap, finish);
   const bare = [];   // stretches of trunk with no holds, that need a dyno
 
   // cur is the last place on the route. From a platform you reach from above your head.
@@ -214,9 +216,23 @@ function planSection() {
   }
 
   // The next platform. You climb up through a gap in the planks, then stand to one side of it.
-  const top = cur.h + 55 >= finish;
+  const top = !race.on && cur.h + 55 >= finish;
+  let platform, roof;   // roof: holds go up to here
+  if (line) {
+    // The finish line. There is nothing to hold on to just below it, so the only way through is a dyno, to one of the
+    // big holds that go all the way around above it.
+    const h = cur.h + 75, HOLDS = 15;
+    for (let i = 0; i < HOLDS; i++) {
+      const p = addHold("big", cur.camA + (i / HOLDS) * Math.PI * 2, h + 50 + (i ? between(-4, 4) : 0));
+      p.finish = true;
+      if (!i) bringCloser(p, cur, SETTINGS.dynoDistance);
+    }
+    tree.finish = { h, a: cur.camA };
+    roof = h - 58;
+    platform = { kind: "platform", a: cur.camA, camA: cur.camA, h: h + 170, rad: R + 42, deck: null };   // only where the next stretch starts
+  } else {
   const deck = { h: cur.h + 55, gaps: [], time: 0, top, seed: Math.floor(rnd() * 1e6) };
-  const platform = addGap(deck, cur.camA, side());
+  platform = addGap(deck, cur.camA, side());
   bringCloser(platform, cur, SETTINGS.reachDistance);
   deck.h = platform.h;
   platforms.push(deck);
@@ -232,12 +248,14 @@ function planSection() {
   // Halfway between two gaps, and away from the vines
   planChest(deck, deck.gaps.map((_, i) => cur.camA + (i + 0.5) * apart)
     .filter((a) => [0, 15, 30].every((up) => Math.abs(turnBetween(vinePlace(deck.h + up) + 0.06, a)) > 0.44)));
+  roof = platform.h;
+  }
 
   // Branches just for looks, to the sides and behind
   for (let h = from.h + (from.ground ? 420 : 190); h < platform.h - 110; h += between(170, 320)) {
     const near = points.reduce((best, p) => (Math.abs(p.h - h) < Math.abs(best.h - h) ? p : best));
     const a = near.camA + side() * between(1.45, 2.7);
-    const blocked = (!from.ground && h < from.h + 240) ||   // not in the way of someone walking below
+    const blocked = (line && Math.abs(h - tree.finish.h) < 260) || (!from.ground && h < from.h + 240) ||   // not in the way of someone walking below
       points.some((p) => (p.kind === "branch" && Math.abs(p.h - h) < 130) || barkDistance(p, a, h) < 110) ||
       platforms.some((p) => Math.abs(p.h - h) < 150 && coveredBy(p, a, 0.4));
     if (!blocked) addBranch(a, h, false);
@@ -255,8 +273,8 @@ function planSection() {
   // Ladders. The lowest rung is the only way on, and only a dyno gets there.
   if (from.h + 300 > 12 * PX && rnd() < SETTINGS.ladderChance) {
     for (let tries = 0; tries < 30 && !ladders.length; tries++) {
-      const count = Math.floor(between(7, 12)), a = rnd() * Math.PI * 2, h = from.h + between(220, Math.max(230, platform.h - from.h - count * 40 - 130));
-      let clear = h + count * 40 < platform.h - 60;
+      const count = Math.floor(between(7, 12)), a = rnd() * Math.PI * 2, h = from.h + between(220, Math.max(230, roof - from.h - count * 40 - 130));
+      let clear = h + count * 40 < roof - 60;
       for (let i = -1; i <= count && clear; i++) clear = free(a, h + i * 40, 62);
       if (!clear) continue;
       const rungs = [];
@@ -278,14 +296,14 @@ function planSection() {
 
   // Places to grab on the vines: one winds around the trunk, others hang down
   const addVine = (a, h) => points.push({ kind: "vine", a, h, rad: R, camA: a, r: 15, extra: true, turn: rnd() * 6 });
-  for (let h = from.h + (from.ground ? 150 : 30); h < platform.h; h += 52) {
+  for (let h = from.h + (from.ground ? 150 : 30); h < roof; h += 52) {
     const a = vinePlace(h);
     if (free(a, h, 40) && !nearLadder(a, h)) addVine(a, h);
   }
   for (let tries = 0; tries < 24 && vines.length < 2; tries++) {
     const count = Math.floor(between(4, 8)), a = rnd() * Math.PI * 2, h = from.h + between(170, 700), seed = rnd() * 9;
     const swing = (y) => a + Math.sin(y * 0.021 + seed) * 0.05;
-    let clear = h + count * 54 < platform.h - 40;
+    let clear = h + count * 54 < roof - 40;
     for (let i = -1; i <= count && clear; i++) clear = free(a, h + i * 54, 52) && !nearLadder(a, h + i * 54);
     if (!clear) continue;
     for (let i = 0; i < count; i++) addVine(swing(h + i * 54), h + i * 54);
@@ -295,7 +313,7 @@ function planSection() {
   // Holds all the way around the tree
   const seedA = rnd() * 6, seedB = rnd() * 6;
   for (let i = 0; i < 900; i++) {
-    const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), platform.h + 10);
+    const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), roof + 10);
     const thick = Math.sin(a * 2 + h * 0.004 + seedA) + Math.sin(a * 3 - h * 0.009 + seedB);   // some sides have fewer holds
     if (bare.some((b) => barkDistance(b, a, h) < 62) || nearLadder(a, h) || !free(a, h, thick > 0.9 ? 86 : 62)) continue;
     addHold(rnd() < 0.2 ? "big" : "small", a, h).extra = true;
@@ -304,14 +322,14 @@ function planSection() {
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;
-  return { from: from.h, to: platform.h, points, branches, coins, vines, ladders, platforms };
+  return { from: from.h, to: platform.h, points, branches, coins, vines, ladders, platforms, finish: line ? tree.finish : null };
 }
 
 // Finishes the planned section and makes its 3D model.
 // Energy bars lie on some of the holds. Like chests, they have their own random numbers.
 function planSnacks(section) {
   const luck = makeRandom(Math.floor(section.from * 7) + tree.seed), snacks = [], every = SETTINGS.snackEvery * PX;
-  const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && p.h > 200);
+  const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && !p.finish && p.h > 200);
   // On the cliff they go all the way around, so there are more of them
   const rows = Math.round((section.to - section.from) / every), sides = Math.max(1, Math.round(R / 190));
   for (let i = 0; i < rows; i++) {
@@ -367,6 +385,7 @@ function addSection() {
   tree.goats.push(...section.goats);
   tree.top = section.to;
   section.model = onRock() ? makeCliffModel(section) : makeSectionModel(section);
+  if (section.finish) addTape(section);   // see race.js
   tree.sections.push(section);
 }
 

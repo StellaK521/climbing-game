@@ -49,6 +49,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `prints.js` | The pictures printed on tops: the mountains, and the vizsla with "Gurthy Murphy" |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
+| `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own |
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |

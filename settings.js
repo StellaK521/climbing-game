@@ -3,6 +3,8 @@
 
 const SETTINGS = {
   finishMetres: 0,         // 0 = the tree never ends; a number puts a finish platform there
+  raceMetres: 100,         // races: how high the finish line is
+  raceLieSeconds: 1,          // races: seconds she lies on the platform after a fall, before she gets up
   startMetres: 0,          // start higher to test the clouds (200) or space (420)
   hardMetres: 500,         // the climb gets harder up to here
 

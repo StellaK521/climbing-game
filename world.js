@@ -450,17 +450,22 @@ function updateCamera(dt) {
     }
   } else {
     const t = game.target ? flat(game.target) : null;
-    const rest = mode === "platform" || mode === "won" || mode === "mantle";
+    const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "getup";
     _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
     _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
     if (mode === "dyno") { fov = 54; quick = 7; }
-    if (mode === "fall") {
+    if (mode === "fall" || mode === "getup") {
       // Follow her down, then watch her lie on the ground. The score goes on the left, so she is on the right.
-      const ground = smooth(game.landTime / 1.2), aside = ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
+      const ground = smooth(game.landTime / 1.2), aside = race.on ? 0 : ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
       _eye.set(c.x * mix(0.7, 1, ground), Math.max(130, c.y + mix(200, 210, ground)), c.z + mix(400, 300, ground) * narrow);
       _look.set(c.x - aside, c.y, c.z);
       _eye.x -= aside;
+      if (race.on) {
+        // Seen from closer to the planks, and back to the usual view as she stands up
+        const up = race.rise ? smooth(race.rise.t / 2) : 0;
+        _eye.set(c.x * 0.7, c.y + mix(mix(200, 150, ground), 40, up), c.z + mix(mix(430, 380, ground), 470, up) * narrow);
+      }
       quick = 7;
       fov = mix(60, 48, ground);
       if (shark.on) {
@@ -474,6 +479,13 @@ function updateCamera(dt) {
       // Step back, so the whole dragon fits
       _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);
       _look.set(c.x * 0.8, view.h + 110, front);
+      quick = 3;
+    }
+    if (race.won && game.scored) {
+      // She hangs beside the score
+      const aside = clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 95;
+      _eye.x -= aside;
+      _look.x -= aside;
       quick = 3;
     }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
