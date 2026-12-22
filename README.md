@@ -43,7 +43,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `bodies.js` | Turns that data into bodies, and fits hair and clothes to them |
 | `cloth.js` | How cloth hangs and folds, and what each fabric looks like |
 | `hair-data.js` | The strands of the other nine hairstyles, made for this game |
-| `strands.js` | Turns those strands into hair that fits any head, goes under hats and swings |
+| `strands.js` | Turns those strands, or a few smooth locks, into hair that fits any head, goes under hats and swings |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets and sunglasses |
 | `shop.js` | The shops, and choosing a map |

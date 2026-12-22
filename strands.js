@@ -1,5 +1,5 @@
-// Hair made of strands. Each style in hair-data.js is a few hundred curves, and every curve becomes
-// a flat ribbon with a picture of strands on it, or a round strand of a braid. This is how the hair cards of
+// Hair made of a few smooth locks (see sculptedShape), or of strands. A style made of strands is a few hundred curves
+// in hair-data.js, and every curve becomes a flat ribbon with a picture of strands on it, or a round strand of a braid. This is how the hair cards of
 // MPFB2 (https://github.com/makehumancommunity/mpfb2) work too. Every spot follows the skin, so the hair fits any head.
 
 const isStrands = (name) => name in HAIR_DATA.styles;
@@ -137,10 +137,10 @@ function sculptedShape(name, body, press) {
     weight.push(1 - share, share, 0, 0);
   };
   const onFace = [HAIR_BONES.face, HAIR_BONES.face, 0];
-  // The scalp under the locks
+  // The scalp under the locks. It stays on the skin under a hat, and is only left out where the hat hides it.
   cap.at.forEach((s) => {
     for (let k = 0; k < 3; k++) q[k] = skin[s * 3 + k] + body.normal[s * 3 + k] * 0.15;
-    hidden.push(Boolean(press) && press(q));
+    hidden.push(Boolean(press) && press([...q]));
     put(cap.shade, onFace);
   });
   shade.forEach((light, i) => {
@@ -167,12 +167,10 @@ function sculptedShape(name, body, press) {
 }
 const sculptedMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
 
-// Two copies of the same shape: the strands themselves, and their soft edges
-const strandMaterials = (() => {
+// The soft edges come from the smoothing of the screen (alphaToCoverage), so that the hair is only drawn once
+const strandMaterial = (() => {
   const made = {};
-  return (dull) => {
-    const picture = pictureOf("strands");
-    return (made[dull] = made[dull] || [{ alphaTest: 0.45 }, { alphaTest: 0.02, transparent: true, depthWrite: false }].map((more) =>
-      new THREE.MeshStandardMaterial({ map: picture, bumpMap: picture, bumpScale: 1.5, side: THREE.DoubleSide, vertexColors: true, roughness: dull ? 0.95 : 0.6, ...more })));
-  };
+  return (dull) => (made[dull] = made[dull] || new THREE.MeshStandardMaterial({
+    map: pictureOf("strands"), side: THREE.DoubleSide, vertexColors: true, roughness: dull ? 0.95 : 0.6, alphaTest: 0.3, alphaToCoverage: true,
+  }));
 })();
