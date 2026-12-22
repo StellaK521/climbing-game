@@ -1005,7 +1005,7 @@ function updateHair(step) {
       for (const arm of hairArms) liftOff(_spine, arm, 0.55);
     } else {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
-      _spine.z = Math.max(_spine.z, (backAt(model.shape, y) + room + bulk) * SIZE + bentDown() * 9);
+      _spine.z = Math.max(_spine.z, (backAt(model.shape, y) + room + bulk * 1.5) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
     at.copy(_spine).applyQuaternion(quaternion).add(position);
