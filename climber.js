@@ -453,6 +453,31 @@ function findFoothold(i, x, y, floor, crouch) {
   return barkPlace(x, Math.max(y, floor + 8));
 }
 
+// On a ladder the feet climb the rungs too. While one hand goes up, the opposite foot steps up two rungs,
+// and the other leg pushes her up. Each foot has its own rungs, so it works the same way going down.
+const LADDER_HANG = 76;
+const onLadder = () => game.at.kind === "rung" && (!game.move || game.move.to.ladder === game.at.ladder);
+function ladderFeet(dt) {
+  const grip = game.move ? game.move.to : game.at, { ladder } = grip, n = ladder.rungs.indexOf(grip), floor = floorUnder(ladder.rungs[0]);
+  body.feet.forEach((f, i) => {
+    const s = i ? 1 : -1, r = n - (grip.hand === i ? 5 : 4), hold = ladder.rungs[r] || null;
+    const h = Math.max(ladder.from + r * 40, floor + 8);   // under the lowest rung her feet are on the bark
+    if (!f.place || f.place.ladder !== ladder || f.place.h !== h) {
+      f.place = { a: ladder.a, h, rad: R, hold, side: s * 12, ladder };
+      f.step = { t: 0, from: f.p.clone() };
+    }
+    footPoint(f.place, _foot);
+    if (f.step) {
+      f.step.t = Math.min(1, f.step.t + dt / (SETTINGS.ladderSpeed * 1.1));
+      const t = smooth(f.step.t);
+      f.p.lerpVectors(f.step.from, _foot, t);
+      f.p.z += Math.sin(t * Math.PI) * 20;   // out and around the rung between
+      if (f.step.t >= 1) { f.step = null; sound.step(); }
+    } else f.p.copy(_foot);
+    f.v.set(0, 0, 0);
+  });
+}
+
 const _foot = V();
 // "crouch" goes from 0 to 1: the feet step up under her, so that the legs are bent and ready to push
 function climbFeet(dt, crouch = 0) {
@@ -606,7 +631,8 @@ function updateClimber(dt) {
     hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
-    _hang.x += freeSide * body.offset * (1 - swingLeft);
+    if (at.kind === "rung" && !aim) hangPoint({ ...at, a: at.ladder.a }, LADDER_HANG, _hang);   // in the middle of the ladder
+    else _hang.x += freeSide * body.offset * (1 - swingLeft);
     const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
     _hang.x += tired + Math.sin(view.time * 1.1) * 1.5;
     _hang.y += Math.sin(view.time * 2.1) * 1.1;
@@ -680,7 +706,9 @@ function updateClimber(dt) {
       const near = _t.length();
       if (near < 28 && !old) free.p.addScaledVector(_t.set(freeSide, 0.15, 0), (28 - near) * (1 - Math.exp(-20 * dt)));
     }
-    if (swinging) dangleFeet(dt, true, lineX, at.kind === "branch" ? crouch : 0); else climbFeet(dt, crouch);
+    if (swinging) dangleFeet(dt, true, lineX, at.kind === "branch" ? crouch : 0);
+    else if (onLadder() && !crouch) ladderFeet(dt);
+    else climbFeet(dt, crouch);
   } else if (mode === "reach") {
     // The hand is already near the target, so this is quick. The body follows after.
     const t = move.t, hand = hands[move.hand], other = hands[1 - move.hand];
@@ -692,9 +720,17 @@ function updateClimber(dt) {
     if (move.from.kind === "platform") _hang.copy(chest.p);
     else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
     chestFor(move.spot, move.hand, _hang, _reach);
-    spring(chest, _reach, 95, 15, dt);
+    if (onLadder()) {
+      // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
+      const { ladder } = move.to, h = mix(move.from.h, move.to.h, t + 0.25);
+      hangPoint({ kind: "rung", a: ladder.a, rad: R, h }, LADDER_HANG, _reach);
+      _reach.x += (move.hand ? -4 : 4) * Math.sin(t * Math.PI);   // her weight goes over the leg that pushes
+      spring(chest, _reach, 260, 26, dt);
+    } else spring(chest, _reach, 95, 15, dt);
     hipsFollow(dt, 3);
-    if (move.from.kind === "platform") dangleFeet(dt, false); else climbFeet(dt);
+    if (move.from.kind === "platform") dangleFeet(dt, false);
+    else if (onLadder()) ladderFeet(dt);
+    else climbFeet(dt);
   } else if (mode === "mantle") {
     // Up through the gap in the planks, push down, and stand
     const t = move.t, s = flat(move.to), hole = flat({ a: move.to.hole, h: move.to.h, rad: R + 34 });
