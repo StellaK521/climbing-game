@@ -216,7 +216,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
         ${cloth ? "float middle = vLeg.x, wide = max(vLeg.y, 0.01);" : "float middle = 0.0, wide = 9.8;"}
         float side = clamp((abs(p.x) - middle) / wide, -1.3, 1.3);
         float turn = atan(abs(p.x) - middle, -p.z), edge = vEdge;
-        ${slot === "pants" && waist !== "normal" ? `float lowered = ${(-33.6 - WAIST[waist].y).toFixed(2)} - ${WAIST[waist].back.toFixed(2)} * clamp(p.z, -6.0, 14.0); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
+        ${slot === "pants" && waist !== "normal" ? `float lowered = ${(-33.6 - WAIST[waist].y).toFixed(2)} - ${WAIST[waist].back.toFixed(2)} * clamp(p.z, ${WAIST[waist].rise.map((v) => v.toFixed(1)).join()}); p.y += lowered * smoothstep(-66.0, -42.0, p.y);   // the waistband and the pockets move down with the waist` : ""}
         ${code}
         ${prints.map(printCode).join("")}
         diffuseColor.rgb = c;
