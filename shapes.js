@@ -64,7 +64,7 @@ function makeShape(parts, { step = 1.5, blend = 4, ripple, carve = [], more = []
     for (const p of carve) d = softMax(d, -partDistance(p, x, y, z), 0.8);
     if (limit) d = Math.max(d, limit(x, y, z));
     if (edge && !trim) d = softMax(d, -edge(x, y, z), 0.5);
-    for (const p of more) d = Math.min(d, partDistance(p, x, y, z));
+    for (const p of more) d = p.round ? -softMax(-d, -partDistance(p, x, y, z), p.round) : Math.min(d, partDistance(p, x, y, z));
     return d;
   };
 

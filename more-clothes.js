@@ -66,7 +66,6 @@ Object.assign(PATTERNS, {
       c = line(c, A * 0.7, max(side, -hood), 0.18);
       c = line(c, A * 0.55, hood, 0.3);
     }
-    if (ax < 12.0 && p.z < 3.0) c = line(c, A * 0.7, p.y - 10.8, 0.2);
     c = line(c, c * 0.8, max(ax - 17.0 - (4.0 - p.y) * 0.12, -4.0 - p.y), 0.16);
     if (p.z < 0.0) {
       c = line(c, A * 0.8, p.x, 1.1);
@@ -93,7 +92,6 @@ Object.assign(PATTERNS, {
       for (int i = 0; i < 4; i++) c = over(c, C, 0.55 - length(vec2(p.x, p.y - 9.0 + float(i) * 12.5)));
     } else if (p.y > -2.0) c = line(c, A, max(p.y + 1.0, ax - 17.0), 0.2);
     if (p.x < 0.0 && p.z < 0.0) c = over(c, C, 0.42 - seg(p.xy, vec2(-26.0, 6.0), vec2(-37.0, 5.0)));
-    if (ax < 12.0) c = line(c, A, p.y - 10.6, 0.2);
     c = line(c, A, p.y + 31.6, 0.22);
     c = over(c, A, ax - 72.6);
     if (ax < 14.0 && p.y > 6.0) c = over(c, B * 0.7, edge);   // inside the collar`,

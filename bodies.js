@@ -362,30 +362,30 @@ function fitPants(body, garment) {
 function neckCollar(body) {
   const { at } = body;
   let [chin, front, back, side] = [99, 0, 0, 0];
-  for (let i = 0; i < SPOTS; i++) {
-    const x = Math.abs(at[i * 3]), y = at[i * 3 + 1], z = at[i * 3 + 2];
-    if (onHead[i] > 0.6 && x < 4 && y > 9 && z < -10.5) chin = Math.min(chin, y);
-    if (Math.abs(y - 9.5) < 1 && x < 4) { front = Math.min(front, z); back = Math.max(back, z); }
-    if (Math.abs(y - 12) < 0.8) side = Math.max(side, x);
-  }
-  const low = Math.min(chin - 2.6, 10), middle = (front + back) / 2;
-  const top = (z) => mix(low, 13.4, smooth((z - front + 1) / (back - front + 1)));
+  const each = (look) => { for (let i = 0; i < SPOTS; i++) look(Math.abs(at[i * 3]), at[i * 3 + 1], at[i * 3 + 2]); };
+  each((x, y, z) => {
+    if (x < 4 && Math.abs(y - 8.5) < 1) { front = Math.min(front, z); back = Math.max(back, z); }
+    if (x < 9 && Math.abs(y - 13) < 1 && Math.abs(z) < 3) side = Math.max(side, x);
+  });
+  each((x, y, z) => { if (x < 5 && y > 9 && z < front - 2 && z > front - 5) chin = Math.min(chin, y); });   // the skin right above the front of the collar
+  const low = clamp(chin - 0.6, 10, 13), middle = (front + back) / 2;
+  const top = (z) => mix(low, 14.5, smooth((z - front + 1) / (back - front + 1)));
   // How far a spot is outside an oval around the neck, that opens out a little to the top
   const oval = (room) => (x, y, z) => {
     const more = room + (y - 8) * 0.1, wide = side + more, deep = (back - front) / 2 + more;
     return (Math.hypot(x / wide, (z - middle) / deep) - 1) * Math.min(wide, deep);
   };
-  const outside = oval(2.9), inside = oval(1.3), where = { a: [0, 4, middle], b: [0, 14, middle], ra: Math.max(side, (back - front) / 2) + 4 };
+  const outside = oval(3.5), inside = oval(1.1), where = { a: [0, 4, middle], b: [0, 16, middle], ra: Math.max(side, (back - front) / 2) + 4 };
   return {
     top, inside,
-    wall: { ...where, fixed: true, shape: (x, y, z) => Math.max(outside(x, y, z), softMax(y - top(z), 3 - y, 1)) },
+    wall: { ...where, round: 6, shape: (x, y, z) => softMax(softMax(outside(x, y, z), -inside(x, y, z), 0.8), Math.max(y - top(z), 5 - y), 1) },
     hole: { ...where, shape: (x, y, z) => Math.max(inside(x, y, z), 6 - y) },
   };
 }
 
 function fitTop(body, garment) {
   const neck = garment.collar && neckCollar(body);
-  if (neck) garment = { ...garment, parts: [...garment.parts, neck.wall], carve: [neck.hole] };
+  if (neck) garment = { ...garment, carve: [neck.hole] };
   const { close, sleeveless, parts, edge } = garment, distance = skinDistance(body);
   const ease = garment.ease ?? (close ? 0.6 : 1.3), collar = Boolean(neck), past = 2;
   const bottom = Math.max(...parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]));
@@ -422,8 +422,8 @@ function fitTop(body, garment) {
   const ended = (x, y, z) => straps.reduce((d, p) => Math.max(d, p.width ? p.width - p.ra - partDistance({ ...p, flat: null }, x, y, z) : 0.5 - partDistance(p, x, y, z)), trim(x, y, z));
   const held = (x, y, z) => (trimmed ? 0.15 + 0.85 * smooth((trim(x, y, z) - 0.5) / 5) : 1) * smooth((9 - y) / 6) * (collar ? smooth((4 - y) / 4) : 1);
   return {
-    ...garment, around, more: straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close ? 0.95 : 1.2),
-    ...(neck && { lining: (x, y, z) => (y > 7 ? 0.35 - neck.inside(x, y, z) : -1) }),   // patterns use this for the inside of the collar
+    ...garment, around, more: neck ? [neck.wall] : straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close ? 0.95 : 1.2),
+    ...(neck && { lining: (x, y, z) => Math.min(0.35 - neck.inside(x, y, z), y - 7) }),   // patterns use this for the inside of the collar
     ...(sleeveless && { carve: [] }), ...(trimmed && { trim: ended }),
     hang: { ...(close ? { slack: [0.025, 0.008], size: 6, most: 0.6, ease: 0.48 } : { slack: [0.03, 0.05], size: 11, most: 1.8, ease: 0.6 }), ...garment.hang, held },
   };
