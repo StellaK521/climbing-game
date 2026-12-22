@@ -83,6 +83,7 @@ function planCliff() {
   while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
   platforms.push(deck);
   for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
+  planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
 
   // Is there room on the rock for a hold here?
   const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 260);
@@ -250,6 +251,7 @@ function makeCliffModel(section) {
   };
   add(makeWall(section.from === 0 ? -40 : section.from, section.to));
   for (const d of section.platforms) add(makeLedge(d));
+  for (const d of section.platforms) if (d.chest) addChest(d, group);
 
   // Many copies of one shape are drawn together, which is much faster
   const copies = new Map(), o = new THREE.Object3D();
