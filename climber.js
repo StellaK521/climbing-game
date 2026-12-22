@@ -175,10 +175,11 @@ const weight = () => ({ p: V(), v: V() });
 const body = {
   chest: weight(), hips: weight(),
   hands: [weight(), weight()], feet: [weight(), weight()],
-  tilt: 0, turn: 0,
+  tilt: 0, turn: 0, offset: 17, oldHold: null, letGo: true,
 };
 const allWeights = [body.chest, body.hips, ...body.hands, ...body.feet];
-allWeights.slice(-2).forEach((f) => { f.step = null; });
+// A foot that is on the tree has a "place", and is in the middle of a "step" while it moves there
+body.feet.forEach((f) => { f.step = f.place = null; });
 
 const _t = V(), _u = V(), _w = V();
 
@@ -195,18 +196,28 @@ function glide(w, target, speed, dt) {
   w.p.add(_t);
   if (dt > 0) w.v.copy(_t).divideScalar(dt);
 }
+// Moves a hand or foot to a new place, speeding up and slowing down on the way
+function follow(w, target, speed, dt) {
+  const k = speed * 1.7;
+  spring(w, target, k * k, 2 * k, dt);
+}
 
-// When the camera turns or rises, everything attached to the tree moves with it
-function shiftClimber(dx, dz) {
-  shiftRagdoll(dx, 0, dz);
-  for (const w of allWeights) {
-    w.p.x += dx;
-    w.p.z += dz;
-  }
-  for (const f of body.feet) if (f.step) { f.step.from.x += dx; f.step.from.z += dz; }
-  if (game.move) {
-    for (const k of ["start", "end", "spot", "handFrom"]) if (game.move[k]) { game.move[k].x += dx; game.move[k].z += dz; }
-  }
+// When the camera turns or rises, the places above are measured from a new side.
+// This keeps everything exactly where it was in the world.
+function shiftClimber(oldCam, oldH) {
+  const c0 = Math.cos(oldCam), s0 = Math.sin(oldCam), c1 = Math.cos(view.cam), s1 = Math.sin(view.cam);
+  const dx = axisX(oldH) - axisX(view.h), dz = axisZ(oldH) - axisZ(view.h);
+  const turn = (v, mx = 0, mz = 0) => {
+    const x = v.x * c0 + v.z * s0 + mx, z = v.z * c0 - v.x * s0 + mz;
+    v.x = x * c1 - z * s1;
+    v.z = x * s1 + z * c1;
+  };
+  for (const w of allWeights) { turn(w.p, dx, dz); turn(w.v); }
+  if (ragdoll.on) for (const j of allJoints) { turn(j.p, dx, dz); turn(j.was, dx, dz); }
+  for (const f of body.feet) if (f.step) turn(f.step.from, dx, dz);
+  if (game.move) for (const k of ["start", "end", "spot", "handFrom"]) if (game.move[k]) turn(game.move[k], dx, dz);
+  if (game.aim && game.aim.handFrom) turn(game.aim.handFrom, dx, dz);
+  for (const b of model.braids) for (const l of b.links) { turn(l.at, dx, dz); turn(l.was, dx, dz); }
 }
 
 function placeClimber(at) {
@@ -215,7 +226,7 @@ function placeClimber(at) {
   body.chest.p.set(s.x, at.h + STAND, s.z);
   body.hips.p.set(s.x, at.h + STAND - 45, s.z);
   body.hands.forEach((w, i) => w.p.set(s.x + (i ? 34 : -34), at.h + 88, s.z));
-  body.feet.forEach((w, i) => { w.p.set(s.x + (i ? 15 : -15), at.h + 8, s.z); w.step = null; });
+  body.feet.forEach((w, i) => { w.p.set(s.x + (i ? 15 : -15), at.h + 8, s.z); w.step = w.place = null; });
   body.tilt = body.turn = 0;
   model.braids.forEach((b) => b.links.forEach((l) => { l.ready = false; }));
 }
@@ -228,18 +239,28 @@ function gripPoint(p, out = V()) {
   if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
   return out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
 }
-// Where the chest hangs under a hold
-function hangPoint(p, drop = 66, out = V()) {
+// Where the chest hangs under a hold: low enough for a nearly straight arm
+const HANG = 84;
+function hangPoint(p, drop = HANG, out = V()) {
   const s = flat(p), y = s.h - drop;
   return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + 31);
 }
-// Where the chest must be so that this hand can touch a spot
-function chestFor(spot, hand, from, out = V()) {
-  _u.subVectors(from, spot).setZ(0).normalize();
-  out.copy(spot).addScaledVector(_u, ARM * 1.78);
-  out.x -= (hand ? 15 : -15) * SIZE * 0.8;
-  out.y -= 4 * SIZE;
-  out.z = barkZ(out.x, out.y) + 27;
+// The planks or the ground just under a hold, if there are any
+function floorUnder(p) {
+  let floor = -Infinity;
+  for (const f of tree.points) {
+    if (f.kind === "platform" && f.h > floor && f.h < p.h && p.h - f.h < 230 && (f.ground || coveredBy(f, p.a, 0.1))) floor = f.h;
+  }
+  return floor;
+}
+// Moves the chest from where it rests only as far as it must for this hand to touch a spot
+function chestFor(spot, hand, rest, out = V()) {
+  const side = (hand ? 15 : -15) * SIZE;
+  out.copy(rest);
+  _u.set(rest.x + side - spot.x, rest.y + 22 - spot.y, 0);
+  const far = _u.length(), most = ARM * 1.86;
+  if (far > most) out.addScaledVector(_u, most / far - 1);
+  out.z = Math.max(barkZ(out.x, out.y) + 31, rest.z - 24);   // from a branch she cannot get all the way to the bark yet
   return out;
 }
 
@@ -247,7 +268,7 @@ const leadHand = () => game.hand;
 
 function dangleFeet(dt, loose, lineX = 0) {
   body.feet.forEach((f, i) => {
-    f.step = null;
+    f.step = f.place = null;
     const hips = body.hips.p;
     _w.set(hips.x + (i ? 9 : -9) + lineX * LEG * 1.9, hips.y - (LEG * (i ? 1.78 : 1.66) + 6) * Math.sqrt(1 - lineX * lineX * 0.8), hips.z + 5 + Math.sin(view.time * 1.7 + i) * 4);
     spring(f, _w, loose ? 62 : 90, loose ? 3.2 : 7, dt);
@@ -256,29 +277,80 @@ function dangleFeet(dt, loose, lineX = 0) {
   });
 }
 
+// A spot on the bark at x and height, remembered as a place on the tree so that it stays put
+const barkPlace = (x, h) => ({ a: view.cam + Math.asin(clamp((x - flat({ a: 0, rad: 0, h }).x) / R, -0.9, 0.9)), h, rad: R, hold: null, side: 0 });
+
+// Where a foot is when it stands on a place
+function footPoint(place, out) {
+  const s = flat(place), hold = place.hold;
+  const up = !hold ? 0 : hold.kind === "big" ? 17 : hold.kind === "rung" ? 9 : 11;
+  const outward = !hold ? 9 : hold.kind === "rung" ? 19 : 14;
+  return out.set(s.x + place.side, s.h + up, barkZ(s.x, s.h) + outward);
+}
+
+// Finds somewhere to put a foot: a real hold if one is close, else flat on the bark
+function findFoothold(i, x, y, floor) {
+  const s = i ? 1 : -1, hips = body.hips.p, other = body.feet[1 - i].place;
+  let best = null, least = 36;
+  for (const p of tree.points) {
+    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || Math.cos(p.a - view.cam) < 0.3) continue;
+    const f = flat(p), across = (f.x - hips.x) * s, down = hips.y - f.h;
+    if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
+    if (other && other.hold === p && p.kind !== "rung") continue;
+    const off = Math.hypot(f.x - x, (f.h - y) * 0.8);
+    if (off < least) { least = off; best = p; }
+  }
+  if (best && best.h > floor + 14) return { a: best.a, h: best.h, rad: best.rad, hold: best, side: best.kind === "rung" ? s * 8 : 0 };
+  return barkPlace(x, Math.max(y, floor + 8));
+}
+
+const _foot = V();
 function climbFeet(dt) {
-  // A foot stays on its spot until the hips have moved on, then steps to a new one
-  const hips = body.hips.p;
+  // A foot stays exactly where it was put until the hips have moved on, then steps to a new place
+  const hips = body.hips.p, floor = floorUnder(game.move ? game.move.to : game.at);
   body.feet.forEach((f, i) => {
-    const high = i === leadHand() ? 1 : 0;
-    const x = hips.x + (i ? 1 : -1) * (high ? 25 : 21), y = hips.y - (high ? 50 : 68);
-    const other = body.feet[1 - i];
-    const off = Math.hypot(f.p.x - x, f.p.y - y);
-    if (!f.step && off > 30 && (!other.step || other.step.t > 0.7 || off > 75)) f.step = { t: 0, from: f.p.clone() };
-    const z = barkZ(x, y) + 9;
+    const s = i ? 1 : -1, other = body.feet[1 - i], high = i === leadHand();
+    // Look a little ahead, to step to where the hips are going
+    const x = hips.x + clamp(body.hips.v.x * 0.1, -14, 14) + s * (high ? 22 : 17);
+    const y = hips.y + clamp(body.hips.v.y * 0.1, -12, 16) - (high ? 60 : 74);
+    let stretch = 0;
+    if (f.place) {
+      footPoint(f.place, _foot);
+      const across = (_foot.x - hips.x) * s, down = hips.y - _foot.y;
+      stretch = Math.hypot(across - 9, down) / LEG;
+      const off = Math.hypot(_foot.x - x, _foot.y - y);
+      const bad = stretch > 1.97 || down < 47 || across < -10 || across > 56;
+      if (!f.step && (bad || off > 38) && (!other.step || other.step.t > 0.6 || stretch > 2.2)) {
+        const next = findFoothold(i, x, y, floor);
+        // A step must be worth it
+        if (bad || Math.hypot(footPoint(next, _w).x - _foot.x, _w.y - _foot.y) > 16) {
+          f.place = next;
+          f.step = { t: 0, from: f.p.clone() };
+        }
+      }
+    } else if (!other.step || other.step.t > 0.5) {
+      f.place = findFoothold(i, x, y, floor);
+      f.step = { t: 0, from: f.p.clone() };
+    } else {
+      // Waiting for the other foot to land
+      spring(f, _w.set(x, y, barkZ(x, y) + 20), 60, 9, dt);
+      return;
+    }
+    footPoint(f.place, _foot);
     if (f.step) {
-      f.step.t = Math.min(1, f.step.t + dt * 5.2);
-      const t = smooth(f.step.t);
-      f.p.lerpVectors(f.step.from, _w.set(x, y, z), t);
-      f.p.z += Math.sin(t * Math.PI) * 17;
+      f.step.t = Math.min(1, f.step.t + dt * (stretch > 2.1 ? 5.5 : 3.8));
+      const t = smooth(f.step.t), lift = Math.sin(t * Math.PI);
+      f.p.lerpVectors(f.step.from, _foot, t);
+      f.p.z += lift * 13;
+      f.p.y += lift * 5;
       if (f.step.t >= 1) { f.step = null; sound.step(); }
-    } else f.p.z += (barkZ(f.p.x, f.p.y) + 9 - f.p.z) * (1 - Math.exp(-14 * dt));
+    } else f.p.copy(_foot);
     f.v.set(0, 0, 0);
   });
 }
 
 function standFeet(x, y, z, dt, speed = 12) {
-  body.feet.forEach((f, i) => { f.step = null; glide(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
+  body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
 }
 
 function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
@@ -289,6 +361,29 @@ function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
   _t.subVectors(body.hips.p, c);
   const long = _t.length();
   if (long > 47 || long < 40) body.hips.p.copy(c).addScaledVector(_t, clamp(long, 40, 47) / long);
+}
+
+// The reaching hand goes from where it was towards the end of the aim line, and away from the bark on the way
+function handToAim(hand, dt) {
+  const { aim } = game, t = smooth(aim.t / SETTINGS.aimExtendSeconds);
+  if (!aim.handFrom) aim.handFrom = hand.p.clone();
+  aimSpot(_spot);
+  if (t < 1) {
+    _spot.lerpVectors(aim.handFrom, _spot, t);
+    _spot.z += Math.sin(t * Math.PI) * 12;
+  }
+  glide(hand, _spot, 26, dt);
+}
+
+// Does the free hand still hold the one before? Once it lets go, it does not go back.
+function keepsOld() {
+  const { at, prev, aim } = game, s = leadHand() ? -1 : 1, c = body.chest.p;
+  if (body.oldHold !== prev) { body.oldHold = prev; body.letGo = !prev || prev.kind === "platform" || prev.kind === "branch" || at.kind === "branch"; }
+  if (aim || game.swing > 0) body.letGo = true;
+  if (body.letGo) return false;
+  const p = flat(prev);
+  body.letGo = Math.hypot(p.x - c.x - s * 19, p.h - c.y - 22) > ARM * 1.85 || (p.x - c.x) * s < -10;
+  return !body.letGo;
 }
 
 const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
@@ -314,72 +409,74 @@ function updateClimber(dt) {
     hipsFollow(dt, aim && aim.dyno ? 10 : 0);
     standFeet(s.x, at.h, s.z, dt);
     if (mode === "won") {
-      hands.forEach((w, i) => glide(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
+      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
     } else if (mode === "title" && !game.shopping) {
-      glide(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
+      follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
-      if (wave) glide(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
-      else glide(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
+      if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
+      else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
     } else if (aim && !aim.dyno) {
       const hand = hands[aim.hand];
-      aimSpot(_spot);
-      glide(hand, _spot, 26, dt);
-      glide(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, s.z - 14), 10, dt);
+      handToAim(hand, dt);
+      follow(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, s.z - 14), 10, dt);
     } else {
       const swing = aim ? 26 : 0;
-      hands.forEach((w, i) => glide(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62 + swing * 0.4, s.z + 6 + swing), 9, dt));
+      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62 + swing * 0.4, s.z + 6 + swing), 9, dt));
     }
   } else if (mode === "hold") {
     gripPoint(at, _grip);
-    hangPoint(at, 66, _hang);
-    _hang.x -= freeSide * -9;
+    const swingLeft = smooth(game.swing / 0.45);
+    // With planks or the ground right below, she keeps her feet on them
+    hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
+    // One shoulder is under the hand, or her head is between her arms if both hands share the hold
+    body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
+    _hang.x += freeSide * body.offset * (1 - swingLeft);
     const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
     _hang.x += tired + Math.sin(view.time * 1.1) * 1.5;
     _hang.y += Math.sin(view.time * 2.1) * 1.1;
-    let stiff = 62, damp = 9.5, tuck = 4;
+    let stiff = 70, damp = 13, tuck = 4;
     if (aim) {
       const load = smooth(aim.t / 0.3);
       if (aim.dyno) {
         // Sink away from the target and bounce, ready to jump
         gripPoint(game.target, _aim);
         _u.subVectors(_aim, _grip).setZ(0).normalize();
-        const pump = 12 + Math.sin(aim.t * 7) * 6;
+        const pump = 6 + Math.sin(aim.t * 7) * 6;
         _hang.addScaledVector(_u, -load * pump);
         _hang.z += load * 9;
         tuck = 4 + load * 12;
       } else {
         // Lean and pull up until the free hand can touch the target
         gripPoint(game.target, _aim);
-        chestFor(_aim, aim.hand, _grip, _reach);
-        _hang.lerp(_reach, load * 0.94);
+        chestFor(_aim, aim.hand, _hang, _reach);
+        _hang.lerp(_reach, load);
         stiff = 95;
-        damp = 12;
+        damp = 15;
       }
     }
     const swinging = game.swing > 0 || at.kind === "branch";
     let lineX = 0;
-    if (swinging) { stiff = 34; damp = 2.6; }
+    if (swinging) { stiff = 34; damp = 4; }
     if (game.swing > 0) {
       // Swing from the hand like a pendulum, a little less each time, and settle as the swing ends
       const s = game.pendulum;
       s.t += dt;
-      const angle = s.dir * s.wide * Math.sin(s.t * 5.2) * Math.exp(-s.t * 0.75) * smooth(game.swing / 0.45);
+      const angle = s.dir * s.wide * Math.sin(s.t * 5.2) * Math.exp(-s.t * 0.75) * swingLeft;
       const drop = _grip.y - _hang.y;
-      _hang.x = _grip.x + Math.sin(angle) * drop;
+      _hang.x += Math.sin(angle) * drop;
       _hang.y = _grip.y - Math.cos(angle) * drop;
       _hang.z += Math.abs(Math.sin(angle)) * 14 + 6;
       lineX = Math.sin(angle);
-      stiff = 170;
+      stiff = mix(70, 170, swingLeft);
       damp = 13;
     }
     spring(chest, _hang, stiff, damp, dt);
     // An arm cannot stretch: the body swings around the hand
-    _t.subVectors(chest.p, _grip);
-    const far = ARM * 2 + 10;
-    if (_t.length() > far) {
-      _t.setLength(far);
-      chest.p.copy(_grip).add(_t);
-      _t.normalize();
+    _t.set(chest.p.x - freeSide * 19 - _grip.x, chest.p.y + 22 - _grip.y, chest.p.z - _grip.z);
+    const far = _t.length(), most = ARM * 1.96;
+    if (far > most) {
+      _t.divideScalar(far);
+      chest.p.addScaledVector(_t, (most - far) * (1 - Math.exp(-24 * dt)));
       const away = chest.v.dot(_t);
       if (away > 0) chest.v.addScaledVector(_t, -away * 0.8);
     }
@@ -393,13 +490,19 @@ function updateClimber(dt) {
     } else hipsFollow(dt, tuck, swinging ? 70 : 120, swinging ? 4 : 11);
     glide(lead, _grip, 38, dt);
     if (aim && !aim.dyno && hands[aim.hand] === free) {
-      aimSpot(_spot);
-      glide(free, _spot, 24, dt);
+      handToAim(free, dt);
     } else {
       // Keep the old hold while it is close enough, else share this one
-      const old = prev && prev.kind !== "platform" && !aim ? gripPoint(prev, _aim) : null;
-      if (old && Math.hypot(old.x - chest.p.x - freeSide * 19, old.y - chest.p.y - 5) < ARM * 1.9) glide(free, old, 16, dt);
-      else glide(free, _w.copy(_grip).add(_t.set(freeSide * 15, -6, at.kind === "branch" ? 3 : -3)), 13, dt);
+      const old = keepsOld() ? gripPoint(prev, _aim) : null;
+      if (old) _w.copy(old);
+      else if (game.swing > 0.35) _w.set(chest.p.x + freeSide * 40, chest.p.y - 8 - lineX * freeSide * 14, chest.p.z - 12);   // out to the side for balance
+      else _w.copy(_grip).add(_t.set(freeSide * 13, -5, at.kind === "branch" ? 3 : -3));
+      if (game.swing <= 0.35) _w.z += Math.min(7, _w.distanceTo(free.p) * 0.2);   // off the bark on the way
+      follow(free, _w, 13, dt);
+      // The arm folds beside her, it does not go through her shoulder
+      _t.set(free.p.x - chest.p.x - freeSide * 19, free.p.y - chest.p.y - 8, 0);
+      const near = _t.length();
+      if (near < 28 && !old) free.p.addScaledVector(_t.set(freeSide, 0.15, 0), (28 - near) * (1 - Math.exp(-20 * dt)));
     }
     if (swinging) dangleFeet(dt, true, lineX); else climbFeet(dt);
   } else if (mode === "reach") {
@@ -407,10 +510,13 @@ function updateClimber(dt) {
     const t = move.t, hand = hands[move.hand], other = hands[1 - move.hand];
     if (move.caught) gripPoint(move.to, move.spot);
     _w.lerpVectors(move.handFrom, move.spot, smooth(t));
+    _w.z += Math.sin(t * Math.PI) * Math.min(9, move.handFrom.distanceTo(move.spot) * 0.12);
     glide(hand, _w, 60, dt);
     if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
-    chestFor(move.spot, move.hand, move.from.kind === "platform" ? chest.p : _grip, _reach);
-    spring(chest, _reach, 110, 12, dt);
+    if (move.from.kind === "platform") _hang.copy(chest.p);
+    else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
+    chestFor(move.spot, move.hand, _hang, _reach);
+    spring(chest, _reach, 95, 15, dt);
     hipsFollow(dt, 3);
     if (move.from.kind === "platform") dangleFeet(dt, false); else climbFeet(dt);
   } else if (mode === "mantle") {
@@ -422,8 +528,8 @@ function updateClimber(dt) {
     chest.p.copy(_hang);
     hipsFollow(dt, 6, 200, 14);
     hands.forEach((w, i) => {
-      if (t < 0.72) glide(w, _w.set(mix(hole.x, s.x, i === (s.x > hole.x ? 1 : 0) ? 0.75 : 0.1) + (i ? 14 : -14) * 0.6, move.to.h + 5, s.z + (i ? 4 : -4)), 20, dt);
-      else glide(w, _w.set(chest.p.x + (i ? 30 : -30), chest.p.y - 55, s.z + 6), 9, dt);
+      if (t < 0.72) follow(w, _w.set(mix(hole.x, s.x, i === (s.x > hole.x ? 1 : 0) ? 0.75 : 0.1) + (i ? 14 : -14) * 0.6, move.to.h + 5, s.z + (i ? 4 : -4)), 20, dt);
+      else follow(w, _w.set(chest.p.x + (i ? 30 : -30), chest.p.y - 55, s.z + 6), 9, dt);
     });
     if (t < 0.42) dangleFeet(dt, false); else standFeet(s.x, move.to.h, s.z, dt, 15);
     lean = Math.sin(over * Math.PI) * 0.25 * Math.sign(s.x - hole.x);
@@ -432,21 +538,24 @@ function updateClimber(dt) {
     const t = move.t;
     if (move.caught) { hangPoint(move.to, 74, move.end); gripPoint(move.to, move.spot); }
     _w.copy(chest.p);
-    chest.p.lerpVectors(move.start, move.end, t);
-    chest.p.y += 0.5 * move.gravity * move.seconds * move.seconds * t * (1 - t);
-    chest.p.z += Math.sin(t * Math.PI) * 24;
+    // Her legs push first, so she does not start at full speed
+    const push = 0.22, go = (t < push ? (t * t) / (2 * push) : t - push / 2) / (1 - push / 2);
+    chest.p.lerpVectors(move.start, move.end, go);
+    chest.p.y += 0.5 * move.gravity * move.seconds * move.seconds * go * (1 - go);
+    chest.p.z += Math.sin(go * Math.PI) * 24;
     chest.v.subVectors(chest.p, _w).divideScalar(dt).clampLength(0, 700);
-    hipsFollow(dt, 4 + Math.sin(move.t * Math.PI) * 8, 150, 9);
+    hipsFollow(dt, 4 + Math.sin(move.t * Math.PI) * 8, 220, 14);
+    const lie = Math.atan2(chest.p.x - hips.p.x, chest.p.y - hips.p.y), c = Math.cos(lie), s = Math.sin(lie);
+    const beside = (x, y, z) => _w.set(chest.p.x + x * c + y * s, chest.p.y - x * s + y * c, chest.p.z + z);   // turned with her body
     const hand = hands[move.hand], other = hands[1 - move.hand], up = smooth((move.t - 0.2) / 0.6);
     if (move.t < 0.16) gripPoint(move.from, _grip).y -= 4;
-    if (move.t < 0.16 && move.from.kind !== "platform") hands.forEach((w) => glide(w, _grip, 20, dt));
+    if (move.t < 0.16 && move.from.kind !== "platform") hands.forEach((w) => follow(w, _grip, 20, dt));
     else {
-      _w.set(chest.p.x + (move.hand ? 20 : -20), chest.p.y + 60, chest.p.z - 8).lerp(move.spot, up);
+      beside(move.hand ? 20 : -20, 60, -8).lerp(move.spot, up);
       glide(hand, _w, 26, dt);
-      glide(other, _w.set(chest.p.x + (move.hand ? -34 : 34), chest.p.y + 34 + up * 14, chest.p.z - 6), 13, dt);
+      follow(other, beside(move.hand ? -40 : 40, 34 - up * 24, -10), 13, dt);
     }
-    if (move.t < 0.18 && move.from.kind !== "platform") body.feet.forEach((f) => { f.step = null; });
-    else dangleFeet(dt, true);
+    if (move.t > 0.18 || move.from.kind === "platform") dangleFeet(dt, true);
   } else if (mode === "fall") {
     updateRagdoll(dt);
     return;
@@ -475,8 +584,10 @@ const restShin = [V(-0.9, -33, 0).normalize(), V(0.9, -33, 0).normalize()];
 
 // Bends an arm or leg from start to end. "pole" is the way the elbow or knee points.
 // "base" is how the chest or hips are turned, so that sleeves and trouser legs turn with them.
-const _rest = V();
-function poseLimb(upper, lower, restUpper, restLower, start, end, pole, length, base) {
+// The bend turns towards the pole over a few frames, so elbows and knees never jump from one side to the other.
+const _rest = V(), _old = V();
+const bends = {};
+function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, length, base, step) {
   _dir.subVectors(end, start);
   let d = _dir.length() || 1;
   _dir.divideScalar(d);
@@ -484,7 +595,18 @@ function poseLimb(upper, lower, restUpper, restLower, start, end, pole, length, 
     d = length * 1.985;
     end.copy(start).addScaledVector(_dir, d);
   }
-  _pole.copy(pole).addScaledVector(_dir, -pole.dot(_dir)).normalize();
+  _pole.copy(pole).normalize();
+  _pole.addScaledVector(_dir, -_pole.dot(_dir));
+  const sure = Math.min(1, _pole.length() * 2);   // when the limb points along the pole, either side would do
+  _pole.normalize();
+  const bend = bends[name] || (bends[name] = V());
+  _old.copy(bend).addScaledVector(_dir, -bend.dot(_dir));
+  if (step > 0 && _old.lengthSq() > 0.01) {
+    _old.normalize();
+    const angle = Math.atan2(_rest.crossVectors(_old, _pole).dot(_dir), _old.dot(_pole));
+    _pole.copy(_old).applyAxisAngle(_dir, clamp(angle * (1 - Math.exp(-13 * sure * step)), -9 * step, 9 * step));
+  }
+  bend.copy(_pole);
   _mid.copy(start).addScaledVector(_dir, d / 2).addScaledVector(_pole, Math.sqrt(Math.max(0, length * length - (d * d) / 4)));
   upper.position.copy(start);
   upper.quaternion.setFromUnitVectors(_rest.copy(restUpper).applyQuaternion(base), _dir.subVectors(_mid, start).normalize()).multiply(base);
@@ -492,8 +614,26 @@ function poseLimb(upper, lower, restUpper, restLower, start, end, pole, length, 
   lower.quaternion.setFromUnitVectors(_rest.copy(restLower).applyQuaternion(base), _dir.subVectors(end, _mid).normalize()).multiply(base);
 }
 
+// Turns part of the model towards an angle without a jump
+function turnTo(part, angle, step, speed = 16) {
+  if (step > 0) part.quaternion.slerp(angle, 1 - Math.exp(-speed * step));
+  else part.quaternion.copy(angle);
+}
+const _want = new THREE.Quaternion();
+
+// Pushes a spot away from an arm that goes from a to b
+const _near = V();
+function clearOf(at, a, b, space) {
+  _near.subVectors(b, a);
+  _near.multiplyScalar(clamp(_dir.subVectors(at, a).dot(_near) / _near.lengthSq(), 0, 1)).add(a);
+  _dir.subVectors(at, _near);
+  const far = _dir.length() || 1;
+  if (far < space) at.addScaledVector(_dir, space / far - 1);
+}
+
 let modelTime = 0;
-const headTurn = { x: 0, y: 0 };
+const headTurn = { x: 0, y: 0, roll: 0, back: 0 };
+const _push = V();
 
 function drawClimberModel() {
   const { mode } = game, { bones, starts, head, hands, shoes } = model;
@@ -517,10 +657,12 @@ function drawClimberModel() {
   const twist = climbing ? clamp((body.hands[1].p.y - body.hands[0].p.y) * 0.0035, -0.35, 0.35) : 0;
   const chestLean = climbing ? -0.1 : 0;
   bones.chest.position.copy(c);
-  bones.chest.quaternion.setFromUnitVectors(UP, _a);
-  bones.chest.quaternion.multiply(_q.setFromEuler(_e.set(chestLean, yaw, twist * 0.55)));
-  bones.hips.quaternion.copy(bones.chest.quaternion);
-  bones.hips.quaternion.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
+  const ease = mode === "title" ? 0 : step;
+  _want.setFromUnitVectors(UP, _a);
+  _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw, twist * 0.55)));
+  turnTo(bones.chest, _want, ease, 20);
+  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
+  turnTo(bones.hips, _want, ease, 16);
   // The hips turn around their own middle, joined to the back
   bones.hips.position.copy(c).add(_b.copy(starts.hips).applyQuaternion(bones.chest.quaternion));
 
@@ -530,16 +672,25 @@ function drawClimberModel() {
     // Seen from the front, her left and right swap places
     const i = turned < 0 ? 1 - side : side, bone = SIDES[i];
     _a.copy(starts["arm" + bone]);
-    if (w.p.y > c.y + 20) { _a.y += 5; _a.x *= 0.93; }   // shoulders lift with the arms
+    const raised = smooth((w.p.y - c.y) / 50);   // shoulders lift with the arms
+    _a.y += 7 * raised;
+    _a.x *= 1 - 0.05 * raised;
     _a.applyQuaternion(bones.chest.quaternion).add(c);
     _b.copy(w.p);
-    const high = clamp((w.p.y - c.y) / 60, -1, 1);
-    _w.set(s * (0.7 + 0.3 * high), -0.75, climbing ? 0.5 : -0.1 * turned);
+    _w.set(s, -0.7, -0.1 * turned);
+    if (climbing) {
+      // Elbows point out when the hand is above the shoulder and down when it is in front of her, never out of her back
+      _dir.subVectors(_b, _a).normalize();
+      const up = smooth(_dir.y * 1.5 - 0.1) * smooth(1.35 + _dir.x * s * 2);
+      _w.set(s * mix(0.35, 1, up), mix(-1, -0.45, up), mix(-0.3, 0.05, up));
+    }
     if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
-    if (grip) { _b.y -= 11; _b.z += 6; }
-    poseLimb(bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion);
+    const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
+    _b.y -= 11 * wrist;
+    _b.z += 6 * wrist;
+    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease);
     const hand = hands[i];
     hand.position.copy(_b);
     _dir.subVectors(_b, bones["fore" + bone].position).normalize();
@@ -550,7 +701,7 @@ function drawClimberModel() {
     if (mode === "title" && w.p.y > c.y) _pole.set(0, 0, -1);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
-    hand.quaternion.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole));
+    turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), ease, 20);
   });
 
   // Legs
@@ -560,21 +711,22 @@ function drawClimberModel() {
     _b.copy(f.p);
     const onWall = mode === "hold" || mode === "reach";
     if (onWall) _b.z += 6;
-    _w.set(s * (onWall ? 1 : 0.28), onWall ? 0.35 : 0, onWall ? 0.35 : -turned);
-    poseLimb(bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion);
+    _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
+    poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
     shoe.position.copy(_b);
     _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
-    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") shoe.rotation.set(0.38, -s * 0.55, 0);
-    else if (mode === "platform" || mode === "title" || mode === "won" || mode === "mantle") shoe.rotation.set(0, yaw - s * 0.22 * turned, 0);
-    else shoe.quaternion.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
+    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
+    else if (mode === "platform" || mode === "title" || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
+    else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
+    turnTo(shoe, _want, ease, 14);
   });
 
   // Head: looks at the target, or at you
   const t = game.target && game.mode !== "title" ? flat(game.target) : null;
   let lookY = 0, lookX = climbing ? 0.42 : 0.08;
   if (t) {
-    lookY = clamp((c.x - t.x) * 0.011, -0.95, 0.95);
+    lookY = clamp((c.x - t.x) * 0.011, -0.6, 0.6);
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
   if (mode === "title") { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
@@ -582,46 +734,98 @@ function drawClimberModel() {
   headTurn.x += (lookX - headTurn.x) * k;
   headTurn.y += (lookY - headTurn.y) * k;
   head.position.set(0, 20 * SIZE, 0).applyQuaternion(bones.chest.quaternion).add(c);
-  head.quaternion.copy(bones.chest.quaternion).multiply(_q.setFromEuler(_e.set(headTurn.x, headTurn.y, 0, "YXZ")));
+  // Her head leans away from an arm that comes close
+  _push.set(0, 0, 0);
+  if (climbing) {
+    _mid.set(0, 14, 1.9).multiplyScalar(SIZE).applyQuaternion(bones.chest.quaternion).add(head.position);
+    SIDES.forEach((name, i) => {
+      const elbow = bones["fore" + name].position;
+      _old.copy(_mid);
+      clearOf(_old, bones["arm" + name].position, elbow, 24);
+      clearOf(_old, elbow, hands[i].position, 21);
+      _push.add(_old.sub(_mid));
+    });
+    _push.applyQuaternion(_q.copy(bones.chest.quaternion).invert());
+  }
+  headTurn.roll += (clamp(_push.x * -0.055, -0.38, 0.38) - headTurn.roll) * k;
+  headTurn.back += (clamp(_push.length() * 0.045, 0, 0.4) - headTurn.back) * k;
+  head.quaternion.copy(bones.chest.quaternion).multiply(_q.setFromEuler(_e.set(headTurn.back, 0, headTurn.roll))).multiply(_q.setFromEuler(_e.set(headTurn.x, headTurn.y, 0, "YXZ")));
   _e.order = "XYZ";
   head.updateMatrix();
   updateBraids(step);
 }
 
-// Braids are chains: each link keeps moving, falls, and stays close to the one above it
+// Braids are chains: each link keeps moving, falls, and stays close to the one above it.
+// They lie on her back between the shoulder blades, and never touch her arms or each other.
 const LINK = 5.5 * SIZE;
-const _root = V(), _back = V();
+const _root = V(), _spine = V();
+const _flip = new THREE.Quaternion();
+
+const braidArms = SIDES.flatMap(() => [{ a: V(), b: V(), thick: 14.5 * SIZE }, { a: V(), b: V(), thick: 9.5 * SIZE }]);
+
+// Lifts a link off an arm, straight out from her back
+function liftOff(at, { a, b, thick }) {
+  _near.subVectors(b, a);
+  _near.multiplyScalar(clamp(_dir.subVectors(at, a).dot(_near) / _near.lengthSq(), 0, 1)).add(a).sub(at);
+  const beside = _near.x * _near.x + _near.y * _near.y;
+  if (beside < thick * thick) at.z = Math.max(at.z, Math.min(at.z + _near.z + Math.sqrt(thick * thick - beside), 26 * SIZE));
+}
+
 function updateBraids(step) {
-  const c = body.chest.p, quat = model.bones.chest.quaternion;
-  _back.set(0, 0, 1).applyQuaternion(quat);
-  for (const { side, links } of model.braids) {
-    _root.set(side * 8, -1.5, 11.4).multiplyScalar(SIZE).applyMatrix4(model.head.matrix);
-    links.forEach((l, i) => {
-      if (!l.ready || l.at.distanceTo(_root) > 260) {
-        l.at.copy(_root).addScaledVector(_back, 4);
+  const { bones, hands, head, braids } = model, { position, quaternion } = bones.chest;
+  // Everything here is seen from her back: x across, y up, z out of her back
+  _flip.copy(quaternion).invert();
+  const toBack = (from, out) => out.subVectors(from, position).applyQuaternion(_flip);
+  SIDES.forEach((name, k) => {
+    const [upper, lower] = [braidArms[k * 2], braidArms[k * 2 + 1]];
+    toBack(bones["arm" + name].position, upper.a);
+    toBack(bones["fore" + name].position, upper.b);
+    lower.a.copy(upper.b);
+    toBack(hands[k].position, lower.b);
+  });
+  const layOnBack = (at, side) => {
+    toBack(at, _spine);
+    const y = _spine.y / SIZE;
+    _spine.x = side * clamp(_spine.x * side, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE);
+    _spine.z = Math.max(_spine.z, mix(12, mix(14.8, 20, smooth((-y - 1) / 22)), smooth((22 - y) / 14)) * SIZE);
+    for (const arm of braidArms) liftOff(_spine, arm);
+    at.copy(_spine).applyQuaternion(quaternion).add(position);
+  };
+  for (const { side, links } of braids) {
+    _root.set(side * 6.4, -1.5, 12).multiplyScalar(SIZE).applyMatrix4(head.matrix);
+    layOnBack(_root, side);
+    if (!links[0].ready || links[0].at.distanceTo(_root) > 260) {
+      links.forEach((l, i) => {
+        l.at.copy(_root);
         l.at.y -= i * LINK;
         l.was.copy(l.at);
         l.ready = true;
-      }
-      if (i === 0) l.at.copy(_root);
-      else if (step > 0) {
-        _dir.subVectors(l.at, l.was).multiplyScalar(Math.pow(0.002, step)).clampLength(0, 7);
+      });
+    }
+    links[0].at.copy(_root);
+    if (step > 0) {
+      for (const l of links.slice(1)) {
+        _dir.subVectors(l.at, l.was).multiplyScalar(Math.pow(0.0001, step)).clampLength(0, 7);
         l.was.copy(l.at);
         l.at.add(_dir);
-        l.at.y -= 3600 * step * step;
+        l.at.y -= 3000 * step * step;
       }
-      if (i > 0) {
-        // Lie on her back instead of going through it
-        _t.subVectors(l.at, c);
-        const behind = _t.dot(_back), low = _t.y;
-        if (behind < 17 && low < 14 && low > -62 && Math.abs(_t.x) < 26) l.at.addScaledVector(_back, 17 - behind);
+    }
+    // A few rounds, because keeping the length can push a link back into something
+    for (let round = 0; round < 4; round++) {
+      links.forEach((l, i) => {
+        if (i === 0) return;
         const above = links[i - 1].at;
         _dir.subVectors(l.at, above).setLength(LINK);
         l.at.copy(above).add(_dir);
-        l.at.y = Math.max(l.at.y, 4);
-        l.link.quaternion.setFromUnitVectors(DOWN, _dir.normalize()).multiply(_q.setFromAxisAngle(UP, body.turn));
-      } else l.link.quaternion.copy(quat);
+        layOnBack(l.at, side);
+      });
+    }
+    links.forEach((l, i) => {
+      l.at.y = Math.max(l.at.y, 4);   // the ground
       l.link.position.copy(l.at);
+      if (i === 0) l.link.quaternion.copy(quaternion);
+      else l.link.quaternion.setFromUnitVectors(DOWN, _dir.subVectors(l.at, links[i - 1].at).normalize()).multiply(_q.setFromAxisAngle(UP, body.turn));
     });
   }
 }
