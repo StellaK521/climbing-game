@@ -66,8 +66,8 @@ Object.assign(PATTERNS, {
       c = line(c, A * 0.7, max(side, -hood), 0.18);
       c = line(c, A * 0.55, hood, 0.3);
     }
-    c = line(c, A * 0.7, p.y - 10.8, p.z < 3.0 ? 0.2 : 0.0);
-    c = line(c, c * 0.8, ax - 17.0 - (4.0 - p.y) * 0.12, 0.16);
+    if (ax < 12.0 && p.z < 3.0) c = line(c, A * 0.7, p.y - 10.8, 0.2);
+    c = line(c, c * 0.8, max(ax - 17.0 - (4.0 - p.y) * 0.12, -4.0 - p.y), 0.16);
     if (p.z < 0.0) {
       c = line(c, A * 0.8, p.x, 1.1);
       c = line(c, B, p.x, 0.42);
@@ -78,23 +78,25 @@ Object.assign(PATTERNS, {
       c = over(c, B, 0.7 - seg(vec2(ax, p.y), vec2(6.7, -13.4), vec2(6.5, -15.8)));
     }
     c = over(c, B, -33.0 - p.y);
-    c = over(c, B, ax - 73.4);`,
+    c = over(c, B, ax - 73.4);
+    if (p.y > 9.0 && ax < 12.0) c = over(c, B * 0.7, min(6.3 + (p.y - 7.0) * 0.22, 9.3) - length(p.xz - vec2(0.0, 0.9 - (p.y - 7.0) * 0.07)));`,
   // A storm jacket: a wide flap over the zip, seams across the chest and down the front, and a zip on one sleeve
   storm: `
     float ax = abs(p.x);
     c *= 0.97 + 0.06 * sin(p.y * 0.7 + p.x * 0.5) * sin(p.x * 0.6 - p.y * 0.2);
-    c = line(c, A, ax - 17.0 - (4.0 - p.y) * 0.12, 0.2);
+    c = line(c, A, max(ax - 17.0 - (4.0 - p.y) * 0.12, -4.0 - p.y), 0.2);
     if (p.z < 0.0) {
-      c = line(c, A, max(p.y + 1.5 + ax * 0.12, ax - 17.0), 0.2);
+      if (p.y > -4.5) c = line(c, A, max(p.y + 1.5 + ax * 0.12, ax - 17.0), 0.2);
       if (p.y < -2.0) c = line(c, A, ax - 11.0 - 0.01 * pow(p.y + 18.0, 2.0), 0.2);
       c = over(c, B, 2.7 - ax);
       c = line(c, A, ax - 2.7, 0.26);
       for (int i = 0; i < 4; i++) c = over(c, C, 0.55 - length(vec2(p.x, p.y - 9.0 + float(i) * 12.5)));
-    } else c = line(c, A, max(p.y + 1.0, ax - 17.0), 0.2);
+    } else if (p.y > -2.0) c = line(c, A, max(p.y + 1.0, ax - 17.0), 0.2);
     if (p.x < 0.0 && p.z < 0.0) c = over(c, C, 0.42 - seg(p.xy, vec2(-26.0, 6.0), vec2(-37.0, 5.0)));
-    c = line(c, A, p.y - 10.6, 0.2);
+    if (ax < 12.0) c = line(c, A, p.y - 10.6, 0.2);
     c = line(c, A, p.y + 31.6, 0.22);
-    c = over(c, A, ax - 72.6);`,
+    c = over(c, A, ax - 72.6);
+    if (p.y > 9.0 && ax < 12.0) c = over(c, B * 0.7, min(6.3 + (p.y - 7.0) * 0.22, 9.3) - length(p.xz - vec2(0.0, 0.9 - (p.y - 7.0) * 0.07)));`,
   // One wide lens, amber at the top and yellow at the bottom, in a frame that is thick along the top
   shield: `
     if (p.z < -6.6) {
@@ -174,33 +176,28 @@ Object.assign(GARMENTS, {
   // A loose T-shirt made from panels
   panelTee: (item) => ({ ...GARMENTS.tee(item), edge: (x, y) => Math.hypot(x, (y - 15) / 1.1) - 6.9, step: 1.1, material: patternMaterial(item) }),
 
-  // A jacket with long sleeves and a high collar. "elbow" is how full the sleeves are. A hood hangs down the back.
+  // A smooth jacket that follows the arms, with a straight body and a high collar that opens out.
+  // A hood can hang down the back.
   jacket: (item) => ({
-    bulk: item.hood ? 4.5 : 3, longSleeves: true,
+    bulk: item.hood ? 4 : 3, longSleeves: true,
     parts: [
-      { a: [-8, 0.5, 0.4], b: [8, 0.5, 0.4], ra: 11.6, squash: [1, 0.94, 0.82], bone: "chest" },
-      { a: [-5, -15, 0.4], b: [5, -15, 0.4], ra: 13, squash: [1, 1, 0.82], bone: "chest" },
-      { a: [0, -20, 0.6], b: [0, -35, 0.6], ra: 17.6, rb: 17.6, squash: [1, 1, 0.76], bone: "hips", cut: true },
+      { a: [-6.6, 0, 0.4], b: [6.6, 0, 0.4], ra: 11, squash: [1, 0.9, 0.8], bone: "chest" },
+      { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 12, squash: [1, 1, 0.8], bone: "chest" },
+      { a: [0, -18, 0.6], b: [0, -36, 0.6], ra: 15.8, rb: 16.4, squash: [1, 1, 0.76], bone: "hips", cut: true },
       ...both((s, name) => [
-        { a: [s * 12, 3.6, 0], b: [s * 45, 3.6, 0], ra: 8, rb: item.elbow, bone: "arm" + name },
-        { a: [s * 48, 3.6, 0], b: [s * 69, 3.8, 0], ra: item.elbow, rb: 6.8, bone: "fore" + name },
-        { a: [s * 69, 3.8, 0], b: [s * 76, 3.9, 0], ra: 5, rb: 4.6, bone: "fore" + name, cut: true },
+        { a: [s * 11, 2.6, 0], b: [s * 45, 3.9, 0], ra: 6.9, rb: 5.5, bone: "arm" + name },
+        { a: [s * 47, 4, 0], b: [s * 75.5, 4, 0], ra: 5.6, rb: 4, bone: "fore" + name, cut: true },
       ]),
-      { a: [0, 6, 1.2], b: [0, 18, 0.4], ra: 8.8, rb: 8.6, bone: "chest", cut: true },
+      { a: [0, 7, 0.9], b: [0, 22, -0.2], ra: 7.6, rb: 11.5, bone: "chest", cut: true, fixed: true },
       ...(item.hood ? [
-        ...both((s) => [{ a: [s * 9.6, 11, 1], b: [s * 6, 10.6, 9.6], ra: 2.4, rb: 3.4, bone: "chest" }]),
-        { a: [-5, 10, 11], b: [5, 10, 11], ra: 3.6, rb: 3.6, bone: "chest" },
-        { a: [0, 6, 11.4], b: [0, -3, 11.6], ra: 5, rb: 3.4, squash: [1.9, 1, 0.8], bone: "chest" },
+        ...both((s) => [{ a: [s * 9.4, 9.4, 1], b: [s * 6, 9.4, 8.6], ra: 1.8, rb: 2.6, bone: "chest", fixed: true }]),
+        { a: [-5, 9, 9.8], b: [5, 9, 9.8], ra: 2.9, rb: 2.9, bone: "chest", fixed: true },
+        { a: [0, 6, 10], b: [0, -2, 10], ra: 4.4, rb: 3, squash: [1.9, 1, 0.8], bone: "chest", fixed: true },
       ] : []),
     ],
-    carve: [{ a: [0, 10, 0.8], b: [0, 24, -0.4], ra: 7, rb: 7.4 }],
-    blend: 3.4, step: 1.1,
-    ripple: (x, y, z) => {
-      const ax = Math.abs(x), arm = smooth((ax - 18) / 6);
-      const body = Math.sin(y * 0.4 + ax * 0.32 + Math.sin(x * 0.21 + z * 0.3) * 1.7) * 0.55 * smooth((-y - 8) / 14) + Math.sin(x * 0.33 - y * 0.12 + z * 0.4) * 0.3 * smooth((-y - 4) / 16);
-      const sleeve = (Math.sin(ax * 0.33 + Math.atan2(z, y - 4) * 2 + Math.sin(ax * 0.17) * 2) * 0.42 + Math.exp(-(((ax - 46.5) / 7) ** 2)) * Math.sin(ax * 0.8 + y * 0.25) * 0.35) * smooth((72 - ax) / 4);
-      return mix(body, sleeve, arm);
-    },
+    carve: [{ a: [0, 9, 0.9], b: [0, 26, -0.4], ra: 6.2, rb: 9.9 }],
+    blend: 4, step: 0.8,
+    ripple: (x, y, z) => Math.sin(x * 0.3 - y * 0.14 + z * 0.3) * 0.16 * smooth((-y - 6) / 16) * smooth((20 - Math.abs(x)) / 4),
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),
 
