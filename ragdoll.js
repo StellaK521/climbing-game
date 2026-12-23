@@ -75,7 +75,7 @@ function stepRagdoll() {
   if (planks) raceWind(dt);
   for (const j of allJoints) {
     _move.subVectors(j.p, j.was);
-    if (game.landTime > 1) _move.multiplyScalar(0.96);   // settle down and lie still
+    if (game.landTime > 1) _move.multiplyScalar(leopard.grip ? 0.985 : 0.96);   // settle down and lie still
     const fast = _move.length(), most = SETTINGS.fallSpeed * dt;
     if (fast > most) _move.multiplyScalar(most / fast);
     j.was.copy(j.p);
@@ -107,6 +107,8 @@ function stepRagdoll() {
     }
   }
 
+  leopard.hold();   // on the snowy mountain: see leopard.js
+
   const { deck } = ragdoll;
   for (const j of allJoints) {
     // The trunk and its roots
@@ -119,7 +121,7 @@ function stepRagdoll() {
       j.was.lerp(j.p, 0.02);
     }
     // The wind keeps her above the bank, so she never lands in the lake, and falls beside the sea cliff
-    const drift = onRock() ? out - R - (onSea() ? 330 : 170) : 0;
+    const drift = onRock() && !leopard.grip ? out - R - (onSea() ? 330 : 170) : 0;
     if (drift > 0) {
       const pull = Math.min(drift, 200) * 0.006;
       j.was.x += (j.p.x - j.was.x) * 0.03;
@@ -164,13 +166,14 @@ function stepRagdoll() {
       sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
       if (onSea() && !planks) { splash.start(where.x, where.z, currentBuild() === 0 ? 2.2 : 1.3); shark.start(where); }   // see shark.js
       else if (currentBuild() === 0 && !floor) quake.start(where, hard);   // fat
+      if (onSnow() && !planks) leopard.start(where);
     }
     ragdoll.landed = true;
     ragdoll.hits++;
     ragdoll.lastHit = ragdoll.time;
     game.landed = true;
     cam.shake = Math.max(cam.shake, 13 * hard);
-    if (!onSea() || planks) puff(where, Math.round((4 + 12 * hard) * (floor ? 0.5 : 1)), { size: (15 + 22 * hard) * (floor ? 0.6 : 1), speed: 60 + 130 * hard, colour: "#cfc49a" });
+    if (!onSea() || planks) puff(where, Math.round((4 + 12 * hard) * (floor ? 0.5 : 1)), { size: (15 + 22 * hard) * (floor ? 0.6 : 1), speed: 60 + 130 * hard, colour: onSnow() && !planks ? "#f4f9ff" : "#cfc49a" });
   }
 }
 

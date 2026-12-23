@@ -19,16 +19,17 @@ const game = {
   move: null,      // the move being made
   hand: 1,         // the hand holding on: 0 is left, 1 is right
   strength: 100,
+  warmth: 100,      // on the snowy mountain, see campfire.js
   tired: 0,         // metres climbed since the last rest
   holdLeft: 1,     // part of the time on this hold that is left, 1 to 0
   swing: 0, speed: 1, earned: 0, moves: 0,
 };
 
 function showScreen(name) {
-  document.body.className = "ready on-" + name;
+  document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
-  drawSign(map.words);
+  drawSign(onSnow() && !wearsJacket() ? "Freezing! Put on a jacket first." : map.words);
 }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
@@ -45,6 +46,7 @@ function drawSign(words) {
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
   quake.stop();
   shark.stop();
+  leopard.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
   let start = tree.points.find((p) => p.ground);
@@ -55,7 +57,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   Object.assign(game, {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
-    hand: 1, strength: maxStrength(), tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
+    hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
@@ -69,6 +71,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
 function startClimb() {
   if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
+  if (onSnow() && !wearsJacket()) { askForJacket(); return; }   // see shop.js
   const fromTitle = game.mode === "title";
   if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }
   readyToClimb();
@@ -251,6 +254,7 @@ function updateAim(dt) {
 // Where her free hand is while she aims a reach: it follows the end of the line
 function aimSpot(out) {
   const { aim } = game;
+  if (usesPick(game.target)) return out.set(aim.x, aim.h + 3 - PICK.up, barkZ(aim.x, aim.h) + 15 + PICK.out);   // the point of her pick follows it
   return out.set(aim.x, aim.h + 3, game.target.kind === "platform" ? aim.z - 10 : barkZ(aim.x, aim.h) + 15);
 }
 
@@ -268,11 +272,11 @@ function releaseSpace() {
   const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * (moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle());
   if (caught) game.tired += Math.max(0, to.h - from.h) / PX;
   if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
-  const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h, barkZ(aim.x, aim.h) + 14);
+  const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h - pickLow(to), barkZ(aim.x, aim.h) + (usesPick(to) ? 25 : 14));
   game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
   if (aim.dyno) {
     Object.assign(game.move, { distance: aim.distance, seconds: 0.44 + aim.distance * 0.0011, gravity: 950, start: body.chest.p.clone() });
-    game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80, barkZ(aim.x, aim.h) + 48);
+    game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80 - pickLow(to), barkZ(aim.x, aim.h) + 48);
     game.mode = "dyno";
     sound.jump();
   } else {
@@ -342,10 +346,11 @@ function eatSnack(p) {
 function collectCoins() {
   if (game.over || ["title", "swept", "fall", "getup"].includes(game.mode)) return;
   const hand = body.hands[game.move ? game.move.hand : game.hand].p, chest = body.chest.p;
+  const low = onSnow() && game.mode !== "platform" ? PICK.up : 0;   // the point of a pick reaches higher than her hand
   for (const c of tree.coins) {
     if (c.taken || Math.abs(c.h - chest.y) > 160) continue;
     const s = flat(c);
-    if (Math.hypot(s.x - hand.x, s.h - hand.y) < 34 || Math.hypot(s.x - chest.x, s.h - chest.y) < 52) takeCoin(c);
+    if (Math.hypot(s.x - hand.x, s.h - hand.y - low) < 34 || Math.hypot(s.x - chest.x, s.h - chest.y) < 52) takeCoin(c);
   }
 }
 
@@ -385,12 +390,12 @@ function land() {
       say(move.trampoline ? "Boing!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
       else sound.dynoGrab();
-      puff(g, 13, { size: 17, speed: 95 });
+      usesPick(p) ? icePicks.strike(p, true) : puff(g, 13, { size: 17, speed: 95 });
       body.chest.v.multiplyScalar(0.75);
     } else if (p.kind === "rung") sound.rung();
     else {
       sound.grab();
-      puff(g, 4, { size: 11 });
+      usesPick(p) ? icePicks.strike(p) : puff(g, 4, { size: 11 });
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
@@ -525,8 +530,8 @@ function update(realDt) {
     game.overTime += realDt;
     if (game.landed) game.landTime += realDt;
     if (game.mode === "fall") skipLongFall();
-    // The score comes up once she lies on the ground, or the shark is gone
-    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && !podium.coming && game.overTime > 1.05)) {
+    // The score comes up once she lies on the ground, or the shark or the snow leopard is gone
+    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : leopard.on ? leopard.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && !podium.coming && game.overTime > 1.05)) {
       game.scored = true;
       showScreen("over");
       game.newBest ? sound.best() : sound.over();
@@ -546,6 +551,7 @@ function update(realDt) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
   }
 
+  updateWarmth(dt);
   climbLadder();
   updateBoosts(dt);
   walk(dt);
@@ -568,6 +574,7 @@ function update(realDt) {
   if (game.aim) updateAim(dt);
   updateClimber(dt);
   shark.update(dt);
+  leopard.update(dt);
   collectCoins();
   updateRace(dt);
   if (game.move && game.move.t >= 1) land();
@@ -662,9 +669,10 @@ function drawHud() {
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
   // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
-  const weak = ["hold", "reach", "dyno"].includes(game.mode) && s < SETTINGS.weakWarning;
-  $("danger").classList.toggle("show", weak || game.mode === "platform" && !game.at.ground && left < 6);
+  const weak = ["hold", "reach", "dyno"].includes(game.mode) && s < SETTINGS.weakWarning || onSnow() && game.warmth < 15;
+  $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
+  drawWarmth();
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }
 

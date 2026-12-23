@@ -1,6 +1,6 @@
 # Dyno Dash
 
-A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the two other maps: a cliff with mountain goats, and a cliff in the sea with a great white shark.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with campfires and a snow leopard.
 
 **To play:** open `index.html`, or the play link.
 
@@ -24,10 +24,13 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Rest on platforms to get your strength back, faster with every strength tier. But if you stay too long, a dragon takes you and drops you to the ground
 - From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
 - Energy bars lie on some holds. Grab the hold to get strength back
-- **Maps** in the shop: the goat cliff costs 200 coins and the shark cliff 300, once, but both are free for now
+- **Maps** in the shop: the goat cliff costs 200 coins the shark cliff 300 and the snowy mountain 400, once, but all are free for now
   (`freeMaps` in `settings.js`)
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
+- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket to start
+- You lose warmth there. Stand beside a campfire on a ledge to get warm again. With no warmth left you freeze, and fall
+- When you fall there, a snow leopard bites you and drags you out of the picture
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
@@ -69,6 +72,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |
+| `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
+| `campfire.js` | The campfires, and how warm you are |
+| `ice-picks.js` | The ice picks on the snowy mountain |
+| `leopard.js` | The snow leopard |
 | `boosts.js` | Opening chests, and the boosts inside them |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |

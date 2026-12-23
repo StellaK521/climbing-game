@@ -511,13 +511,15 @@ function gripPoint(p, out = V()) {
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
   if (p.goat) return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 27);
-  return out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
+  out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
+  if (usesPick(p)) { out.y -= PICK.up; out.z += PICK.out - PICK.deep; }   // the handle of an ice pick: see ice-picks.js
+  return out;
 }
 // Where the chest hangs under a hold: low enough for a nearly straight arm
 const HANG = 71;
 function hangPoint(p, drop = HANG, out = V()) {
-  const s = flat(p), y = s.h - drop;
-  return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + 31);
+  const s = flat(p), y = s.h - drop - pickLow(p);
+  return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + (usesPick(p) ? 37 : 31));
 }
 // The planks or the ground just under a hold, if there are any
 function floorUnder(p) {
@@ -712,7 +714,7 @@ function keepsOld() {
   if (aim || game.swing > 0) body.letGo = true;
   if (body.letGo) return false;
   const p = flat(prev);
-  body.letGo = Math.hypot(p.x - c.x - s * 19, p.h - c.y - 22) > ARM * 1.85 || (p.x - c.x) * s < -10;
+  body.letGo = Math.hypot(p.x - c.x - s * 19, p.h - pickLow(prev) - c.y - 22) > ARM * 1.85 || (p.x - c.x) * s < -10;
   return !body.letGo;
 }
 
@@ -762,13 +764,13 @@ function updateClimber(dt) {
     if (crouch) game.swing = Math.max(0, Math.min(0.45, game.swing) - dt);   // no more swinging: get the feet on the tree
     const swingLeft = smooth(game.swing / 0.45);
     // With planks or the ground right below, she keeps her feet on them
-    hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
+    hangPoint(at, Math.max(38, Math.min(HANG, at.h - pickLow(at) - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
     if (at.kind === "rung" && !aim) hangPoint({ ...at, a: at.ladder.a }, LADDER_HANG, _hang);   // in the middle of the ladder
     else _hang.x += freeSide * body.offset * (1 - swingLeft);
     const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
-    _hang.x += tired + Math.sin(view.time * 1.1) * 1.5;
+    _hang.x += tired + shiver() + Math.sin(view.time * 1.1) * 1.5;
     _hang.y += Math.sin(view.time * 2.1) * 1.1;
     let stiff = 70, damp = 13, tuck = 4;
     if (aim) {
@@ -1019,12 +1021,13 @@ function besideLegs(at, i, holding, ease) {
 
 let modelTime = 0;
 let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
-const _push = V();
+const _push = V(), _picking = { way: V(), back: V() };
 
 function drawClimberModel() {
   const { mode } = game, front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
+  icePicks.update(step);
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
   const facing = front ? Math.PI + game.spinView : 0;   // she faces you on the title screen and the podium
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
@@ -1104,8 +1107,12 @@ function drawClimberModel() {
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
-    _b.y -= 11 * wrist;
-    _b.z += 6 * wrist;
+    const pick = climbing && icePicks.shown();
+    if (pick) icePicks.pose(i, _b, _picking.way, _picking.back);
+    else {
+      _b.y -= 11 * wrist;
+      _b.z += 6 * wrist;
+    }
     if (!clap) besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
     poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, ARM_RELAXED);
     const hand = hands[i];
@@ -1118,9 +1125,10 @@ function drawClimberModel() {
     if (walking) _pole.applyAxisAngle(UP, yaw);
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
+    if (pick) { _dir.copy(_picking.way); _pole.copy(_picking.back); }
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
-    turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, 20);
+    turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, pick ? 45 : 20);
   });
   model.openHands(!!body.clap);
 
