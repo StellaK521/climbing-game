@@ -313,9 +313,6 @@ function drawShop() {
     for (const [id, name] of SHELVES) {
       make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
     }
-    // On a narrow phone this row scrolls sideways: keep the chosen one in view
-    const chosen = names.querySelector(".on");
-    names.scrollLeft = chosen.offsetLeft - (names.clientWidth - chosen.offsetWidth) / 2;
   }
   if (shopTab === "climber") {
     const who = make("div", "who");
@@ -341,6 +338,10 @@ function drawShop() {
       else price(b, "Try on", item.price);
       b.onclick = () => pickClothes(item);
     }
+    // On a narrow phone the row of shelves scrolls sideways: keep the chosen one in view.
+    // This measures the page, so it comes last: with the clothes not there yet, the list would jump to the top.
+    const names = goods.querySelector(".shelves"), chosen = names.querySelector(".on");
+    names.scrollLeft = chosen.offsetLeft - (names.clientWidth - chosen.offsetWidth) / 2;
   } else {
     for (const u of UPGRADES) {
       const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];
