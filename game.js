@@ -234,6 +234,7 @@ function pressSpace() {
   const chest = chestHere();
   if (chest && chest.trampoline) { stepOn(chest); return; }   // beside a trampoline, Space jumps on it
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
+  if (game.walk.speed) suggestTarget();   // from where she is now, not from a few steps back
   if (game.walk.aimNext || !game.target) return;
   tutorial.chose();
   const dyno = isDyno(game.at, game.target);
@@ -296,7 +297,7 @@ function releaseSpace() {
   const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h - pickLow(to), barkZ(aim.x, aim.h) + (usesPick(to) ? 25 : 14));
   game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
   if (aim.dyno) {
-    Object.assign(game.move, { distance: aim.distance, seconds: 0.44 + aim.distance * 0.0011, gravity: 950, start: body.chest.p.clone() });
+    Object.assign(game.move, { distance: aim.distance, seconds: dynoSeconds(aim.distance), gravity: DYNO_GRAVITY, start: body.chest.p.clone() });
     game.move.end = caught ? hangPoint(to, 74) : new THREE.Vector3(aim.x, aim.h - 80 - pickLow(to), barkZ(aim.x, aim.h) + 48);
     game.mode = "dyno";
     sound.jump();
