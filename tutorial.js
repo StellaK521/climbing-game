@@ -13,7 +13,7 @@ const tutorial = (() => {
     { id: "strength", keys: () => "Every move uses strength, and without any you fall. Climb up to the grey ledge to rest.", touch: null },
     { id: "rest", keys: () => `Your strength comes back here. Walk with ${key("A", "D")}. Don't stay too long, or a dragon takes you!`, touch: () => "Your strength comes back here. Walk with the arrows. Don't stay too long, or a dragon takes you!" },
     { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! The line is faster and it uses more strength. Let go on green.", touch: null },
-    { id: "end", keys: () => "You can climb! From now on you fall if you miss, so see how high you get.", touch: null },
+    { id: "end", keys: () => "You can climb! From now on a miss takes you back to the last platform. Press Exit when you are done.", touch: null },
   ];
   const LEDGE = 16;      // how high the first ledge is, in metres: lower than usual, so it is soon there
   const END_SECONDS = 7;
@@ -46,7 +46,6 @@ const tutorial = (() => {
       if (away && onGym()) useMap(away);
       away = null;
     },
-    visiting: () => away !== null,
     stop() {
       me.on = false;
       save.gymTutorial = true;
@@ -57,10 +56,7 @@ const tutorial = (() => {
       me.stop();
       endTime = 0;
       if (!away) { suggestTarget(); return; }
-      newGame();   // on her own map
-      dressClimber();
-      game.mode = "title";
-      showScreen("title");
+      toTitle();   // on her own map
     },
 
     // ---------- What the player does ----------

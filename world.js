@@ -509,11 +509,11 @@ function updateCamera(dt) {
     if (mode === "dyno") { fov = 54; quick = 7; }
     if (mode === "fall" || mode === "getup") {
       // Follow her down, then watch her lie on the ground. The score goes on the left, so she is on the right.
-      const ground = smooth(game.landTime / 1.2), aside = race.on ? 0 : ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
+      const ground = smooth(game.landTime / 1.2), aside = fallsToPlatform() ? 0 : ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
       _eye.set(c.x * mix(0.7, 1, ground), Math.max(130, c.y + mix(200, 210, ground)), c.z + mix(400, 300, ground) * narrow);
       _look.set(c.x - aside, c.y, c.z);
       _eye.x -= aside;
-      if (race.on) {
+      if (fallsToPlatform()) {
         // Seen from closer to the planks, and back to the usual view as she stands up
         const up = race.rise ? smooth(race.rise.t / 2) : 0;
         _eye.set(c.x * 0.7, c.y + mix(mix(200, 150, ground), 40, up), c.z + mix(mix(430, 380, ground), 470, up) * narrow);

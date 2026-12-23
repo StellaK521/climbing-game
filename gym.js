@@ -325,7 +325,6 @@ const gym = (() => {
     add(panels.ply, ply);
     add(panels.volume, volume);
     add(ledges.mats, vinyl);
-    for (const d of section.platforms) if (d.chest) addChest(d, group);
 
     // Holds with the same shape on the same side are drawn together: see hideBack() in cliff.js
     const copies = new Map(), o = new THREE.Object3D(), x = new THREE.Vector3(), y = new THREE.Vector3(), basis = new THREE.Matrix4(), rnd = makeRandom(Math.floor(section.to));
