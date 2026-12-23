@@ -282,9 +282,11 @@ const gym = (() => {
     const quad = (o, a, b, c, d, tint) => { face(o, a, b, c, tint); face(o, a, c, d, tint); };
     for (const d of platforms) {
       const count = Math.max(2, Math.round((d.hi - d.lo) / 0.36)), ring = (a, inset) => {
-        const at = (rad, y) => place(a, rad, d.h + y), wall = Math.min(radius(a, d.h), radius(a, d.h - 20)) - 26;
+        // The back is inside the wall everywhere, also where the wall goes in
+        const back = (...heights) => Math.min(R - 4, ...heights.flatMap((y) => [-0.36, -0.18, 0, 0.18, 0.36].map((x) => radius(a + x, d.h + y)))) - 26;
+        const at = (rad, y) => place(a, rad, d.h + y), wall = back(0, -20);
         return { mat: [at(wall, 0), at(PLATFORM_RAD - 5, 0), at(PLATFORM_RAD, -5), at(PLATFORM_RAD, -21), at(PLATFORM_RAD - 7, -22)],
-          wood: [at(PLATFORM_RAD - 7, -22), at(PLATFORM_RAD - 7, -38), at(R - 30, -64 + inset * 0.5)] };
+          wood: [at(PLATFORM_RAD - 7, -22), at(PLATFORM_RAD - 7, -38), at(back(-45, -64), -64 + inset * 0.5)] };
       };
       const rings = Array.from({ length: count + 1 }, (_, i) => ring(mix(d.lo, d.hi, i / count), i % count ? 0 : 22));
       for (let i = 0; i < count; i++) {
@@ -293,7 +295,7 @@ const gym = (() => {
         for (let k = 0; k < 2; k++) quad(wood, p.wood[k], p.wood[k + 1], q.wood[k + 1], q.wood[k], k ? [0.62, 0.56, 0.5] : [0.95, 0.92, 0.88]);
       }
       for (const [e, turned] of [[rings[0], false], [rings[count], true]]) {
-        const end = (o, a, b, c, tint) => (turned ? face(o, a, b, c, tint) : face(o, a, c, b, tint)), inner = e.mat[0].clone().setY(d.h - 22);
+        const end = (o, a, b, c, tint) => (turned ? face(o, a, c, b, tint) : face(o, a, b, c, tint)), inner = e.mat[0].clone().setY(d.h - 22);
         for (let k = 1; k < 4; k++) end(mats, e.mat[0], e.mat[k + 1], e.mat[k]);
         end(mats, e.mat[0], inner, e.mat[4]);
         end(wood, inner, e.wood[1], e.wood[0], [0.85, 0.8, 0.74]);

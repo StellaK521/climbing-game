@@ -107,7 +107,7 @@ function planCliff() {
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(onSnow() ? 370 : 270, 430), igloos), { deck } = platform, LEDGES = level ? level.ledges : 7, apart = (Math.PI * 2) / LEDGES;
+  const platform = addLedge(cur, between(...(level ? level.long : [onSnow() ? 370 : 270, 430])), igloos), { deck } = platform, LEDGES = level ? level.ledges : 7, apart = (Math.PI * 2) / LEDGES;
   for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), igloos && i % 2 === 0 && i < 6 ? between(370, 400) : between(180, 260), igloos && i % 2 === 0 && i < 6);
 
   // Is there room on the rock for a hold here?
