@@ -131,7 +131,7 @@ const _fire = new THREE.Vector3();
 function updateFires() {
   fireLight.visible = onSnow();   // turning a lamp on or off in a climb would make every material anew
   fireLight.intensity = 0;
-  if (!onSnow() || view.h > 320 * PX + 600) return;
+  if (!onSnow() || view.h > 320 * PX + 600 || game.shopping) return;
   fireTime.value = view.time;
   const { x, y, z } = body.chest.p;
   let best = null, least = 1e9;

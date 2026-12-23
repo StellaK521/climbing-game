@@ -623,7 +623,7 @@ function updateWorld(dt) {
   forestLand.visible = metres < 320 && !onRock();
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
-  if (onSnow() || snowLand) getSnowLand().visible = metres < 320 && onSnow();
+  if (onSnow() || snowLand) getSnowLand().visible = metres < 320 && onSnow() && treeGroup.visible;   // not in the shop
   flakes.visible = onSnow() && metres < 300 && treeGroup.visible;
   if (flakes.visible) updateSnow();
   updateFires();   // see campfire.js
