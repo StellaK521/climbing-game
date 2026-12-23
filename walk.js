@@ -91,7 +91,7 @@ function startWalking(at) {
 // Right is 1, left is -1. She slows down before she turns around.
 const heading = () => (Math.abs(game.walk.speed) > 30 ? Math.sign(game.walk.speed) : game.walk.dir);
 
-const standWidth = 14, stepWidth = 7.5;
+const standWidth = 13, stepWidth = 7.5;
 
 function moveFeet(at, dt) {
   const { speed } = game.walk, fast = Math.abs(speed), goal = heading();

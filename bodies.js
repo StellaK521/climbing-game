@@ -97,6 +97,19 @@ function shapeFace(at, face) {
   }
 }
 
+// Straight legs. In the data the knees and calves lie outside the line from the hip to the ankle, which looks bow-legged.
+// Each row is a height, and how far the leg goes in there. Thighs that touch stay on their own side of the middle.
+const LEG_LINE = [[-52, 0], [-74, 0.7], [-84, 1.3], [-90, 1.2], [-107, 0]];
+function straightenLegs(at) {
+  for (let i = 0; i < at.length; i += 3) {
+    const y = at[i + 1], k = LEG_LINE.findIndex((row) => y > row[0]);
+    if (k < 1) continue;
+    const [[above, a], [below, b]] = [LEG_LINE[k - 1], LEG_LINE[k]];
+    at[i] -= Math.sign(at[i]) * mix(a, b, smooth((above - y) / (above - below))) * smooth(Math.abs(at[i]) / 6);
+  }
+  return at;
+}
+
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped).
 // face is one of FACES, or nothing for the ordinary face.
 const bodyShape = (() => {
@@ -105,7 +118,7 @@ const bodyShape = (() => {
     const key = who + build + face;
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
-    const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
+    const at = straightenLegs(Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
     if (face) shapeFace(at, face);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
@@ -146,7 +159,7 @@ const bodyShape = (() => {
     // The ripped guy's arms have other shapes when they are lifted: to the side (left arm, right arm), and up (left arm, right arm)
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
-      const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale));
+      const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale)));
       geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;

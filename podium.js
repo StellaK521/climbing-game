@@ -142,7 +142,7 @@ function lineUp(people, mode, spots) {
     model.root.position.set(0, 0, 0);
     model.root.rotation.set(0, 0, 0);
     const { x, high } = spots[i], put = (w, dx, y, dz) => { w.p.set(s.x + x + dx, high + y, s.z + dz); w.v.set(0, 0, 0); };
-    put(body.chest, 0, STAND - 3, 0);
+    put(body.chest, 0, STAND - 2, 0);
     put(body.hips, 0, STAND - 47, 3);
     body.hands.forEach((w, k) => put(w, k ? 31 : -31, STAND - 48, 5));
     body.feet.forEach((f, k) => { f.step = f.place = null; put(f, k ? 15 : -15, 8, k ? 2 : -2); });
@@ -205,7 +205,7 @@ function cheer(place, dt) {
   const { chest, hands, feet } = body, { x, high } = STUMPS[place], cx = podium.spot.x + x, cz = podium.spot.z, t = view.time + place * 1.7;
   const beat = t % 3.2, hop = place === 0 && beat < 1.1 ? Math.abs(Math.sin((beat / 1.1) * Math.PI * 2)) * 17 : 0;
   const dip = place === 0 && beat < 1.3 ? 5 * (1 - hop / 17) * smooth((1.3 - beat) / 0.2) : 0;   // the knees bend a little between two jumps
-  _cheer.set(cx, high + STAND - 3 + Math.sin(t * 2.2) * 1.2 + hop - dip, cz);
+  _cheer.set(cx, high + STAND - 2 + Math.sin(t * 2.2) * 1.2 + hop - dip, cz);
   spring(chest, _cheer, 420, 34, dt);
   hipsFollow(dt);
   feet.forEach((f, i) => { _cheer.set(cx + (i ? 15 : -15), high + 8 + hop, cz + (i ? 2 : -2)); glide(f, _cheer, 40, dt); });
