@@ -662,6 +662,7 @@ function draw(dt = 1 / 60) {
   updateWorld(dt);
   drawClimberModel();
   drawPodium();
+  drawFriends(dt);   // see friends.js
   drawDragonModel();
   drawGoats();
   drawChests();
@@ -673,6 +674,7 @@ function draw(dt = 1 / 60) {
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "podium" || game.mode === "party") drawNames();
   if (game.mode === "title" || game.mode === "podium" || game.mode === "party") return;
+  drawFriendNames();
   drawTargets();
   drawGrip();
   drawAimLine();

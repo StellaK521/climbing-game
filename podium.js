@@ -138,6 +138,9 @@ function lineUp(people, mode, spots) {
   podium.spot = { x: s.x, z: s.z };
   people.forEach((r, i) => asRacer(r, () => {
     model.root.visible = true;
+    if (model.root.parent !== rig) rig.add(model.root);   // back from the race
+    model.root.position.set(0, 0, 0);
+    model.root.rotation.set(0, 0, 0);
     const { x, high } = spots[i], put = (w, dx, y, dz) => { w.p.set(s.x + x + dx, high + y, s.z + dz); w.v.set(0, 0, 0); };
     put(body.chest, 0, STAND - 3, 0);
     put(body.hips, 0, STAND - 47, 3);
