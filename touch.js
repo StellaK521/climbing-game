@@ -22,7 +22,10 @@ window.addEventListener("touchend", () => sound.start());   // iPhones only allo
 window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault(); });   // no menu after a long press
 
 // ---------- The arrows ----------
+// They are there to walk on a platform and to go up and down a ladder. Everywhere else you tap the holds.
 // A thumb can slide from one arrow to the next without coming up.
+touch.onLadder = () => game.mode !== "platform" && game.at.kind === "rung" && Boolean(game.at.up || game.at.down) && (!game.move || game.move.to.kind === "rung");
+touch.arrows = () => game.mode === "platform" || touch.onLadder();
 {
   const pad = $("pad");
   let finger = null, key = null;
@@ -38,7 +41,7 @@ window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault()
   const follow = (e) => {
     const box = pad.getBoundingClientRect(), x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
     if (Math.hypot(x, y) < box.width * 0.1) return;   // the middle is no direction
-    press(Math.abs(x) > Math.abs(y) ? (x > 0 ? "KeyD" : "KeyA") : y > 0 ? "KeyS" : "KeyW");
+    press(Math.abs(x) > Math.abs(y) && !touch.onLadder() ? (x > 0 ? "KeyD" : "KeyA") : y > 0 ? "KeyS" : "KeyW");
   };
   pad.addEventListener("pointerdown", (e) => {
     if (finger !== null) return;
@@ -97,6 +100,10 @@ $("game").addEventListener("pointerdown", (e) => {
 touch.draw = () => {
   if (!touch.on) return;
   const grab = $("grab"), chest = chestHere(), goat = duel && !duel.result, jump = chest && chest.trampoline;
+  const pad = $("pad"), away = !touch.arrows();
+  if (away && !pad.classList.contains("away")) touch.letGo();   // a thumb still on them no longer counts
+  pad.classList.toggle("away", away);
+  pad.classList.toggle("ladder", touch.onLadder());
   grab.classList.toggle("down", touch.pressed);
   grab.classList.toggle("green", Boolean(game.aim && game.aim.on));
   grab.classList.toggle("idle", !goat && !jump && !game.aim && !game.target);
