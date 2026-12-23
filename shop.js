@@ -192,12 +192,47 @@ function openShop(tab) {
 
 // The snowy mountain is too cold without a jacket
 const wearsJacket = () => clothesById(save.wearing.top).make === "jacket";
+// So Climb first asks for one. Buying it or putting it on here starts the climb at once
 function askForJacket() {
+  if (game.mode !== "title") newGame();
+  if (game.shopping) closeShop();
+  game.mode = "title";
   sound.no();
-  shelf = "top";
-  openShop("clothes");
-  document.querySelector("#goods .need").scrollIntoView({ block: "nearest" });
+  showScreen("jacket");
+  const jackets = CLOTHES.filter((c) => c.make === "jacket"), had = jackets.some(ownsItem), least = Math.min(...jackets.map((c) => c.price));
+  $("jacket-words").textContent = had ? "It is freezing on the snowy mountain. Put on your jacket to start the climb."
+    : save.coins >= least ? "It is freezing on the snowy mountain. Buy a jacket and the climb starts."
+    : `It is freezing on the snowy mountain. A jacket costs ${least} coins and you have ${save.coins}. Collect more on another map.`;
+  $("jackets").replaceChildren(...jackets.map((item) => {
+    const b = document.createElement("button"), swatch = document.createElement("div"), name = document.createElement("span"), todo = document.createElement("em"), owned = ownsItem(item);
+    b.className = "item" + (!owned && save.coins < item.price ? " poor" : "");
+    swatch.className = "swatch";
+    showThumb(item, swatch);
+    name.textContent = item.name;
+    todo.textContent = owned ? "Put it on" : save.coins < item.price ? "Need " : "Buy for ";
+    if (!owned) {
+      const coin = document.createElement("i");
+      coin.className = "coin";
+      todo.append(coin, " " + item.price);
+    }
+    b.append(swatch, name, todo);
+    b.onclick = () => wearJacket(item);
+    return b;
+  }));
 }
+function wearJacket(item) {
+  if (!ownsItem(item)) {
+    if (!pay(item.price)) return;
+    save.owned.push(item.id);
+  }
+  save.wearing.top = item.id;
+  trying = null;
+  storeSave();
+  dressClimber();
+  startClimb();
+}
+$("jacket-maps").onclick = () => openShop("maps");
+$("jacket-close").onclick = () => showScreen("title");
 
 function closeShop() {
   trying = meeting = null;
