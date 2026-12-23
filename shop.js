@@ -389,7 +389,8 @@ function drawShop() {
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
-      if (save.bests[m.id]) make("p", "", `Best climb: ${save.bests[m.id]}m`, b);
+      const best = save.bests[m.id === "gym" ? GYM_LEVELS[save.gymLevel].best : m.id];
+      if (best) make("p", "", `Best climb: ${best}m`, b);
       if (map === m) make("em", "", "You climb this one", b);
       else if (owned) make("em", "", save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
       else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
