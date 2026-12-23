@@ -543,7 +543,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
-  model.wearJewels(own && own.jewels);
+  model.wearJewels(own && own.jewels && own.jewels.filter((name) => JEWELS[name].on === "head" || !isWarm(clothesById(wearing.top))));   // a necklace goes under a coat
   model.settleGoggles();
 }
 function dressClimber(wearing = save.wearing) {

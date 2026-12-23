@@ -29,6 +29,10 @@ const saveCode = (() => {
       const item = clothesById(save.wearing[slot]);
       if (!item || item.slot !== slot || !ownsItem(item) || !canWear(item, save.who)) save.wearing[slot] = first.wearing[slot];
     }
+    for (const slot in save.winter) {
+      const item = clothesById(save.winter[slot]);
+      if (!item || !ownsItem(item)) save.winter[slot] = null;
+    }
     for (const who in first.look.hair) if (!HAIRS.some((h) => h.id === save.look.hair[who])) save.look.hair[who] = first.look.hair[who];
     save.coins = whole(save.coins, 1e9);
     save.runs = whole(save.runs, 1e9);
