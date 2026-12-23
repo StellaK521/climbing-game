@@ -156,9 +156,9 @@ function chuteLanding() {
   const { a } = fromMiddle(c);
   let best = null, least = Infinity;
   for (const deck of ledges) {
-    // Not on the ends, and not on a chest
+    // Not on the ends, and not on a chest or in a campfire
     for (let side = deck.lo + 50 / R; side <= deck.hi - 50 / R; side += 10 / R) {
-      const cost = c.y - deck.h + Math.abs(turnBetween(a, side)) * R * 0.8 + (chestNear(deck, side) < 0.45 ? 400 : 0);
+      const cost = c.y - deck.h + Math.abs(turnBetween(a, side)) * R * 0.8 + (chestNear(deck, side) < 0.45 || (deck.fire && Math.abs(turnBetween(deck.fire.a, side)) * R < 60) ? 400 : 0);
       if (cost < least) { least = cost; best = { deck, side }; }
     }
   }
@@ -168,8 +168,9 @@ function chuteLanding() {
 
 // She fell. Says whether there was a parachute to save her.
 function openParachute(reason) {
-  if (!boosted("parachute") || race.on || game.over) return false;
+  if (!boosted("parachute") || race.on || game.over || game.mode === "platform") return false;   // on a platform there is nothing to fall from
   delete boosts.parachute;   // it works once
+  canopy.at = null;
   const at = chuteLanding(), from = fromMiddle(body.chest.p), low = from.h - at.h - STAND < 260;
   at.deck.time = 0;   // the dragon starts counting again
   Object.assign(game, { at, prev: null, mode: "chute", swing: 0 });
@@ -239,6 +240,7 @@ function updateChute(dt) {
   if (chute.down > LAND_TIME) {
     game.mode = "platform";
     Object.assign(game, { hand: 1, holdLeft: 1, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
+    game.warmth = Math.max(game.warmth, 25);   // on the snowy mountain: enough to walk to the fire
     canopy.gone = { t: chute.down };
     puff(_w.copy(chest.p).setZ(chest.p.z + 22), 9, { size: 17, speed: 50 });   // the empty backpack is gone
     game.chute = null;
@@ -263,7 +265,7 @@ function drawCanopy(dt) {
   const { chute } = game, { root, cloth, lines } = canopy;
   if (chute && chute.open) canopy.gone = null;
   const flying = chute && chute.open && !chute.down, falling = chute && chute.down ? chute.down : canopy.gone ? (canopy.gone.t += dt) : 0;
-  root.visible = Boolean(flying || (falling && falling < 1.1));
+  root.visible = Boolean(flying || (canopy.at && falling && falling < 1.1));
   lines.visible = Boolean(flying);
   if (!root.visible) { canopy.gone = null; return; }
   if (flying) {
