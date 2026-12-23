@@ -714,18 +714,41 @@ function draw(dt = 1 / 60) {
   tutorial.draw();
 }
 
-// On slower computers the 3D picture is made less sharp until the game runs smoothly
+// On slower computers the 3D picture is made less sharp until the game runs smoothly.
+// Once it does, the picture is made sharper again step by step, so that a short hitch does not leave it blurry.
 let detail = steady.light ? 0.7 : 1;
 if (steady.light) sun.shadow.mapSize.set(1024, 1024);
-let slowTime = 0;
+let slowFrame = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
+let slowTime = 0, smoothTime = 0, sinceSharper = Infinity;
+let sharperAfter = 6;   // smooth seconds before a sharper picture is tried
+let pace = 0, sharpPace = 0;   // seconds a frame takes: now, and when the picture was last at its sharpest
+function setDetail(value) {
+  detail = value;
+  slowTime = smoothTime = 0;
+  resize();
+}
 function checkSpeed(seconds) {
   if (seconds > 1.5 || document.hidden) return;   // the tab was in the background
-  const slow = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
-  slowTime = clamp(slowTime + (seconds > slow ? Math.min(seconds, 0.5) : -seconds), 0, 1.5);
-  if (slowTime < 1.5 || detail < 0.45) return;
-  detail *= 0.78;
-  slowTime = 0;
-  resize();
+  const slow = seconds > slowFrame;
+  pace += (seconds - pace) * 0.1;
+  sinceSharper += seconds;
+  slowTime = clamp(slowTime + (slow ? Math.min(seconds, 0.5) : -seconds), 0, 1.5);
+  smoothTime = Math.max(0, smoothTime + (slow ? -4 * seconds : seconds));
+  if (slowTime >= 1.5 && detail >= 0.45) {
+    if (detail >= steady.sharpest) sharpPace = pace;
+    // A laptop that saves its battery shows 30 pictures a second however simple they are, so blurry does not help
+    if (detail < 0.62 && pace < 0.036 && sharpPace < 0.036) {
+      slowFrame = 0.036;
+      setDetail(steady.sharpest);
+      return;
+    }
+    if (sinceSharper < 10) sharperAfter = Math.min(sharperAfter * 2, 300);   // too sharp for this computer: wait longer before the next try
+    sinceSharper = Infinity;
+    setDetail(detail * 0.78);
+  } else if (detail < steady.sharpest && smoothTime > sharperAfter) {
+    sinceSharper = 0;
+    setDetail(Math.min(detail / 0.78, steady.sharpest));
+  }
 }
 
 function resize() {
