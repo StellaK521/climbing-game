@@ -124,6 +124,10 @@ body:not(.on-play) #frost { display: none; }
 #purse, #mute { z-index: 2; }
 #purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 10px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
+.coin.ice { background: radial-gradient(circle at 50% 50%, #ffffff 0 24%, #1b7fe0 28% 58%, #ffc62e 62%); box-shadow: 0 2px 0 #a86a00; }
+#purse em { display: none; padding: 1px 7px; border-radius: 7px; background: #35b4ee; color: #06263b; font: 800 14px var(--letters); }
+.snowy:not(.on-shop) #purse em { display: block; }
+.map .worth { color: #9fe6ff; font-weight: 800; }
 #gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
 .on-title #gift { display: block; }
 @keyframes gift { 0% { opacity: 0; transform: scale(.7); } 4% { transform: scale(1.08); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -209,7 +213,7 @@ body:not(.on-play) #frost { display: none; }
 .map { display: grid; grid-template-columns: 170px 1fr; gap: 3px 16px; align-content: start; width: 100%; margin-bottom: 12px; padding: 12px; text-align: left; background: rgba(255, 246, 223, .1); color: var(--cream); border: 3px solid transparent; }
 .map:hover { background: rgba(255, 246, 223, .2); }
 .map.on { border-color: var(--leaf); }
-.map .view { grid-row: 1 / span 5; height: 128px; border-radius: 10px; background: center / cover no-repeat; }
+.map .view { grid-row: 1 / span 6; height: 128px; border-radius: 10px; background: center / cover no-repeat; }
 .map b { font: 800 25px var(--letters); }
 .map p { margin: 0; font-size: 15px; line-height: 1.35; }
 .map em { font-style: normal; color: var(--sun); }

@@ -157,12 +157,16 @@ function planCliff() {
     }
   }
 
+  // Clusters of ice that grow out of the mountain, and the holds that come after this stay away from them: see ice-spikes.js
+  const spikes = !onSnow() ? [] : planSpikes(rnd, from.h, deck.h, (a, h) => onIce(a, h) || onIce(a - 60 / R, h) || onIce(a + 60 / R, h) || !free(a, h, 62) ||
+    [...points, ...below].some((p) => p.kind !== "platform" && inSpikes([{ a, h }], p.a, p.h)) || ledges.some((d) => h > d.h - 190 && h < d.h + 480 && coveredBy(d, a, 1.6)));
+
   // Holds all the way around
   const seed = rnd() * 6, [close, wide] = level ? level.apart : [60, 74];
   for (let i = 0; i < 7500; i++) {
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
-    if (!free(a, h, thin ? wide : close) || (onSnow() && onIce(a, h))) continue;
+    if (!free(a, h, thin ? wide : close) || (onSnow() && (onIce(a, h) || inSpikes(spikes, a, h)))) continue;
     note(addHold(rnd() < (level ? level.good[1] : 0.2) ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
@@ -174,7 +178,7 @@ function planCliff() {
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;
-  return { from: from.h, to: platform.h, points, coins, platforms, goats, cracks, branches: [], vines: [], ladders: [] };
+  return { from: from.h, to: platform.h, points, coins, platforms, goats, cracks, branches: [], vines: [], ladders: [], spikes };
 }
 
 // ---------- 3D shapes ----------
@@ -344,6 +348,7 @@ function makeCliffModel(section) {
   if (onSnow()) {
     for (const d of section.platforms) hangIcicles(d, copy, rnd);
     addSheets(section, group, own, sides, copy);
+    addSpikes(section, group, sides);
   } else for (const d of section.platforms) {
     for (let i = 0; i < 26; i++) {
       const a = mix(d.lo, d.hi, rnd());

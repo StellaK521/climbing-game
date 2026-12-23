@@ -388,7 +388,7 @@ function makeModel() {
   const LEG_PARTS = ["hips", "thighLeft", "thighRight", "shinLeft", "shinRight"];
   const thick = {};
   function thickness() {
-    const list = [worn.pants, worn.top].filter((m) => m && m.geometry), key = [shape.key, ...list.map((m) => m.uuid)].join();
+    const list = [worn.pants, worn.top].filter((m) => m && m.geometry), key = [shape.key, boots && boots.id, ...list.map((m) => m.uuid)].join();
     if (thick.key === key) return thick.parts;
     const parts = LEG_PARTS.map((name) => ({ name, start: starts[name], rows: [] }));
     for (const { attributes: { position: p, skinIndex, skinWeight } } of [shape.geometry, ...list.map((m) => m.geometry)]) for (let i = 0; i < p.count; i++) {
@@ -423,7 +423,7 @@ function makeModel() {
     return Object.assign(thick, { key, parts }).parts;
   }
   const shoesMade = {};
-  let shoeLevel = 0;
+  let shoeLevel = 0, boots = null;
   // The right shoe of a pair, or the left one, which is its mirror image
   function makeShoe(level, left = false) {
     if (!shoesMade[level]) {
@@ -438,8 +438,31 @@ function makeModel() {
     }
     return { geometry: right.mirror, material: right.material };
   }
-  function setShoes(level) {
-    shoeLevel = level;
+  // Snow boots go over the shoes: see boots.js. The lower part is on the foot, and the shaft on the shin
+  const bootPairs = {};
+  function setBoots(id) {
+    const item = clothesById(id);
+    if (boots) for (const b of boots.pair) b.low.visible = b.upper.visible = false;
+    boots = null;
+    if (item && item.make === "boots") {
+      const pair = bootPairs[id] = bootPairs[id] || SIDES.map((name, i) => {
+        const boot = makeBoot(item, !i);
+        boot.upper.position.copy(starts["foot" + name]).sub(starts["shin" + name]);
+        boot.upper.quaternion.setFromUnitVectors(DOWN, restShin[i]);
+        shoes[i].add(boot.low);
+        bones["shin" + name].add(boot.upper);
+        return boot;
+      });
+      const wide = [1.24, 1.12, 1, 1.06][shape.build];   // thicker legs need a wider shaft
+      for (const b of pair) { b.low.visible = b.upper.visible = true; b.upper.scale.set(wide, 1, wide); }
+      boots = { id, pair, high: pair[0].high, wide };
+    }
+    if (worn.pants && worn.pants.geometry) tuckTrousers(worn.pants.geometry, starts, boots, boots ? boots.wide : 1);
+  }
+  function setShoes(level, bootsId) {
+    setBoots(bootsId);
+    if (boots) level = 0;
+    shoeLevel = boots ? 1 : level;   // the bare foot is left out inside
     shoes.forEach((g, i) => {
       g.children[0].visible = level > 0;   // or barefoot
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
@@ -455,7 +478,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
   model.setBuild(who, build);
   model.setLook({ skin: SKINS[skin], colour: HAIR_COLOURS[colour], hair });
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
-  model.setShoes(shoes);
+  model.setShoes(shoes, wearing.boots);
   model.hideCovered();
   model.fitHair();
   model.placeFlower();

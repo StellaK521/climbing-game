@@ -27,8 +27,8 @@ const newSave = () => ({
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   boostUpgrades: { chalk: 0, magnet: 0, trampoline: 0, parachute: 0 },   // how many of the six upgrades each boost has
   boostsBought: [],   // the boosts that are for sale and were bought
-  owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
-  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
+  owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none", "boots-none"],
+  wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", boots: "boots-none", bag: "bag-none" },
 });
 const save = newSave();
 

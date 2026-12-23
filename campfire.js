@@ -1,5 +1,5 @@
 // The igloos on some ledges of the snowy mountain, each with a campfire inside, and the warmth she loses
-// while she climbs. In front of an igloo she gets warm again. Without any warmth left she freezes, and falls.
+// while she climbs. In front of an igloo she gets warm again. Without any warmth left she freezes (ice-block.js), and falls.
 
 // How big an igloo is, how close to the middle of it she gets warm, and how far out she walks around it
 const IGLOO = { wide: 88, deep: 82, high: 122, door: 41, straight: 40, porch: 17, near: 150, walk: 141, edge: 170 };
@@ -249,7 +249,7 @@ function updateFires() {
 const besideFire = () => game.mode === "platform" && Boolean(game.at.deck.fire) && Math.abs(turnBetween(game.at.deck.fire.a, game.at.a)) * R < game.at.deck.fire.near;
 
 function updateWarmth(dt) {
-  if (!onSnow() || game.over) return;
+  if (!onSnow() || game.over || iceBlock.on) return;
   const warm = besideFire(), before = game.warmth;
   if (warm) game.warmth = Math.min(100, before + SETTINGS.warmthPerSecond * dt);
   else if (!game.at.ground || game.mode !== "platform") {
@@ -257,10 +257,10 @@ function updateWarmth(dt) {
     game.warmth = Math.max(0, before - (100 / seconds) * dt);
   }
   if (before > 30 && game.warmth <= 30) say("You are getting cold! Find an igloo");
-  if (game.warmth <= 0 && (game.mode === "hold" || game.mode === "platform")) fall("You froze!");
+  if (game.warmth <= 0 && (game.mode === "hold" || game.mode === "platform")) iceBlock.begin();   // see ice-block.js
 }
 // How much she shivers: not at all until the warmth is almost gone
-const shiver = () => (onSnow() && !game.over ? smooth((35 - game.warmth) / 30) * Math.sin(view.time * 62) * 1.3 : 0);
+const shiver = () => (onSnow() && !game.over && !iceBlock.on ? smooth((35 - game.warmth) / 30) * Math.sin(view.time * 62) * 1.3 : 0);
 
 function drawWarmth() {
   if (!onSnow()) return;
