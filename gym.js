@@ -1,6 +1,6 @@
 // The climbing gym: a tower of plywood panels in the middle of a tall hall, climbed on every side. The hall has
 // one floor above the other and never ends, so the climb is as tall as on the other maps. Where the holds and the
-// ledges go is planned by planCliff() in cliff.js, without goats. This file has the shape of the tower, the holds,
+// ledges go is planned by planCliff() in cliff.js, without goats, and gym-levels.js has how hard it is. This file has the shape of the tower, the holds,
 // the padded ledges, and the hall around it.
 
 const GYM = {
@@ -8,7 +8,6 @@ const GYM = {
   tall: 215,       // how tall a panel is
   deep: [-84, 28], // how far the corners of the panels go in and out: the bigger the difference, the steeper the walls
   volumes: 0.42,   // how many of the panels that have room for one get a grey triangle on them (0 to 1)
-  ledges: 3,       // resting places side by side
   storey: 1000,    // from one floor of the hall to the next
   hall: 1750,      // from the middle of the tower to the walls of the hall
 };
