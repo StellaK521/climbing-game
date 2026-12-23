@@ -145,7 +145,7 @@ function makeModel() {
     // Two climbers can have the same body, but not the same clothes or skin colour
     if (!skins[shape.key]) {
       const g = new THREE.BufferGeometry();
-      for (const name in shape.geometry.attributes) g.setAttribute(name, shape.geometry.attributes[name]);
+      for (const name in shape.geometry.attributes) g.setAttribute(name, name === "position" || name === "normal" ? shape.geometry.attributes[name].clone() : shape.geometry.attributes[name]);   // the hands move, see shapeHands
       Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       skins[shape.key] = [g, ownCopy(skinMaterial(who, build))];
     }
@@ -161,12 +161,21 @@ function makeModel() {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
-  // Hands are half closed to hold on, and open to clap
-  function openHands(open) {
-    const { position, normal } = open ? shape.openHands() : shape.geometry.attributes, g = skin.geometry;
-    if (g.attributes.position === position) return;
-    g.setAttribute("position", position);
-    g.setAttribute("normal", normal);
+  // Hands are half closed to hold on, hang loosely when they hold nothing, and open to clap and wave.
+  // "now" has the left and the right hand, each as [how relaxed, how open], from 0 to 1.
+  function shapeHands(now) {
+    const g = skin.geometry, key = now.map((h) => h.map((v) => v.toFixed(2))).join();
+    if (g.userData.hands === key) return;
+    g.userData.hands = key;
+    const { list, side, relaxed, open } = shape.handShapes();
+    for (const name of ["position", "normal"]) {
+      const was = shape.geometry.attributes[name].array, to = g.attributes[name].array, a = relaxed[name], b = open[name];
+      for (let j = 0; j < list.length; j++) {
+        const [r, o] = now[side[j]], at = list[j] * 3;
+        for (let k = 0; k < 3; k++) to[at + k] = was[at + k] + a[j * 3 + k] * r + b[j * 3 + k] * o;
+      }
+      g.attributes[name].needsUpdate = true;
+    }
   }
   // His underwear, which shows above trousers that sag
   function wearUnder() {
@@ -385,7 +394,8 @@ function makeModel() {
       });
     }
     // The spots of each hand that stick out most, seen from the wrist
-    const { position: p, skinIndex, skinWeight } = shape.geometry.attributes, ways = [];
+    const { skinIndex, skinWeight } = shape.geometry.attributes, p = shape.geometry.attributes.position.clone(), ways = [], loose = shape.handShapes();
+    loose.list.forEach((i, j) => { for (let k = 0; k < 3; k++) p.array[i * 3 + k] += loose.relaxed.position[j * 3 + k]; });
     for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) ways.push(V(x, y, z));
     parts.hands = SIDES.map((name) => {
       const bone = LIMBS.indexOf("hand" + name), back = restOf("hand" + name).invert(), spots = [];
@@ -419,7 +429,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -1019,6 +1029,42 @@ function besideLegs(at, i, holding, ease) {
   at.add(push.lerp(_free.sub(at), ease));
 }
 
+// Whether a hand holds on to something: 0 is her left hand and 1 is her right hand
+function holdsOn(side) {
+  const { mode, move, aim } = game, lead = side === leadHand();
+  if (icePicks.shown()) return true;   // an ice pick
+  if (mode === "hold") {
+    if (lead) return true;
+    if (aim && !aim.dyno && aim.hand === side) return false;   // reaches for the next hold
+    return race.won || keepsOld() || game.swing <= 0.35;       // on the old hold, or both on one. After a race it is a fist in the air
+  }
+  if (move && mode === "reach") return side === move.hand ? move.t > 0.7 : move.from.kind !== "platform";
+  if (move && mode === "dyno") return side === move.hand && move.t > 0.85 ? move.caught : move.t < 0.2 && move.from.kind !== "platform";
+  if (move && mode === "mantle") return move.t < 0.5;
+  return mode === "swept";
+}
+const HOLDS = [0, 0], LOOSE = [1, 0], OPEN = [0, 1];   // see shapeHands()
+// Fingers close fast around a hold and relax slowly. "want" gives the shape for the left hand (0) and the right hand (1) of the model.
+function moveFingers(step, want) {
+  const now = body.fingers || (body.fingers = [[...LOOSE], [...LOOSE]]);
+  now.forEach((hand, i) => {
+    const shape = want(i), speed = shape === HOLDS ? 26 : 9;
+    shape.forEach((to, k) => {
+      hand[k] += (to - hand[k]) * (step ? 1 - Math.exp(-speed * step) : 1);
+      if (Math.abs(to - hand[k]) < 0.01) hand[k] = to;
+    });
+  });
+  model.shapeHands(now);
+}
+function relaxHands(step) {
+  const front = Math.cos(body.turn) < 0 && !(game.mode === "platform" && gait.deck);
+  moveFingers(step, (i) => {
+    const side = front ? 1 - i : i;   // seen from the front, left and right swap places
+    const waves = game.mode === "title" && !game.shopping && !icePicks.shown() && side === 1 && body.hands[1].p.y > body.chest.p.y + 10;
+    return body.clap || waves ? OPEN : holdsOn(side) ? HOLDS : LOOSE;
+  });
+}
+
 let modelTime = 0;
 let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
 const _push = V(), _picking = { way: V(), back: V() };
@@ -1038,6 +1084,7 @@ function drawClimberModel() {
 
   if ((mode === "fall" || mode === "getup") && ragdoll.on) {
     drawRagdoll();
+    relaxHands(step);
     model.twistForearms();
     model.liftArms();
     updateHair(step);
@@ -1130,7 +1177,7 @@ function drawClimberModel() {
     _t.crossVectors(_dir, _pole);
     turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, pick ? 45 : 20);
   });
-  model.openHands(!!body.clap);
+  relaxHands(step);
 
   // Head: looks at the target, or at you
   const t = game.target && !front ? flat(game.target) : null;
