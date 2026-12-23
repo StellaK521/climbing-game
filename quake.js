@@ -14,7 +14,7 @@ const quake = (() => {
   rig.add(lumps);
   const o = new THREE.Object3D();
 
-  const ground = () => (onSnow() ? getSnowLand() : onCliff() ? getCliffLand() : forestLand).getObjectByName("ground");
+  const ground = () => (onGym() ? gym.getHall() : onSnow() ? getSnowLand() : onCliff() ? getCliffLand() : forestLand).getObjectByName("ground");
   function start(where, hard) {
     t = rings = 0;
     strong = mix(0.75, 1, hard);
