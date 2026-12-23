@@ -230,7 +230,7 @@ function drawThighWords(g, w, h) {
   g.fillStyle = "#f4f2ee";
   g.textAlign = "center";
   g.font = "900 34px 'Arial Black', 'Trebuchet MS', sans-serif";
-  g.fillText("GIRTHCOSTER", w * 0.27, h * 0.63, 230);
+  g.fillText("GURTHCOSTER", w * 0.27, h * 0.63, 230);
 }
 
 // How far inside a flat outline with rounded corners a spot is. The corners go around it in order, and it may not have dents.

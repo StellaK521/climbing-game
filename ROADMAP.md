@@ -2,7 +2,7 @@
 
 The game gets built in six phases: a first playable climb, coins and shops, a cliff map, new looks and a new map, a finished world, then online races. The first three are ready to [play](https://stellak521.github.io/climbing-game/), apart from a few open steps. Phase 4 is the next version, and its chalk bag, new map and hairstyles are ready so far.
 
-You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Girth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
+You climb in the browser, either up a giant tree from the forest floor into space, or up a rock cliff with mountain goats. Your grip weakens as you go, so you have to keep moving faster. The full design is in [Gurth boss Game](https://docs.google.com/document/d/1hWpGKtHBkH-_DOz6gTBETWpqfORA7ANKSmnTRingnsc/edit).
 
 The game is 3D. The climbers look like the riders in [Cork7](https://cork7.com/): smooth, rounded figures in plain colours, but without helmets or goggles, so you can see their faces and hair. You choose a boy or a girl, a skin colour, a hairstyle and a hair colour. Climbers start barefoot in a white tank top and skinny jeans, and coins buy the rest.
 

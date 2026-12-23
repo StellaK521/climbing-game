@@ -15,10 +15,10 @@ const BAGS = [
   { id: "bag-5", name: "Gold", level: 5, shiny: true, draw: drawGold },
   // These seven are made from Stella's pictures
   { id: "bag-blue", name: "Blue", price: 30, rim: "#2a56cf", draw: drawBlue, parts: blueParts },
-  { id: "bag-pink", name: "Girth Bosses pink", price: 40, rim: "#93707a", strap: "#7d7679", draw: drawPink, parts: pinkParts },
+  { id: "bag-pink", name: "Gurth Bosses pink", price: 40, rim: "#93707a", strap: "#7d7679", draw: drawPink, parts: pinkParts },
   { id: "bag-lime", name: "Lime and grey", price: 40, rim: "#3a3b3e", draw: drawLime, parts: limeParts },
   { id: "bag-brown", name: "Brown and purple", price: 45, rim: "#e0222c", strap: "#c81e28", draw: drawBrown, parts: brownParts },
-  { id: "bag-girthteryx", name: "Girthteryx", price: 50, rim: "#94b0b6", draw: drawGirthteryx, parts: girthteryxParts },
+  { id: "bag-girthteryx", name: "Gurthteryx", price: 50, rim: "#94b0b6", draw: drawGurthteryx, parts: gurthteryxParts },
   { id: "bag-frog", name: "Frog", price: 60, shape: "frog", fluffy: true, draw: drawFrog, parts: frogParts },
   { id: "bag-poo", name: "Happy poo", price: 60, shape: "poo", fluffy: true, rim: "#7a4a2a", draw: drawPoo, parts: pooParts },
 ];
@@ -110,7 +110,7 @@ function drawPink(g, w, h) {
   plain(g, w, h, "#e0adc4", "#d59bb6");
   measured(g, w, h);
   for (const [x, y, dx, dy, wide] of [[-9, 13, 9, -10, 1.5], [-1, 14, 10, -7, 1.1], [-14, 3, 9, 9, 1.2], [7, 1, 8, 10, 1.4], [3, 2, -7, 9, 0.8], [-17, 12, 6, -9, 1]]) drawLine(g, "rgba(255, 235, 245, .3)", wide, [[x, y], [x + dx, y + dy]]);
-  words(g, "#ffffff", 2.35, [["GIRTH", 0, 5, 7.4], ["BOSSES", 0, 7.6, 7.8]]);
+  words(g, "#ffffff", 2.35, [["GURTH", 0, 5, 7.4], ["BOSSES", 0, 7.6, 7.8]]);
 }
 function drawLime(g, w, h) {
   plain(g, w, h, "#e4ef3f", "#dbe637");
@@ -130,13 +130,13 @@ function drawBrown(g, w, h) {
   g.fillStyle = "#17171a";
   g.beginPath(); g.roundRect(-3.1, 8.6, 6.2, 2.8, 0.4); g.fill();
   drawLine(g, "#f2efe8", 0.13, [[-2.75, 8.95], [2.75, 8.95], [2.75, 11.05], [-2.75, 11.05], [-2.75, 8.95]]);
-  words(g, "#f2efe8", 0.95, [["GIRTH", 0, 9.93, 3.6], ["BOSS", 0, 10.85, 3.6]]);
+  words(g, "#f2efe8", 0.95, [["GURTH", 0, 9.93, 3.6], ["BOSS", 0, 10.85, 3.6]]);
 }
-function drawGirthteryx(g, w, h) {
+function drawGurthteryx(g, w, h) {
   plain(g, w, h, "#9cbac0", "#8eacb3");   // pale blue sides, and an olive front that is narrow in the middle
   measured(g, w, h);
   fillShape(g, "#57503c", [[-5.6, 0], [5.6, 0], [3.9, 7.4], [6.2, 16], [-6.2, 16], [-3.9, 7.4]]);
-  words(g, "#ffffff", 1.35, [["GIRTHTERYX", 0, 6.6, 7.4]]);
+  words(g, "#ffffff", 1.35, [["GURTHTERYX", 0, 6.6, 7.4]]);
 }
 function drawPoo(g, w, h) {
   plain(g, w, h, "#8a5632", "#7c4a29");
@@ -196,7 +196,7 @@ function brownParts(add) {
   toggle(add, 0, -2.4, 5.5);
   add(PART.tube([[-0.2, -2.8, 5.5], [-1.4, -5.4, 5.6], [-1.1, -7.6, 5.6], [0, -8.2, 5.7], [1.1, -7.6, 5.6], [1.4, -5.4, 5.6], [0.2, -2.8, 5.5]], 0.17), "#8fc3dc");
 }
-function girthteryxParts(add) {
+function gurthteryxParts(add) {
   loops(add, "#1b1b1f");
   add(PART.tube([[-5.6, 0.4, 2.2], [-6.8, -2.5, 2.8], [-7, -6, 3], [-6.4, -9.8, 3.2]], 0.15), "#1a1a1d");
   add(PART.ball, "#1a1a1d", [-6.7, -7.6, 3.1], [0.45, 0.8, 0.45]);

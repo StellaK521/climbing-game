@@ -307,8 +307,8 @@ const printCode = ({ front, around, belt, low = -30, wide = front ? 26 : 29 }, i
           if (${front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.96);
         }`;
 
-// The words on the front of the "Girth Bosses" tee
-function drawGirthBosses(g, size) {
+// The words on the front of the "Gurth Bosses" tee
+function drawGurthBosses(g, size) {
   g.fillStyle = "#1c1b20";
   g.textAlign = "center";
   g.lineJoin = "round";
@@ -316,7 +316,7 @@ function drawGirthBosses(g, size) {
   g.lineWidth = 9;
   g.font = "900 128px 'Arial Black', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif";
   for (const draw of ["fillText", "strokeText"]) {
-    g[draw]("GIRTH", size / 2, 128, 400);
+    g[draw]("GURTH", size / 2, 128, 400);
     g[draw]("BOSSES", size / 2, 256, 460);
   }
 }
@@ -367,7 +367,7 @@ const KNITS = {
       s.fillStyle = "#fff";
       s.textAlign = "center";
       s.font = `900 ${Math.round(204 / cell)}px Rockwell, Georgia, 'Times New Roman', serif`;
-      for (const [x, y] of [[w / 2, 388], [0, 452], [w, 452]]) s.fillText("patagirth", x / cell, y / cell, 690 / cell);
+      for (const [x, y] of [[w / 2, 388], [0, 452], [w, 452]]) s.fillText("patagurth", x / cell, y / cell, 690 / cell);
     }), dots = small.getContext("2d").getImageData(0, 0, small.width, small.height).data;
     g.fillStyle = ink;   // stitch by stitch
     for (let j = 0; j < small.height; j++) for (let i = 0; i < small.width; i++) if (dots[(i + j * small.width) * 4 + 3] > 105) g.fillRect(i * cell, j * cell, cell + 0.5, cell + 0.5);
@@ -620,7 +620,7 @@ const CLOTHES = [
   { id: "top-blue", slot: "top", name: "Cobalt tee", price: 30, make: "fitted", color: "#1f62d6" },
   { id: "top-sun", slot: "top", name: "Sunny strap top", price: 35, make: "strappy", color: "#ffb21f", trim: "#f09a10", only: "girl", back: true },
   { id: "top-mustard", slot: "top", name: "Mustard tank", price: 25, make: "tank", color: "#a67f1c", trim: "#8a6614", only: "girl" },
-  { id: "top-bosses", slot: "top", name: "Girth Bosses tee", price: 40, make: "tee", color: "#fbfaf5", trim: "#ece9e0", print: { draw: drawGirthBosses, front: true } },
+  { id: "top-bosses", slot: "top", name: "Gurth Bosses tee", price: 40, make: "tee", color: "#fbfaf5", trim: "#ece9e0", print: { draw: drawGurthBosses, front: true } },
   { id: "top-greens", slot: "top", name: "Two-green tee", price: 35, make: "panelTee", pattern: "twoGreens", color: "#7f8a1c", A: "#bcc277", B: "#d3d79a", C: "#6c7517" },
   { id: "top-mountain", slot: "top", name: "Mountain tee", price: 50, make: "slimTee", color: "#cfcabb", trim: "#c4bfaf", print: { draw: (g, w, h) => drawMountains(g, w, h), size: [2048, 512], around: true } },
   { id: "top-murphy", slot: "top", name: "Gurthy Murphy top", price: 100, make: "longTop", back: true, pattern: "yoke", color: "#6c9a37", A: "#3c4048", B: "#dfe6c6", C: "#5f8a2e", print: [{ draw: (g, size) => drawVizsla(g, size), size: [1024, 1024], low: -35, wide: 18 }, { draw: (g, size) => drawGurthyMurphy(g, size), size: [1024, 1024], low: -24, wide: 24, front: true }] },
@@ -629,7 +629,7 @@ const CLOTHES = [
   { id: "top-pink", slot: "top", name: "Pink racer tank", price: 35, make: "racer", pattern: "racerPlain", color: "#f3b3ba", A: "#4d1f2a", B: "#e79fa8", C: "#4d1f2a", only: "girl" },
   { id: "top-night", slot: "top", name: "Midnight racer tank", price: 45, make: "racer", neck: "V", pattern: "racerPanels", color: "#1c2233", A: "#6fa583", B: "#eef2e4", C: "#2b3349", only: "girl" },
   { id: "top-hoodie", slot: "top", name: "Blue button hoodie", price: 70, make: "hoodie", pattern: "henley", color: "#1d50b8", A: "#163f97", B: "#d9dce0", C: "#12347e" },
-  { id: "top-fleece", slot: "top", name: "Plum patagirth fleece", price: 75, make: "fleece", pattern: "snapFleece", color: "#7c2c55", A: "#432038", B: "#c274b0", C: "#2c141f" },
+  { id: "top-fleece", slot: "top", name: "Plum patagurth fleece", price: 75, make: "fleece", pattern: "snapFleece", color: "#7c2c55", A: "#432038", B: "#c274b0", C: "#2c141f" },
   { id: "top-ridge", slot: "top", name: "Blue ridge jacket", price: 75, make: "jacket", hood: true, pattern: "ridge", color: "#7e97c2", A: "#4d679f", B: "#232833", C: "#a9b9d8" },
   { id: "top-bark", slot: "top", name: "Brown storm jacket", price: 75, make: "jacket", pattern: "storm", color: "#483a32", A: "#271e19", B: "#53443a", C: "#15110f" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
@@ -639,8 +639,8 @@ const CLOTHES = [
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
   { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
-  { id: "hat-pato-lime", slot: "hat", name: "Lime patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#bcc038", ink: "#24292b", cuff: "#24292b", band: 0.9, darts: true },
-  { id: "hat-pato-pink", slot: "hat", name: "Pink patagirth beanie", price: 60, make: "beanie", knit: "word", color: "#f08bb6", ink: "#33232d", cuff: "#33232d", band: 0.9, darts: true },
+  { id: "hat-pato-lime", slot: "hat", name: "Lime patagurth beanie", price: 60, make: "beanie", knit: "word", color: "#bcc038", ink: "#24292b", cuff: "#24292b", band: 0.9, darts: true },
+  { id: "hat-pato-pink", slot: "hat", name: "Pink patagurth beanie", price: 60, make: "beanie", knit: "word", color: "#f08bb6", ink: "#33232d", cuff: "#33232d", band: 0.9, darts: true },
   { id: "hat-sand", slot: "hat", name: "Sand bucket hat", price: 60, make: "bucket", fit: true, color: "#bba98c", dark: "#7a6950", light: "#ddceb1", band: "#46505b", cord: "#4b3c2a", brim: [1.6, 0.8, 3.4], wide: 7, wave: 0.6 },
   { id: "hat-blue", slot: "hat", name: "Blue bucket hat", price: 60, make: "bucket", fit: true, color: "#2f62c2", dark: "#1b3f8c", light: "#6f9ae6", cord: "#2450a8", brim: [1.4, 6.2, 5.6], wide: 5.6, wave: 0.5, soft: 1 },
   { id: "hat-fur", slot: "hat", name: "Fur hat", price: 80, make: "fur" },
@@ -819,7 +819,7 @@ function shoeMaterial(draw) {
         g.textAlign = "center";
         g.textBaseline = "middle";
         g.font = `900 ${size}px "Arial Black", "Arial Rounded MT Bold", sans-serif`;
-        g.fillText("GIRTH BOSS", 0, 0, long);
+        g.fillText("GURTH BOSS", 0, 0, long);
         g.restore();
       });
       g.restore();

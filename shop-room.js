@@ -102,6 +102,15 @@ const shopRoom = (() => {
   })();
 
   // A birch board full of holes, white shelves above it and drawers below
+  // The brands, each with its own part of the wall: the sign, from where to where, and its clothes on the wall below it.
+  // A piece of clothing is: its picture in shop-pictures.js, how far from the middle of this part, how high, and how big.
+  const BRANDS = [
+    { name: "Gurthy Murphy", from: -268, to: -187, back: "#5f8a2e", ink: "#f6f1dc", size: 80, pieces: [["girl top-murphy", 0, 202, 73], ["boy top-murphy", 0, 124, 73]] },
+    { name: "patagurth", from: -185, to: -104, back: "#f08bb6", ink: "#33232d", size: 78, pieces: [["girl top-fleece", 0, 202, 73], ["hat-pato-lime", -19, 149, 35], ["hat-pato-pink", 19, 149, 35], ["boy top-fleece", 0, 103, 73]] },
+    { name: "Gurth Bosses", from: -102, to: 104, back: "#23302d", ink: "#ffd23f", size: 118, under: "CLIMBING SHOP", pieces: [["girl top-bosses", -68, 210, 58], ["boy top-bosses", 68, 210, 58], ["bag-pink", -80, 160, 34], ["bag-brown", 80, 160, 34], ["bag-brown", -80, 116, 34], ["bag-pink", 80, 116, 34]] },
+    { name: "GURTHTERYX", from: 106, to: 224, back: "#2c3a2a", ink: "#e8f0d8", size: 76, pieces: [["girl top-ridge", -27, 205, 66], ["girl top-bark", 28, 205, 66], ["bag-girthteryx", -36, 157, 32], ["bag-girthteryx", 0, 157, 32], ["bag-girthteryx", 36, 157, 32]] },
+    { name: "GURTHCOSTER", from: 226, to: 344, back: "#e2472f", ink: "#ffffff", size: 68, pieces: [["girl pants-camo", -28, 190, 88], ["boy pants-camo", 29, 190, 88]] },
+  ];
   const BOARD = { low: 66, high: 246, z: ROOM_BACK + 4 };
   function gearWall() {
     const holes = picture(128, 128, (g, w, h) => {
@@ -130,11 +139,11 @@ const shopRoom = (() => {
     wood.add(block(1500, 5, 62), "#f0d8ae", 100, 59, ROOM_BACK + 28);
     steel.add(block(1500, 8, 50), "#4c453e", 100, 4, ROOM_BACK + 27);
     white.add(block(1500, 9, 60), "#fbf8f2", 100, BOARD.high + 5, ROOM_BACK + 28);
-    for (const x of [-105, 106, 345]) white.add(block(9, high, 26), "#fbf8f2", x, (BOARD.low + BOARD.high) / 2, ROOM_BACK + 13);
+    for (const x of [-269, -186, -103, 105, 225, 345]) white.add(block(5, high, 22), "#fbf8f2", x, (BOARD.low + BOARD.high) / 2, ROOM_BACK + 11);
     // Shelves for the shoes
     for (const y of SHOE_ROWS) {
-      steel.add(block(218, 3, 27), "#5d5a57", 226, y, ROOM_BACK + 16);
-      white.add(block(218, 6, 1.2), "#f7f3ea", 226, y - 1.5, ROOM_BACK + 30.4);
+      steel.add(block(230, 3, 27), "#5d5a57", 225, y, ROOM_BACK + 16);
+      white.add(block(230, 6, 1.2), "#f7f3ea", 225, y - 1.5, ROOM_BACK + 30.4);
       for (let x = 135; x < 330; x += 36) steel.add(block(13, 3.4, 0.6), "#e2527e", x, y - 1.5, ROOM_BACK + 31.4);
     }
     wood.mesh(new THREE.MeshStandardMaterial({ map: grain(), vertexColors: true, roughness: 0.65 }));
@@ -152,7 +161,7 @@ const shopRoom = (() => {
     tube.position.set(100, BOARD.high - 1, ROOM_BACK + 12);
     room.add(light, tube);
   }
-  const SHOE_ROWS = [84, 120, 156];
+  const SHOE_ROWS = [84, 113];
 
   // ---------- Gear ----------
 
@@ -210,25 +219,25 @@ const shopRoom = (() => {
   function gear() {
     const soft = pile(), hard = pile(), z = BOARD.z;
     [["#2f7fd6", "#f6f6f6", "#f4c22b"], ["#ec6a4d", "#ffe3b8", "#3a9b7a"], ["#43b05c", "#fff36b", "#e2527e"], ["#8a63c9", "#f3d3ff", "#40b7c9"]].forEach(([main, fleck, band], i) => {
-      hangingRope(soft, -266 + i * 25, 206, z, main, fleck, band);
-      hangingRope(soft, -266 + i * 25, 134, z, ...[["#f0b429", "#d9542b", "#2f7fd6"], ["#28a3a8", "#e7fbff", "#ef7f3b"], ["#d6457f", "#ffd6e6", "#ffffff"], ["#9bc53d", "#38571a", "#8a63c9"]][i]);
+      hangingRope(soft, -398 + i * 25, 206, z, main, fleck, band);
+      hangingRope(soft, -398 + i * 25, 134, z, ...[["#f0b429", "#d9542b", "#2f7fd6"], ["#28a3a8", "#e7fbff", "#ef7f3b"], ["#d6457f", "#ffd6e6", "#ffffff"], ["#9bc53d", "#38571a", "#8a63c9"]][i]);
     });
-    [["#e2452f", "#20252b"], ["#2a6fb8", "#f3a83b"], ["#2c2f36", "#7fd13b"], ["#7a4fb5", "#e9e3f7"], ["#1f8f7a", "#f6d04d"]].forEach(([main, trim], i) => harness(soft, 142 + i * 42, 226, z, main, trim));
-    ["#e2452f", "#f4c22b", "#2f7fd6", "#43b05c", "#d6457f", "#8a63c9", "#ef7f3b"].forEach((sling, i) => quickdraw(soft, hard, -88 + i * 9, 222, z + 5, sling, i % 2 ? "#c9ced4" : "#f0a63a"));
-    crashPad(soft, -246, 86, 74, "#1ea7c4", "#e8442f", "#222529");
-    crashPad(soft, -158, 74, 62, "#d8e23a", "#2b2e34", "#3a3d42");
-    crashPad(soft, 268, 88, 66, "#2b2e34", "#e2527e", "#1ea7c4");
-    crashPad(soft, 360, 80, 76, "#ef7f3b", "#fff1d8", "#2b2e34");
+    [["#e2452f", "#20252b"], ["#2a6fb8", "#f3a83b"], ["#2c2f36", "#7fd13b"], ["#7a4fb5", "#e9e3f7"], ["#1f8f7a", "#f6d04d"]].forEach(([main, trim], i) => harness(soft, 372 + i * 42, 226, z, main, trim));
+    ["#e2452f", "#f4c22b", "#2f7fd6", "#43b05c", "#d6457f", "#8a63c9", "#ef7f3b"].forEach((sling, i) => quickdraw(soft, hard, -26 + i * 9, 236, z + 5, sling, i % 2 ? "#c9ced4" : "#f0a63a"));
+    crashPad(soft, -372, 86, 74, "#1ea7c4", "#e8442f", "#222529");
+    crashPad(soft, -466, 74, 62, "#d8e23a", "#2b2e34", "#3a3d42");
+    crashPad(soft, 400, 88, 66, "#2b2e34", "#e2527e", "#1ea7c4");
+    crashPad(soft, 496, 80, 76, "#ef7f3b", "#fff1d8", "#2b2e34");
     // Folded shirts and boxes on the counter
-    ["#d6457f", "#28a3a8", "#f0b429", "#2f5fa8", "#ece7dc"].forEach((tone, i) => soft.add(cushion(34, 5, 26, 2.2), tone, -250 + (i % 2) * 1.5, 64.5 + i * 5, ROOM_BACK + 30));
-    ["#43b05c", "#8a63c9", "#e2452f"].forEach((tone, i) => soft.add(cushion(34, 5, 26, 2.2), tone, -206 - (i % 2) * 1.5, 64.5 + i * 5, ROOM_BACK + 30));
+    ["#d6457f", "#28a3a8", "#f0b429", "#2f5fa8", "#ece7dc"].forEach((tone, i) => soft.add(cushion(34, 5, 26, 2.2), tone, -376 + (i % 2) * 1.5, 64.5 + i * 5, ROOM_BACK + 30));
+    ["#43b05c", "#8a63c9", "#e2452f"].forEach((tone, i) => soft.add(cushion(34, 5, 26, 2.2), tone, -330 - (i % 2) * 1.5, 64.5 + i * 5, ROOM_BACK + 30));
     soft.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }));
     hard.mesh(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.55 }));
   }
 
   // The table at the front right, and the rail on the left
-  const TABLE = { x: 232, z: -190, high: 72, wide: 190, deep: 84 };
-  const RAIL = { from: V(-262, 0, -330), to: V(-118, 0, -222), high: 172 };
+  const TABLE = { x: 330, z: -190, high: 72, wide: 190, deep: 84 };
+  const RAIL = { from: V(-424, 0, -330), to: V(-280, 0, -222), high: 172 };
   function furniture() {
     const steel = pile(), white = pile(), soft = pile(), { x, z, high, wide, deep } = TABLE;
     white.add(block(wide, 6, deep), "#faf7f0", x, high - 3, z);
@@ -301,16 +310,18 @@ const shopRoom = (() => {
     g.lineTo(w, h); g.fill();
   };
   function signs() {
-    const y = 296, z = ROOM_BACK + 2;
-    sign(0, y + 2, z, 206, 58, (g, w, h) => {   // over her head
-      g.fillStyle = "#23302d"; g.fillRect(0, 0, w, h);
-      peaks(g, w, h, h, h * 0.62, "#31463f");
-      letters(g, "GIRTH BOSSES", w / 2, h * 0.42, 118, "#ffd23f", 4);
-      letters(g, "CLIMBING SHOP", w / 2, h * 0.79, 50, "#fff6df", 16);
-    });
-    // Banners further along, for wide screens
-    for (const [x, back, front, text] of [[470, "#e2527e", "#ffffff", "patagirth"], [600, "#2c3a2a", "#e8f0d8", "GIRTHTERYX"], [-360, "#2f7fd6", "#ffffff", "patagirth"], [-480, "#ef7f3b", "#fff6df", "GIRTHTERYX"]]) {
-      sign(x, y, z, 108, 44, (g, w, h) => { g.fillStyle = back; g.fillRect(0, 0, w, h); letters(g, text, w / 2, h / 2, text === "patagirth" ? 100 : 74, front); });
+    for (const { name, from, to, back, ink, size, under } of BRANDS) {
+      // They stand on the shelf, each above its own clothes
+      sign((from + to) / 2, BOARD.high + (under ? 39 : 32), ROOM_BACK + 40, to - from - 4, under ? 58 : 44, (g, w, h) => {
+        g.fillStyle = back;
+        g.fillRect(0, 0, w, h);
+        if (under) {
+          peaks(g, w, h, h, h * 0.62, "#31463f");
+          letters(g, name.toUpperCase(), w / 2, h * 0.42, size, ink, 4);
+          letters(g, under, w / 2, h * 0.79, 50, "#fff6df", 16);
+        } else if (name.includes(" ")) name.split(" ").forEach((word, i) => letters(g, word, w / 2, h * (0.31 + i * 0.4), size, ink, 2));
+        else letters(g, name, w / 2, h * 0.53, size, ink);
+      });
     }
   }
   // A big photo of one of the maps, like the posters in real shops
@@ -329,16 +340,17 @@ const shopRoom = (() => {
   function goods() {
     // name, x, y (the middle), z, how big, how far it is turned
     const list = [], put = (name, x, y, z, size, turn = 0) => list.push([name, x, y, z, size, turn]);
+    for (const { from, to, pieces } of BRANDS) for (const [name, x, y, size] of pieces) put(name, (from + to) / 2 + x, y, BOARD.z + 6 + list.length * 0.05, size);
     SHOE_ROWS.forEach((y, row) => {
-      for (let i = 0; i < 6; i++) put("shoes-" + (1 + ((i >> 1) + row * 3) % 4), 137 + i * 35 + (i % 2) * -5, y + 9.5, ROOM_BACK + (i % 2 ? 21 : 15), 31);
+      for (let i = 0; i < 6; i++) put("shoes-" + (1 + ((i >> 1) + row * 3) % 4), 130 + i * 37 + (i % 2) * -6, y + 9.5, ROOM_BACK + (i % 2 ? 21 : 15), 33);
     });
-    ["bag-pink", "bag-frog", "bag-lime", "bag-blue", "bag-poo", "bag-brown"].forEach((name, i) => put(name, -92 + (i % 3) * 25, 172 - Math.floor(i / 3) * 38, BOARD.z + 5 + i * 0.1, 27));
-    ["hat-pato-lime", "hat-sand", "hat-pato-pink", "hat-blue", "hat-teal", "hat-frog"].forEach((name, i) => put(name, 366 + (i % 3) * 36, 208 - Math.floor(i / 3) * 44, BOARD.z + 6, 32));
-    ["girl top-mountain", "girl top-pink", "girl top-greens"].forEach((name, i) => put(name, 372 + i * 50, 112, BOARD.z + 6 + i, 50));
-    ["hat-pato-pink", "hat-teal", "hat-beanie", "hat-star"].forEach((name, i) => put(name, TABLE.x - 24 + i * 20, TABLE.high + 8.5, TABLE.z + 12 + (i % 2) * 9, 21));
-    ["bag-girthteryx", "bag-blue", "bag-pink", "bag-lime", "bag-brown"].forEach((name, i) => put(name, TABLE.x - 34 + i * 22, TABLE.high + 13, TABLE.z - 22, 26));
+    // Clothes without a brand hang further along
+    ["hat-sand", "hat-blue", "hat-frog", "hat-fern", "hat-cap", "hat-fur"].forEach((name, i) => put(name, 376 + i * 37, 178, BOARD.z + 6, 33));
+    ["girl top-mountain", "girl top-pink", "girl top-greens", "girl top-keep"].forEach((name, i) => put(name, 384 + i * 56, 128, BOARD.z + 6 + i * 0.1, 56));
+    ["hat-star", "hat-teal", "hat-beanie", "hat-dragon"].forEach((name, i) => put(name, TABLE.x - 24 + i * 20, TABLE.high + 8.5, TABLE.z + 12 + (i % 2) * 9, 21));
+    ["bag-frog", "bag-blue", "bag-poo", "bag-lime", "bag-2"].forEach((name, i) => put(name, TABLE.x - 34 + i * 22, TABLE.high + 13, TABLE.z - 22, 26));
     ["shoes-4", "shoes-2"].forEach((name, i) => put(name, TABLE.x - 58 + i * 34, 44.5, TABLE.z + TABLE.deep / 2 + 22, 32));
-    const clothes = ["boy top-ridge", "girl top-hoodie", "girl top-sun", "boy top-murphy", "girl pants-leopard", "girl top-fleece", "girl pants-mauve", "boy top-bosses", "girl top-lime", "boy top-bark", "girl pants-blue", "boy top-keep"];
+    const clothes = ["boy top-blue", "girl top-hoodie", "girl top-sun", "boy top-greens", "girl pants-leopard", "girl top-night", "girl pants-mauve", "boy top-mountain", "girl top-lime", "boy top-hoodie", "girl pants-blue", "boy top-keep"];
     clothes.forEach((name, i) => {
       const t = (i + 0.7) / clothes.length, size = name.includes("pants") ? 74 : 62;
       put(name, mix(RAIL.from.x, RAIL.to.x, t), RAIL.high - 9 - size / 2, mix(RAIL.from.z, RAIL.to.z, t), size, 0.62);
