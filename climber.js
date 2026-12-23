@@ -1193,7 +1193,8 @@ function relaxHands(step) {
   moveFingers(step, (i) => {
     const side = front ? 1 - i : i;   // seen from the front, left and right swap places
     const waves = game.mode === "title" && !game.shopping && !icePicks.shown() && side === 1 && body.hands[1].p.y > body.chest.p.y + 10;
-    return body.clap || waves || (body.hands[side].flat > 0.3 && !icePicks.shown()) ? OPEN : body.hands[side].jam > 0.3 ? JAMMED : holdsOn(side) ? HOLDS : LOOSE;
+    const falls = game.mode === "fall" && ragdoll.on && !ragdoll.landed;
+    return body.clap || waves || falls || (body.hands[side].flat > 0.3 && !icePicks.shown()) ? OPEN : body.hands[side].jam > 0.3 ? JAMMED : holdsOn(side) ? HOLDS : LOOSE;
   });
 }
 
