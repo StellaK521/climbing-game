@@ -16,6 +16,7 @@ const newSave = () => ({
   who: null,   // "girl" or "boy", once chosen
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
+  gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the sound button
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, gym: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
@@ -43,6 +44,7 @@ function tiersFromSteps(steps) {
 function readSave(old) {
   Object.assign(save, newSave());
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
+  if (Array.isArray(old.gifts)) save.gifts = [...new Set(old.gifts)];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
   for (const id of ["cliff", "sea", "snow"]) {
     save.bests[id] = whole(old.bests?.[id], 1e6);
@@ -92,6 +94,17 @@ function readSave(old) {
   }
 }
 try { readSave(JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { /* nothing saved yet, or saving is turned off */ }
+
+// Gives the coins from settings.js, but only once. Says whether they were new.
+function giveGift() {
+  const { name, coins } = SETTINGS.gift;
+  if (save.gifts.includes(name)) return false;
+  save.gifts.push(name);
+  save.coins += coins;
+  return true;
+}
+const newGift = giveGift();
+if (newGift) storeSave();
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
