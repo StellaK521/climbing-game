@@ -33,7 +33,7 @@ function knockOff(g) {
   rock.goat = false;   // from now on it is a hold like any other
   rock.perch = true;
   flyingGoats.push({ g, t: 0, side: Math.sign(s.x - body.chest.p.x) || g.dir });
-  for (let i = 0; i < GOAT_PUSH.coins; i++) takeCoin({ a: rock.a + ((i - 2) * 22) / R, h: rock.h + 60 + (i % 2) * 18, rad: R + 60 }, i);
+  coinBurst.start(new THREE.Vector3(s.x, s.h + 62, s.z + 62), GOAT_PUSH.coins);   // see coin-burst.js
   sound.goat(1.2);
   sound.bigGrab();
   puff(new THREE.Vector3(s.x, s.h + 40, s.z + 40), 16, { size: 20, speed: 170 });
@@ -41,7 +41,6 @@ function knockOff(g) {
   cam.shake = 8;
   game.speed = 0.15;   // the world stops for a blink
   game.holdLeft = 1;
-  say(`Goat knocked off! +${GOAT_PUSH.coins} coins`);
 }
 
 {
