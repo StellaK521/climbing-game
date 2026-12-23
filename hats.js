@@ -338,6 +338,7 @@ Object.assign(GARMENTS, {
     const lift = (turn) => mix(-0.24, item.high, ((Math.cos(turn) + 1) / 2) ** 1.25);
     const way = (turn, up) => [Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)];
     const BRIDGE = 1.15, WIDE = 4.75;   // half of the bridge, and half of a glass
+    const SMALL = 0.6;   // the glasses are drawn bigger than they are worn
     // The edge of a glass, seen from the front: high beside the nose, and lower and rounder on the outside
     const edge = (t) => {
       const c = Math.cos(t), s = Math.sin(t), x = Math.sign(c) * Math.abs(c) ** 0.86 * WIDE;
@@ -371,40 +372,42 @@ Object.assign(GARMENTS, {
       const turnAt = (along) => { const t = Math.min(Math.abs(along) / step, turns.length - 1.001), i = Math.floor(t); return Math.sign(along) * mix(turns[i], turns[i + 1], t - i); };
       const place = (along, up, out) => {
         // The glasses lean forward, so that you see them from the front
-        const lean = 0.42 * Math.max(0, up + 3) * (1 - smooth((Math.abs(along) - 9) / 5));
+        const lean = 0.42 * Math.max(0, up + 3 * SMALL) * (1 - smooth((Math.abs(along) / SMALL - 9) / 5));
         const turn = turnAt(along), far = radius(turn) + out + lean;
         return way(turn, lift(turn) + up / far).map((v, k) => M[k] + v * far);
       };
+
+      const placeSmall = (along, up, out) => place(along * SMALL, up * SMALL, out * SMALL);
 
       const PROFILE = [[-0.35, 0.75], [-0.15, 1.55], [0.2, 1.95], [0.65, 1.95], [1.05, 1.5], [1.3, 0.7], [1.45, -3.2]];   // from the glass outwards: how wide, how high
       const rim = (side) => sheetShape(56, PROFILE.length - 1, (u, v) => {
         const t = u * Math.PI * 2, [x, y] = edge(t), [x1, y1] = edge(t - 0.02), [x2, y2] = edge(t + 0.02), long = Math.hypot(x2 - x1, y2 - y1) || 1;
         const [wide, out] = PROFILE[Math.round(v * (PROFILE.length - 1))];
-        return place(side * (x + ((y2 - y1) / long) * wide), y - ((x2 - x1) / long) * wide, out);
+        return placeSmall(side * (x + ((y2 - y1) / long) * wide), y - ((x2 - x1) / long) * wide, out);
       }, { round: true, flip: side < 0 });
       const lens = (side) => {
         const g = sheetShape(40, 10, (u, v) => {
           const [x, y] = edge(u * Math.PI * 2), [cx, cy] = [BRIDGE + 1.2 + WIDE, -0.35];
-          return place(side * mix(cx, x, v), mix(cy, y, v), 0.8 + 0.95 * (1 - v * v));   // it bulges out a little
+          return placeSmall(side * mix(cx, x, v), mix(cy, y, v), 0.8 + 0.95 * (1 - v * v));   // it bulges out a little
         }, { round: true, flip: side < 0 });
         const { uv } = g.attributes;
         for (let i = 0; i < uv.count; i++) { const [x, y] = edge(uv.getX(i) * Math.PI * 2), v = 1 - uv.getY(i); uv.setXY(i, 0.5 + (side * v * (x - BRIDGE - 1.2 - WIDE)) / 10, 0.5 + (v * (y + 0.35)) / 8); }
         return g;
       };
-      const start = BRIDGE + 1.2 + WIDE * 2 + 0.6, total = turns.length * step;
+      const start = (BRIDGE + 1.2 + WIDE * 2 + 0.6) * SMALL, total = turns.length * step;
       const shapes = {
         right: rim(1), left: rim(-1), glassRight: lens(1), glassLeft: lens(-1),
         // Leather between the glasses, with a round knob on it
         bridge: sheetShape(10, 12, (u, v) => {
           const x = (u * 2 - 1) * (BRIDGE + 0.6), a = v * Math.PI;
-          return place(x, 0.55 + Math.cos(a) * (1.05 + 0.25 * (x / BRIDGE) ** 2), Math.sin(a) * 1.7 - 0.3);
+          return placeSmall(x, 0.55 + Math.cos(a) * (1.05 + 0.25 * (x / BRIDGE) ** 2), Math.sin(a) * 1.7 - 0.3);
         }),
-        knob: new THREE.SphereGeometry(0.72, 16, 12).scale(1, 1, 0.8).translate(...place(0, 0.6, 1.5)),
+        knob: new THREE.SphereGeometry(0.72 * SMALL, 16, 12).scale(1, 1, 0.8).translate(...placeSmall(0, 0.6, 1.5)),
         // The strap, wide where it is sewn to the frame
         strap: sheetShape(120, 8, (u, v) => {
           const long = start + u * 2 * (total - start), side = long < total ? 1 : -1, along = long < total ? long : 2 * total - long;
           const sewn = 1 - smooth((along - start) / 4), a = v * Math.PI;
-          return place(side * along, mix(0, -1.35, sewn) + Math.cos(a) * mix(0.95, 1.5, sewn), Math.sin(a) ** 0.5 * mix(0.55, 1, sewn) - 0.15);
+          return place(side * along, mix(0, -1.35 * SMALL, sewn) + Math.cos(a) * mix(0.7, 1.5 * SMALL, sewn), Math.sin(a) ** 0.5 * mix(0.45, 0.7, sewn) - 0.1);
         }),
       };
       shapes.strap.attributes.uv.array.forEach((v, i, all) => { all[i] = i % 2 ? v * 0.5 : v * 9; });
