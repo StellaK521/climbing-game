@@ -14,7 +14,7 @@ const CHARACTERS = [
     grip: 1.1,
     look: {
       who: "girl", build: 2.35, skin: 1, colour: "#e6cf9f", hair: "highpony", shoes: 5,
-      wearing: { pants: "kit-jan-pants", top: "kit-jan-top", hat: "kit-jan-band", eyes: "eyes-none" },
+      wearing: { pants: "kit-jan-pants", top: "kit-jan-top", hat: "kit-jan-cap", eyes: "eyes-none" },
       own: { face: "jan", eyes: "#5f8f86", brows: "#a5875a", thickBrows: true },
     },
   },
@@ -71,17 +71,12 @@ Object.assign(GARMENTS, {
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),
   kitTop: (item) => ({ ...GARMENTS.tank(item), material: patternMaterial(item) }),
-  // A stretchy band around the head. It lies on the hair, so its shape comes later: see bandAround() in hats.js
-  headband: (item) => {
-    const object = new THREE.Group(), band = hatPiece(object, undefined, new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.85, side: THREE.DoubleSide }));
-    return { object, band };
-  },
 });
 
 const KITS = [
   { id: "kit-jan-top", slot: "top", make: "kitTop", pattern: "kitTop", color: "#c8303a", A: "#26365f", B: "#f4f3ee", print: { draw: drawBadge, size: [1024, 1024], front: true } },
   { id: "kit-jan-pants", slot: "pants", make: "leggings", pattern: "leggings", color: "#1d2130", A: "#171a27", B: "#434a62" },
-  { id: "kit-jan-band", slot: "hat", make: "headband", color: "#1b2136" },
+  { id: "kit-jan-cap", slot: "hat", make: "peakCap", color: "#f8bcd6", dark: "#d98db2", under: "#1d2136", ink: "#c4122f", sun: "#ffc629" },
 ];
 
 // Nobody can play a character yet. Adding ?jan to the address of the game is for trying Jan. Not in a race: there everyone is equal.

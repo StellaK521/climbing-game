@@ -265,14 +265,16 @@ function makeModel() {
     strandHair.visible = style.id !== "bald";
     if (!strandHair.visible) return;
     const name = style.id, sculpted = isSculpted(name), light = sculpted ? 1.35 : 2.2, fit = measureHead(shape).hat;
-    const press = coversHair(hat) && underHat(hat, style.knot, style.round);
+    const press = coversHair(hat) && underHat(hat, style.knot && hat !== "peakCap", style.round);
     const squeeze = press && ((q, tail) => {
       if (tail && style.id === "bun") return ["frog", "bucket", "fur"].includes(hat);   // no room for a bun under these
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
-      const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (hat !== "cap" ? 0.3 : 0));
+      const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), open = hat === "peakCap" && p[2] > 5;   // the opening for the ponytail
+      const out = Math.max(0, press(...p) + (hat !== "cap" ? 0.3 : 0)) * (open ? smooth((Math.abs(p[0]) - 1.5) / 3) : 1);
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
       if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
+      if (open && Math.abs(p[0]) < 7) return p[1] > 37.5;
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round || style.dull ? 2.2 : 1);   // out of sight
     });
     const kind = (sculpted ? "locks" : "strands") + (style.dull ? "Dull" : "");
@@ -313,14 +315,6 @@ function makeModel() {
     flower.quaternion.setFromUnitVectors(V(0, 0, -1), FLOWER_FACE);
     flower.rotateZ(0.35);
   }
-  // The same for a headband
-  function placeBand() {
-    const { band } = (worn.hat && worn.hat.userData) || {};
-    if (!band) return;
-    const old = band.geometry;
-    band.geometry = bandAround(shape, strandHair.visible && strandHair.geometry);
-    old.dispose();
-  }
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
@@ -360,7 +354,7 @@ function makeModel() {
       else if (g.object) {
         m = g.object;
         m.scale.setScalar(SIZE);
-        Object.assign(m.userData, { flower: g.flower, band: g.band });
+        if (g.flower) m.userData.flower = g.flower;
         hatPlace.add(m);
       } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
@@ -452,7 +446,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, placeBand, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -466,7 +460,6 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
-  model.placeBand();
 }
 function dressClimber(wearing = save.wearing) {
   if (playingAs() && !game.shopping) { dressCharacter(playingAs()); return; }

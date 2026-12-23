@@ -54,7 +54,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
 | `prints.js` | The pictures printed on tops: the mountains, and the vizsla and "Gurthy Murphy" |
-| `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the headband |
+| `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the peak cap |
 | `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Still locked: they will be unlocked by climbing routes. Add `?jan` to the address to try the first one |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |

@@ -685,8 +685,8 @@ const HAIRS = [
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
 // A "round" style bulges out right under the edge, and keeps some of its bumps.
-// The frog hood covers the ears and the back of the head too. The flower and the headband cover nothing.
-const coversHair = (hat) => !["none", "flower", "headband"].includes(hat);
+// The frog hood covers the ears and the back of the head too. The flower covers nothing.
+const coversHair = (hat) => !["none", "flower"].includes(hat);
 const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
 const underHat = (hat, knot, round) => (x, y, z) => {
   const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + 0.4) - y, back = knot ? smooth((z - 8) / 3) : 0;
