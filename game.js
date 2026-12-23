@@ -218,6 +218,7 @@ function suggestTarget() {
 function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "party") return;
+  if (document.body.classList.contains("on-jacket")) return;   // she picks one with a click
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || game.opening || game.bounce) return;
