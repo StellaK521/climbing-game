@@ -399,9 +399,9 @@ function updateLobby(dt) {
     spring(chest, _cheer.set(x, STAND - 3 + Math.sin(t * 2.2) * 1.2, z), 90, 12, dt);
     hipsFollow(dt);
     standFeet(x, 0, z, dt);
-    follow(hands[0], _cheer.set(chest.p.x - 31, body.hips.p.y + 1, z + 2), 9, dt);
+    follow(hands[0], handOnHip(-1, z, _cheer), 9, dt);
     if (t % 7 < 1.8) follow(hands[1], _cheer.set(chest.p.x + 47 + Math.sin(t * 8) * 9, chest.p.y + 46, z + 16), 9, dt);
-    else follow(hands[1], _cheer.set(chest.p.x + 31, body.hips.p.y + 1, z + 2), 7, dt);
+    else follow(hands[1], handOnHip(1, z, _cheer), 7, dt);
   }));
   sound.update();
 }

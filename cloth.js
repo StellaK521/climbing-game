@@ -20,6 +20,18 @@ const FABRICS = {
 
 // ---------- How cloth hangs ----------
 
+// The girl's rib cage is narrow. Pictures and seams on her tops are made narrower with it, so that words still fit.
+// This is how much, at heights 5 apart from -30 up: the other way round from RIBS in tools/muscles.py.
+const RIB_PLACES = [1, 1.05, 1.14, 1.25, 1.33, 1.3, 1.2, 1.12, 1.03, 1];
+function printPlaces(rest) {
+  const out = Float32Array.from(rest);
+  for (let i = 0; i < out.length; i += 3) {
+    const at = clamp((out[i + 1] + 30) / 5, 0, RIB_PLACES.length - 1.001), k = Math.floor(at), wide = Math.abs(out[i]);
+    out[i] *= 1 + (mix(RIB_PLACES[k], RIB_PLACES[k + 1], at - k) - 1) * (1 - smooth((wide - 12) / 6));   // not on the sleeves
+  }
+  return out;
+}
+
 // slack: how much longer the cloth is than its shape, as [up and down, around]. More makes more folds.
 // size: how wide the folds are. most: how far cloth may move. held(x, y, z): 0 where it is sewn tight, 1 where it is free
 function drape(g, body, { slack = [0.03, 0.02], size = 6, most = 1.6, held = () => 1, ease = 0.4, turns = 44, weight = 0.02, apart = false, seed = 1 }) {
@@ -78,7 +90,7 @@ function drape(g, body, { slack = [0.03, 0.02], size = 6, most = 1.6, held = () 
     }
   }
 
-  g.setAttribute("rest", new THREE.BufferAttribute(rest, 3));
+  g.setAttribute("rest", new THREE.BufferAttribute(body.who === "girl" ? printPlaces(rest) : rest, 3));
   g.setAttribute("position", new THREE.BufferAttribute(p.map((v) => v * SIZE), 3));
   g.computeVertexNormals();
 

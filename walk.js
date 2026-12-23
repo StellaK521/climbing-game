@@ -243,7 +243,7 @@ function updateWalk(dt) {
   hands.forEach((w, i) => {
     const side = i ? 1 : -1, swing = -Math.cos((footPhase(i) - 0.03) * Math.PI * 2);
     const upper = m * (0.36 * swing - 0.02) - 0.05, lower = upper + 0.26 + m * (0.2 + 0.22 * Math.max(0, swing));
-    const long = ARM * ARM_RELAXED, front = long * (Math.sin(upper) + Math.sin(lower)), down = long * (Math.cos(upper) + Math.cos(lower));
+    const long = ARM * armRelaxed(), front = long * (Math.sin(upper) + Math.sin(lower)), down = long * (Math.cos(upper) + Math.cos(lower));
     const right = side * mix(31, 37 - 9 * Math.max(0, swing), m);   // wide enough to pass the shirt
     _w.set(chest.p.x + rx * right - Math.sin(yaw) * front, chest.p.y + 5 - down, chest.p.z + rz * right - Math.cos(yaw) * front);
     follow(w, _w, 15, dt);
