@@ -381,7 +381,7 @@ const snackTexture = (() => {
     g.save();
     g.translate(71, 188); g.rotate(-Math.PI / 2);
     g.fillStyle = "#ffffff"; g.font = "76px 'Lilita One', 'Arial Black', sans-serif";
-    g.fillText("GIRTH", 0, 3, 236);
+    g.fillText("GURTH", 0, 3, 236);
     g.restore();
     g.fillStyle = "#12406e"; g.font = "25px 'Lilita One', 'Arial Black', sans-serif";
     g.fillText("ENERGY BAR", 84, 344, 138);
