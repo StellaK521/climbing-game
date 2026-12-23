@@ -1,0 +1,72 @@
+/* The stone and wood look of the buttons. Used by every screen, and easy to use for new ones:
+
+   <button>                    a sandstone button
+   <button class="big">        the large green one, tied with rope. A <small> in it is a key: <small>Space</small>
+   <button class="bolted">     pale stone with two bolts and a rope
+   <button class="hooked">     with a carabiner
+   <button class="tied">       with a rope at the corner
+
+   For anything else: border-image: var(--tan); background: var(--tan-face);
+   There is also --cream-stone, --gold, --green, --wood and --grey.
+   A small button that is one of a few to pick from is wood, and gold when it is the chosen one (class "on").
+   "flat" is for buttons that should have none of this.
+
+   The pictures are cut in nine: the corners keep their size, and only the middle stretches.
+   So a button can have any width and any height. */
+:root {
+  --green: url("buttons/green.webp") 183 184 fill / 40px / 6px stretch;
+  --cream-stone: url("buttons/cream.webp") 135 136 fill / 30px / 6px stretch;
+  --tan: url("buttons/tan.webp") 135 136 fill / 30px / 6px stretch;
+  --gold: url("buttons/gold.webp") 135 136 fill / 30px / 6px stretch;
+  --wood: url("buttons/wood.webp") 135 136 fill / 30px / 6px stretch;
+  --grey: url("buttons/grey.webp") 79 80 fill / 14px / 3px stretch;
+  /* Behind the pieces, so that no thin line shows where they meet */
+  --green-face: #96ba6d padding-box;
+  --cream-stone-face: #e9dcc2 padding-box;
+  --tan-face: #e2ba84 padding-box;
+  --gold-face: #fbc743 padding-box;
+  --wood-face: #6a4025 padding-box;
+  --grey-face: #cfccc2 padding-box;
+  --letters: "Roboto Condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+}
+button {
+  position: relative;
+  border: 4px solid transparent;
+  border-image: var(--tan); background: var(--tan-face);
+  border-radius: 12px;
+  padding: 7px 17px 9px;
+  color: var(--bark);
+  font: inherit;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .32);
+  cursor: pointer;
+  transition: transform .08s, filter .08s;
+}
+button:hover { filter: brightness(1.07); }
+button:active { transform: translateY(2px); filter: brightness(.94); }
+button:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+
+.big { border-image: var(--green); background: var(--green-face); padding: 11px 32px 15px; color: #24391a; font-size: 37px; font-weight: 900; line-height: 1.15; }
+.big small, kbd { display: inline-block; border: 2px solid transparent; border-radius: 5px; border-image: var(--grey); background: var(--grey-face); color: #3a2f26; font: 800 16px/1.2 var(--letters); text-align: center; text-transform: uppercase; text-shadow: 0 1px 0 rgba(255, 255, 255, .5); }
+.big small { margin-left: 12px; padding: 4px 9px 6px; vertical-align: middle; position: relative; top: -2px; }
+kbd { min-width: 28px; margin-right: 5px; padding: 1px 6px 4px; }
+.bolted { border-image: var(--cream-stone); background: var(--cream-stone-face); }
+
+/* Ropes, bolts and the carabiner lie on top of the corners */
+.big::before, .bolted::before, .hooked::before, .tied::before { content: ""; position: absolute; inset: -9px; pointer-events: none; }
+.big::before { background: url("buttons/rope-top.webp") 0 0 / 38px no-repeat, url("buttons/rope-bottom.webp") 100% calc(100% - 1px) / 38px no-repeat; }
+.bolted::before { background: url("buttons/bolt.webp") 11px 10px / 9px no-repeat, url("buttons/bolt.webp") calc(100% - 11px) 10px / 9px no-repeat, url("buttons/rope-bottom.webp") 100% 100% / 30px no-repeat; }
+.hooked::before { inset: -13px; background: url("buttons/carabiner.webp") 0 0 / 34px no-repeat; }
+.tied::before { background: url("buttons/rope-top.webp") 1px 1px / 28px no-repeat; }
+
+.choices button:not(.dot), .shelves button, .tab, [data-who], button.poor:not(.item, .map) { border-image: var(--wood); background: var(--wood-face); color: var(--cream); text-shadow: 0 1px 2px rgba(20, 8, 0, .8); }
+.choices button.on:not(.dot), .shelves button.on, .tab.on, [data-who].on { border-image: var(--gold); background: var(--gold-face); color: var(--bark); text-shadow: 0 1px 0 rgba(255, 255, 255, .4); }
+
+.dot, .item, .map, .ask, .flat, .builds button, #grab { border-image: none; background: none; text-shadow: none; }
+#grab { border: 0; }
+.item, .map { border-radius: 10px; }
+.item, .map, .ask { text-transform: none; font-weight: 700; }
+
+/* Fetches the pictures of the other screens at the start, so that no button is empty when it first shows */
+body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("buttons/wood.webp") url("buttons/cream.webp") url("buttons/grey.webp") url("buttons/bolt.webp"); position: fixed; width: 0; height: 0; overflow: hidden; visibility: hidden; }

@@ -43,6 +43,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 
 | File | What is in it |
 | --- | --- |
+| `buttons.css`, `buttons/` | The stone and wood look of the buttons, and how to use it for new ones. The letters are Roboto Condensed, which is free to use |
 | `settings.js` | All the difficulty numbers and shop prices. The easiest place to start. |
 | `body-data.js` | The eight bodies (four builds for the girl and four for the boy), faces and three of the hairstyles, made from [MakeHuman](https://github.com/makehumancommunity/makehuman) models. These are CC0: free to use |
 | `hand-data.js` | How the hands open, for clapping. Made from the same MakeHuman models |
