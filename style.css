@@ -510,27 +510,29 @@ body:not(.on-play) #frost { display: none; }
 .levels[hidden] { display: none; }
 #title .levels { margin: 20px 0 0 -2px; }
 #title .levels:not([hidden]) + .big { margin-top: 14px; }
-.touch .levels, #over .levels { justify-content: center; }
-#over .levels { margin-bottom: 14px; }
+.touch .levels { justify-content: center; }
 .levels button { padding: 5px 16px 7px; font-size: 18px; }
 .touch #title .levels { margin: 8px 0 0; }
 @media (max-height: 700px) and (orientation: portrait) {
   .touch #title .levels:not([hidden]) + .big { margin-top: 10px; }
   .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(50dvh - 48px); }
   .touch #title:has(.levels:not([hidden])) #best { margin-top: 8px; }
-  .touch #over:has(.levels:not([hidden])) { padding: 14px 22px; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .touch #title .levels { margin: 0; }
   .touch #title .levels:not([hidden]) + .big { margin-top: 8px; }
-  #over .levels { margin-bottom: 8px; }
 }
 @media (max-width: 360px) {
-  #over .levels, #goods .levels { flex-wrap: nowrap; }
-  #over .levels button, #goods .levels button { padding: 5px 9px 7px; }
+  #goods .levels { flex-wrap: nowrap; }
+  #goods .levels button { padding: 5px 9px 7px; }
 }
 /* In the shop the levels are the lower part of the gym's card */
 .map.has-levels { margin-bottom: 0; border-bottom: 0; border-radius: 10px 10px 0 0; }
 #goods .levels { justify-content: flex-start; margin-bottom: 12px; padding: 2px 12px 12px; border: 3px solid transparent; border-top: 0; border-radius: 0 0 10px 10px; background: rgba(255, 246, 223, .1); }
 #goods .map.has-levels:hover + .levels { background: rgba(255, 246, 223, .2); }
 #goods .map.has-levels.on + .levels { border-color: var(--leaf); }
+/* Out of the gym: there are no coins to count there, so it is in their place. The card of the tutorial has its own button */
+.on-play.in-gym #purse { display: none; }
+#exit-gym { position: fixed; top: 18px; right: 74px; height: 44px; padding: 0 16px 2px; font-size: 19px; }
+.on-over #exit-gym, #exit-gym[hidden], #tutor:not([hidden]) ~ #exit-gym { display: none; }
+.touch #exit-gym { top: calc(var(--high) + 4px); right: calc(var(--right) + 54px); }

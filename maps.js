@@ -3,7 +3,7 @@
 //   tree.js plans the tree, cliff.js plans the cliffs and the gym, and both use the same kinds of places.
 
 const MAPS = [
-  { id: "gym", name: "Training gym", price: 0, radius: 260, wander: 0, words: "One giant gym. Floor above floor.", text: "A climbing gym to practise in, with colourful holds all the way around. Pick how hard the wall is." },
+  { id: "gym", name: "Training gym", price: 0, radius: 260, wander: 0, words: "One giant gym. Floor above floor.", text: "A place to practise, with colourful holds all the way around. A fall takes you back to the last platform. No coins or chests here." },
   { id: "tree", name: "Giant tree", price: 0, radius: 150, wander: 1, words: "One giant tree. No top.", text: "Holds, vines and ladders all the way around." },
   { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Rock holds and ledges all the way around. Goats knock you off their rocks, unless you stop the arrow on the red." },
   { id: "sea", name: "Shark cliff", price: 300, radius: 560, wander: 0.6, words: "One giant cliff in the sea. Mind the shark.", text: "Layers and pillars of rock all the way around, with the sea below. Fall, and a great white shark eats you." },
