@@ -1087,10 +1087,21 @@ let modelTime = 0;
 let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
 const _push = V(), _picking = { way: V(), back: V() };
 
+// In the shop she turns around on her spot when you drag. Everywhere else the model stays straight.
+let shopTurn = 0;
+function turnInShop(step) {
+  const { root } = model, on = game.shopping && game.mode === "title";
+  shopTurn = on ? shopTurn + (game.turn - shopTurn) * (1 - Math.exp(-14 * step)) : 0;
+  const { x, z } = flat(game.at), c = Math.cos(shopTurn), s = Math.sin(shopTurn);
+  root.rotation.set(0, shopTurn, 0);
+  root.position.set(on ? x - x * c - z * s : 0, 0, on ? z + x * s - z * c : 0);
+}
+
 function drawClimberModel() {
   const { mode } = game, front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
+  turnInShop(step);
   icePicks.update(step);
   const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept";
   const facing = front ? Math.PI + game.spinView : 0;   // she faces you on the title screen and the podium

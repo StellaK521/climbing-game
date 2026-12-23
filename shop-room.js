@@ -1,6 +1,6 @@
 // The climbing shop she stands in while the shop is open: a wall of gear, a clothes rail, a table and lights.
 //
-// The room turns with the camera, so the wall is always behind her when you drag to turn.
+// The room and the camera stay still. Only she turns when you drag, so the wall is always behind her.
 // Clothes, shoes, hats and chalk bags are the small pictures from shop-pictures.js, cut out like cardboard,
 // so the shelves show what the game really sells. Everything else is made here.
 // x is left or right, y is height, z is towards the camera, and she stands at 0, 0, 0.
@@ -400,7 +400,6 @@ const shopRoom = (() => {
     room.visible = true;
     const { x, z } = flat(game.at);
     room.position.set(x, game.at.h, z);
-    room.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
     // Nothing of the outside is in the shop
     for (const land of [forestLand, cliffLand, seaLand]) if (land) land.visible = false;
     beams.visible = motes.visible = false;
@@ -416,7 +415,7 @@ const shopRoom = (() => {
     sun.intensity = 2.3;
     room.updateMatrixWorld(true);
     for (const [light, spot] of [[sun, [-330, 640, 560]], [sun.target, [0, 90, -120]], [backLight, [420, 330, -330]], [backLight.target, [0, 100, 0]]]) {
-      light.position.set(...spot).applyAxisAngle(UP, room.rotation.y).add(room.position);
+      light.position.set(...spot).add(room.position);
     }
   };
 })();

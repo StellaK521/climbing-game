@@ -97,6 +97,7 @@ try { readSave(JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { 
 
 // Gives the coins from settings.js, but only once. Says whether they were new.
 function giveGift() {
+  if (!SETTINGS.gift) return false;
   const { name, coins } = SETTINGS.gift;
   if (save.gifts.includes(name)) return false;
   save.gifts.push(name);
