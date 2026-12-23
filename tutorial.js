@@ -46,6 +46,7 @@ const tutorial = (() => {
       if (away && onGym()) useMap(away);
       away = null;
     },
+    visiting: () => away !== null,
     stop() {
       me.on = false;
       save.gymTutorial = true;

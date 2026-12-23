@@ -498,3 +498,27 @@ body:not(.on-play) #frost { display: none; }
 /* On its side: at the left, above the arrows */
 @media (max-height: 500px) and (orientation: landscape) { .touch #tutor { left: var(--left); top: calc(var(--high) + 58px); transform: none; width: min(265px, 33vw); padding: 9px 13px; font-size: 14px; } #tutor.wrong p { display: none; } }
 @media (max-height: 340px) and (orientation: landscape) { .touch #tutor { font-size: 12px; padding: 8px 11px; } .touch #tutor button { padding: 5px 10px; font-size: 13px; } }
+
+/* ---------- How hard the wall in the gym is: see gym-levels.js ---------- */
+.levels[hidden] { display: none; }
+#title .levels { margin: 20px 0 0 -2px; }
+#title .levels:not([hidden]) + .big { margin-top: 14px; }
+.touch .levels, #over .levels { justify-content: center; }
+#over .levels { margin-bottom: 14px; }
+.levels button { padding: 5px 16px 7px; font-size: 18px; }
+.touch #title .levels { margin: 8px 0 0; }
+@media (max-height: 700px) and (orientation: portrait) {
+  .touch #title .levels:not([hidden]) + .big { margin-top: 10px; }
+  .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(50dvh - 48px); }
+  .touch #title:has(.levels:not([hidden])) #best { margin-top: 8px; }
+  .touch #over:has(.levels:not([hidden])) { padding: 14px 22px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .touch #title .levels { margin: 0; }
+  .touch #title .levels:not([hidden]) + .big { margin-top: 8px; }
+  #over .levels { margin-bottom: 8px; }
+}
+@media (max-width: 360px) {
+  #over .levels { flex-wrap: nowrap; }
+  #over .levels button { padding: 5px 9px 7px; }
+}

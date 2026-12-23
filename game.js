@@ -28,7 +28,9 @@ const game = {
 function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
-  $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
+  const most = save.bests[gymLevels.bestId(save.gymLevel)];
+  $("best").textContent = most ? `Best climb: ${most}m` : "";
+  gymLevels.draw();
   drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
 }
 
@@ -47,6 +49,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   quake.stop();
   shark.stop();
   tutorial.prepare();
+  gymLevels.prepare();
   leopard.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
@@ -459,15 +462,15 @@ function skipLongFall() {
 function endGame(reason) {
   game.over = true;
   game.overTime = 0;
-  const metres = heightMetres(), best = !race.on && metres > save.bests[map.id];
-  if (best) save.bests[map.id] = metres;
+  const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
+  if (best) save.bests[id] = metres;
   save.runs++;
   storeSave();
   const box = $("over");
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
-  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[map.id]}m`;
+  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
 }
