@@ -145,7 +145,7 @@ function lineUp(people, mode, spots) {
     put(body.chest, 0, STAND - 2, 0);
     put(body.hips, 0, STAND - 47, 3);
     body.hands.forEach((w, k) => put(w, k ? 31 : -31, STAND - 48, 5));
-    body.feet.forEach((f, k) => { f.step = f.place = null; put(f, k ? 15 : -15, 8, k ? 2 : -2); });
+    body.feet.forEach((f, k) => { f.step = f.place = null; put(f, k ? FEET_APART : -FEET_APART, 8, k ? 2 : -2); });
     body.turn = Math.PI;
     body.clap = null;
     body.tilt = 0;
@@ -208,7 +208,7 @@ function cheer(place, dt) {
   _cheer.set(cx, high + STAND - 2 + Math.sin(t * 2.2) * 1.2 + hop - dip, cz);
   spring(chest, _cheer, 420, 34, dt);
   hipsFollow(dt);
-  feet.forEach((f, i) => { _cheer.set(cx + (i ? 15 : -15), high + 8 + hop, cz + (i ? 2 : -2)); glide(f, _cheer, 40, dt); });
+  feet.forEach((f, i) => { _cheer.set(cx + (i ? FEET_APART : -FEET_APART), high + 8 + hop, cz + (i ? 2 : -2)); glide(f, _cheer, 40, dt); });
   const hand = (i, dx, y, dz, speed = 10) => follow(hands[i], _cheer.set(chest.p.x + (i ? dx : -dx), chest.p.y + y, cz + dz), speed, dt);
   if (place === 0) for (const i of [0, 1]) hand(i, 40 + Math.sin(t * 5 + i) * 3, 64 + Math.sin(t * 5) * 4, 4);
   else if (place === 1) {
