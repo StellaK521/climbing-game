@@ -48,8 +48,11 @@ button:focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
 /* Start screen */
 #title { display: none; position: fixed; left: max(5vw, 24px); top: 50%; transform: translateY(-50%); }
 .on-title #title { display: block; }
-h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: var(--cream); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); }
-#title p { margin: 22px 0 24px; font-size: 21px; text-shadow: 0 2px 8px rgba(20, 10, 0, .8); }
+/* The name is a picture, title.webp. --art is how wide it is, and it is 3/4 as high */
+#title { --art: min(38vw, 60vh, 880px); }
+h1 { margin: 0; color: var(--cream); }
+h1 img { display: block; width: var(--art); height: auto; filter: drop-shadow(0 6px 10px rgba(20, 10, 0, .55)); }
+#title p { margin: 12px 0 24px; font-size: 21px; text-shadow: 0 2px 8px rgba(20, 10, 0, .8); }
 #title #best { font-size: 17px; margin: 20px 0 0; color: var(--sun); }
 
 /* Boy or girl */
@@ -228,9 +231,8 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .dots i.on { background: var(--leaf); }
 @media (max-width: 460px) { .tab { padding-left: 6px; padding-right: 6px; font-size: 16px; } }
 @media (max-width: 800px) {
-  #title { top: auto; bottom: 26px; transform: none; }
+  #title { --art: min(86vw, 52vh); top: auto; bottom: 26px; transform: none; }
   #title p { margin: 10px 0 14px; }
-  h1 { font-size: 72px; }
   #choose { top: auto; bottom: 18px; transform: none; right: 24px; }
   #choose h2 { margin-bottom: 12px; font-size: 32px; }
   #choose .row { margin-bottom: 8px; }
@@ -277,9 +279,10 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 @media (max-width: 404px) { .touch { --in: 6vw; } }
 @media (max-width: 380px) { .touch { --in: 4vw; --grab: 1.15; } }
 /* The start screen, with everything in the middle */
-.touch #title { --big: min(30vw, 17dvh); left: 0; right: 0; top: calc(50dvh - .9 * var(--big) - 20px); bottom: auto; transform: none; text-align: center; }
-.touch h1 { font-size: var(--big); }
-.touch #title p { margin: 14px 0 16px; }
+/* --menu is where the name ends and the words and buttons start */
+.touch #title { --art: min(90vw, 53dvh); --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 20px); left: 0; right: 0; top: calc(var(--menu) - .75 * var(--art)); bottom: auto; transform: none; text-align: center; }
+.touch h1 img { margin: 0 auto; }
+.touch #title p { margin: 10px 0 16px; }
 .touch #title .row { justify-content: center; }
 .touch #title #best { margin: 14px 0 0; }
 .touch #height { top: var(--high); left: var(--left); }
@@ -300,7 +303,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 
 /* On a short phone everything under the title has to fit too */
 @media (max-height: 700px) and (orientation: portrait) {
-  .touch #title { top: calc(50dvh - .9 * var(--big) - 78px); }
+  .touch #title { --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 78px); }
 }
 
 /* The shop on a phone held upright: low, so that there is room to see the climber above it */
@@ -316,8 +319,9 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 /* A phone on its side: there is width, but hardly any height */
 @media (max-height: 500px) and (orientation: landscape) {
   .touch { --press: 1.2; --grab: 1.28; --in: 7vw; --up: 0px; }
-  .touch #title { --big: min(28dvh, 12vw); padding-top: 14px; top: 50%; transform: translateY(-50%); }
-  .touch h1 br { display: none; }
+  /* The name goes to the left of the buttons */
+  .touch #title { --art: min(42vw, 104dvh); left: calc(var(--side) + var(--art) + 1.5vw); right: auto; top: 50%; transform: translateY(-50%); }
+  .touch h1 { position: absolute; right: calc(100% + 1.5vw); top: 50%; transform: translateY(-50%); }
   .touch #choose { left: max(28px, env(safe-area-inset-left)); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
   .touch #title p { margin: 8px 0 12px; font-size: 17px; }
   .touch #title #best { margin: 10px 0 0; font-size: 15px; }

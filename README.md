@@ -84,6 +84,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
 | `style.css`, `index.html` | Buttons, menus and words |
+| `title.webp` | The stone "Dyno Dash" name on the start screen |
 | `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
 
 Three.js is free to use; its licence is in `three-LICENSE.txt`.
