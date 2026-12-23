@@ -154,20 +154,26 @@ function wholeBoot(item) {
   return g;
 }
 
-// Pushes the legs of trousers into the boots, or lets them hang again without boots
-function tuckTrousers(geometry, starts, boots, wide = 1) {
-  const p = geometry.attributes.position, was = geometry.userData.untucked || (geometry.userData.untucked = p.array.slice());
+// Lets the legs of long trousers hang over the boots, down to the foot. Answers whether they do. The shafts are not drawn then, so
+// narrow trousers only get wider at the bottom
+function hangOverBoots(geometry, starts, boots, wide = 1) {
+  const p = geometry.attributes.position, was = geometry.userData.withoutBoots || (geometry.userData.withoutBoots = p.array.slice());
   p.array.set(was);
-  if (boots) {
-    const top = -108 + boots.high, knee = starts.shinRight, foot = starts.footRight;
+  let hem = 0;
+  for (let i = 0; i < p.count; i++) hem = Math.min(hem, p.getY(i) / SIZE);
+  const long = hem < -100;   // shorts stay as they are
+  if (boots && long) {
+    const top = -97, knee = starts.shinRight, foot = starts.footRight, FOLD = 26;   // the last bit of the leg gets shorter, so that the hem lies on the foot
     for (let i = 0; i < p.count; i++) {
       const y = p.getY(i) / SIZE;
-      if (y > top + 5) continue;
+      if (y > top + 22) continue;
       const s = p.getX(i) < 0 ? -1 : 1, t = clamp((y * SIZE - knee.y) / (foot.y - knee.y), 0, 1.3), ax = s * Math.abs(mix(knee.x, foot.x, t)), az = mix(knee.z, foot.z, t);
-      const x = p.getX(i) - ax, z = p.getZ(i) - az, r = Math.hypot(x, z) || 1, most = (bootWide(y + 108) - 3) * SIZE * wide;
-      const k = Math.min(1, mix(1, most / r, smooth((top + 4 - y) / 5)));
-      p.setXYZ(i, ax + x * k, Math.max(p.getY(i), -106 * SIZE), az + z * k);
+      const x = p.getX(i) - ax, z = p.getZ(i) - az, r = Math.hypot(x, z) || 1, least = (bootWide(0) + 1.3) * SIZE * wide;
+      const k = 1 + (Math.max(0, least - r) * 0.94 * smooth((top + 22 - y) / 22)) / r;
+      const end = mix(-107, -101.5, smooth((-z / r + 0.35) / 1.1)), down = clamp((hem + FOLD - y) / FOLD, 0, 1);   // higher at the front, over the laces
+      p.setXYZ(i, ax + x * k, (y + (end - hem) * down * down) * SIZE, az + z * k);
     }
   }
   p.needsUpdate = true;
+  return Boolean(boots && long);
 }
