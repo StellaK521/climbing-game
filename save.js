@@ -22,6 +22,7 @@ const newSave = () => ({
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
+  boostUpgrades: { chalk: 0, magnet: 0, trampoline: 0 },   // how many of the six upgrades each boost has
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
 });
@@ -48,6 +49,7 @@ function readSave(old) {
   if (canClimb(old.map)) save.map = old.map;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
+  for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);
   if (old.look) {
     save.look.skin = whole(old.look.skin, 6);
     save.look.colour = whole(old.look.colour, 8);

@@ -74,13 +74,16 @@ const SETTINGS = {
 
   chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
 
-  // Boosts, from the chests
-  chalkSeconds: 5,         // chalk: how long it lasts. It only runs while she is climbing
+  // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
+  // two upgrades of that boost get the next one. In races everyone has the first.
+  chalkSeconds: [5, 15, 25, 40],    // chalk: how long it lasts. It only runs while she is climbing
   chalkGrip: 2,            // chalk: holds last this many times as long, and moves cost no strength
-  magnetSeconds: 5,        // magnet: how long it lasts. It only runs while she is climbing
+  magnetSeconds: [5, 15, 25, 40],   // magnet: how long it lasts. It only runs while she is climbing
   magnetMetres: 5,         // magnet: how far away it pulls coins from
   boostSlots: 3,           // how many boosts can be equipped at a time. Only those turn up in chests
-  trampolineMetres: 10,    // trampoline: how high it throws you (10 is about five holds)
+  trampolineMetres: [10, 14, 18, 22],   // trampoline: how high it throws you (10 is about five holds). The next platform is 24 or more up, and she cannot go through it
+  boostPrices: [10, 15, 60, 90, 200, 250],   // what the six upgrades of a boost cost, the same for each boost
+  upgradesPerBoostLevel: 2,
 
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung

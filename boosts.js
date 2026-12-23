@@ -3,17 +3,21 @@
 
 const whileClimbing = () => game.mode !== "platform" && game.mode !== "mantle";   // no time is lost while she rests
 
+// How far a boost is upgraded: every two upgrades are one level. In a race everyone has the same boosts.
+const boostLevel = (id) => (race.on ? 0 : Math.floor(save.boostUpgrades[id] / SETTINGS.upgradesPerBoostLevel));
+
+// "levels" has a number for every level, and "says" puts one in words for the shop
 const BOOSTS = [
   {
-    id: "chalk", name: "Chalk", about: `Full strength at once, and you can stay on holds for longer. Lasts ${SETTINGS.chalkSeconds} seconds.`, text: "Chalk! Full strength and a stronger grip",
-    seconds: () => SETTINGS.chalkSeconds,
+    id: "chalk", name: "Chalk", about: "Full strength at once, and you can stay on holds for longer. The time only runs while you climb.", text: "Chalk! Full strength and a stronger grip",
+    levels: SETTINGS.chalkSeconds, now: "Lasts", says: (n) => `${n} seconds`,
     runs: whileClimbing,
     icon: '<path d="M6 12h20l-2.2 14.5a3 3 0 0 1-3 2.5h-9.6a3 3 0 0 1-3-2.5z" fill="#4f8fd9"/><path d="M5.5 12.500C5 7 9 8 10 5.500c1-2.5 5-2.5 6-.5 1.5-2 5-1.5 5.5 1C22 8.5 27 7 26.5 12.500z" fill="#fff"/><path d="M5 11h22v3.600H5z" fill="#2f66ab"/>',
     start() { game.strength = maxStrength(); },
   },
   {
-    id: "magnet", name: "Magnet", about: `Coins close to you fly to you. Lasts ${SETTINGS.magnetSeconds} seconds.`, text: "Magnet! Coins fly to you",
-    seconds: () => SETTINGS.magnetSeconds,
+    id: "magnet", name: "Magnet", about: "Coins close to you fly to you. The time only runs while you climb.", text: "Magnet! Coins fly to you",
+    levels: SETTINGS.magnetSeconds, now: "Lasts", says: (n) => `${n} seconds`,
     runs: whileClimbing,
     icon: '<path d="M5 6v11a11 11 0 0 0 22 0V6h-7v11a4 4 0 0 1-8 0V6z" fill="#e2412f"/><path d="M5 4h7v6H5zM20 4h7v6h-7z" fill="#e9edf2"/>',
     start() {},
@@ -21,12 +25,14 @@ const BOOSTS = [
   // Takes the place of the chest instead of going to her
   {
     id: "trampoline", name: "Trampoline", get text() { return hint("A trampoline! Jump with Space", "A trampoline! Tap the round button"); },
-    get about() { return hint("Takes the place of the chest. Press Space on it to jump about five holds up.", "Takes the place of the chest. Stand on it and tap the round button to go about five holds up."); },
+    get about() { return hint("Takes the place of the chest. Press Space on it to jump far up.", "Takes the place of the chest. Stand on it and tap the round button to jump far up."); },
+    levels: SETTINGS.trampolineMetres, now: "Throws you", says: (n) => `${n} metres`,
     inPlace: true,
     icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
+const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
 
 // The equipped boosts are the ones that can be in a chest. There is always at least one.
 function tidyBoosts() {
@@ -44,6 +50,14 @@ function equipBoost(id) {
   drawShop();
 }
 
+function upgradeBoost(id) {
+  const cost = SETTINGS.boostPrices[save.boostUpgrades[id]];
+  if (cost === undefined || !pay(cost)) return;
+  save.boostUpgrades[id]++;
+  storeSave();
+  drawShop();
+}
+
 let boosts = {};   // the ones that are on: id -> seconds left
 const boosted = (id) => boosts[id] > 0;
 
@@ -55,7 +69,7 @@ function clearBoosts() {
 
 function startBoost(id) {
   const b = boostById(id);
-  boosts[id] = b.seconds();
+  boosts[id] = boostPower(id);
   b.start();
   say(b.text);
   sound.boost();
@@ -155,18 +169,21 @@ function appear(chest) {
   say(boostById("trampoline").text);
 }
 
-// Where it throws her: a hold about five holds up that is nearly straight above
+// Is there a platform between this trampoline and a hold? She cannot go through the planks.
+const planksBetween = (chest, p) => tree.platforms.some((d) => d.h > chest.h + 1 && d.h < p.h && (coveredBy(d, chest.a, 0.1) || coveredBy(d, p.a, 0.1)));
+
+// Where it throws her: a hold about as high up as it can throw, and nearly straight above
 function throwTo(chest, wide = 1) {
-  const want = chest.h + SETTINGS.trampolineMetres * PX;
+  const want = chest.h + boostPower("trampoline") * PX;
   let best = null, least = Infinity;
   for (const p of tree.points) {
-    if ((p.kind !== "small" && p.kind !== "big") || p.goat || Math.abs(p.h - want) > 130 * wide) continue;
+    if ((p.kind !== "small" && p.kind !== "big") || p.goat || Math.abs(p.h - want) > 130 * wide || p.h < chest.h + 240) continue;
     const across = Math.abs(turnBetween(p.a, chest.a)) * R;
-    if (across > 150 * wide) continue;
+    if (across > 150 * Math.min(wide, 2) || planksBetween(chest, p)) continue;
     const cost = Math.abs(p.h - want) + across * 0.8 + (reachable(p).some((q) => q.h > p.h + 12 && !q.goat && !isDyno(p, q)) ? 0 : 90);
     if (cost < least) { least = cost; best = p; }
   }
-  return best || (wide < 2 ? throwTo(chest, 2) : null);   // nothing there: look farther
+  return best || (wide < 8 ? throwTo(chest, wide * 2) : null);   // nothing there: look farther
 }
 
 // How high the mat is under a foot. Beside the trampoline that is 0.
@@ -364,7 +381,7 @@ function drawBoosts() {
     }
     b.box.hidden = left <= 0;
     b.box.classList.toggle("ending", left < 1.5);
-    b.box.querySelector("i").style.width = (left / b.seconds()) * 100 + "%";
+    b.box.querySelector("i").style.width = (left / boostPower(b.id)) * 100 + "%";
   }
   $("strength").classList.toggle("chalked", boosted("chalk"));
 }

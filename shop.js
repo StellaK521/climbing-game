@@ -356,6 +356,16 @@ function drawShop() {
       b.disabled = stuck;
       if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";
       b.onclick = () => equipBoost(boost.id);
+      // Its six upgrades, in pairs: every pair makes the boost better
+      const { boostPrices: prices, upgradesPerBoostLevel: pair } = SETTINGS, had = save.boostUpgrades[boost.id], cost = prices[had], level = boostLevel(boost.id);
+      const dots = make("div", "dots tiers", undefined, box), left = (level + 1) * pair - had;
+      prices.forEach((_, i) => make("i", (i < had ? "on" : "") + (i % pair === pair - 1 ? " last" : ""), undefined, dots));
+      const words = make("p", "next", `${boost.now} ${boost.says(boost.levels[level])}`, box);
+      make("span", "", cost === undefined ? "You have it all!" : `${left} more ${left === 1 ? "upgrade" : "upgrades"} to ${boost.says(boost.levels[level + 1])}`, words);
+      const buy = make("button", "buy" + (cost > save.coins ? " poor" : ""), cost === undefined ? "Full" : undefined, box);
+      if (cost !== undefined) { make("i", "coin", undefined, buy); buy.append(" " + cost); buy.setAttribute("aria-label", `Upgrade ${boost.name} for ${cost} coins`); }
+      buy.disabled = cost === undefined;
+      buy.onclick = () => upgradeBoost(boost.id);
     }
     make("div", "soon", "More boosts coming soon");
     return;
