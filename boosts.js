@@ -46,29 +46,34 @@ const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the second
 
 const ownsBoost = (b) => !b.price || save.boostsBought.includes(b.id);
 
-// The equipped boosts are the ones that can be in a chest. There is always at least one.
+// The equipped boosts are the ones that can be in a chest. There are always three. An older save can have
+// fewer: then the first ones she has fill it up.
 function tidyBoosts() {
-  save.boosts = [...new Set(save.boosts)].filter((id) => boostById(id) && ownsBoost(boostById(id))).slice(0, SETTINGS.boostSlots);
-  if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
+  const owned = BOOSTS.filter(ownsBoost).map((b) => b.id);
+  save.boosts = [...new Set([...save.boosts.filter((id) => owned.includes(id)), ...owned])].slice(0, SETTINGS.boostSlots);
 }
 tidyBoosts();
 
-function equipBoost(id) {
-  const on = save.boosts.includes(id);
-  if (on ? save.boosts.length === 1 : save.boosts.length >= SETTINGS.boostSlots) { sound.no(); return; }
-  save.boosts = on ? save.boosts.filter((b) => b !== id) : [...save.boosts, id];
+// Another boost can only take the place of one that is equipped. This is the one that waits for a place in the shop
+let swapIn = null;
+function chooseSwap(id) {
+  swapIn = id;
   sound.tick();
-  storeSave();
   drawShop();
+  if (id) $("goods").scrollTop = 0;
+}
+function swapBoost(out) {
+  save.boosts = save.boosts.map((id) => (id === out ? swapIn : id));
+  storeSave();
+  chooseSwap(null);
 }
 
-// A new boost is equipped at once if there is room for it
+// Right after buying a boost she can choose its place
 function buyBoost(id) {
   if (!pay(boostById(id).price)) return;
   save.boostsBought.push(id);
-  if (save.boosts.length < SETTINGS.boostSlots) save.boosts.push(id);
   storeSave();
-  drawShop();
+  chooseSwap(id);
 }
 
 function upgradeBoost(id) {
