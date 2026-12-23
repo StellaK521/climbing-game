@@ -5,7 +5,8 @@
 // follow from that. Clothes are in clothes.js, so new ones never touch this file.
 
 const SIZE = 1.25;
-const ARM = 31 * SIZE;   // length of each half of an arm
+const ARM = 31 * SIZE;   // length of each half of an arm, stretched as far as it goes
+const ARM_RELAXED = 0.71;   // how much of that it is when the arm hangs. It gets longer only when it has to reach further.
 const LEG = 33 * SIZE;   // length of each half of a leg
 const BONES = ["chest", "hips", "armLeft", "foreLeft", "armRight", "foreRight", "thighLeft", "shinLeft", "thighRight", "shinRight"];
 const SIDES = ["Left", "Right"];
@@ -113,7 +114,7 @@ function makeModel() {
       if (upper) posed[n].position.sub(starts[upper]);
       if (n.startsWith("hand")) posed[n].quaternion.copy(handRest[side === "Left" ? 0 : 1]);
       (upper ? posed[upper] : m).add(posed[n]);
-      if (n.startsWith("arm")) posed[n].rotation.z = n === "armLeft" ? 1.2 : -1.2;
+      if (n.startsWith("arm")) { posed[n].rotation.z = n === "armLeft" ? 1.2 : -1.2; posed[n].scale.x = ARM_RELAXED; }
     }
     m.bind(new THREE.Skeleton([...LIMBS, ...ELBOWS].map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
     m.updateMatrixWorld(true);
@@ -513,9 +514,8 @@ function gripPoint(p, out = V()) {
   return out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
 }
 // Where the chest hangs under a hold: low enough for a nearly straight arm
-const HANG = 84;
-const hangsAt = () => HANG - (naturalArm() < 1 ? 13 : 0);   // shorter arms, closer to the hold
-function hangPoint(p, drop = hangsAt(), out = V()) {
+const HANG = 71;
+function hangPoint(p, drop = HANG, out = V()) {
   const s = flat(p), y = s.h - drop;
   return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + 31);
 }
@@ -530,7 +530,7 @@ function chestFor(spot, hand, rest, out = V()) {
   const side = (hand ? 15 : -15) * SIZE;
   out.copy(rest);
   _u.set(rest.x + side - spot.x, rest.y + 22 - spot.y, 0);
-  const far = _u.length(), most = ARM * (naturalArm() < 1 ? 1.6 : 1.86);
+  const far = _u.length(), most = ARM * 1.6;
   if (far > most) out.addScaledVector(_u, most / far - 1);
   out.z = Math.max(barkZ(out.x, out.y) + 31, rest.z - 24);   // from a branch she cannot get all the way to the bark yet
   return out;
@@ -716,10 +716,10 @@ function keepsOld() {
   return !body.letGo;
 }
 
-// Where his hand is when the arm hangs beside him
+// Where a hand is when the arm hangs down
 function hangingHand(side, s) {
-  const { p } = body.chest, short = naturalArm() < 1;
-  return _w.set(p.x + side * (short ? 28 : 37), p.y - (short ? 49.4 : 71), s.z + (short ? 5 : 9));
+  const { p } = body.chest;
+  return _w.set(p.x + side * 28, p.y - 49.4, s.z + 5);
 }
 
 const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
@@ -746,23 +746,23 @@ function updateClimber(dt) {
     standFeet(s.x, at.h, s.z, dt);
     if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
-    } else if (mode === "title" && save.who === "boy" && (game.shopping || Math.sin(view.time * 0.9) <= 0.1)) {
-      // He lets his arms hang beside him
+    } else if (mode === "title" && (game.shopping || (save.who === "boy" && Math.sin(view.time * 0.9) <= 0.1))) {
+      // Both arms hang down
       hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
-    } else if (mode === "title" && !game.shopping) {
+    } else {
       if (save.who === "boy") follow(hands[0], hangingHand(-1, s), 9, dt);
       else follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
       else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
-    } else hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 62, s.z + 6), 9, dt));
+    }
   } else if (mode === "hold") {
     gripPoint(at, _grip);
     const crouch = aim && aim.dyno ? smooth(aim.t / 0.3) : 0;
     if (crouch) game.swing = Math.max(0, Math.min(0.45, game.swing) - dt);   // no more swinging: get the feet on the tree
     const swingLeft = smooth(game.swing / 0.45);
     // With planks or the ground right below, she keeps her feet on them
-    hangPoint(at, Math.max(38, Math.min(hangsAt(), at.h - floorUnder(at) - 112)), _hang);
+    hangPoint(at, Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
     if (at.kind === "rung" && !aim) hangPoint({ ...at, a: at.ladder.a }, LADDER_HANG, _hang);   // in the middle of the ladder
@@ -853,7 +853,7 @@ function updateClimber(dt) {
     glide(hand, _w, 60, dt);
     if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
     if (move.from.kind === "platform") _hang.copy(chest.p);
-    else hangPoint(move.from, hangsAt(), _hang).x += (move.hand ? 1 : -1) * 17;
+    else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
     chestFor(move.spot, move.hand, _hang, _reach);
     if (onLadder()) {
       // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
@@ -937,8 +937,7 @@ const restShin = [V(-0.9, -33, 0).normalize(), V(0.9, -33, 0).normalize()];
 // The bend turns towards the pole over a few frames, so elbows and knees never jump from one side to the other.
 const _rest = V(), _old = V();
 let bends = {};
-// "natural" is how long half of the limb is when it hangs. It gets longer only when it has to reach further.
-const naturalArm = () => (model.shape && model.shape.key === "boy3" ? 0.71 : 1);   // the muscular guy has shorter arms than the others
+// "natural" is how much of its length a limb has when it hangs, see ARM_RELAXED.
 function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, length, base, step, natural = 1) {
   _dir.subVectors(end, start);
   let d = _dir.length() || 1;
@@ -1108,7 +1107,7 @@ function drawClimberModel() {
     _b.y -= 11 * wrist;
     _b.z += 6 * wrist;
     if (!clap) besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
-    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, naturalArm());
+    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, ARM_RELAXED);
     const hand = hands[i];
     hand.position.copy(_b);
     _dir.subVectors(_b, bones["fore" + bone].position).normalize();

@@ -261,7 +261,7 @@ function buildPicture(who, build) {
     g.fillStyle = g.strokeStyle = "#fff6df";
     g.lineWidth = 0.4;
     const flat = (s) => {
-      const x = at[s * 3], y = at[s * 3 + 1], side = Math.sign(x), out = Math.abs(x) - 14, turn = 1.22 * smooth(out / 8) * (y > -12 ? 1 : 0);
+      const x = at[s * 3], y = at[s * 3 + 1], side = Math.sign(x), wide = Math.abs(x), out = wide - 14 - (1 - ARM_RELAXED) * clamp(wide - 15.5, 0, 62), turn = 1.22 * smooth(out / 8) * (y > -12 ? 1 : 0);
       return [side * (14 + out * Math.cos(turn) + (y - 4) * Math.sin(turn)), 4 - out * Math.sin(turn) + (y - 4) * Math.cos(turn)];
     };
     const { from, index } = bodyParts;

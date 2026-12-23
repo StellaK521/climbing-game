@@ -60,7 +60,7 @@ const RISING = [
   { t: 0.75, face: 1, hips: [0, 44, -20], back: [0, 0.3, 0.95], look: [0, 1, -0.45], hands: [[-17, 5, 27], [17, 5, 27]], elbows: [[-24, 28, 14], [24, 28, 14]], feet: [[-9, 7, -51], [9, 7, -51]], knees: [[-9, 4, -14], [9, 4, -14]] },
   { t: 1.3, face: 0.9, hips: [0, 46, -10], back: [0, 0.85, 0.53], look: [0, 1, 0.25], hands: [[-19, 30, 20], [12, 46, 25]], elbows: [[-30, 60, 0], [32, 60, 6]], feet: [[-9, 7, -44], [10, 6, 16]], knees: [[-9, 4, -2], [10, 50, 40]] },
   { t: 1.72, face: 0.45, hips: [0, 58, -6], back: [0, 0.93, 0.36], look: [0, 1, 0.1], hands: [[-14, 47, 20], [14, 48, 22]], elbows: [[-32, 66, -4], [32, 66, -4]], feet: [[-10, 6, -8], [10, 6, 8]], knees: [[-12, 40, 40], [12, 40, 40]] },
-  { t: 2.15, face: 0, hips: [0, 70, 0], back: [0, 1, 0.02], look: [0, 1, 0], hands: [[-25, 57, 2], [25, 57, 2]], elbows: [[-34, 80, -20], [34, 80, -20]], feet: [[-13, 6, 0], [13, 6, 0]], knees: [[-13, 40, 40], [13, 40, 40]] },
+  { t: 2.15, face: 0, hips: [0, 70, 0], back: [0, 1, 0.02], look: [0, 1, 0], hands: [[-22, 73, 3], [22, 73, 3]], elbows: [[-34, 80, -20], [34, 80, -20]], feet: [[-13, 6, 0], [13, 6, 0]], knees: [[-13, 40, 40], [13, 40, 40]] },
 ];
 const RISE_PARTS = ["hips", "handLeft", "handRight", "elbowLeft", "elbowRight", "footLeft", "footRight", "kneeLeft", "kneeRight"];
 
@@ -138,7 +138,7 @@ function updateRising(dt) {
   SIDES.forEach((s, k) => {
     P["shoulder" + s] = off(k ? 15.5 : -15.5, 46).add(P.hips);
     P["hip" + s] = off(k ? 8 : -8, 0).add(P.hips);
-    bendLimb(P["shoulder" + s], P["elbow" + s], P["hand" + s], ARM);
+    bendLimb(P["shoulder" + s], P["elbow" + s], P["hand" + s], clamp(P["shoulder" + s].distanceTo(P["hand" + s]) / 1.93, ARM * ARM_RELAXED, ARM));
     bendLimb(P["hip" + s], P["knee" + s], P["foot" + s], LEG);
   });
   const look = keys[i].look.clone().lerp(keys[i + 1].look, smooth(u));
