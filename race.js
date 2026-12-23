@@ -136,9 +136,9 @@ function updateRising(dt) {
   if (i === 1) P.footRight.y += Math.sin(u * Math.PI) * 12;
   if (i === 2) P.footLeft.y += Math.sin(u * Math.PI) * 9;
   SIDES.forEach((s, k) => {
-    P["shoulder" + s] = off(k ? 15.5 : -15.5, 46).add(P.hips);
+    P["shoulder" + s] = off((k ? 15.5 : -15.5) * (isGirl() ? GIRL_SHOULDER : 1), 46).add(P.hips);
     P["hip" + s] = off(k ? 8 : -8, 0).add(P.hips);
-    bendLimb(P["shoulder" + s], P["elbow" + s], P["hand" + s], clamp(P["shoulder" + s].distanceTo(P["hand" + s]) / 1.93, ARM * ARM_RELAXED, ARM));
+    bendLimb(P["shoulder" + s], P["elbow" + s], P["hand" + s], clamp(P["shoulder" + s].distanceTo(P["hand" + s]) / 1.93, ARM * armRelaxed(), ARM));
     bendLimb(P["hip" + s], P["knee" + s], P["foot" + s], LEG);
   });
   const look = keys[i].look.clone().lerp(keys[i + 1].look, smooth(u));

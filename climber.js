@@ -7,6 +7,10 @@
 const SIZE = 1.25;
 const ARM = 31 * SIZE;   // length of each half of an arm, stretched as far as it goes
 const ARM_RELAXED = 0.71;   // how much of that it is when the arm hangs. It gets longer only when it has to reach further.
+const GIRL_ARM = 0.62;   // the same for the girl: her arms are shorter
+const GIRL_SHOULDER = 0.885;   // and her shoulders are closer together
+const isGirl = () => !!(model && model.shape && model.shape.who === "girl");
+const armRelaxed = () => (isGirl() ? GIRL_ARM : ARM_RELAXED);
 const LEG = 33 * SIZE;   // length of each half of a leg
 const BONES = ["chest", "hips", "armLeft", "foreLeft", "armRight", "foreRight", "thighLeft", "shinLeft", "thighRight", "shinRight"];
 const SIDES = ["Left", "Right"];
@@ -355,6 +359,7 @@ function makeModel() {
         const figure = bodyUnder(shape, g, slot), cut = fitTo(figure, g, slot), garment = makeShape(g.parts, { step: 1.2, ...cut, scale: SIZE });
         if (cut.trim) openEnds(garment);
         drape(garment, figure, cut.hang);
+        if (g.softShoulders) softenShoulders(garment, shape);
         if (slot === "top") liftSleeves(garment, shape);
         if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
@@ -577,7 +582,7 @@ function chestFor(spot, hand, rest, out = V()) {
   const side = (hand ? 15 : -15) * SIZE;
   out.copy(rest);
   _u.set(rest.x + side - spot.x, rest.y + 22 - spot.y, 0);
-  const far = _u.length(), most = ARM * 1.6;
+  const far = _u.length(), most = ARM * 1.6 * (armRelaxed() / ARM_RELAXED);
   if (far > most) out.addScaledVector(_u, most / far - 1);
   out.z = Math.max(barkZ(out.x, out.y) + 31, rest.z - 24);   // from a branch she cannot get all the way to the bark yet
   return out;
@@ -767,8 +772,11 @@ function keepsOld() {
 // Where a hand is when the arm hangs down
 function hangingHand(side, s) {
   const { p } = body.chest;
-  return _w.set(p.x + side * 28, p.y - 49.4, s.z + 5);
+  return _w.set(p.x + side * (isGirl() ? 26 : 28), p.y + 5 - 76.6 * armRelaxed(), s.z + 5);
 }
+
+// Where a hand is when it rests on the hip
+const handOnHip = (side, z, out) => out.set(body.chest.p.x + side * (isGirl() ? 27 : 31), body.hips.p.y + (isGirl() ? 8 : 1), z + 2);
 
 const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
 
@@ -799,10 +807,10 @@ function updateClimber(dt) {
       hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
     } else {
       if (save.who === "boy") follow(hands[0], hangingHand(-1, s), 9, dt);
-      else follow(hands[0], _w.set(chest.p.x - 31, hips.p.y + 1, s.z + 2), 9, dt);
+      else follow(hands[0], handOnHip(-1, s.z, _w), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
-      else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
+      else follow(hands[1], handOnHip(1, s.z, _w), 7, dt);
     }
   } else if (inCrack()) {
     mode === "hold" ? crackHang(dt) : crackClimb(dt);   // see cracks.js
@@ -1189,6 +1197,7 @@ function drawClimberModel() {
     // Seen from the front, her left and right swap places
     const i = turned < 0 ? 1 - side : side, bone = SIDES[i];
     _a.copy(starts["arm" + bone]);
+    if (isGirl()) _a.x *= GIRL_SHOULDER;
     const raised = smooth((w.p.y - c.y) / 50);   // shoulders lift with the arms
     _a.y += 7 * raised;
     _a.x *= 1 - 0.05 * raised;
@@ -1216,7 +1225,7 @@ function drawClimberModel() {
     }
     if (w.jam) placeJam(side, _b);   // see cracks.js
     if (!clap) besideLegs(_b, i, grip || w.jam > 0, 1 - Math.exp(-14 * step));
-    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, ARM_RELAXED);
+    poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, armRelaxed());
     const hand = hands[i];
     hand.position.copy(_b);
     _dir.subVectors(_b, bones["fore" + bone].position).normalize();

@@ -180,6 +180,7 @@ const explained = new Set();
 
 function openShop(tab) {
   shopTab = tab;
+  swapIn = null;
   explained.clear();
   trying = null;
   if (game.mode !== "title") newGame();
@@ -401,11 +402,10 @@ function drawShop() {
     return;
   }
   if (shopTab === "boosts") {
-    const full = save.boosts.length >= SETTINGS.boostSlots;
-    make("h3", "", `Equipped: ${save.boosts.length} of ${SETTINGS.boostSlots}`);
-    make("p", "note", "Chests on platforms hold one of the boosts you have equipped." + (full && BOOSTS.filter(ownsBoost).length > SETTINGS.boostSlots ? " Take one off to equip another." : ""));
+    make("h3", "", swapIn ? `Equip ${boostById(swapIn).name}` : "Your three boosts");
+    make("p", "note", swapIn ? "Which boost should it replace?" : "Chests on platforms hold one of the three boosts you have equipped.");
     for (const boost of BOOSTS) {
-      const on = save.boosts.includes(boost.id), stuck = on ? save.boosts.length === 1 : full;
+      const on = save.boosts.includes(boost.id);
       const box = make("div", "upgrade equip" + (on ? " on" : ""));
       make("div", "icon", undefined, box).innerHTML = `<svg viewBox="0 0 32 32">${boost.icon}</svg>`;
       nameAndText("boost-" + boost.id, boost.name, boost.about, box);
@@ -418,10 +418,10 @@ function drawShop() {
         get.onclick = () => buyBoost(boost.id);
         continue;
       }
-      const b = make("button", on || stuck ? "poor" : "", on ? "Take off" : "Equip", box);
-      b.disabled = stuck;
-      if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";
-      b.onclick = () => equipBoost(boost.id);
+      // There are always three equipped, so one can only be replaced by another
+      const waits = swapIn === boost.id, b = make("button", on && swapIn ? "" : on || waits ? "poor" : "", on ? (swapIn ? "Replace" : "Equipped") : waits ? "Cancel" : "Equip", box);
+      b.disabled = on && !swapIn;
+      b.onclick = () => (on ? swapBoost(boost.id) : chooseSwap(waits ? null : boost.id));
       // Its six upgrades, in pairs: every pair makes the boost better
       const { boostPrices: prices, upgradesPerBoostLevel: pair } = SETTINGS, had = save.boostUpgrades[boost.id], cost = prices[had], level = boostLevel(boost.id);
       const dots = make("div", "dots tiers", undefined, box), left = (level + 1) * pair - had;
@@ -513,7 +513,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; swapIn = null; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 

@@ -525,7 +525,7 @@ Object.assign(GARMENTS, {
   // Sleeves that are too long: they come over the wrists to the start of the fingers, and lie in folds on the lower arm.
   // The fingers stay free, so that hands look right on a hold.
   extraLongTop: (item) => ({
-    ...GARMENTS.longTop(item),
+    ...GARMENTS.longTop(item), softShoulders: true,
     parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.8 }, { a: 45, b: 81.5, ra: 3.8, rb: 3.8, cut: true }]),
     ripple: (x, y, z) => {
       const ax = Math.abs(x), low = smooth((ax - 50) / 20), folds = Math.sin(ax * 1.15 + z * 0.35 + 0.9 * Math.sin(y * 0.5 + ax * 0.21) + (x > 0 ? 1.7 : 0));
