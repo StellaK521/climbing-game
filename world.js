@@ -673,6 +673,7 @@ function updateWorld(dt) {
   }
   updateDust(dt);
   updateTreeModel();
+  shopRoom(game.mode === "title" && game.shopping);   // see shop-room.js
 }
 
 // Turns a place seen from the camera's side into a place on the screen
