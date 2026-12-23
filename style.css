@@ -95,7 +95,7 @@ h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: va
 #warning { padding: 9px 20px; border-radius: 13px; background: #d8361f; top: 134px; }
 #warning.show { opacity: 1; animation: pulse .5s infinite alternate; }
 @keyframes pulse { to { background: #8f1c0d; } }
-#strength { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); width: min(380px, 76vw); display: flex; align-items: center; gap: 12px; padding: 11px 17px; border-radius: 17px; background: var(--panel); }
+#strength { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); width: min(380px, 76vw); display: flex; align-items: center; gap: 12px; padding: 11px 17px; border-radius: 17px; background: var(--panel); }
 .bar { flex: 1; height: 16px; border-radius: 8px; background: rgba(255, 246, 223, .17); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 100%; border-radius: 8px; background: var(--leaf); transition: width .15s; }
 #strength.chalked { box-shadow: 0 0 0 3px #fff, 0 0 26px rgba(255, 255, 255, .75); }
@@ -109,9 +109,11 @@ h1 { margin: 0; font-size: clamp(76px, 17vh, 168px); line-height: .84; color: va
 .boost.ending { animation: ending .25s infinite alternate; }
 @keyframes ending { to { opacity: .45; } }
 @media (max-width: 860px) { #boosts { bottom: 92px; } }
-#help { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 24px; white-space: nowrap; padding: 10px 18px; border-radius: 15px; background: var(--panel); transition: opacity .6s; }
+#help { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 24px; white-space: nowrap; padding: 10px 18px; border-radius: 15px; background: var(--panel); transition: opacity .6s; }
 #help.gone { opacity: 0; }
-@media (max-width: 1000px) { #help { top: 84px; flex-direction: column; gap: 8px; } }
+/* In a narrow window the strength bar goes below the height and the coins */
+@media (max-width: 860px) { #strength { top: 84px; } #toast { top: 142px; } #warning { top: 182px; } }
+@media (max-width: 1000px) { #help { flex-direction: column; gap: 8px; } }
 kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; margin-right: 4px; padding: 0 7px; border-radius: 7px; background: var(--cream); color: var(--bark); font: 900 14px Nunito, sans-serif; box-shadow: 0 2px 0 rgba(0, 0, 0, .4); }
 
 #purse, #mute { z-index: 2; }
@@ -283,17 +285,17 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .touch #height { top: var(--high); left: var(--left); }
 .touch #purse { top: calc(var(--high) + 4px); right: calc(var(--right) + 54px); }
 .touch #mute { top: calc(var(--high) + 4px); right: var(--right); }
-.touch #strength { bottom: calc(var(--low) + var(--up) + 156px * var(--grab) + 5px); padding: 8px 14px; font-size: 15px; }
+.touch #strength { top: calc(var(--high) + 66px); padding: 8px 14px; font-size: 15px; }
 .touch #toast, .touch #warning { width: max-content; max-width: 92vw; white-space: normal; text-align: center; font-size: 19px; }
-.touch #toast { top: calc(var(--high) + 136px); }
-.touch #warning { top: calc(var(--high) + 170px); }
-.touch #boosts { left: var(--left); top: calc(var(--high) + 66px); bottom: auto; grid-auto-flow: column; }
+.touch #toast { top: calc(var(--high) + 182px); }
+.touch #warning { top: calc(var(--high) + 216px); }
+.touch #boosts { left: var(--left); top: calc(var(--high) + 112px); bottom: auto; grid-auto-flow: column; }
 .touch .boost { width: 112px; gap: 8px; }
 .touch .boost span { display: none; }
 .touch .boost svg { width: 32px; height: 32px; }
 .touch #choose .choices { flex-wrap: nowrap; margin-right: -24px; padding: 4px 24px 4px 4px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
 .touch #choose .choices button { flex: none; }
-.touch .on-play #touch-help { display: grid; gap: 3px; position: fixed; left: 50%; top: calc(var(--high) + 66px); transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 9px 15px; border-radius: 15px; background: var(--panel); font-size: 15px; text-align: center; pointer-events: none; transition: opacity .6s; }
+.touch .on-play #touch-help { display: grid; gap: 3px; position: fixed; left: 50%; top: calc(var(--high) + 112px); transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 9px 15px; border-radius: 15px; background: var(--panel); font-size: 15px; text-align: center; pointer-events: none; transition: opacity .6s; }
 .touch .on-play #touch-help.gone { opacity: 0; }
 
 /* On a short phone everything under the title has to fit too */
@@ -321,7 +323,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch #title #best { margin: 10px 0 0; font-size: 15px; }
   .touch .big { font-size: 26px; padding: 10px 26px; }
   .touch #choose { width: 52vw; max-height: 100dvh; padding: 12px 6px; overflow-y: auto; touch-action: pan-y; }
-  .touch #strength { top: var(--high); bottom: auto; width: min(300px, 34vw); }
+  .touch #strength { top: var(--high); width: min(300px, 34vw); }
   .touch #toast { top: calc(var(--high) + 50px); }
   .touch #warning { top: calc(var(--high) + 82px); font-size: 16px; padding: 6px 14px; }
   .touch .on-play #touch-help { top: auto; bottom: var(--low); max-width: calc(100vw - 420px); font-size: 13px; }
@@ -406,6 +408,8 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   #party { left: 50%; top: auto; bottom: 14px; transform: translateX(-50%); padding: 16px 20px; }
   #race-bar { right: 12px; top: 31%; }
   #race-bar div { height: 30vh; }
+  .touch #race-bar { top: calc(var(--high) + 128px); transform: none; }   /* below the strength bar, and above the round button */
+  .touch #race-bar div { height: 24vh; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #party { padding: 12px 20px; }
