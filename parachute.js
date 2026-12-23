@@ -281,7 +281,7 @@ function chuteLanding() {
   const { a } = fromMiddle(c);
   let best = null, least = Infinity;
   for (const deck of ledges) {
-    // Not on the ends, and not on a chest or in a campfire
+    // Not on the ends, and not on a chest or in an igloo
     for (let side = deck.lo + 50 / R; side <= deck.hi - 50 / R; side += 10 / R) {
       const cost = c.y - deck.h + Math.abs(turnBetween(a, side)) * R * 0.8 + (chestNear(deck, side) < 0.45 || (deck.fire && Math.abs(turnBetween(deck.fire.a, side)) * R < 60) ? 400 : 0);
       if (cost < least) { least = cost; best = { deck, side }; }
@@ -365,7 +365,7 @@ function updateChute(dt) {
   if (chute.down > LAND_TIME) {
     game.mode = "platform";
     Object.assign(game, { hand: 1, holdLeft: 1, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
-    game.warmth = Math.max(game.warmth, 25);   // on the snowy mountain: enough to walk to the fire
+    game.warmth = Math.max(game.warmth, 55);   // on the snowy mountain: enough to reach an igloo
     canopy.gone = { t: chute.down };
     packSmoke();
     game.chute = null;
