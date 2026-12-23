@@ -405,6 +405,7 @@ const shopRoom = (() => {
     for (const land of [forestLand, cliffLand, seaLand]) if (land) land.visible = false;
     beams.visible = motes.visible = false;
     for (const c of clouds) c.s.visible = false;
+    for (const d of dust) d.s.visible = false;   // from a fall just before
     scene.fog.near = 1e5;
     scene.fog.far = 2e5;
     // Warm lamps from the front and above
