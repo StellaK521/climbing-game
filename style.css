@@ -160,6 +160,8 @@ body:not(.on-play) #frost { display: none; }
 #warm-items .swatch { width: 100%; }
 #warm .row { justify-content: center; }
 @media (max-height: 460px) { #warm { padding: 14px 20px; width: min(560px, 92vw); } #warm h2 { font-size: 24px; } #warm p { margin: 6px 0 10px; font-size: 15px; } #warm-items { margin-bottom: 10px; } #warm-items .swatch { height: 64px; } }
+@media (max-height: 460px) { #warm.many { width: min(820px, 96vw); } .many #warm-items { grid-template-columns: repeat(6, 1fr); gap: 8px; } .many #warm-items .item { font-size: 14px; padding: 6px; } }
+@media (max-width: 500px) { #warm { padding: 18px 16px; } #warm h2 { font-size: 24px; } #warm p { margin: 8px 0 12px; font-size: 16px; } #warm-items { gap: 9px; margin-bottom: 14px; } #warm-items.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } #warm-items .item { font-size: 14px; padding: 7px 5px; } #warm-items em { white-space: nowrap; font-size: 12.5px; letter-spacing: -.2px; } #warm-items .swatch { height: 70px; } }
 #over .big, #party .big { padding-left: 22px; padding-right: 22px; font-size: 31px; white-space: nowrap; }
 
 @media (min-width: 900px) { #over { left: 29%; } }

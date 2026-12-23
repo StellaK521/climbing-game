@@ -104,8 +104,17 @@ function makeModel() {
     root.add(m);
     return m;
   }
+  // Fur along the edge of a hood, which moves with the chest. See furOn() in hats.js
+  function furTrim({ parts, count, colours }) {
+    const g = furOn(makeShape(parts, { step: 0.9 }), count, colours).scale(SIZE, SIZE, SIZE), many = g.attributes.position.count, chest = LIMBS.indexOf("chest");
+    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Uint16Array(many * 4).fill(chest), 4));
+    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(Float32Array.from({ length: many * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+    const m = bend(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    m.castShadow = false;
+    return m;
+  }
   // A copy of a top with its arms hanging down, for its picture in the shop
-  function armsDown({ geometry, material }) {
+  function armsDown({ geometry, material, children }) {
     const m = new THREE.SkinnedMesh(geometry, material), posed = {};
     for (const n of [...LIMBS, ...ELBOWS]) {
       const side = n.endsWith("Left") ? "Left" : "Right", upper = /^(fore|hand|twist|turn|elbow)/.test(n) && "arm" + side;
@@ -119,6 +128,7 @@ function makeModel() {
     m.bind(new THREE.Skeleton([...LIMBS, ...ELBOWS].map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
     m.updateMatrixWorld(true);
     m.computeBoundingBox();
+    for (const fur of children) m.add(new THREE.Mesh(fur.geometry, fur.material));
     return m;
   }
   function solid(parent, shape, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
@@ -351,6 +361,7 @@ function makeModel() {
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = slot === "pants" ? underTheTop(bend(garment, waistMaterial(ended))) : bend(garment, ended);
         Object.assign(m.userData, { waist, covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
+        if (g.fur) m.add(furTrim(g.fur));
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
