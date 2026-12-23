@@ -141,8 +141,12 @@ function showThumb(item, swatch) {
   setTimeout(() => { thumbs[item.id] = thumbs[item.id] || makeThumb(item); show(); }, 60);
 }
 
+// The explanations that are open. Each one is hidden until you tap the question mark beside its name.
+const explained = new Set();
+
 function openShop(tab) {
   shopTab = tab;
+  explained.clear();
   trying = null;
   if (game.mode !== "title") newGame();
   game.mode = "title";
@@ -275,6 +279,16 @@ function drawShop() {
     make("i", "coin", undefined, e);
     e.append(" " + amount);
   };
+  // A name with a question mark beside it, which shows and hides the explanation
+  const nameAndText = (id, name, text, box) => {
+    const line = make("div", "name", undefined, box), about = make("p", "about", text, box);
+    make("b", "", name, line);
+    const ask = make("button", "ask", "?", line);
+    ask.setAttribute("aria-label", "What does " + name + " do?");
+    const show = () => { about.hidden = !explained.has(id); ask.setAttribute("aria-expanded", !about.hidden); };
+    ask.onclick = () => { if (!explained.delete(id)) explained.add(id); sound.tick(); show(); };
+    show();
+  };
 
   if (shopTab === "maps") {
     for (const m of MAPS) {
@@ -298,8 +312,7 @@ function drawShop() {
       const on = save.boosts.includes(boost.id), stuck = on ? save.boosts.length === 1 : full;
       const box = make("div", "upgrade equip" + (on ? " on" : ""));
       make("div", "icon", undefined, box).innerHTML = `<svg viewBox="0 0 32 32">${boost.icon}</svg>`;
-      make("b", "", boost.name, box);
-      make("p", "", boost.about, box);
+      nameAndText("boost-" + boost.id, boost.name, boost.about, box);
       const b = make("button", on || stuck ? "poor" : "", on ? "Take off" : "Equip", box);
       b.disabled = stuck;
       if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";
@@ -347,8 +360,7 @@ function drawShop() {
       const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];
       const box = make("div", "upgrade");
       box.dataset.upgrade = u.id;
-      make("b", "", u.name, box);
-      make("p", "", u.text, box);
+      nameAndText("upgrade-" + u.id, u.name, u.text, box);
       if (u.id === "chalk") showThumb(clothesById("bag-" + Math.min(bigLevel("chalk") + 1, prices.length / STEPS)), make("div", "swatch bag", undefined, box));
       // The next pair of shoes, or the best pair once you have it
       if (u.id === "shoes") { const pair = Math.min(shoePair() + 1, prices.length / STEPS); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
@@ -383,7 +395,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
