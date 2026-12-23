@@ -52,11 +52,27 @@ function bootPicture({ color, letters = "#ffffff", stripe = "#ffffff", cord }, {
   }));
 }
 
+// The colours of the lower part, with a straight line where the pale sole begins
+let bootPaintMade = null;
+function bootPaint() {
+  if (bootPaintMade) return bootPaintMade;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  m.customProgramCacheKey = () => "boot";
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = ("varying float vUp;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>\nvUp = position.y / ${SIZE.toFixed(4)};`);
+    shader.fragmentShader = ("varying float vUp;\n" + shader.fragmentShader).replace("#include <color_fragment>", `#include <color_fragment>
+      float blur = max(fwidth(vUp), 0.02);
+      diffuseColor.rgb = mix(vec3(0.86, 0.74, 0.46), diffuseColor.rgb, smoothstep(-blur, blur, vUp - ${BOOT_SOLE.toFixed(2)}));
+      diffuseColor.rgb = mix(vec3(0.012), diffuseColor.rgb, smoothstep(-blur, blur, vUp + 6.6));`);
+  };
+  return (bootPaintMade = m);
+}
+
 const bootsMade = {};
 function makeBootParts(item) {
   if (bootsMade[item.id]) return bootsMade[item.id];
   const kind = BOOT_KINDS[item.kind], { high } = kind;
-  const NYLON = new THREE.Color(item.color), SHELL = new THREE.Color(item.shell), CREAM = new THREE.Color("#efe0b4"), DARK = new THREE.Color("#1a1a1c"), METAL = new THREE.Color("#cfd4da"), CORD = new THREE.Color(item.cord);
+  const NYLON = new THREE.Color(item.color), SHELL = new THREE.Color(item.shell), METAL = new THREE.Color("#cfd4da"), CORD = new THREE.Color(item.cord);
   // Around the foot. Across is x, y is up from the ankle, and z runs from the heel to the toe, like the shoes in clothes.js
   const shape = (x, y, z) => {
     const under = y < BOOT_SOLE ? 0.35 : 0, side = soleDistance(x, z) - 1.5 - under + 0.02 * Math.max(y, 0) ** 2 * (z < -2 ? 1 : 0.15);
@@ -73,14 +89,18 @@ function makeBootParts(item) {
       for (let k = 0; k < 4; k++) cords.push({ a: at(k / 4), b: at((k + 1) / 4), ra: 0.42 });
     }
   });
-  const foot = makeShape([...parts, ...cords], {
+  // Small metal rings that the laces go through
+  const rings = eyelets.flatMap(([z]) => [-1, 1].map((s) => {
+    let x = 0.4;
+    while (Math.abs(x) < 9 && shape(x, bootShell(z) + 0.7, z) < 0.1) x += s * 0.1;
+    return { a: [x, bootShell(z) + 0.7, z], ra: 0.75 };
+  }));
+  const foot = makeShape([...parts, ...cords, ...rings], {
     step: 0.5, blend: 0.5, scale: SIZE,
     ripple: (x, y, z) => { const seam = y - bootShell(z); return Math.abs(seam) < 0.6 ? 0.22 * (1 - Math.abs(seam) / 0.6) : seam > 0 ? Math.sin(y * 1.7 + z * 0.8) * 0.12 : 0; },
     paint: (x, y, z) => {
-      if (y < -6.75) return DARK;
-      if (y < BOOT_SOLE) return CREAM;
       if (cords.some((c) => { const t = clamp((z - c.a[2]) / (c.b[2] - c.a[2]), 0, 1); return z < -2 && Math.hypot(x - mix(c.a[0], c.b[0], t), y - mix(c.a[1], c.b[1], t)) < 0.62; })) return CORD;
-      if (eyelets.some(([ez]) => Math.hypot(z - ez, y - bootShell(z) - 0.5) < 0.75)) return METAL;
+      if (rings.some((r) => Math.hypot(x - r.a[0], y - r.a[1], z - r.a[2]) < 1.05)) return METAL;
       return y < bootShell(z) ? SHELL : NYLON;
     },
   });
@@ -112,7 +132,7 @@ function makeBootParts(item) {
   }
   const bows = bow.map((points) => makeTube(points.map(([x, y, z]) => new THREE.Vector3(x, y + knot, z + front).multiplyScalar(SIZE)), 0.42 * SIZE, 0.42 * SIZE, 14, 5));
   const cloth = new THREE.MeshStandardMaterial({ map: bootPicture(item, kind), roughness: 0.5 });
-  return (bootsMade[item.id] = { foot, shaft, bows, high, paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42 }), cloth, cord: new THREE.MeshStandardMaterial({ color: item.cord, roughness: 0.8 }) });
+  return (bootsMade[item.id] = { foot, shaft, bows, high, paint: bootPaint(), cloth, cord: new THREE.MeshStandardMaterial({ color: item.cord, roughness: 0.8 }) });
 }
 
 // One boot in two parts. The left one is the mirror image of the right one
