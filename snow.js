@@ -1,7 +1,7 @@
 // The snowy mountain: ribs of grey rock with snow on everything that faces the sky, blue ice in the gullies,
 // and holds of ice. The places on it are planned by planCliff() in cliff.js. This file has the shape and the
 // colours of the mountain, the land around it, and the falling snow. The other parts are in campfire.js
-// (the igloos, the fires in them and the warmth), ice-picks.js and leopard.js.
+// (the igloos, the fires in them and the warmth), ice-sheets.js, ice-picks.js and leopard.js.
 
 // ---------- The shape of the rock ----------
 
@@ -17,6 +17,9 @@ function snowRadius(a, h) {
   r = r > R + 12 ? R + 12 + (r - R - 12) * 0.35 : r;   // not so far that it is in the way on the ledges
   // The foot of the mountain is wider, but not where you start
   if (h < 700) r += Math.exp(-Math.max(h, 0) / 130) * (8 + 92 * smooth((Math.abs(turnBetween(0, a)) - 0.3) / 0.6));
+  // The sheets of ice lie over the ribs and the gullies: see ice-sheets.js
+  const ice = iceAt(a, h);
+  if (ice) r = mix(r, R - 32 + big + block * 0.6 + SHEET.thick * 0.5 + iceBumps(a, h) + (h < 700 ? Math.exp(-h / 130) * 8 : 0), ice);
   return r;
 }
 
