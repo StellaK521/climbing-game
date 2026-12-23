@@ -22,7 +22,7 @@ window.addEventListener("touchend", () => sound.start());   // iPhones only allo
 window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault(); });   // no menu after a long press
 
 // ---------- The arrows ----------
-// They are there to walk on a platform and to go up and down a ladder. Everywhere else you tap the holds.
+// Left and right are there to walk on a platform, up and down to climb a ladder. Everywhere else you tap the holds.
 // A thumb can slide from one arrow to the next without coming up.
 touch.onLadder = () => game.mode !== "platform" && game.at.kind === "rung" && Boolean(game.at.up || game.at.down) && (!game.move || game.move.to.kind === "rung");
 touch.arrows = () => game.mode === "platform" || touch.onLadder();
@@ -40,8 +40,9 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder();
   };
   const follow = (e) => {
     const box = pad.getBoundingClientRect(), x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
-    if (Math.hypot(x, y) < box.width * 0.1) return;   // the middle is no direction
-    press(Math.abs(x) > Math.abs(y) && !touch.onLadder() ? (x > 0 ? "KeyD" : "KeyA") : y > 0 ? "KeyS" : "KeyW");
+    const ladder = touch.onLadder(), along = ladder ? y : x;
+    if (Math.abs(along) < 12) return;   // the middle is no direction
+    press(ladder ? (y > 0 ? "KeyS" : "KeyW") : x > 0 ? "KeyD" : "KeyA");
   };
   pad.addEventListener("pointerdown", (e) => {
     if (finger !== null) return;
