@@ -95,7 +95,7 @@ function updateBoosts(dt) {
     else if (opening.t > 0 || (!towardsChest() && Math.abs(game.walk.speed) < 30)) opening.t += dt;
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
-      Object.assign(chest, { open: true, t: 0, boost: save.boosts[Math.floor(Math.random() * save.boosts.length)] });
+      Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(game.at.deck) : save.boosts[Math.floor(Math.random() * save.boosts.length)] });
       sound.chest();
     }
     if (opening.t > 1.05) game.opening = null;

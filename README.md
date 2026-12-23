@@ -52,6 +52,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `hats.js` | The bucket hats, the fur hat, the frog hat and the hibiscus flower |
 | `shop.js` | The shops, and choosing a map |
 | `game.js` | The rules, keys, aiming and what is on the screen |
+| `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own |
+| `podium.js` | The podium after a race, with the first three climbers on it, and the results |
+| `party.js` | Racing friends: making and joining a party with a code, and starting together |
+| `peerjs.js` | [PeerJS](https://peerjs.com) (MIT), which connects the players' browsers directly |
 | `touch.js` | Playing on a phone or a tablet: the arrows, the big button, and tapping holds |
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |

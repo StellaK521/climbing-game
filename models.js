@@ -679,6 +679,7 @@ function makePlatform(p, add, group) {
 
 function removeSectionModel(section) {
   treeGroup.remove(section.model);
+  if (section.finish) race.tape = null;
   section.model.userData.own.forEach((g) => g.dispose());
   if (section.model.userData.leafMesh) section.model.userData.leafMesh.geometry.dispose();
   section.model.traverse((m) => { if (m.isInstancedMesh) m.dispose(); });

@@ -473,9 +473,16 @@ function updateCamera(dt) {
       _look.set(s.x - 78 * wide, 164, s.z);
       if (touch.on && document.body.classList.contains("on-title")) { _eye.x = s.x - 205; _look.x = s.x - 205; }   // the title is in the middle there, so she stands beside it
     }
+  } else if (mode === "podium" || mode === "party") {
+    // The results, or the party code, are on the left, or below in a narrow window
+    const { x, z } = podium.spot, wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1);
+    _eye.set(x - 125 * wide, 185, z + mix(850, 590 * Math.max(1, 1.75 / camera.aspect), wide));
+    _look.set(x - 125 * wide, mix(-45, 142, wide), z);
+    fov = mix(55, 48, wide);
+    quick = 3;
   } else {
     const t = game.target ? flat(game.target) : null;
-    const rest = mode === "platform" || mode === "won" || mode === "mantle";
+    const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "getup";
     _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
     _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
@@ -486,12 +493,17 @@ function updateCamera(dt) {
       _look.y -= up;
     }
     if (mode === "dyno") { fov = 54; quick = 7; }
-    if (mode === "fall") {
+    if (mode === "fall" || mode === "getup") {
       // Follow her down, then watch her lie on the ground. The score goes on the left, so she is on the right.
-      const ground = smooth(game.landTime / 1.2), aside = ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
+      const ground = smooth(game.landTime / 1.2), aside = race.on ? 0 : ground * clamp((camera.aspect - 0.9) / 0.6, 0, 1) * 85;
       _eye.set(c.x * mix(0.7, 1, ground), Math.max(130, c.y + mix(200, 210, ground)), c.z + mix(400, 300, ground) * narrow);
       _look.set(c.x - aside, c.y, c.z);
       _eye.x -= aside;
+      if (race.on) {
+        // Seen from closer to the planks, and back to the usual view as she stands up
+        const up = race.rise ? smooth(race.rise.t / 2) : 0;
+        _eye.set(c.x * 0.7, c.y + mix(mix(200, 150, ground), 40, up), c.z + mix(mix(430, 380, ground), 470, up) * narrow);
+      }
       quick = 7;
       fov = mix(60, 48, ground);
       if (shark.on) {
