@@ -41,13 +41,17 @@ const TREE_SKY = [
 const CLIFF_SKY = [[0, "#2f86d6", "#d3e9f5", "#e6f1fb"], [60, "#2a7cd6", "#d8ecf8", "#e9f3fc"]]
   .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));   // the same from the clouds up
 
+// Cold and clear, with a pale horizon
+const SNOW_SKY = [[0, "#4f93c9", "#dfeaf3", "#dfeaf8"], [60, "#3b86cc", "#dcebf7", "#e6f0fc"]]
+  .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));
+
 // Pale and misty over the sea
 const SEA_SKY = [[0, "#6f9fc0", "#dfe7ea", "#e4ecf1"], [60, "#4d8fc6", "#dce8ef", "#e8f1f8"]]
   .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));
 
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
 function setSky(metres) {
-  const SKY = onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
+  const SKY = onSnow() ? SNOW_SKY : onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
   let i = 0;
   while (i < SKY.length - 2 && metres > SKY[i + 1][0]) i++;
   const t = clamp((metres - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
@@ -519,6 +523,14 @@ function updateCamera(dt) {
         _look.set(spot.x - aside * 0.5, SEA + 62, spot.z);
         quick = 5;
       }
+      if (leopard.on) {
+        // It comes from the side, and drags her out of the picture: the camera stays where it is
+        const { spot } = leopard;
+        _eye.set(spot.x, 96, spot.z + 350 * narrow);
+        _look.set(spot.x, 56, spot.z);
+        fov = 48;
+        quick = 5;
+      }
     } else if (mode === "swept") {
       // Step back, so the whole dragon fits
       _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);
@@ -549,7 +561,7 @@ function updateCamera(dt) {
   // Keep a clear view of the climber. See seeThrough() in models.js.
   _look.copy(c);
   rig.localToWorld(_look).applyMatrix4(camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
-  const away = -_look.z, playing = mode !== "title" && !shark.on;
+  const away = -_look.z, playing = mode !== "title" && !shark.on && !leopard.on;
   _look.applyMatrix4(camera.projectionMatrix);
   renderer.getDrawingBufferSize(_size);
   spot.value.set((_look.x * 0.5 + 0.5) * _size.x, (_look.y * 0.5 + 0.5) * _size.y, _size.y * 0.3, playing ? away - 75 : -1);
@@ -574,6 +586,7 @@ function updateWorld(dt) {
   scene.fog.far = mix(5200, 9500, clamp(metres / 60, 0, 1));
   if (onCliff()) { scene.fog.near = 1800; scene.fog.far = 15000; }   // clear mountain air
   if (onSea()) { scene.fog.near = 1500; scene.fog.far = 11000; }
+  if (onSnow()) { scene.fog.near = 1500; scene.fog.far = 14000; }
   const night = clamp((metres - 310) / 90, 0, 1);
 
   rig.position.set(axisX(view.h), 0, axisZ(view.h));
@@ -582,9 +595,9 @@ function updateWorld(dt) {
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set(onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.groundColor.set(onSnow() ? "#a9bdd3" : onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
   skyLight.intensity = mix(1.75, 1.2, night);
-  sun.color.set("#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
+  sun.color.set(onSnow() ? "#fff2df" : "#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
   sun.intensity = 3.1;
   sun.position.set(-620, view.h + 860, 760);
   sun.target.position.set(0, view.h + 60, 40);
@@ -604,6 +617,10 @@ function updateWorld(dt) {
   forestLand.visible = metres < 320 && !onRock();
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
+  if (onSnow() || snowLand) getSnowLand().visible = metres < 320 && onSnow();
+  flakes.visible = onSnow() && metres < 300 && treeGroup.visible;
+  if (flakes.visible) updateSnow();
+  updateFires();   // see campfire.js
   if (onSea()) updateSea();
   if (onRock()) hideBack();
   waterTime.value = view.time;

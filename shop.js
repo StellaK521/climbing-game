@@ -189,6 +189,15 @@ function openShop(tab) {
   drawShop();
 }
 
+// The snowy mountain is too cold without a jacket
+const wearsJacket = () => clothesById(save.wearing.top).make === "jacket";
+function askForJacket() {
+  sound.no();
+  shelf = "top";
+  openShop("clothes");
+  document.querySelector("#goods .need").scrollIntoView({ block: "nearest" });
+}
+
 function closeShop() {
   trying = null;
   dressClimber();
@@ -387,12 +396,15 @@ function drawShop() {
   } else if (shopTab === "clothes") {
     const slot = shelf;
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
+    const cold = slot === "top" && onSnow() && !wearsJacket(), wanted = (c) => cold && c.make === "jacket";
+    if (cold) make("p", "note need", CLOTHES.some((c) => c.make === "jacket" && ownsItem(c)) ? "It is freezing on the snowy mountain! Put on your jacket to climb it." : "It is freezing on the snowy mountain! Buy a jacket and put it on to climb it, or choose another map.");
     const row = make("div", "goods");
-    for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
+    for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who)).sort((a, b) => wanted(b) - wanted(a))) {   // jackets first when she needs one
       const owned = ownsItem(item), locked = item.slot === "bag" && !owned && (item.level || !hasBag()), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
       const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || (trying === item && save.coins < item.price)) ? " poor" : ""), undefined, row);
       showThumb(item, make("div", "swatch", undefined, b));
       make("span", "", item.name, b);
+      if (wanted(item)) b.classList.add("wanted");
       if (on) make("em", "", "Wearing", b);
       else if (owned) make("em", "", "Wear", b);
       else if (locked) make("em", "", `Chalk level ${item.level || 1}`, b);

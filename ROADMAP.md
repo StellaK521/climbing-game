@@ -101,6 +101,7 @@ Make the climbers look better, and add a third map. The chalk bag, the new map a
 - [x] Better chalk bags as you keep upgrading, with five chalk upgrades to reach each next one
 - [x] New chalk bag designs to buy in the shop, once you have the chalk bag
 - [x] A new map: the Shark cliff, in the sea, with a great white shark and giant seagulls
+- [x] A new map: the Snowy mountain, with ice picks, campfires that keep you warm, and a snow leopard
 - [ ] add famous climbing routes and unlockable characters when completed
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.
@@ -147,4 +148,5 @@ The projects listed in the design doc are for ideas. Check a project's licence b
 | --- | --- | --- |
 | When does the cliff go back to 200 coins? | It stays free until Stella says so | Phase 3 |
 | Does the Shark cliff cost coins? | 300 coins later, but free for now | Phase 4 |
+| Does the Snowy mountain cost coins? | 400 coins later, but free for now | Phase 4 |
 | How high is the race finish? | Not set | Phase 6 |
