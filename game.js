@@ -30,7 +30,7 @@ function showScreen(name) {
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
   $("open-tutorial").hidden = !onGym();
-  drawSign(onSnow() && !wearsJacket() ? "Freezing! Put on a jacket first." : map.words);
+  drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
 }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
@@ -73,7 +73,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
 function startClimb() {
   if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
-  if (onSnow() && !wearsJacket()) { askForJacket(); return; }   // see shop.js
+  if (onSnow() && missingWarm().length) { askForWarm(); return; }   // see shop.js
   const fromTitle = game.mode === "title";
   if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }
   readyToClimb();
@@ -203,7 +203,8 @@ function suggestTarget() {
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
-  const goal = ends.reduce((best, end) => (!best || far(at, end) < far(at, best) ? end : best), null);
+  const cold = (end) => (onSnow() && game.warmth < 65 && !end.deck.fire ? 900 : 0);   // when she gets cold, rather to an igloo
+  const goal = ends.reduce((best, end) => (!best || far(at, end) + cold(end) < far(at, best) + cold(best) ? end : best), null);
   if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
   const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.h > at.h + 12) || steps[0];
   const jump = up.find((o) => !isSmall(o.p)) || up[0];   // with no easy step, rather a big hold or a branch
@@ -218,7 +219,7 @@ function suggestTarget() {
 function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "party") return;
-  if (document.body.classList.contains("on-jacket")) return;   // she picks one with a click
+  if (document.body.classList.contains("on-warm")) return;   // she picks clothes with a click
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || game.opening || game.bounce) return;

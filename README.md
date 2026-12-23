@@ -1,6 +1,6 @@
 # Dyno Dash
 
-A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with campfires and a snow leopard.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with igloos and a snow leopard.
 
 **To play:** open `index.html`, or the play link.
 
@@ -29,8 +29,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   (`freeMaps` in `settings.js`)
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
-- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket to start
-- You lose warmth there. Stand beside a campfire on a ledge to get warm again. With no warmth left you freeze, and fall
+- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket, snow pants and goggles to start
+- You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. With no warmth left you freeze, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
@@ -76,7 +76,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
-| `campfire.js` | The campfires, and how warm you are |
+| `campfire.js` | The igloos with campfires, and how warm you are |
 | `ice-picks.js` | The ice picks on the snowy mountain |
 | `leopard.js` | The snow leopard |
 | `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |

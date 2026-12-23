@@ -350,7 +350,7 @@ const shopRoom = (() => {
     ["hat-star", "hat-teal", "hat-beanie", "hat-dragon"].forEach((name, i) => put(name, TABLE.x - 24 + i * 20, TABLE.high + 8.5, TABLE.z + 12 + (i % 2) * 9, 21));
     ["bag-frog", "bag-blue", "bag-poo", "bag-lime", "bag-2"].forEach((name, i) => put(name, TABLE.x - 34 + i * 22, TABLE.high + 13, TABLE.z - 22, 26));
     ["shoes-4", "shoes-2"].forEach((name, i) => put(name, TABLE.x - 58 + i * 34, 44.5, TABLE.z + TABLE.deep / 2 + 22, 32));
-    const clothes = ["boy top-blue", "girl top-hoodie", "girl top-sun", "boy top-greens", "girl pants-leopard", "girl top-night", "girl pants-mauve", "boy top-mountain", "girl top-lime", "boy top-hoodie", "girl pants-blue", "boy top-keep"];
+    const clothes = ["boy top-blue", "girl top-hoodie", "girl top-sun", "boy top-greens", "girl pants-leopard", "girl pants-snow-plum", "girl pants-mauve", "boy top-mountain", "girl top-lime", "girl pants-snow-sage", "girl pants-snow-teal", "boy top-keep"];
     clothes.forEach((name, i) => {
       const t = (i + 0.7) / clothes.length, size = name.includes("pants") ? 74 : 62;
       put(name, mix(RAIL.from.x, RAIL.to.x, t), RAIL.high - 9 - size / 2, mix(RAIL.from.z, RAIL.to.z, t), size, 0.62);

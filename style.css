@@ -148,17 +148,18 @@ body:not(.on-play) #frost { display: none; }
 #over p { margin: 4px 0; }
 #over .earned { margin-bottom: 20px; }
 #over .row { justify-content: center; }
-/* The snowy mountain asks for a jacket */
-#jacket { display: none; position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 92vw); max-height: 94vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--panel); text-align: center; animation: drop .35s; }
-.on-jacket #jacket { display: block; }
-#jacket h2 { margin: 0; font-size: 31px; line-height: 1.1; color: var(--sun); }
-#jacket p { margin: 10px 0 16px; font-size: 18px; line-height: 1.35; }
-#jackets { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
-#jackets .item { border-color: var(--sun); font-size: 17px; }
-#jackets .poor { border-color: transparent; }
-#jackets .swatch { width: 100%; }
-#jacket .row { justify-content: center; }
-@media (max-height: 460px) { #jacket { padding: 14px 20px; width: min(560px, 92vw); } #jacket h2 { font-size: 24px; } #jacket p { margin: 6px 0 10px; font-size: 15px; } #jackets { margin-bottom: 10px; } #jackets .swatch { height: 64px; } }
+/* The snowy mountain asks for a jacket, snow pants and goggles */
+#warm { display: none; position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 92vw); max-height: 94vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--panel); text-align: center; animation: drop .35s; }
+.on-warm #warm { display: block; }
+#warm h2 { margin: 0; font-size: 31px; line-height: 1.1; color: var(--sun); }
+#warm p { margin: 10px 0 16px; font-size: 18px; line-height: 1.35; }
+#warm-items { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+#warm-items.three { grid-template-columns: 1fr 1fr 1fr; }
+#warm-items .item { border-color: var(--sun); font-size: 17px; }
+#warm-items .poor { border-color: transparent; }
+#warm-items .swatch { width: 100%; }
+#warm .row { justify-content: center; }
+@media (max-height: 460px) { #warm { padding: 14px 20px; width: min(560px, 92vw); } #warm h2 { font-size: 24px; } #warm p { margin: 6px 0 10px; font-size: 15px; } #warm-items { margin-bottom: 10px; } #warm-items .swatch { height: 64px; } }
 #over .big, #party .big { padding-left: 22px; padding-right: 22px; font-size: 31px; white-space: nowrap; }
 
 @media (min-width: 900px) { #over { left: 29%; } }
