@@ -20,6 +20,12 @@ canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
 h1, h2, .big, #height, .metres, .tab { font-family: "Lilita One", "Arial Rounded MT Bold", "Segoe UI Black", sans-serif; font-weight: 400; }
 #shade { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(18, 10, 24, .42)); }
 #shade.tired { background: radial-gradient(ellipse at 50% 45%, transparent 42%, rgba(176, 26, 16, .6)); }
+/* The sides glow red and pulse softly when the dragon is coming */
+#danger { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s; }
+#danger.show { opacity: 1; }
+#danger::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(206, 24, 14, .5), rgba(206, 24, 14, .17) 9%, transparent 22%, transparent 78%, rgba(206, 24, 14, .17) 91%, rgba(206, 24, 14, .5)); opacity: .5; animation: danger 1s ease-in-out infinite alternate paused; }
+#danger.show::before { animation-play-state: running; }
+@keyframes danger { to { opacity: 1; } }
 /* A cloud that hides the middle of a long fall */
 #cloud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; background: #f3f7f4; }
 #cloud.show { opacity: 1; }
