@@ -17,6 +17,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
+- On the goat cliff and the shark cliff there are cracks in the rock, with a blue sign. Aim for a blue ring to get in, then hold **W** to climb up hand over hand and **S** to climb down, like a ladder. There is no aiming inside, but every hand (about a metre) costs a bit more strength than a reach. You fall when your strength or your time on one spot runs out
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
@@ -55,7 +56,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `strands.js` | Turns those strands, or a few smooth locks, into hair that fits any head, goes under hats and swings |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
-| `prints.js` | The pictures printed on tops: the mountains, and the vizsla and "Gurthy Murphy" |
+| `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
 | `hats.js` | The bucket hats, the fur hat, the frog hat and the hibiscus flower |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
@@ -71,8 +72,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `touch.js` | Playing on a phone or a tablet: the arrows, the big button, and tapping holds |
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
+| `cracks.js` | The cracks in the goat cliff and the shark cliff: where they are, their shape, and how hands and feet are jammed in them |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The climbing gym, still being made: its plywood tower, holds, ledges, and the hall around it. Add `?gym` to the address to try it |
+| `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard |
 | `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them. The Tutorial button on the start screen goes there from every map |
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |

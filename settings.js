@@ -18,6 +18,9 @@ const SETTINGS = {
   holdSecondsLeast: 1.5,   // but never less than this
   reachCost: 2.7,          // strength used by a reach
   dynoCost: 22,            // strength used by a dyno
+  crackCost: 3,            // strength used by each hand in a crack, for one metre
+  crackSpeed: 0.42,        // seconds for each hand in a crack
+  cracksPerSection: 9,     // cracks between two ledges, all around the cliff
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
   // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts
@@ -110,4 +113,7 @@ const SETTINGS = {
     shoes: [5, 15, 30, 60],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
   },
   strengthPrices: [10, 15, 60, 90, 200, 250],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
+  // A present for everyone who plays, once: { name: "summer", coins: 100 }, or null for none.
+  // Each present needs its own name, because who already has that name gets nothing. "december-2026" was 400 coins.
+  gift: null,
 };

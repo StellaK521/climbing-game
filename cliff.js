@@ -41,6 +41,7 @@ function planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const points = [], coins = [], platforms = [], goats = [], bare = [];
+  const level = onGym() ? gymLevels.now() : null;   // see gym-levels.js
   const finish = SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
 
   function addHold(kind, a, h) {
@@ -48,11 +49,12 @@ function planCliff() {
     points.push(p);
     return p;
   }
-  const bringCloser = (p, before, most) => { while (moveDistance(before, p) > most - 4 && p.h > before.h + 20) p.h -= 4; };
+  const spare = level ? 14 : 4;   // the walls of the gym go in and out, and that makes some moves longer
+  const bringCloser = (p, before, most) => { while (moveDistance(before, p) > most - spare && p.h > before.h + 20) p.h -= 4; };
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
   const learning = tutorial.on && from.ground;   // the first ledge is lower then, and nothing on the way needs a dyno
-  const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard)) * PX, finish);
+  const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(...(level ? level.rest : [SETTINGS.platformGapStart, SETTINGS.platformGapEnd]), hard)) * PX, finish);
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   // No holds where she would hang inside an igloo. The way up goes past the side of it.
@@ -68,9 +70,9 @@ function planCliff() {
   while (cur.h < next - 55) {
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
     const across = between(-50, 50) + clamp((goal - cur.a) * R * 0.3, -24, 24);
-    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36);
+    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36) * (level ? level.dynos : 1);
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
-    else cur = addHold(rnd() < 0.26 ? "big" : "small", cur.a + across / R, cur.h + between(46, 74));
+    else cur = addHold(rnd() < (level ? level.good[0] : 0.26) ? "big" : "small", cur.a + across / R, cur.h + between(...(level ? level.step : [46, 74])));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
     pastIgloo(cur);
     if (jump) {
@@ -97,7 +99,7 @@ function planCliff() {
     deck.h = platform.h;
     const other = wayUp(far, -s), hold = addHold("small", other.hole, deck.h - 55);
     hold.extra = true;
-    while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
+    while (moveDistance(hold, other) > SETTINGS.reachDistance - spare && hold.h < deck.h - 32) hold.h += 4;
     platforms.push(deck);
     if (igloo) planIgloo(deck);   // see campfire.js
     for (const t of [0.3, 0.5, 0.7]) { const a = mix(deck.lo, deck.hi, t); coins.push({ a, h: deck.h + 112, rad: mix(R + 50, R + IGLOO.walk, besideIgloo(deck, a)), near: true }); }
@@ -105,7 +107,7 @@ function planCliff() {
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(onSnow() ? 370 : 270, 430), igloos), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
+  const platform = addLedge(cur, between(onSnow() ? 370 : 270, 430), igloos), { deck } = platform, LEDGES = level ? level.ledges : 7, apart = (Math.PI * 2) / LEDGES;
   for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), igloos && i % 2 === 0 && i < 6 ? between(370, 400) : between(180, 260), igloos && i % 2 === 0 && i < 6);
 
   // Is there room on the rock for a hold here?
@@ -142,6 +144,8 @@ function planCliff() {
     goats.push({ rock });
   }
 
+  const cracks = hasCracks() ? planCracks({ rnd, from: from.h, to: deck.h, route, free, note, addHold, points }) : [];   // see cracks.js
+
   // A hold above both ends of every ledge
   for (const p of [...below, ...points.filter((q) => q.kind === "platform")]) {
     if (p.kind !== "platform" || p.ground || p.top) continue;
@@ -154,12 +158,12 @@ function planCliff() {
   }
 
   // Holds all the way around
-  const seed = rnd() * 6;
+  const seed = rnd() * 6, [close, wide] = level ? level.apart : [60, 74];
   for (let i = 0; i < 7500; i++) {
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
-    if (!free(a, h, thin ? 74 : 60) || (onSnow() && onIce(a, h))) continue;
-    note(addHold(rnd() < 0.2 ? "big" : "small", a, h)).extra = true;
+    if (!free(a, h, thin ? wide : close) || (onSnow() && onIce(a, h))) continue;
+    note(addHold(rnd() < (level ? level.good[1] : 0.2) ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
 
@@ -170,7 +174,7 @@ function planCliff() {
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;
-  return { from: from.h, to: platform.h, points, coins, platforms, goats, branches: [], vines: [], ladders: [] };
+  return { from: from.h, to: platform.h, points, coins, platforms, goats, cracks, branches: [], vines: [], ladders: [] };
 }
 
 // ---------- 3D shapes ----------
@@ -239,7 +243,7 @@ function rockTint(a, h, radius, out, up) {
   out.push(mix(light * mix(1, 1.06, rust) * mix(1, 0.8, moss), 1.7, cold * 0.75), mix(light * mix(1, 0.84, rust), 1.75, cold * 0.75), mix(light * mix(1, 0.68, rust) * mix(1, 0.65, moss), 1.85, cold * 0.75));
 }
 
-function makeWall(from, to) {
+function makeWall(from, to, cracks) {
   // The first and the last corner of each row are the same place, where the wall closes
   const fine = onSea() || onSnow(), wide = onSnow() ? 341 : fine ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
   const up = Math.max(2, Math.ceil((to - from) / (fine ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
@@ -254,10 +258,13 @@ function makeWall(from, to) {
   for (let j = 0; j <= up; j++) {
     const h = mix(from, to, j / up);
     for (let i = 0; i < wide; i++) {
-      const at = (j + 1) * wide + i, p = spots[at];
+      const at = (j + 1) * wide + i;
+      let p = spots[at];
       across.subVectors(spots[i < wide - 1 ? at + 1 : at - wide + 2], spots[i ? at - 1 : at + wide - 2]);
       rise.subVectors(spots[at + wide], spots[at - wide]);
       across.cross(rise).normalize();
+      const inward = pushedIn(cracks, angles[i], h);   // see cracks.js
+      if (inward) p = place(angles[i], out[at] - inward, h);
       pos.push(p.x, p.y, p.z);
       normal.push(across.x, across.y, across.z);
       uv.push((i / (wide - 1)) * 11, h / 330);
@@ -309,7 +316,8 @@ function makeCliffModel(section) {
     own.push(shape);
     group.add(m);
   };
-  add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to));
+  add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
+  for (const c of section.cracks || []) add(makeCrack(c));
   for (const d of section.platforms) add(makeLedge(d));
   for (const d of section.platforms) if (d.chest) addChest(d, group);
   for (const d of section.platforms) if (d.fire) addIgloo(d, group);
@@ -327,7 +335,7 @@ function makeCliffModel(section) {
     copies.get(id).list.push(o.matrix.clone());
   };
   for (const p of section.points) {
-    if (p.kind === "platform") continue;
+    if (p.kind === "platform" || p.crack) continue;
     const shapes = p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
     copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
@@ -344,7 +352,7 @@ function makeCliffModel(section) {
   }
   if (!onSnow()) for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
-    if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48)) continue;
+    if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48) || pushedIn(section.cracks, a, h)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
   }
   for (const { shape, material, list, a } of copies.values()) {

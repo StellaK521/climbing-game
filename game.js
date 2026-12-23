@@ -11,6 +11,7 @@ const game = {
   // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
+  turn: 0,   // how far she was turned around in the shop, by dragging
   over: false, overTime: 0,
   at: null,        // where the climber is
   prev: null,      // the hold before that
@@ -28,7 +29,9 @@ const game = {
 function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
-  $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
+  const most = save.bests[gymLevels.bestId(save.gymLevel)];
+  $("best").textContent = most ? `Best climb: ${most}m` : "";
+  gymLevels.draw();
   drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
 }
 
@@ -47,6 +50,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   quake.stop();
   shark.stop();
   tutorial.prepare();
+  gymLevels.prepare();
   leopard.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
@@ -185,7 +189,7 @@ function pickTarget(pressed) {
   dy = Math.sign(dy);
   if (!dx && !dy) return;
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
-  if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder
+  if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
   // On a platform A and D walk, so W and S also go through the holds to the sides
   const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
   if (!options.length) return;
@@ -199,8 +203,9 @@ function pickTarget(pressed) {
 
 // After each move, the next hold up is picked for you. W A S D changes it.
 function suggestTarget() {
-  if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
-  const up = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat);
+  if (game.at.up) { game.target = null; return; }   // on a ladder or in a crack, just keep going
+  const all = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat), holds = all.filter((o) => !o.p.crack);
+  const up = holds.length ? holds : all;   // cracks cost more, so she only goes in if you choose one, or if there is no other way
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
@@ -266,6 +271,14 @@ function aimSpot(out) {
   return out.set(aim.x, aim.h + 3, game.target.kind === "platform" ? aim.z - 10 : barkZ(aim.x, aim.h) + 15);
 }
 
+// Takes the strength for a move. High up and without a rest it costs more
+function payFor(cost, from, to) {
+  const high = 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
+  cost *= moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle();
+  game.tired += Math.max(0, to.h - from.h) / PX;
+  if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
+}
+
 function releaseSpace() {
   game.walk.aimNext = false;
   const aim = game.aim;
@@ -277,10 +290,7 @@ function releaseSpace() {
   const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive && aim.lastOn > 0;
   if (!caught && tutorial.on) { tutorial.missed(aim); return; }   // she stays where she is and can try again
   const to = game.target, from = game.at;
-  const high = 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
-  const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * (moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle());
-  if (caught) game.tired += Math.max(0, to.h - from.h) / PX;
-  if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
+  payFor(aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost, from, caught ? to : from);
   const spot = caught ? gripPoint(to) : new THREE.Vector3(aim.x, aim.h - pickLow(to), barkZ(aim.x, aim.h) + (usesPick(to) ? 25 : 14));
   game.move = { to, from, t: 0, hand: aim.hand, caught, spot, dyno: aim.dyno, handFrom: body.hands[aim.hand].p.clone() };
   if (aim.dyno) {
@@ -308,15 +318,16 @@ function secondsToHold() {
   return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1);
 }
 
-// On a ladder: hold W or S to go up or down. No aiming needed.
+// On a ladder or in a crack: hold W or S to go up or down. No aiming needed, but in a crack every hand costs strength.
 function climbLadder() {
   const { at } = game;
-  if (game.mode !== "hold" || at.kind !== "rung" || game.aim || game.swing > 0.8) return;
+  if (game.mode !== "hold" || !(at.kind === "rung" || at.crack) || game.aim || game.swing > 0.8) return;
   const up = held.has("KeyW") || held.has("ArrowUp"), down = held.has("KeyS") || held.has("ArrowDown");
   const to = up ? at.up : down ? at.down : null;
   if (!to) return;
-  const hand = to.hand;
-  game.move = { to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: false, seconds: SETTINGS.ladderSpeed, handFrom: body.hands[hand].p.clone() };
+  const hand = at.crack ? 1 - game.hand : to.hand;   // the hand that is on top afterwards
+  if (at.crack) payFor(SETTINGS.crackCost, at, to);
+  game.move = { to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: false, seconds: at.crack ? SETTINGS.crackSpeed : SETTINGS.ladderSpeed, handFrom: body.hands[hand].p.clone() };
   game.hand = 1 - hand;
   game.target = null;
   game.mode = "reach";
@@ -365,7 +376,7 @@ function collectCoins() {
 
 function land() {
   const { move } = game, p = move.to;
-  if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : "You missed the hold!", move); return; }
+  if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : move.to.crack ? "Your hand slipped out of the crack!" : "You missed the hold!", move); return; }
   if (p.kind === "platform" && game.mode !== "mantle") {
     // Hands are on the edge. Now climb up onto it.
     sound.grab();
@@ -408,6 +419,7 @@ function land() {
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
+    if (p.crack && !sameCrack(game.prev, p)) say(hint("Crack! Hold W to climb it", "Crack! Hold the up arrow"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }
   }
@@ -459,15 +471,15 @@ function skipLongFall() {
 function endGame(reason) {
   game.over = true;
   game.overTime = 0;
-  const metres = heightMetres(), best = !race.on && metres > save.bests[map.id];
-  if (best) save.bests[map.id] = metres;
+  const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
+  if (best) save.bests[id] = metres;
   save.runs++;
   storeSave();
   const box = $("over");
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
-  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[map.id]}m`;
+  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
 }
@@ -610,19 +622,38 @@ function ring(x, y, r, colour, width, dash) {
   ctx.setLineDash([]);
 }
 
+const CRACK_COLOUR = "#7fdcff";
+// A small sign at every crack on the screen, so that they are easy to find
+function drawCrackSigns() {
+  ctx.font = "900 19px 'Roboto Condensed', sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 5;
+  ctx.lineJoin = "round";
+  for (const { cracks = [] } of tree.sections) for (const c of cracks) {
+    if (c === game.at.crack || game.target && c === game.target.crack || c.from > view.h + 500 || c.to < view.h - 300) continue;
+    const p = c.jams.reduce((best, j) => (Math.abs(j.h - game.at.h - 20) < Math.abs(best.h - game.at.h - 20) ? j : best));
+    if (Math.cos(p.a - view.cam) < 0.5) continue;
+    const s = spotOf(p);
+    ctx.strokeStyle = "rgba(30,24,20,.85)";
+    ctx.strokeText("CRACK", s.x, s.y - 24);
+    ctx.fillStyle = CRACK_COLOUR;
+    ctx.fillText("CRACK", s.x, s.y - 24);
+  }
+}
 function drawTargets() {
   const chest = chestHere();
   if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
+  drawCrackSigns();
   for (const p of tutorial.easy(reachable(game.at))) {
     if (p === game.target || (p.h < game.at.h - 60 && moveDistance(game.at, p) > SETTINGS.smallDynoDistance)) continue;   // far below: no ring
     const s = spotOf(p);
     if (onGym()) ring(s.x, s.y, p.r * size + 4, "rgba(40,20,8,.5)", 5, [3, 6]);   // so they show on the pale wood
-    ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
+    ring(s.x, s.y, p.r * size + 4, p.crack ? CRACK_COLOUR : p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
   if (!game.target) return;
   const s = spotOf(game.target), dyno = isDyno(game.at, game.target), on = game.aim && game.aim.on;
-  const { goat } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : "#fffbe6";
+  const { goat, crack } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : crack ? CRACK_COLOUR : "#fffbe6";
   const r = game.target.r * size + 4 + (game.aim ? 0 : Math.sin(view.time * 6) * 1.6);
   if (on) {
     ctx.fillStyle = "rgba(125,255,90,.38)";
@@ -630,13 +661,13 @@ function drawTargets() {
   }
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
-  if ((dyno || goat) && !game.aim) {
+  if ((dyno || goat || crack) && !game.aim) {
     ctx.font = "900 27px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#3a2317";
-    const word = goat ? "GOAT!" : game.target.kind === "rung" ? "LADDER" : "DYNO";
+    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : "CRACK";
     ctx.strokeText(word, s.x, s.y - r - 11);
     ctx.fillStyle = colour;
     ctx.fillText(word, s.x, s.y - r - 11);
@@ -700,7 +731,7 @@ function draw(dt = 1 / 60) {
   drawChests();
   updateCloseShadows();
   // Shadows are more than half of the drawing, so on a phone or a slow computer they are made anew every other frame
-  const easy = touch.on || steady.light || detail < 0.7;
+  const easy = (touch.on || steady.light || detail < 0.7) && !game.shopping;   // the shop is quick to draw, and there she is seen from close by
   renderer.shadowMap.autoUpdate = !easy;
   if (easy) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
   renderer.render(scene, camera);
@@ -779,6 +810,15 @@ if (save.who) {
   dressClimber();
   chooseWho("girl");
   showScreen("choose");
+}
+
+// Tells about the present under the coins, the first time the title is on the screen
+if (newGift) {
+  const note = document.createElement("div");
+  note.id = "gift";
+  note.textContent = `A gift for you: ${SETTINGS.gift.coins} coins!`;
+  note.onanimationend = () => note.remove();
+  $("purse").prepend(note);
 }
 
 let lastTime = performance.now();

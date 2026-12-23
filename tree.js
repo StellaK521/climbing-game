@@ -361,7 +361,7 @@ function addSection() {
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
   const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance + SETTINGS.dynoNotFat));
-  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || goesUp(p, all);
+  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || (p.crack ? all.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, all));   // out of a crack without a dyno
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));
     all = all.filter((p) => !gone(p));
@@ -372,6 +372,9 @@ function addSection() {
       remove((q) => q.ladder === p.ladder);
       section.ladders = section.ladders.filter((l) => l !== p.ladder);
       section.coins = section.coins.filter((c) => c.ladder !== p.ladder);
+    } else if (p.crack) {
+      remove((q) => q.crack === p.crack);
+      section.cracks = section.cracks.filter((c) => c !== p.crack);
     } else remove((q) => q === p);
     section.coins = section.coins.filter((c) => c.a !== p.a || c.near);
   }
@@ -408,13 +411,14 @@ const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance || 
 // Can p be reached from here? "far" is the longest dyno: strength upgrades make it longer, but the tree is planned
 // so that you never need them. "farSmall" is the longest dyno to a small hold or a vine.
 function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDistance) {
+  if (p.crack && (!p.entry || p.crack === from.crack)) return false;   // in a crack she climbs with W and S: see cracks.js
   const highest = from.kind === "platform" ? far + 165 : far + 5;
   if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > far + 5) return false;
   if (Math.cos(p.a - from.camA) < 0.25 || Math.abs(Math.sin(p.a - from.camA)) * R > far + 100) return false;
   if (p.kind === "platform" && p.h < from.h) return false;
   if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
   const d = moveDistance(from, p);
-  const farthest = p.kind === "platform" ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
+  const farthest = p.kind === "platform" || p.crack ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
   if (d > SETTINGS.reachDistance && d > farthest) return false;
   // No going through the planks of a platform
   return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&

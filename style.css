@@ -124,6 +124,9 @@ body:not(.on-play) #frost { display: none; }
 #purse, #mute { z-index: 2; }
 #purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 10px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
+#gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
+.on-title #gift { display: block; }
+@keyframes gift { 0% { opacity: 0; transform: scale(.7); } 4% { transform: scale(1.08); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #purse.bump { animation: bump .22s; }
 @keyframes bump { 50% { transform: scale(1.16); } }
 #mute { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; padding: 0 0 2px; border-image: var(--wood); background: var(--wood-face); color: var(--cream); display: grid; place-items: center; }
@@ -498,3 +501,27 @@ body:not(.on-play) #frost { display: none; }
 /* On its side: at the left, above the arrows */
 @media (max-height: 500px) and (orientation: landscape) { .touch #tutor { left: var(--left); top: calc(var(--high) + 58px); transform: none; width: min(265px, 33vw); padding: 9px 13px; font-size: 14px; } #tutor.wrong p { display: none; } }
 @media (max-height: 340px) and (orientation: landscape) { .touch #tutor { font-size: 12px; padding: 8px 11px; } .touch #tutor button { padding: 5px 10px; font-size: 13px; } }
+
+/* ---------- How hard the wall in the gym is: see gym-levels.js ---------- */
+.levels[hidden] { display: none; }
+#title .levels { margin: 20px 0 0 -2px; }
+#title .levels:not([hidden]) + .big { margin-top: 14px; }
+.touch .levels, #over .levels { justify-content: center; }
+#over .levels { margin-bottom: 14px; }
+.levels button { padding: 5px 16px 7px; font-size: 18px; }
+.touch #title .levels { margin: 8px 0 0; }
+@media (max-height: 700px) and (orientation: portrait) {
+  .touch #title .levels:not([hidden]) + .big { margin-top: 10px; }
+  .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(50dvh - 48px); }
+  .touch #title:has(.levels:not([hidden])) #best { margin-top: 8px; }
+  .touch #over:has(.levels:not([hidden])) { padding: 14px 22px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .touch #title .levels { margin: 0; }
+  .touch #title .levels:not([hidden]) + .big { margin-top: 8px; }
+  #over .levels { margin-bottom: 8px; }
+}
+@media (max-width: 360px) {
+  #over .levels { flex-wrap: nowrap; }
+  #over .levels button { padding: 5px 9px 7px; }
+}
