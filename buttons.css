@@ -70,3 +70,21 @@ kbd { min-width: 28px; margin-right: 5px; padding: 1px 6px 4px; }
 
 /* Fetches the pictures of the other screens at the start, so that no button is empty when it first shows */
 body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("buttons/wood.webp") url("buttons/cream.webp") url("buttons/grey.webp") url("buttons/bolt.webp"); position: fixed; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+
+/* The super power of a character (power.js): a round piece of wood with a ring that is full when she can use it.
+   It is on the left, half way up, on every screen */
+#power { display: none; }
+.on-play #power:not([hidden]) { --full: 360deg; display: grid; place-items: center; position: fixed; left: 24px; top: 50%; width: 84px; height: 84px; margin: -42px 0 0; padding: 0; border: 0; border-image: none; border-radius: 50%; background: conic-gradient(var(--sun) var(--full), rgba(255, 246, 223, .22) 0); box-shadow: 0 0 0 3px #26130a, 0 4px 10px rgba(20, 10, 4, .45); touch-action: none; }
+#power::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #8a5836, #573319 75%); box-shadow: inset 0 0 0 2px #26130a; }
+#power svg { position: relative; width: 52px; height: 52px; fill: var(--sun); stroke: #26130a; stroke-width: 2.5; stroke-linejoin: round; }
+#power b { position: absolute; font: 900 32px var(--letters); color: var(--cream); text-shadow: 0 2px 0 #26130a; }
+#power kbd { position: absolute; right: -7px; bottom: -3px; margin: 0; }
+#power.empty svg { opacity: .22; }
+#power:not(.ready):not(.active):not(.empty) { filter: saturate(.5) brightness(.8); }
+#power.ready { box-shadow: 0 0 0 3px #26130a, 0 0 20px rgba(255, 201, 60, .75); }
+.touch #power kbd { display: none; }
+.touch .on-play #power:not([hidden]) { left: var(--side); transition: opacity .2s; }
+/* On a phone on its side the arrows come up this high. She cannot use both at once */
+@media (max-height: 500px) and (orientation: landscape) {
+  .touch .on-play #pad:not(.away) ~ #power { opacity: 0; pointer-events: none; }
+}

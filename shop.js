@@ -34,6 +34,7 @@ $("goods").addEventListener("scroll", () => {
   if (box) viewUpgrade(box.dataset.upgrade);
 });
 let trying = null;   // something she is trying on but does not own yet
+let meeting = null;   // a character she is looking at in the shop, see characters.js. It is never saved
 
 // Boy or girl. The first time it is asked before anything else, and it can be changed in the shop.
 function chooseWho(who) {
@@ -70,7 +71,7 @@ function drawLook(place) {
   };
   const { look } = save, who = save.who || "girl";
   row("Skin colour", SKINS.map((colour, i) => ({ name: "Skin colour " + (i + 1), colour, on: look.skin === i, pick: () => { look.skin = i; } })));
-  row("Hair style", HAIRS.map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
+  row("Hair style", HAIRS.filter((h) => !h.character).map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
   row("Hair colour", HAIR_COLOURS.map((colour, i) => ({ name: HAIR_COLOUR_NAMES[i], colour: colour === "rainbow" ? `conic-gradient(${[...RAINBOW, RAINBOW[0]]})` : colour, on: look.colour === i, pick: () => { look.colour = i; } })));
 }
 
@@ -184,7 +185,7 @@ function openShop(tab) {
   shopTab = tab;
   swapIn = null;
   explained.clear();
-  trying = null;
+  trying = meeting = null;
   if (game.mode !== "title") newGame();
   game.mode = "title";
   game.shopping = true;
@@ -248,9 +249,9 @@ $("warm-maps").onclick = () => openShop("maps");
 $("warm-close").onclick = () => showScreen("title");
 
 function closeShop() {
-  trying = null;
-  dressClimber();
+  trying = meeting = null;
   game.shopping = false;
+  dressClimber();
   showBack(false);
   showScreen("title");
 }
@@ -351,7 +352,7 @@ function pickMap(m, again = false) {
 }
 
 // Puts what is being tried on back on, after a change of climber
-const pickedAgain = () => dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
+const pickedAgain = () => meeting ? dressCharacter(meeting) : dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
 // The same, but first the screen shows what was tapped: something she wears for the first time takes a moment to make
 let dressing = 0;
 function dressSoon() {
@@ -449,11 +450,23 @@ function drawShop() {
   if (shopTab === "climber") {
     const who = make("div", "who");
     for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
-      const b = make("button", save.who === id ? "on" : "", word, who);
+      const b = make("button", save.who === id && !meeting ? "on" : "", word, who);
       b.dataset.who = id;
-      b.onclick = () => { chooseWho(id); storeSave(); drawShop(); };
+      b.onclick = () => { meeting = null; chooseWho(id); storeSave(); drawShop(); };
     }
-    drawLook(make("div", "look"));
+    // Characters cannot be played yet: a tap only shows them
+    for (const c of CHARACTERS) {
+      const b = make("button", meeting === c ? "on" : "", "🔒 " + c.name, who);
+      b.dataset.who = c.id;
+      b.onclick = () => { meeting = c; sound.tick(); drawShop(); dressSoon(); };
+    }
+    if (meeting) {
+      const box = make("div", "character");
+      make("h3", "", meeting.name, box);
+      make("p", "", meeting.about, box);
+      make("div", "soon", "Coming soon", box);
+      make("p", "", "You will unlock this climber by climbing routes.", box);
+    } else drawLook(make("div", "look"));
   } else if (shopTab === "clothes") {
     const slot = shelf;
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
@@ -517,7 +530,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; swapIn = null; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = meeting = null; dressClimber(); shopTab = t.dataset.tab; swapIn = null; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 

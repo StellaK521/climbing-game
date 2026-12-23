@@ -3,6 +3,9 @@
 
 const ragdoll = { on: false, joints: null, sticks: [], landed: false, hits: 0, time: 0, spare: 0, floor: null };   // floor: how high the platform is that she lands on in a race
 
+// Only the player's own climber can be fat. The characters are all trained.
+const fallsHeavy = () => !playingAs() && currentBuild() === 0;
+
 {
   // How wide she is at each joint, so that no part of her sinks into the ground
   const wide = { shoulder: 12, hip: 14, elbow: 5.5, hand: 5, knee: 10.5, foot: 6, head: 13 };
@@ -172,8 +175,8 @@ function stepRagdoll() {
     const hard = clamp(hardest / 900, 0.15, 1);
     if (!ragdoll.landed) {
       sound.splat(hard);   // only once: arms and legs that follow make no sound of their own
-      if (onSea() && !planks) { splash.start(where.x, where.z, currentBuild() === 0 ? 2.2 : 1.3); shark.start(where); }   // see shark.js
-      else if (currentBuild() === 0 && !floor) quake.start(where, hard);   // fat
+      if (onSea() && !planks) { splash.start(where.x, where.z, fallsHeavy() ? 2.2 : 1.3); shark.start(where); }   // see shark.js
+      else if (fallsHeavy() && !floor) quake.start(where, hard);   // fat
       if (onSnow() && !planks) leopard.start(where);
     }
     ragdoll.landed = true;

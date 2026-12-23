@@ -52,14 +52,61 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
   });
 }
 
-// One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped)
+// Faces that are not the ordinary one, for characters. Each line moves the skin around a spot, on both sides of the face:
+// [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
+const FACES = {
+  nishka: [
+    [[0, 25.4, -12.7], 1.6, [0, 0, 0.35]],            // a strong nose, that goes in beside the eyes
+    [[0, 22.9, -13.5], 1.3, [0, 0, -0.35]],           // comes out in a straight line below them
+    [[0, 21.5, -14.5], 1.6, [0, -0.03, -0.57]],        // and has a broad, round tip with a flat underside
+    [[0.5, 20.4, -13.8], 0.9, [0.02, -0.12, -0.24]],
+    [[1.4, 20.3, -12.8], 0.9, [0, -0.26, -0.07]],
+    [[0.8, 21.2, -14], 1, [0.29, -0.07, 0]],
+    [[1.5, 21, -12.8], 1, [0.34, -0.05, -0.05]],       // and wide nostrils
+    [[0.8, 17.2, -12.7], 0.9, [0, -0.14, -0.28]],     // full lips
+    [[1.4, 17.1, -12.4], 0.9, [0, -0.16, -0.1]],
+    [[0.8, 18.5, -13], 0.7, [0, 0.07, -0.2]],
+    [[2.95, 22.7, -11.2], 0.9, [0, -0.15, 0]],        // big eyes
+    [[2.95, 25.5, -11.6], 0.9, [0, 0.18, 0]],
+    [[1.6, 26.8, -12.2], 1.4, [0, 0.9, 0]],           // with straight eyebrows high above them
+    [[4, 27.7, -11.2], 1.6, [0, 0.5, 0]],
+    [[6.2, 19, -8.4], 3.8, [-0.75, 0, 0.1]],          // slim cheeks
+    [[4.6, 18.2, -10.2], 2.2, [-0.1, 0, 0]],
+    [[2.5, 18, -11.6], 1.7, [0.21, 0.12, 0]],        // a straight mouth
+    [[5.4, 15.2, -6.5], 3.4, [-0.8, 0.3, 0]],         // a soft jaw
+    [[7.4, 18, -5.5], 2.4, [-0.55, 0.1, 0]],
+    [[4, 14.8, -9.4], 3.4, [-0.85, 0.4, 0.1]],        // and a small, round chin
+    [[0, 13.8, -11.2], 1.6, [0, 0.3, 0]],
+    [[0, 15.2, -11.6], 1.5, [0, 0, -0.2]],
+    [[10.2, 23.8, -1], 2.2, [-0.75, 0, 0]],           // ears that lie close to the head
+    [[10, 20.8, -1.5], 2.2, [-0.7, 0, 0]],
+  ],
+};
+function shapeFace(at, face) {
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [at[i], at[i + 1], at[i + 2]], s = x < 0 ? -1 : 1;
+    if (y < 11 || Math.abs(x) > 12) continue;
+    for (const [[mx, my, mz], wide, move] of FACES[face]) {
+      // Both sides pull in the middle, so that nothing jumps there
+      for (const side of mx ? [1, -1] : [1]) {
+        const w = Math.exp(-((x * s - mx * side) ** 2 + (y - my) ** 2 + (z - mz) ** 2) / (wide * wide));
+        if (w < 0.002) continue;
+        at[i] += s * side * move[0] * w; at[i + 1] += move[1] * w; at[i + 2] += move[2] * w;
+      }
+    }
+  }
+}
+
+// One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped).
+// face is one of FACES, or nothing for the ordinary face.
 const bodyShape = (() => {
   const made = {};
-  return (who, build) => {
-    const key = who + build;
+  return (who, build, face = "") => {
+    const key = who + build + face;
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
+    if (face) shapeFace(at, face);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -148,8 +195,13 @@ const skinMaterial = (() => {
       m.customProgramCacheKey = () => "skin" + ripped;
       m.onBeforeCompile = (shader) => {
         shader.vertexShader = ("attribute float shade, bald; varying float vShade, vBald;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade; vBald = bald;");
-        shader.fragmentShader = ("varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.9, 0.771), 3.0).rgb, vBald);`).replace("#include <color_fragment>", `
+        shader.fragmentShader = ("uniform vec3 lipColour; varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.9, 0.771), 3.0).rgb, vBald);
+          // The lips of a character can have their own colour. The picture lies on its side here: x goes down the face, y to the side.
+          vec2 fromMouth = vMapUv - vec2(0.9128, 0.4832);
+          float side = min(abs(fromMouth.y) / 0.0205, 1.0), lipEdge = fromMouth.x > 0.0 ? 0.0118 * (1.0 - side * side * side) : 0.0205 * (1.0 - pow(side, 1.8)) - 0.002 * exp(-side * side * 40.0);
+          float lips = 1.0 - smoothstep(-0.0025, 0.0008, abs(fromMouth.x) - lipEdge);
+          diffuseColor.rgb = mix(diffuseColor.rgb, lipColour * mix(vec3(0.88, 0.76, 0.88), vec3(1.0), smoothstep(-0.002, 0.002, fromMouth.x)) * (0.4 + texture2D(map, vMapUv).g), 0.8 * lips * step(0.001, lipColour.r));`).replace("#include <color_fragment>", `
           diffuseColor.rgb *= mix(vec3(0.60, 0.42, 0.37), vec3(1.0), smoothstep(0.1, 0.85, vShade));`);
       };
     }
@@ -159,6 +211,27 @@ const skinMaterial = (() => {
 
 // ---------- Things that sit on the head: eyes, eyebrows, eyelashes and hair ----------
 
+// Makes eyelashes longer: what is far from the middle of the eye moves out. The roots stay where they are.
+function longLashes(body, times) {
+  const middle = [0, 0, 0], { array } = headThing("eyes", body).attributes.position;
+  for (let i = 0; i < array.length; i += 3) { middle[0] += Math.abs(array[i]); middle[1] += array[i + 1]; middle[2] += array[i + 2]; }
+  const [x, y, z] = middle.map((v) => (v * 3) / array.length), from = (q) => [q[0] - Math.sign(q[0]) * x, q[1] - y, q[2] - z];
+  const lashes = headThing("lashes", body).attributes.position.array, far = [];
+  for (let i = 0; i < lashes.length; i += 3) far.push(Math.hypot(...from(lashes.subarray(i, i + 3))));
+  const root = far.sort((a, b) => a - b)[Math.floor(far.length * 0.35)];
+  return headThing("lashes", body, (q) => {
+    const d = from(q), r = Math.hypot(...d), more = Math.max(0, r - root) * (times - 1) / r;
+    d.forEach((v, k) => { q[k] += v * more; });
+  }, "long" + times);
+}
+// Makes eyebrows straighter: the outer ends go up by this much, and the ends at the nose a little
+function straightBrows(kind, body, up) {
+  return headThing(kind, body, (q) => {
+    const along = (Math.abs(q[0]) - 3) / 2.8, lift = up * along ** 2 * (along < 0 ? 0.3 : 1);
+    q[1] += lift;
+    if (along > 0) { q[0] += Math.sign(q[0]) * lift * 0.12; q[2] -= lift * 0.22; }   // stays on top of the skin
+  }, "straight" + up);
+}
 // Every spot of these hangs between three spots of the body, so they fit any face
 const headThing = (() => {
   const parts = {}, made = {};
