@@ -464,8 +464,14 @@ function updateCamera(dt) {
         _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
         _look.set(s.x + Math.cos(cam.orbit) * aside, lookH, s.z - Math.sin(cam.orbit) * aside);
       }
+    } else if (!wide && touch.on && document.body.classList.contains("on-title")) {
+      // On a phone held upright the camera looks up the tree, and she stands at the left, beside the title and the buttons
+      const away = 660, eyeH = 90, aside = 0.36 * 0.89 * away * camera.aspect;   // at 48 degrees the picture is 0.89 times as tall as it is far
+      const up = Math.atan(0.42 * 0.89) - Math.atan(eyeH / away);   // her feet are 42% of the picture below its middle
+      _eye.set(s.x + aside, eyeH, s.z + away);
+      _look.set(s.x + aside, eyeH + away * Math.tan(up), s.z);
     } else if (!wide && (touch.on || document.body.classList.contains("on-choose"))) {
-      // On a narrow screen the choices cover the bottom half, so she stands above them. On a phone the title does too
+      // On a narrow screen the choices cover the bottom half, so she stands above them
       _eye.set(s.x, 120, s.z + 460);
       _look.set(s.x, 12, s.z);
     } else {
