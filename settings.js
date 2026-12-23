@@ -113,4 +113,6 @@ const SETTINGS = {
     shoes: [5, 15, 30, 60],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
   },
   strengthPrices: [10, 15, 60, 90, 200, 250],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
+  // A present for everyone who plays, once. For another one later, change the name too: who already has this name gets nothing.
+  gift: { name: "december-2026", coins: 400 },
 };

@@ -40,13 +40,14 @@ const saveCode = (() => {
     const mine = structuredClone(save);
     try {
       readSave(data);
+      giveGift();   // a code from before the present
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
       most(save.bests, mine.bests);
       save.gymTutorial ||= mine.gymTutorial;
       most(save.upgrades, mine.upgrades);
       most(save.boostUpgrades, mine.boostUpgrades);
       for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);
-      for (const k of ["maps", "owned", "boostsBought"]) save[k] = [...new Set([...save[k], ...mine[k]])];
+      for (const k of ["maps", "owned", "boostsBought", "gifts"]) save[k] = [...new Set([...save[k], ...mine[k]])];
       tidy();
     } catch (e) {
       Object.assign(save, mine);

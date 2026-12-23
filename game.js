@@ -786,6 +786,15 @@ if (save.who) {
   showScreen("choose");
 }
 
+// Tells about the present under the coins, the first time the title is on the screen
+if (newGift) {
+  const note = document.createElement("div");
+  note.id = "gift";
+  note.textContent = `A gift for you: ${SETTINGS.gift.coins} coins!`;
+  note.onanimationend = () => note.remove();
+  $("purse").prepend(note);
+}
+
 let lastTime = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);   // first, so that one mistake in a frame never stops the game
