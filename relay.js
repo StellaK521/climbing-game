@@ -1,4 +1,4 @@
-// Connects the players of a race through a relay (the relay folder) instead of directly.
+// Connects the players of a race through a relay (the relay folder), when their browsers cannot connect directly.
 // It has the same buttons and handles as PeerJS, as far as party.js uses them, so party.js works with either.
 
 class RelayPeer {
@@ -43,7 +43,7 @@ class RelayPeer {
       if (!first) return;
       if (host) {
         this.tell("open");
-        this.beat = setInterval(() => { if (this.socket.readyState === 1) this.socket.send("."); }, 25000);   // quiet connections get closed
+        this.beat = setInterval(() => { if (this.socket.readyState === 1) this.socket.send("ping"); }, 25000);   // quiet connections get closed
       } else { this.links.host.open = true; this.links.host.tell("open"); }
     } else if (kind === "+" && !this.links[words]) {
       const link = this.links[words] = new RelayLink(this, words);

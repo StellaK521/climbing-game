@@ -3,7 +3,8 @@
 //
 // The other end of this is relay.js in the game. What goes over the line, always text:
 //   from a player    "!words" a message that must arrive, ".words" one that may get lost
-//   from the host    the same, but "words" starts with who it is for: "id,id\nmessage". Also "xid" (send someone away) and "end"
+//   from the host    the same, but "words" starts with who it is for: "id,id\nmessage". Also "xid" (send someone away) and "end".
+//                    "ping" now and then keeps a quiet connection open
 //   to everyone      "=" you are in, "mwords" a message (for the host "mid\nmessage")
 //   to the host      "+id" someone joined, "-id" someone left
 
@@ -30,19 +31,28 @@ export default {
   },
 };
 
+// Between messages Cloudflare may put a room to sleep, which costs nothing, and forgets everything except the connections and "storage".
 export class Room {
   constructor(ctx) {
     this.ctx = ctx;
     this.host = null;           // { key, socket, missed }
     this.guests = new Map();    // the same by id. The id is the first part of the key, the rest stays secret.
+    this.speed = new Map();     // how many messages each connection sent this second
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    for (const socket of ctx.getWebSockets()) {   // awake again
+      const { key, id, old } = socket.deserializeAttachment() || {};
+      if (!key || old || socket.readyState !== 1) continue;
+      const player = { key, socket, missed: [] };
+      id ? this.guests.set(id, player) : (this.host = player);
+    }
   }
 
   async fetch(request) {
     const url = new URL(request.url), key = url.searchParams.get("key"), isHost = url.searchParams.has("host");
     const known = await this.ctx.storage.get("host");
     const [client, socket] = Object.values(new WebSocketPair());
-    socket.accept();
-    const refuse = (code) => { socket.close(code); return new Response(null, { status: 101, webSocket: client }); };
+    const answer = () => new Response(null, { status: 101, webSocket: client });
+    const refuse = (code) => { socket.accept(); socket.close(code); return answer(); };
 
     let player, id = null;
     if (isHost) {
@@ -56,32 +66,48 @@ export class Room {
       player = this.guests.get(id);
       if (!player || player.key !== key) {
         if (player) return refuse(TAKEN);
-        if (!known || known.until < Date.now()) return refuse(NO_PARTY);
-        if (!this.host?.socket) return refuse(NO_HOST);
+        if (!known) return refuse(NO_PARTY);
+        if (!this.host?.socket) return refuse(known.until < Date.now() ? NO_PARTY : NO_HOST);
         if (this.guests.size >= MOST) return refuse(FULL);
         player = { key, missed: [] };
         this.guests.set(id, player);
         this.toHost("+" + id, true);
       }
     }
+    this.ctx.acceptWebSocket(socket);
+    socket.serializeAttachment({ key, id });
     const before = player.socket;
     player.socket = socket;
-    if (before) before.close(REPLACED);
+    if (before) { before.serializeAttachment({ old: true }); before.close(REPLACED); }
     socket.send("=");
     if (isHost) for (const other of this.guests.keys()) socket.send("+" + other);   // a host who comes back may have missed someone
     for (const words of player.missed.splice(0)) socket.send(words);
-
-    let second = 0, count = 0;
-    socket.addEventListener("message", ({ data }) => {
-      if (player.socket !== socket) return;
-      const now = Math.floor(Date.now() / 1000);
-      if (now !== second) { second = now; count = 0; }
-      if (typeof data !== "string" || data.length > LONGEST || ++count > FASTEST) { socket.close(1008); this.dropped(player, socket); return; }
-      isHost ? this.fromHost(data) : this.fromGuest(id, data);
-    });
-    for (const type of ["close", "error"]) socket.addEventListener(type, () => this.dropped(player, socket));
-    return new Response(null, { status: 101, webSocket: client });
+    return answer();
   }
+
+  playerOf(socket) {
+    const { key, id, old } = socket.deserializeAttachment() || {}, player = id ? this.guests.get(id) : this.host;
+    return !old && key && player?.socket === socket ? { player, id } : null;
+  }
+  webSocketMessage(socket, data) {
+    const who = this.playerOf(socket);
+    if (!who) return;
+    const now = Math.floor(Date.now() / 1000), speed = this.speed.get(socket);
+    const count = speed?.second === now ? speed.count + 1 : 1;
+    this.speed.set(socket, { second: now, count });
+    if (typeof data !== "string" || data.length > LONGEST || count > FASTEST) { this.webSocketClose(socket); socket.close(1008); return; }
+    who.id ? this.fromGuest(who.id, data) : this.fromHost(data);
+  }
+  // The connection is gone, but the player may come back
+  webSocketClose(socket) {
+    const who = this.playerOf(socket);
+    this.speed.delete(socket);
+    if (!who) return;
+    who.player.socket = null;
+    who.player.away = Date.now();
+    if (!who.id) this.ctx.waitUntil(this.remember());
+  }
+  webSocketError(socket) { this.webSocketClose(socket); }
 
   // Remembered outside of memory, because an empty room is soon forgotten
   remember() { return this.ctx.storage.put("host", { key: this.host.key, until: Date.now() + HOST_AWAY }); }
@@ -109,13 +135,6 @@ export class Room {
     }
   }
 
-  // The connection is gone, but the player may come back
-  dropped(player, socket) {
-    if (player.socket !== socket) return;
-    player.socket = null;
-    player.away = Date.now();
-    if (player === this.host) this.ctx.waitUntil(this.remember());
-  }
   tidy() {
     for (const [id, guest] of this.guests) if (!guest.socket && Date.now() - guest.away > GUEST_AWAY) this.leave(id);
   }
