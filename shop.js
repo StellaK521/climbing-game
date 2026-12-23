@@ -201,8 +201,8 @@ function askForJacket() {
 
 function closeShop() {
   trying = meeting = null;
-  dressClimber();
   game.shopping = false;
+  dressClimber();
   showBack(false);
   showScreen("title");
 }
@@ -395,7 +395,7 @@ function drawShop() {
     }
     // Characters cannot be played yet: a tap only shows them
     for (const c of CHARACTERS) {
-      const b = make("button", meeting === c ? "on" : "", "🔒 " + c.name.split(" ")[0], who);
+      const b = make("button", meeting === c ? "on" : "", "🔒 " + c.name, who);
       b.dataset.who = c.id;
       b.onclick = () => { meeting = c; sound.tick(); drawShop(); dressSoon(); };
     }

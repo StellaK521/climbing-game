@@ -55,7 +55,7 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
 // Faces that are not the ordinary one, for characters. Each line moves the skin around a spot, on both sides of the face:
 // [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
 const FACES = {
-  juno: [
+  jan: [
     [[2.3, 18.1, -11.6], 1.2, [0.24, 0.42, 0.1]],     // the corners of the mouth: a small smile
     [[4.9, 20.6, -10.2], 1.9, [0.3, 0.3, -0.22]],     // high, round cheeks
     [[0, 21.6, -14.4], 1.5, [0, 0.42, 0.75]],         // a short nose that turns up a little

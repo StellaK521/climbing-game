@@ -459,6 +459,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
   model.placeBand();
 }
 function dressClimber(wearing = save.wearing) {
+  if (playingAs() && !game.shopping) { dressCharacter(playingAs()); return; }
   const who = save.who || "girl", { skin, colour, hair } = save.look;
   dressModel({ who, build: currentBuild(), skin, colour, hair: hair[who], shoes: shoePair(), wearing });
   chalkBag.wear(wearing.bag);   // see chalk-bag.js

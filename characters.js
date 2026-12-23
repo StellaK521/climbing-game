@@ -5,15 +5,17 @@
 // Every character is made up. Do not copy the face, the name, the sponsors or the team clothes of a real person.
 //
 // build can be between two builds: 2.35 is a third of the way from fit to ripped. colour is the hair, and shoes is the number of
-// the pair (see SHOE_PICTURES). face changes the shape of the face, see FACES in bodies.js.
+// the pair (see SHOE_PICTURES). grip is the time on a hold: 1.1 is 10% longer than the
+// girl or boy with every upgrade, see secondsToHold() in game.js. // face changes the shape of the face, see FACES in bodies.js.
 
 const CHARACTERS = [
   {
-    id: "juno", name: "Juno Vale", about: "Competition climber. Calm on the wall, quick on the dynos.",
+    id: "jan", name: "Jan", about: "Competition climber. She can stay on a hold longer than anyone.",
+    grip: 1.1,
     look: {
       who: "girl", build: 2.35, skin: 1, colour: "#e6cf9f", hair: "highpony", shoes: 5,
-      wearing: { pants: "kit-juno-pants", top: "kit-juno-top", hat: "kit-juno-band", eyes: "eyes-none" },
-      own: { face: "juno", eyes: "#5f8f86", brows: "#a5875a", thickBrows: true },
+      wearing: { pants: "kit-jan-pants", top: "kit-jan-top", hat: "kit-jan-band", eyes: "eyes-none" },
+      own: { face: "jan", eyes: "#5f8f86", brows: "#a5875a", thickBrows: true },
     },
   },
 ];
@@ -77,10 +79,14 @@ Object.assign(GARMENTS, {
 });
 
 const KITS = [
-  { id: "kit-juno-top", slot: "top", make: "kitTop", pattern: "kitTop", color: "#c8303a", A: "#26365f", B: "#f4f3ee", print: { draw: drawBadge, size: [1024, 1024], front: true } },
-  { id: "kit-juno-pants", slot: "pants", make: "leggings", pattern: "leggings", color: "#1d2130", A: "#171a27", B: "#434a62" },
-  { id: "kit-juno-band", slot: "hat", make: "headband", color: "#1b2136" },
+  { id: "kit-jan-top", slot: "top", make: "kitTop", pattern: "kitTop", color: "#c8303a", A: "#26365f", B: "#f4f3ee", print: { draw: drawBadge, size: [1024, 1024], front: true } },
+  { id: "kit-jan-pants", slot: "pants", make: "leggings", pattern: "leggings", color: "#1d2130", A: "#171a27", B: "#434a62" },
+  { id: "kit-jan-band", slot: "hat", make: "headband", color: "#1b2136" },
 ];
+
+// Nobody can play a character yet. Adding ?jan to the address of the game is for trying Jan. Not in a race: there everyone is equal.
+const CHARACTER_TRIAL = CHARACTERS.find((c) => new URLSearchParams(location.search).has(c.id));
+const playingAs = () => (CHARACTER_TRIAL && !race.on && !party.on ? CHARACTER_TRIAL : null);
 
 // Puts a character on the model
 function dressCharacter({ look }) {
