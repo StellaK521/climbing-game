@@ -509,7 +509,7 @@ function walk(dt) {
     game.walk.moved = turnBetween(at.a, a);
     Object.assign(at, { a, camA: a, rad, aside: rad - walkRad(at.deck, a) });
   }
-  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say(hint("No holds here: walk with A or D", "No holds here: walk with the arrows"));
+  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say(behindIgloo(at) ? "Walk to the side of the igloo to climb" : hint("No holds here: walk with A or D", "No holds here: walk with the arrows"));
   if (game.walk.aimNext && !overGap) pressSpace();
 }
 

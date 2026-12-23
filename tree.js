@@ -422,4 +422,4 @@ function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDista
 }
 
 // Every place that can be reached from here
-const reachable = (from, points = tree.points) => points.filter((p) => canReach(from, p));
+const reachable = (from, points = tree.points) => (behindIgloo(from) ? [] : points.filter((p) => canReach(from, p)));   // see campfire.js

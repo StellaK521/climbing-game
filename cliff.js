@@ -55,6 +55,15 @@ function planCliff() {
   const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard)) * PX, finish);
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
+  // No holds where she would hang inside an igloo. The way up goes past the side of it.
+  const igloosBelow = onSnow() ? [...tree.platforms.filter((d) => d.fire && d.h > from.h - 500), ...(from.ground ? [{ fire: START_FIRE, h: 0 }] : [])] : [];
+  const pastIgloo = (p) => {
+    for (const d of igloosBelow) {
+      const side = turnBetween(d.fire.a, from.a) < 0 ? -1 : 1;
+      while (overIgloo(d, p.a, p.h)) p.camA = p.a += (side * 4) / R;
+    }
+  };
+
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
   while (cur.h < next - 55) {
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
@@ -63,6 +72,7 @@ function planCliff() {
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
     else cur = addHold(rnd() < 0.26 ? "big" : "small", cur.a + across / R, cur.h + between(46, 74));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
+    pastIgloo(cur);
     if (jump) {
       bare.push({ a: (before.a + cur.a) / 2, h: (before.h + cur.h) / 2 });
       for (const t of [0.35, 0.6, 0.85]) coins.push({ a: mix(before.a, cur.a, t), h: mix(before.h, cur.h, t) - 20 + 90 * t * (1 - t), rad: R + 48 });
@@ -95,11 +105,12 @@ function planCliff() {
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(onSnow() ? 330 : 270, 430), igloos), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
-  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), igloos && i % 2 === 0 && i < 6 ? between(330, 350) : between(180, 260), igloos && i % 2 === 0 && i < 6);
+  const platform = addLedge(cur, between(onSnow() ? 370 : 270, 430), igloos), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
+  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), igloos && i % 2 === 0 && i < 6 ? between(370, 400) : between(180, 260), igloos && i % 2 === 0 && i < 6);
 
   // Is there room on the rock for a hold here?
   const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 500);
+  const withIgloo = [...igloosBelow, ...platforms.filter((d) => d.fire)];
   const boxes = new Map(), COLUMNS = Math.floor((R * Math.PI * 2) / 100);   // the holds in every box of about 100 by 100, so only the close ones have to be looked at
   const box = (a, h, i = 0, j = 0) => {
     const column = Math.floor((a / (Math.PI * 2)) * COLUMNS) + i;
@@ -110,7 +121,7 @@ function planCliff() {
   const NEAR = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
   const free = (a, h, space) =>
     !NEAR.some(([i, j]) => (boxes.get(box(a, h, i, j)) || []).some((p) => barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space))) &&
-    !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !bare.some((b) => barkDistance(b, a, h) < 62);
+    !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !withIgloo.some((d) => overIgloo(d, a, h)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
   // Goats, each on its own flat rock
   const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
