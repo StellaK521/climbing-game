@@ -140,8 +140,9 @@ function makeModel() {
   const skin = bend(undefined, undefined);
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
   const showScalp = () => skin.geometry.setAttribute("bald", style.id === "bald" ? scalps[shape.key] = scalps[shape.key] || new THREE.BufferAttribute(scalpOf(shape), 1) : noScalp);
-  function setBuild(who, build) {
-    shape = bodyShape(who, build);
+  // own: what only a character has (see characters.js), like a face or the colour of the eyes
+  function setBuild(who, build, own = {}) {
+    shape = bodyShape(who, build, own.face);
     // Two climbers can have the same body, but not the same clothes or skin colour
     if (!skins[shape.key]) {
       const g = new THREE.BufferGeometry();
@@ -158,8 +159,11 @@ function makeModel() {
     for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
     eyeballs.geometry = headThing("eyes", shape);
     lashes.geometry = headThing("lashes", shape);
-    brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
-    brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
+    const kind = who === "boy" || own.thickBrows ? "thickBrows" : "brows";
+    brows.geometry = headThing(kind, shape);
+    brows.material.map = pictureOf(kind);
+    eyeColour.value.set(own.eyes || "#000000");
+    browColour = own.brows;
   }
   // Hands are half closed to hold on, and open to clap
   function openHands(open) {
@@ -211,6 +215,16 @@ function makeModel() {
   face.add(hatPlace, eyesPlace);
   const soft = (name, more) => new THREE.MeshStandardMaterial({ map: pictureOf(name), side: THREE.DoubleSide, roughness: 0.6, ...more });
   const eyeballs = solid(face, undefined, soft("eyes", { roughness: 0.15, alphaTest: 0.5, side: THREE.FrontSide }));
+  // The eyes in the picture are brown. Another colour goes over the brown part.
+  const eyeColour = { value: new THREE.Color("#000000") };
+  eyeballs.material.customProgramCacheKey = () => "eyes";
+  eyeballs.material.onBeforeCompile = (shader) => {
+    shader.uniforms.eyeColour = eyeColour;
+    shader.fragmentShader = ("uniform vec3 eyeColour;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
+      float brown = smoothstep(0.35, 0.6, 1.0 - diffuseColor.b / max(diffuseColor.r, 0.001)) * step(0.001, eyeColour.r + eyeColour.g + eyeColour.b);
+      diffuseColor.rgb = mix(diffuseColor.rgb, eyeColour * min(diffuseColor.r * 5.0, 1.6), brown);`);
+  };
+  let browColour;
   const brows = solid(face, undefined, soft("brows", { transparent: true, depthWrite: false }));
   const lashes = solid(face, undefined, soft("lashes", { transparent: true, depthWrite: false, color: "#2a2020" }));
   for (const m of [eyeballs, brows, lashes]) m.castShadow = m.receiveShadow = false;
@@ -290,11 +304,30 @@ function makeModel() {
     flower.quaternion.setFromUnitVectors(V(0, 0, -1), FLOWER_FACE);
     flower.rotateZ(0.35);
   }
+  // The same for a headband
+  function placeBand() {
+    const { band } = (worn.hat && worn.hat.userData) || {};
+    if (!band) return;
+    const old = band.geometry;
+    band.geometry = bandAround(shape, strandHair.visible && strandHair.geometry);
+    old.dispose();
+  }
+  // Stands as the body was drawn, for a picture of the face
+  function standStill() {
+    for (const n in bones) {
+      bones[n].position.copy(starts[n]);
+      bones[n].quaternion.copy(n.startsWith("hand") ? handRest[n === "handLeft" ? 0 : 1] : new THREE.Quaternion());
+      bones[n].scale.setScalar(1);
+    }
+    for (const { root: at, links } of tails) links.forEach(({ link }, i) => link.position.set(at.x * SIZE, (at.y + NECK) * SIZE - i * LINK, at.z * SIZE));
+    root.visible = true;
+  }
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
     hair.color.set(look.colour);
-    brows.material.color.copy(hair.color).multiplyScalar(0.8);
+    if (browColour) brows.material.color.set(browColour);
+    else brows.material.color.copy(hair.color).multiplyScalar(0.8);
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     showScalp();
     tails.forEach((t) => {
@@ -328,7 +361,7 @@ function makeModel() {
       else if (g.object) {
         m = g.object;
         m.scale.setScalar(SIZE);
-        if (g.flower) m.userData.flower = g.flower;
+        Object.assign(m.userData, { flower: g.flower, band: g.band });
         hatPlace.add(m);
       } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
@@ -419,20 +452,21 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, placeBand, standStill, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
 
-// look: who, build, skin, colour, hair, shoes and wearing (the clothes)
-function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
-  model.setBuild(who, build);
-  model.setLook({ skin: SKINS[skin], colour: HAIR_COLOURS[colour], hair });
+// look: who, build, skin, colour, hair, shoes and wearing (the clothes). A character also has "own", and can have any hair colour.
+function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
+  model.setBuild(who, build, own);
+  model.setLook({ skin: SKINS[skin], colour: HAIR_COLOURS[colour] || colour, hair });
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoes);
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
+  model.placeBand();
 }
 function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { skin, colour, hair } = save.look;

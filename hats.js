@@ -336,3 +336,39 @@ Object.assign(GARMENTS, {
     return { object: group, flower: all };
   },
 });
+
+// ---------- The headband ----------
+
+// A band that lies on the hair and the forehead, for any head and any hair. It is higher in front than at the back.
+function bandAround(body, hair) {
+  const AROUND = 72, ROWS = 7, HALF = 1.95, MIDDLE = -1.5, { scale, move } = measureHead(body).hat;
+  const heightAt = (z) => 29.3 - z * 0.17;
+  const far = Array.from({ length: ROWS }, () => new Float32Array(AROUND));
+  const feel = (x, y, z) => {
+    const row = ((y - heightAt(z)) / HALF + 1) / 2 * (ROWS - 1), out = Math.hypot(x, z - MIDDLE);
+    if (row < -0.6 || row > ROWS - 0.4 || out < 3) return;
+    const a = Math.round((Math.atan2(x, MIDDLE - z) / (Math.PI * 2) + 1) * AROUND), j = clamp(Math.round(row), 0, ROWS - 1);
+    for (const k of [-1, 0, 1]) far[j][(a + k) % AROUND] = Math.max(far[j][(a + k) % AROUND], out);
+  };
+  for (let i = 0; i < SPOTS; i++) if (onHead[i] > 0.5) feel(body.at[i * 3], body.at[i * 3 + 1], body.at[i * 3 + 2]);
+  if (hair) {
+    const { position, skinIndex } = hair.attributes;
+    for (let i = 0; i < position.count; i++) if (skinIndex.getX(i) < HAIR_BONES.tails[0]) feel(position.getX(i) / SIZE, position.getY(i) / SIZE, position.getZ(i) / SIZE);
+  }
+  // It is stretched: straight across the dents between the locks
+  for (let turn = 0; turn < 4; turn++) for (const row of far) {
+    const was = row.slice(), at = (i) => was[(i + AROUND) % AROUND];
+    for (let i = 0; i < AROUND; i++) row[i] = Math.max(turn < 2 ? was[i] : 0, (at(i - 2) + at(i - 1) + at(i) + at(i + 1) + at(i + 2)) / 5);
+  }
+  const reach = (a, v) => {
+    const i = Math.floor(a) % AROUND, k = (i + 1) % AROUND, u = a - Math.floor(a), r = v * (ROWS - 1), j = Math.min(Math.floor(r), ROWS - 2), w = r - j;
+    return mix(mix(far[j][i], far[j][k], u), mix(far[j + 1][i], far[j + 1][k], u), w);
+  };
+  // Down the outside of the band. Both edges fold in, so that it looks thick.
+  return sheetShape(AROUND * 2, 14, (u, v) => {
+    const t = clamp((v - 0.12) / 0.76, 0, 1), fold = Math.max(0.12 - v, v - 0.88, 0) / 0.12, turn = u * Math.PI * 2;
+    const r = reach(u * AROUND, 1 - t) + 0.12 + 0.14 * Math.sin(t * Math.PI) - fold * 1.9, x = Math.sin(turn) * r, z = MIDDLE - Math.cos(turn) * r;
+    const p = [x, heightAt(z) + HALF * (1 - 2 * t), z];
+    return p.map((q, k) => (q - move[k]) / scale[k]);
+  }, { round: true });
+}

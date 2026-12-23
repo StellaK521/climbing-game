@@ -34,6 +34,7 @@ $("goods").addEventListener("scroll", () => {
   if (box) viewUpgrade(box.dataset.upgrade);
 });
 let trying = null;   // something she is trying on but does not own yet
+let meeting = null;   // a character she is looking at in the shop, see characters.js. It is never saved
 
 // Boy or girl. The first time it is asked before anything else, and it can be changed in the shop.
 function chooseWho(who) {
@@ -68,7 +69,7 @@ function drawLook(place) {
   };
   const { look } = save, who = save.who || "girl";
   row("Skin colour", SKINS.map((colour, i) => ({ name: "Skin colour " + (i + 1), colour, on: look.skin === i, pick: () => { look.skin = i; } })));
-  row("Hair style", HAIRS.map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
+  row("Hair style", HAIRS.filter((h) => !h.character).map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
   row("Hair colour", HAIR_COLOURS.map((colour, i) => ({ name: "Hair colour " + (i + 1), colour, on: look.colour === i, pick: () => { look.colour = i; } })));
 }
 
@@ -97,9 +98,9 @@ function takePicture(source, from) {
     const stage = new THREE.Scene(), lamp = new THREE.DirectionalLight("#fff4e0", 2.6);
     lamp.position.set(-1, 1.4, 0);
     stage.add(lamp, new THREE.HemisphereLight("#ffffff", "#b9a58c", 2));
-    thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000), target: new THREE.WebGLRenderTarget(thumbSize, thumbSize, { samples: 4 }) };
+    thumbStage = { stage, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 2000) };
   }
-  const { stage, eye, target } = thumbStage;
+  const { stage, eye } = thumbStage;
   const group = source.isGroup;   // a chalk bag or a hat, which has parts
   if (!source.geometry && !group) return "";
   const long = source.userData && source.userData.longSleeves;
@@ -113,24 +114,30 @@ function takePicture(source, from) {
   eye.lookAt(middle);
   stage.add(m);
   stage.children[0].position.set(from.x > 0 ? 2 : -1, 1.4, from.z > 0 ? 2 : -2);
-  const clear = renderer.getClearAlpha();
-  renderer.setClearAlpha(0);
-  renderer.setRenderTarget(target);
   const waist = underTop.value;
   underTop.value = 0;   // the whole garment
+  const picture = photograph(stage, eye, thumbSize);
+  underTop.value = waist;
+  stage.remove(m);
+  return picture;
+}
+// A square picture of a small stage, with nothing behind it
+const photoTargets = {};
+function photograph(stage, eye, size) {
+  const target = photoTargets[size] = photoTargets[size] || new THREE.WebGLRenderTarget(size, size, { samples: 4 }), clear = renderer.getClearAlpha();
+  renderer.setClearAlpha(0);
+  renderer.setRenderTarget(target);
   renderer.clear();
   renderer.render(stage, eye);
-  underTop.value = waist;
-  const px = new Uint8Array(thumbSize * thumbSize * 4);
-  renderer.readRenderTargetPixels(target, 0, 0, thumbSize, thumbSize, px);
+  const px = new Uint8Array(size * size * 4);
+  renderer.readRenderTargetPixels(target, 0, 0, size, size, px);
   renderer.setRenderTarget(null);
   renderer.setClearAlpha(clear);
-  stage.remove(m);
-  return makeCanvas(thumbSize, thumbSize, (g) => {
-    const image = g.createImageData(thumbSize, thumbSize);
-    for (let y = 0; y < thumbSize; y++) {
-      for (let x = 0; x < thumbSize; x++) {
-        const from = ((thumbSize - 1 - y) * thumbSize + x) * 4, to = (y * thumbSize + x) * 4;
+  return makeCanvas(size, size, (g) => {
+    const image = g.createImageData(size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const from = ((size - 1 - y) * size + x) * 4, to = (y * size + x) * 4;
         for (let k = 0; k < 3; k++) image.data[to + k] = 255 * Math.pow(px[from + k] / 255, 1 / 2.2);
         image.data[to + 3] = px[from + 3];
       }
@@ -161,6 +168,7 @@ async function shopPicturesFile() {
     for (const item of CLOTHES) if (item.make !== "none" && canWear(item, id) && !made[pictureName(item)]) made[pictureName(item)] = await small(makeThumb(item));
     for (let i = 0; i < BUILDS.length; i++) made[`${id} build ${i}`] = await small(buildPicture(id, i));
   }
+  for (const c of CHARACTERS) made["character " + c.id] = await small(characterPicture(c));
   for (let pair = 1; pair <= SETTINGS.stepPrices.shoes.length; pair++) made["shoes-" + pair] = await small(makeThumb(shoePicture(pair)));
   Object.assign(save, { who, build });
   dressClimber();
@@ -180,7 +188,7 @@ const explained = new Set();
 function openShop(tab) {
   shopTab = tab;
   explained.clear();
-  trying = null;
+  trying = meeting = null;
   if (game.mode !== "title") newGame();
   game.mode = "title";
   game.shopping = true;
@@ -199,7 +207,7 @@ function askForJacket() {
 }
 
 function closeShop() {
-  trying = null;
+  trying = meeting = null;
   dressClimber();
   game.shopping = false;
   showBack(false);
@@ -302,7 +310,7 @@ function pickMap(m) {
 }
 
 // Puts what is being tried on back on, after a change of climber
-const pickedAgain = () => dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
+const pickedAgain = () => meeting ? dressCharacter(meeting) : dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
 // The same, but first the screen shows what was tapped: something she wears for the first time takes a moment to make
 let dressing = 0;
 function dressSoon() {
@@ -388,11 +396,23 @@ function drawShop() {
   if (shopTab === "climber") {
     const who = make("div", "who");
     for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
-      const b = make("button", save.who === id ? "on" : "", word, who);
+      const b = make("button", save.who === id && !meeting ? "on" : "", word, who);
       b.dataset.who = id;
-      b.onclick = () => { chooseWho(id); storeSave(); drawShop(); };
+      b.onclick = () => { meeting = null; chooseWho(id); storeSave(); drawShop(); };
     }
-    drawLook(make("div", "look"));
+    // Characters cannot be played yet: a tap only shows them
+    const others = make("div", "characters");
+    for (const c of CHARACTERS) {
+      const b = make("button", "item character" + (meeting === c ? " on" : ""), undefined, others), picture = "character " + c.id;
+      make("div", "swatch", undefined, b).style.backgroundImage = `url(${SHOP_PICTURES[picture] || (thumbs[picture] = thumbs[picture] || characterPicture(c))})`;
+      make("b", "", c.name, b);
+      make("em", "", "🔒 Coming soon", b);
+      b.onclick = () => { meeting = meeting === c ? null : c; sound.tick(); drawShop(); dressSoon(); };
+    }
+    if (meeting) {
+      make("p", "", meeting.about, others);
+      make("p", "", `${meeting.name.split(" ")[0]} is still locked. Soon you can unlock characters by climbing routes.`, others);
+    } else drawLook(make("div", "look"));
   } else if (shopTab === "clothes") {
     const slot = shelf;
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
@@ -456,7 +476,7 @@ function drawShop() {
   }
 }
 
-for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = null; dressClimber(); shopTab = t.dataset.tab; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
+for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = meeting = null; dressClimber(); shopTab = t.dataset.tab; explained.clear(); upgradeInView = "chalk"; $("goods").scrollTop = 0; showBack(shopTab === "clothes" ? shelf === "bag" : closeUp() === "bag" && hasBag()); sound.tick(); drawShop(); };
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 

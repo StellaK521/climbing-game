@@ -80,6 +80,12 @@ h1 img { display: block; width: var(--art); height: auto; filter: drop-shadow(0 
 .shelves button { min-width: 0; padding: 8px 12px; font-size: 15px; }
 .shelves .on { background: var(--sun); }
 #shop .who { display: flex; gap: 8px; }
+/* Characters that will be unlocked later */
+.characters { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 14px 0 6px; }
+.character { grid-row: 1 / span 3; }
+.character .swatch { height: 116px; background-size: cover; }
+.character b { font-size: 18px; line-height: 1.1; }
+.characters p { margin: 0; font-size: 16px; line-height: 1.35; }
 #shop [data-who] { font-size: 16px; padding: 7px 18px; border-width: 3px; }
 
 /* Save code */
