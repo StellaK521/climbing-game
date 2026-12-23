@@ -275,6 +275,83 @@ Object.assign(PATTERNS, {
     c = line(c, B, p.y + 104.0, 0.25);`,
 });
 
+// How far apart the seams of the camo puffer are, and where its fur lies: around the neck and along the edge of the hood
+const QUILT = 6.4;
+const RUFF = both((s) => [[[4.6, 7.4, -8.2], [8.8, 9.6, -3.4]], [[8.8, 9.6, -3.4], [10, 10.4, 3]], [[10, 10.4, 3], [6.6, 10.2, 10.6]], [[6.6, 10.2, 10.6], [0, 9.6, 13]]].map(([a, b]) => ({ a: [s * a[0], a[1], a[2]], b: [s * b[0], b[1], b[2]], ra: 2.3 })));
+Object.assign(PATTERNS, {
+  // A bright snow jacket with black zips: down the front, on the chest, on the pockets and on one sleeve
+  snowPink: `
+    float ax = abs(p.x);
+    c = line(c, A, max(ax - 17.0 - (4.0 - p.y) * 0.12, -4.0 - p.y), 0.16);
+    if (p.z > 6.5) c = line(c, A, 11.2 - length(vec2(p.x, (p.y - 7.0) * 1.05)), 0.26);
+    if (p.z < 0.0) {
+      c = line(c, A, p.x, 1.0);
+      c = line(c, B, p.x, 0.5);
+      c = over(c, B, min(0.75 - ax, 1.5 - abs(p.y - 8.0)));
+      vec2 q = vec2(ax, p.y);
+      float chest = seg(q, vec2(6.4, -2.6), vec2(5.0, -17.6)), low = seg(q, vec2(3.4, -30.0), vec2(13.2, -25.2));
+      c = over(c, A, 0.85 - min(chest, low));
+      c = over(c, B, 0.42 - min(chest, low));
+      c = over(c, B, 0.42 - min(seg(q, vec2(6.5, -3.0), vec2(7.5, -5.6)), seg(q, vec2(3.8, -29.8), vec2(5.4, -31.8))));   // the pullers
+    }
+    float sleeve = seg(vec2(p.x, p.z), vec2(47.0, -2.4), vec2(62.0, -2.0));
+    if (p.y > 3.0) { c = over(c, A, 0.8 - sleeve); c = over(c, B, 0.4 - sleeve); }
+    c = over(c, B, ax - 73.0);
+    c = line(c, A, p.y + 34.0, 0.24);
+    if (ax < 14.0 && p.y > 6.0) c = over(c, C * 0.75, edge);   // inside the collar`,
+  // A dark snow jacket with a pink zip down the front and one on the chest
+  snowOlive: `
+    float ax = abs(p.x);
+    c = line(c, A, max(ax - 14.0 - (4.0 - p.y) * 0.5, -9.0 - p.y), 0.2);
+    if (p.z > 6.5) c = line(c, A, 11.2 - length(vec2(p.x, (p.y - 7.0) * 1.05)), 0.28);
+    if (p.z < 0.0) {
+      c = line(c, A, p.x, 1.05);
+      c = line(c, B, p.x, 0.6);
+      float chest = seg(p.xy, vec2(4.6, -1.6), vec2(4.2, -12.6));
+      c = over(c, A, 0.95 - chest);
+      c = over(c, B, 0.52 - chest);
+      c = over(c, B * 0.8, 0.36 - seg(p.xy, vec2(4.6, -1.8), vec2(5.6, -4.0)));
+      float bend = 9.4 + 0.022 * pow(max(-13.0 - p.y, 0.0), 2.0), pocket = max(abs(ax - bend), abs(p.y + 21.5) - 8.5);
+      c = over(c, A, 0.62 - pocket);
+      c = over(c, C, 0.26 - pocket);
+      c = over(c, C, 0.5 - length(vec2(ax - 5.4, (p.y - 5.4) * 0.7)));   // the cords of the hood
+      c = over(c, C, 0.26 - seg(vec2(ax, p.y), vec2(5.4, 5.4), vec2(5.8, 2.0)));
+    }
+    c = line(c, A, ax - 71.4, 0.24);
+    c = line(c, A, p.y + 33.6, 0.24);
+    if (ax < 14.0 && p.y > 6.0) c = over(c, C, edge);   // inside the collar`,
+  // Green camouflage on cushions, with dark seams, a dark zip and brown under the fur
+  snowCamo: `
+    float ax = abs(p.x);
+    vec3 at = p * vec3(0.11, 0.24, 0.11);
+    at += 0.35 * vec3(blobs(p * 0.3), blobs(p * 0.3 + 7.0), blobs(p * 0.3 + 13.0));
+    c = mix(c, B, smoothstep(0.55, 0.57, 0.75 * blobs(at + 9.0) + 0.25 * blobs(at * 2.3)));
+    c = mix(c, C, smoothstep(0.56, 0.58, 0.75 * blobs(at * 1.1 + 31.0) + 0.25 * blobs(at * 2.6 + 3.0)));
+    c = mix(c, A, smoothstep(0.55, 0.57, 0.72 * blobs(at * 1.2 + 21.0) + 0.28 * blobs(at * 3.0 + 5.0)));
+    float quilt = ax < 17.0 ? p.y + 1.0 : ax - 1.0;
+    float seam = abs(fract(quilt / ${QUILT.toFixed(1)} + 0.5) - 0.5) * ${QUILT.toFixed(1)};
+    if (p.y < 6.0 || ax > 17.0) c = mix(c, A * 0.55, 0.75 * smoothstep(0.55, 0.05, seam));
+    if (p.z < 0.0 && ax < 17.0) {
+      c = line(c, A * 0.6, p.x, 1.1);
+      c = line(c, vec3(0.05), p.x, 0.4);
+      float pocket = seg(vec2(ax, p.y), vec2(8.4, -19.0), vec2(12.6, -28.0));
+      c = over(c, A * 0.5, 0.7 - pocket);
+    }
+    c = over(c, A * 0.6, max(-34.2 - p.y, ax - 72.4));
+    if (ax < 14.0 && p.y > 6.0) c = over(c, A * 0.5, edge);   // inside the collar
+    float fur = 9.0;
+    vec3 q = vec3(ax, p.yz);
+    ${RUFF.slice(4).map(({ a, b }) => { const v = (p) => `vec3(${p.map((n) => n.toFixed(2)).join()})`; return `{ vec3 a = ${v(a)}, l = ${v(b)} - a; fur = min(fur, length(q - a - l * clamp(dot(q - a, l) / dot(l, l), 0.0, 1.0))); }`; }).join(" ")}
+    c = over(c, vec3(0.1, 0.07, 0.045), 2.9 - fur);`,
+});
+// A small word beside the chest pocket
+function drawSmallGurth(g, w, h) {
+  g.fillStyle = "#e9e6dc";
+  g.textAlign = "center";
+  g.font = `900 ${h * 0.062}px 'Arial Black', 'Trebuchet MS', sans-serif`;
+  g.fillText("GURTH", w * 0.155, h * 0.17, w * 0.22);
+}
+
 // The strap of the goggles, with slanted stripes. The glass is a picture: drawGoggleView.
 PATTERNS.goggles = `
     if (p.z > -5.6) {
@@ -456,6 +533,23 @@ Object.assign(GARMENTS, {
     ripple: (x, y, z) => Math.sin(x * 0.3 - y * 0.14 + z * 0.3) * 0.16 * smooth((-y - 6) / 16) * smooth((20 - Math.abs(x)) / 4),
     material: patternMaterial({ roughness: 0.7, ...item }),
   }),
+
+  // A jacket filled with down: cushions with seams between them, and fur along the edge of the hood
+  puffer: (item, body) => {
+    const top = GARMENTS.jacket(item), distance = skinDistance(body);
+    // The fur lies on top of the shoulders, however wide they are
+    const above = ([x, y, z]) => { for (let i = 0; i < 40 && distance(x, y, z) < 3.4; i++) { y += 0.2; x *= 1.008; z += (z - 1) * 0.012; } return [x, y, z]; };
+    const ruff = RUFF.map((p) => ({ ...p, a: above(p.a), b: above(p.b) }));
+    return {
+      ...top, bulk: 5, ease: 1.7,
+      parts: [...top.parts, ...ruff.map((p) => ({ ...p, fixed: true }))],
+      ripple: (x, y, z) => {
+        const ax = Math.abs(x), arm = smooth((ax - 15) / 5), swell = (d) => Math.sqrt(Math.abs(Math.sin((d / QUILT) * Math.PI)));
+        return -1.15 * mix(swell(y + 1) * smooth((6 - y) / 4), swell(ax - 1) * smooth((71 - ax) / 3), arm) + 0.5;
+      },
+      fur: { parts: ruff, count: 4800, colours: { dark: "#1d1713", tan: "#9c8468", pale: "#d9cbb6", brown: "#55422f", longer: 1.4 } },
+    };
+  },
 
   // Very wide trousers with big pockets, open at the bottom
   skate: (item) => ({

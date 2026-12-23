@@ -190,7 +190,7 @@ function openShop(tab) {
 }
 
 // The snowy mountain is too cold without a jacket or fleece, snow pants and goggles
-const WARM = { top: { makes: ["jacket", "fleece"], one: "a jacket or fleece", name: "jacket or fleece", are: "costs" }, pants: { makes: ["snow"], one: "snow pants", name: "snow pants", are: "cost" }, eyes: { makes: ["goggles"], one: "goggles", name: "goggles", are: "cost" } };
+const WARM = { top: { makes: ["jacket", "puffer", "fleece"], one: "a jacket or fleece", name: "jacket or fleece", are: "costs" }, pants: { makes: ["snow"], one: "snow pants", name: "snow pants", are: "cost" }, eyes: { makes: ["goggles"], one: "goggles", name: "goggles", are: "cost" } };
 const isWarm = (item) => Boolean(WARM[item.slot]) && WARM[item.slot].makes.includes(item.make);
 const missingWarm = () => Object.keys(WARM).filter((slot) => !isWarm(clothesById(save.wearing[slot])));
 // So Climb first asks for them, one after the other. Once she has both on, the climb starts at once
@@ -209,7 +209,8 @@ function drawWarm() {
   $("warm-words").textContent = had ? `It is freezing on the snowy mountain. Put on your ${name}${missing[1] ? " first." : " to start the climb."}`
     : save.coins >= least ? `It is freezing on the snowy mountain. ${missing[1] ? `First pick ${one}.` : `Pick ${one} and the climb starts.`}`
     : `It is freezing on the snowy mountain. ${one[0].toUpperCase() + one.slice(1)} ${are} ${least} coins and you have ${save.coins}. Collect more on another map.`;
-  $("warm-items").classList.toggle("three", items.length === 3);
+  $("warm-items").classList.toggle("three", items.length % 3 === 0);
+  $("warm").classList.toggle("many", items.length > 3);
   $("warm-items").replaceChildren(...items.map((item) => {
     const b = document.createElement("button"), swatch = document.createElement("div"), label = document.createElement("span"), todo = document.createElement("em"), owned = ownsItem(item);
     b.className = "item" + (!owned && save.coins < item.price ? " poor" : "");

@@ -109,7 +109,7 @@ function drawBucket(g, w, h, { color, dark, light, band }) {
 
 const furNoise = (x, y, z) => Math.sin(x * 0.55 + Math.sin(y * 0.7 + 1) * 1.6) * Math.sin(y * 0.62 + z * 0.33 + Math.sin(x * 0.4) * 1.3) * 0.6 + Math.sin(z * 0.71 + y * 0.9) * 0.4;
 // Thousands of thin hairs that stand on a shape and hang down a little
-function furOn(shape, count) {
+function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c694", brown = "#7a4e2b", longer = 1 } = {}) {
   const rnd = makeRandom(9), { position: p, normal: n } = shape.attributes, { array: index } = shape.index, total = [], a = V(), b = V(), c = V();
   let sum = 0;
   for (let i = 0; i < index.length; i += 3) {
@@ -117,7 +117,7 @@ function furOn(shape, count) {
     total.push((sum += b.cross(c).length()));
   }
   const pos = [], normals = [], tones = [], list = [], way = V(), side = V(), up = V(), spot = V(), tone = new THREE.Color();
-  const DARK = new THREE.Color("#2b1a10"), TAN = new THREE.Color("#c79a63"), PALE = new THREE.Color("#e6c694"), BROWN = new THREE.Color("#7a4e2b");
+  const DARK = new THREE.Color(dark), TAN = new THREE.Color(tan), PALE = new THREE.Color(pale), BROWN = new THREE.Color(brown);
   for (let i = 0; i < count; i++) {
     const at = rnd() * sum;
     let lo = 0, hi = total.length - 1;
@@ -128,7 +128,7 @@ function furOn(shape, count) {
     a.fromBufferAttribute(p, i0).multiplyScalar(1 - u - v).addScaledVector(b.fromBufferAttribute(p, i1), u).addScaledVector(b.fromBufferAttribute(p, i2), v);
     up.fromBufferAttribute(n, i0).multiplyScalar(1 - u - v).addScaledVector(b.fromBufferAttribute(n, i1), u).addScaledVector(b.fromBufferAttribute(n, i2), v).normalize();
     // Hairs lie in tufts: close ones lean the same way
-    const tuft = furNoise(a.x * 2.1, a.y * 2.1, a.z * 2.1), long = 2.1 + rnd() * 1.7, patch = furNoise(a.x + 5, a.y * 1.5, a.z);
+    const tuft = furNoise(a.x * 2.1, a.y * 2.1, a.z * 2.1), long = (2.1 + rnd() * 1.7) * longer, patch = furNoise(a.x + 5, a.y * 1.5, a.z);
     way.set(tuft * 0.7 + rnd() * 0.5 - 0.25, -0.75 + rnd() * 0.3, furNoise(a.z * 2, a.x * 2, a.y * 2) * 0.7);
     way.addScaledVector(up, -way.dot(up) + 0.62 + rnd() * 0.3).normalize();
     side.crossVectors(way, up).normalize();
