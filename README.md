@@ -15,13 +15,13 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Magnet**: for 5 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. More boosts to buy are coming later
-- Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength upgrade. A fat climber cannot jump far
+- Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
 - The higher you are, the less time you can stay on each hold
 - When your strength runs out, you fall
-- Rest on platforms to get your strength back, faster with every strength upgrade. But if you stay too long, a dragon takes you and drops you to the ground
+- Rest on platforms to get your strength back, faster with every strength tier. But if you stay too long, a dragon takes you and drops you to the ground
 - From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
 - Energy bars lie on some holds. Grab the hold to get strength back
 - **Maps** in the shop: the goat cliff costs 200 coins and the shark cliff 300, once, but both are free for now
@@ -31,7 +31,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
-- There are four builds: fat, chubby, fit and ripped. You start out fat, and every 5 strength upgrades open the next one. Pick any open build under Strength in the upgrade shop
+- There are four builds: fat, chubby, fit and ripped. You start out fat, and strength has six tiers: every two open the next build. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. The boy can also go shirtless. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
 - **Save code** on the start screen turns your progress into a code. Paste it on another device to go on there
 - The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again

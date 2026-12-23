@@ -1,10 +1,11 @@
 // What the game remembers between visits, kept in this browser only:
 // coins, best climb, upgrades, boosts, and clothes. save-code.js can carry it to another browser.
 
-// Upgrades are counted in small steps. A big level is a new build, a new pair of shoes, or a chalk level.
-const STEPS = SETTINGS.stepsPerLevel;
-const pricesFor = (upgrade) => SETTINGS.stepPrices[upgrade].flatMap((price) => Array(STEPS).fill(price));   // one for every step
-const bigLevel = (upgrade) => Math.floor(save.upgrades[upgrade] / STEPS);
+// Chalk and shoes are counted in small steps, and strength in tiers. A big level is a new build, a new pair of shoes, or a chalk level.
+const STEPS = SETTINGS.stepsPerLevel, TIERS = SETTINGS.tiersPerBuild;
+const pricesFor = (upgrade) => (upgrade === "strength" ? SETTINGS.strengthPrices   // one for every tier or step
+  : SETTINGS.stepPrices[upgrade].flatMap((price) => Array(STEPS).fill(price)));
+const bigLevel = (upgrade) => Math.floor(save.upgrades[upgrade] / (upgrade === "strength" ? TIERS : STEPS));
 // The pair of climbing shoes she wears: 0 is barefoot. The first upgrade gets the first pair, and every big level after that a better one.
 const shoePair = () => (save.upgrades.shoes ? Math.max(1, bigLevel("shoes")) : 0);
 
@@ -19,12 +20,21 @@ const newSave = () => ({
   bests: { tree: 0, cliff: 0, sea: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
-  upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS,   // how many steps each upgrade has, and the steps in a big level
+  upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
 });
 const save = newSave();
+
+// Strength used to have 15 small steps, 5 for each build. Every open build stays open, and the coins for steps
+// that do not fill a tier come back.
+function tiersFromSteps(steps) {
+  const tiers = Math.floor((steps / 5) * TIERS), sum = (prices) => prices.reduce((a, b) => a + b, 0);
+  const paid = sum([5, 30, 90].flatMap((price) => Array(5).fill(price)).slice(0, steps));
+  save.coins += Math.max(0, paid - sum(SETTINGS.strengthPrices.slice(0, tiers)));
+  return tiers;
+}
 
 // Fills in what was remembered. It also understands saves from older versions of the game.
 function readSave(old) {
@@ -54,6 +64,7 @@ function readSave(old) {
       if (k === "shoes" && had > 4) save.coins += 280;   // there were five pairs once
       had = (k === "strength" ? [0, 1, 1.6, 2, 2.6, 3][Math.min(had, 5)] : had) * STEPS;   // 1, 3 and 5 opened the builds
     }
+    if (k === "strength") had = old.tiers ? (had / old.tiers) * TIERS : tiersFromSteps(whole(had, 15));
     save.upgrades[k] = whole(had, pricesFor(k).length);
   }
   if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;
@@ -80,7 +91,7 @@ function canClimb(id) {
   return save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea"].includes(id));
 }
 
-// How the climber looks. More strength opens more builds, and the player can pick any that are open.
+// How the climber looks. Every two strength tiers open a build, and the player can pick any that are open.
 const BUILDS = ["Fat", "Chubby", "Fit", "Ripped"];
 function buildOpen(i) {
   return bigLevel("strength") >= i;
@@ -92,14 +103,14 @@ function storeSave() {
 }
 
 // In a race everyone climbs with the same upgrades: the strength of a chubby climber and the first pair of shoes
-const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: STEPS };
+const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS };
 const powers = () => (race.on ? RACE_UPGRADES : save.upgrades);
 // What the upgrades do
-const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerStep + (powers().strength >= STEPS ? SETTINGS.dynoNotFat : 0);
-const maxStrength = () => 100 + powers().strength * SETTINGS.strengthPerStep;
-const restSpeed = () => SETTINGS.restPerSecond + powers().strength * SETTINGS.restPerStep;
+const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
+const maxStrength = () => 100 + powers().strength * SETTINGS.strengthPerTier;
+const restSpeed = () => SETTINGS.restPerSecond + powers().strength * SETTINGS.restPerTier;
 // How much of a strong climber she is: 0 up to chubby, 1 at ripped
-const muscle = () => clamp((powers().strength - STEPS) / (STEPS * 2), 0, 1);
+const muscle = () => clamp((powers().strength - TIERS) / (TIERS * 2), 0, 1);
 const snackEnergy = () => mix(SETTINGS.snackEnergy, SETTINGS.snackEnergyRipped, muscle());
 const moveCost = () => 1 - powers().chalk * SETTINGS.chalkPerStep;
 const gripTime = () => {
