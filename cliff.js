@@ -23,6 +23,7 @@ const around = (a, count, y) => bumps((a / (Math.PI * 2)) * count, y, count, tru
 function cliffRadius(a, h) {
   if (onSea()) return seaRadius(a, h);
   if (onGym()) return gym.radius(a, h);
+  if (onSnow()) return snowRadius(a, h);
   const big = around(a, 17, h / 300), tilt = h + around(a, 11, h / 500 + 40) * 90;
   const crack = 1 - Math.abs(Math.sin(a * 7 + around(a, 22, h / 230 + 80) * 1.9));
   const layer = tilt / 118 - Math.floor(tilt / 118);
@@ -88,12 +89,17 @@ function planCliff() {
     while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
     platforms.push(deck);
     for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
-    planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
+    if (onSnow()) {
+      // A campfire at one side of the middle, and maybe a chest at the other
+      const left = rnd() < 0.5, spots = (from) => [0, 0.03, 0.06].map((t) => mix(deck.lo, deck.hi, from + t));
+      planFire(deck, spots(left ? 0.27 : 0.67));
+      planChest(deck, spots(left ? 0.67 : 0.27));
+    } else planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(270, 430)), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
-  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), between(180, 260));
+  const platform = addLedge(cur, between(onSnow() ? 320 : 270, 430)), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
+  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), onSnow() ? between(300, 340) : between(180, 260));
 
   // Is there room on the rock for a hold here?
   const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 500);
@@ -110,7 +116,7 @@ function planCliff() {
     !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
   // Goats, each on its own flat rock
-  const herd = onSea() || onGym() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
+  const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
   const steps = route.filter((p) => p.h > SETTINGS.goatsFromMetres * PX);
   for (let tries = 0; tries < 400 && goats.length < herd * 4 && steps.length; tries++) {
     // The first ones stand close to the route, and the others anywhere
@@ -213,6 +219,7 @@ function getCliffParts() {
 // The colour laid over the rock picture: dark cracks, rusty streaks, and moss near the ground
 function rockTint(a, h, radius, out, up) {
   if (onSea()) { seaTint(a, h, radius, out, up); return; }
+  if (onSnow()) { snowTint(a, h, radius, out); return; }
   const deep = clamp((radius - R + 24) / 36, 0, 1), light = mix(0.62, 1.1, deep);
   const rust = smooth(around(a, 39, h / 420 + 20) * 1.6 - 0.1), moss = clamp(1 - h / 260, 0, 1) * (0.5 + 0.5 * around(a, 59, h / 60 + 60));
   const cold = smooth((h / PX - 45) / 90) * smooth(around(a, 50, h / 50 + 90) * 2.2);   // snow in the cracks higher up
@@ -221,8 +228,8 @@ function rockTint(a, h, radius, out, up) {
 
 function makeWall(from, to) {
   // The first and the last corner of each row are the same place, where the wall closes
-  const wide = onSea() ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
-  const up = Math.max(2, Math.ceil((to - from) / (onSea() ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
+  const fine = onSea() || onSnow(), wide = fine ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
+  const up = Math.max(2, Math.ceil((to - from) / (fine ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
   // Every spot once, with one extra row below and above, so that each spot knows its neighbours
   const spots = [], out = [];
   for (let j = -1; j <= up + 1; j++) {
@@ -259,7 +266,7 @@ function makeLedge(d, most = PLATFORM_RAD) {
     rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [most - 54 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
       .map(([rad, y]) => place(a, rad, d.h + y)));
   }
-  const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : [0.62, 0.86, 0.42], stone = [1, 0.95, 0.88];
+  const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : onSnow() ? [1, 0, 0.3] : [0.62, 0.86, 0.42], stone = onSnow() ? [0.9, 0, 0] : [1, 0.95, 0.88];   // on the mountain these are the numbers of snowTint()
   const corner = (p, tint) => { pos.push(p.x, p.y, p.z); colour.push(...tint); uv.push((p.x + p.z) / 200, (p.y + p.z * 0.6) / 200); };
   const face = (p, q, r, tint) => { corner(p, tint); corner(q, tint); corner(r, tint); };
   for (let i = 0; i < steps; i++) {
@@ -281,7 +288,7 @@ function makeLedge(d, most = PLATFORM_RAD) {
 }
 
 function makeCliffModel(section) {
-  const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch } = onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
+  const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch, holds = holdMaterial } = onSnow() ? getSnowParts() : onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
   const add = (shape) => {
     const m = new THREE.Mesh(shape, rock);
     m.castShadow = m.receiveShadow = true;
@@ -291,6 +298,7 @@ function makeCliffModel(section) {
   add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to));
   for (const d of section.platforms) add(makeLedge(d));
   for (const d of section.platforms) if (d.chest) addChest(d, group);
+  for (const d of section.platforms) if (d.fire) addFire(d, group);
 
   // Many copies of one shape are drawn together, which is much faster. The holds are in groups by
   // side and height, so that the ones around the back or out of the picture are not drawn: see hideBack()
@@ -307,17 +315,18 @@ function makeCliffModel(section) {
   for (const p of section.points) {
     if (p.kind === "platform") continue;
     const shapes = p.kind === "big" ? big : small;
-    copy(p.goat ? perch : shapes[p.look % shapes.length], holdMaterial, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
+    copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
-  // Grass on the ledges and in the cracks
+  // Grass on the ledges and in the cracks, or icicles under the ledges
   const tuft = getTuft();
-  for (const d of section.platforms) {
+  if (onSnow()) for (const d of section.platforms) hangIcicles(d, copy, rnd);
+  else for (const d of section.platforms) {
     for (let i = 0; i < 26; i++) {
       const a = mix(d.lo, d.hi, rnd());
       copy(tuft, grassMaterial, place(a, R + 8 + (rnd() < 0.5 ? rnd() * 12 : 60 + rnd() * 16), d.h - 1), rnd() * 3, 0, 15 + rnd() * 12);
     }
   }
-  for (let i = 0; i < 60; i++) {
+  if (!onSnow()) for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
     if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
@@ -327,7 +336,7 @@ function makeCliffModel(section) {
     list.forEach((matrix, i) => m.setMatrixAt(i, matrix));
     m.castShadow = shape !== tuft;
     m.receiveShadow = true;
-    if (shape !== tuft) { m.userData.side = (sideOf(a) + 0.5) * SIDE; sides.push(m); }
+    if (a !== "") { m.userData.side = (sideOf(a) + 0.5) * SIDE; sides.push(m); }
     group.add(m);
   }
   addCoinModels(section, group);
