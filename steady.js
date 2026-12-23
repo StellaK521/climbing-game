@@ -14,10 +14,6 @@ const steady = (() => {
   if (failed) write(LIGHT, Math.max(read(LIGHT), failed > 1 ? 2 : 1));   // 1: simpler, 2: it also crashed when simpler
   window.addEventListener("pagehide", () => { if (running < 5) write(STARTS, failed); });   // closed in the normal way
 
-  // A map that stopped the game twice in a row is not opened again by itself
-  const skipped = failed > 1 && save.map !== "tree";
-  if (skipped) save.map = "tree";
-
   // The graphics card gave up: start again, simpler. Coins are already saved
   document.getElementById("world").addEventListener("webglcontextlost", () => {
     if (!document.hidden) write(LIGHT, read(LIGHT) ? 2 : 1);   // in the background it is only the computer going to sleep
@@ -28,7 +24,6 @@ const steady = (() => {
   return {
     light: read(LIGHT) > 0,
     sharpest: read(LIGHT) > 1 ? 0.7 : 1,   // how sharp the picture may get when the game runs smoothly
-    skipped,
     frame(seconds) {
       if (running >= 5) return;
       running += Math.min(seconds, 0.25);

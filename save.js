@@ -19,7 +19,7 @@ const newSave = () => ({
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the sound button
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
-  map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
+  map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
   gymLevel: "easy",     // how hard the wall in the gym is, see gym-levels.js
@@ -54,7 +54,6 @@ function readSave(old) {
   for (const id of ["gymEasy", "gym", "gymHard"]) save.bests[id] = whole(old.bests?.[id], 1e6);
   if (["easy", "medium", "hard"].includes(old.gymLevel)) save.gymLevel = old.gymLevel;
   save.gymTutorial = old.gymTutorial === true;
-  if (canClimb(old.map)) save.map = old.map;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (Array.isArray(old.boostsBought)) save.boostsBought = [...new Set(old.boostsBought)];
