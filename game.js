@@ -29,7 +29,18 @@ function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
-  $("map-words").textContent = onSnow() && !wearsJacket() ? "It is freezing up there! Put on a jacket first." : map.words;
+  drawSign(onSnow() && !wearsJacket() ? "Freezing! Put on a jacket first." : map.words);
+}
+
+// The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
+if (document.fonts) document.fonts.load("40px 'Lilita One'").catch(() => {});
+
+// The words on the plank under the name. Longer ones are smaller, so that they always fit
+function drawSign(words) {
+  const sign = $("sign"), text = sign.querySelector("text");
+  sign.setAttribute("aria-label", words);
+  text.firstChild.textContent = words;
+  text.style.fontSize = Math.min(52, 1500 / words.length) + "px";
 }
 
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
@@ -607,7 +618,7 @@ function drawTargets() {
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
   if ((dyno || goat) && !game.aim) {
-    ctx.font = "26px 'Lilita One', sans-serif";
+    ctx.font = "900 27px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";

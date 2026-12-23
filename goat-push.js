@@ -102,7 +102,7 @@ function drawDuel() {
   ctx.fillStyle = "rgba(43,25,13,.86)";
   ctx.beginPath(); ctx.roundRect(x0 - 38, y - 66, wide + 76, 140, 24); ctx.fill();
 
-  ctx.font = "25px 'Lilita One', sans-serif";
+  ctx.font = "800 25px 'Roboto Condensed', sans-serif";
   ctx.fillStyle = won ? "#8dea62" : duel.result ? "#ff7a5c" : cream;
   ctx.fillText(won ? "Got it!" : duel.result === "lost" ? "Missed!" : duel.result ? "Too slow!" : hint("Press Space on the red to knock the goat off", "Tap the round button on the red"), W / 2, y - 31);
 

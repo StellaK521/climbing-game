@@ -239,7 +239,7 @@ function drawPodium() {
 function drawNames() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "19px 'Lilita One', sans-serif";
+  ctx.font = "800 20px 'Roboto Condensed', sans-serif";
   for (const r of podium.racers) asRacer(r, () => {
     const s = toScreen(_cheer.set(0, 48, 0).add(model.head.position)), wide = ctx.measureText(r.name).width + 24;
     ctx.fillStyle = "rgba(38, 22, 14, .8)";
