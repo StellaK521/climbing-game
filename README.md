@@ -56,6 +56,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own |
 | `podium.js` | The podium after a race, with the first three climbers on it, and the results |
 | `party.js` | Racing friends: making and joining a party with a code, and starting together |
+| `fresh.js` | Makes a new version of the game show up at once, instead of after ten minutes |
 | `friends.js` | Seeing your friends climb during a race: sending and showing their poses, and their names |
 | `relay.js`, `relay/` | Passing the messages of a race on when browsers cannot connect directly, and the small server that does it |
 | `peerjs.js` | [PeerJS](https://peerjs.com) (MIT), which connects the players' browsers directly |

@@ -734,3 +734,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+
+// New versions of the game show up at once: see fresh.js. A game opened from a folder does not need it.
+if (navigator.serviceWorker && location.protocol.startsWith("http")) navigator.serviceWorker.register("fresh.js").catch(() => {});
