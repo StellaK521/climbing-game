@@ -9,6 +9,7 @@ const ARM = 31 * SIZE;   // length of each half of an arm
 const LEG = 33 * SIZE;   // length of each half of a leg
 const BONES = ["chest", "hips", "armLeft", "foreLeft", "armRight", "foreRight", "thighLeft", "shinLeft", "thighRight", "shinRight"];
 const SIDES = ["Left", "Right"];
+const AROUND_LEG = 24, LEG_SLICE = 2 * SIZE;   // how finely the clothes on the legs are measured, see thickness()
 
 // A copy of a material that keeps its changes to the shader, for a climber with colours of their own
 function ownCopy(material) {
@@ -350,6 +351,44 @@ function makeModel() {
     if (slot === "hat" || (slot === "top" && style.id === "waves")) fitHair();
     placeFlower();
   }
+  // How far the clothes and the legs stick out around the middle of the hips, thighs and shins, for a height and a direction.
+  // Hands use this to stay outside the cloth: see besideLegs().
+  const LEG_PARTS = ["hips", "thighLeft", "thighRight", "shinLeft", "shinRight"];
+  const thick = {};
+  function thickness() {
+    const list = [worn.pants, worn.top].filter((m) => m && m.geometry), key = [shape.key, ...list.map((m) => m.uuid)].join();
+    if (thick.key === key) return thick.parts;
+    const parts = LEG_PARTS.map((name) => ({ name, start: starts[name], rows: [] }));
+    for (const { attributes: { position: p, skinIndex, skinWeight } } of [shape.geometry, ...list.map((m) => m.geometry)]) for (let i = 0; i < p.count; i++) {
+      for (let k = 0; k < 4; k++) {
+        if (skinWeight.getComponent(i, k) < 0.35) continue;
+        const part = parts[LEG_PARTS.indexOf(LIMBS[skinIndex.getComponent(i, k)])];
+        if (!part) continue;
+        const x = p.getX(i) - part.start.x, y = p.getY(i) - part.start.y, z = p.getZ(i), far = Math.hypot(x, z);
+        const j = Math.round(y / LEG_SLICE) + 40, row = part.rows[j] || (part.rows[j] = new Float32Array(AROUND_LEG)), a = Math.round((Math.atan2(z, x) / (Math.PI * 2) + 1) * AROUND_LEG) % AROUND_LEG;
+        row[a] = Math.max(row[a], far);
+      }
+    }
+    // Each spot takes the widest of the spots around it, so that no fold is missed
+    for (const part of parts) {
+      const { rows } = part;
+      part.rows = Array.from({ length: rows.length + 1 }, (_, j) => {
+        const near = [rows[j - 1], rows[j], rows[j + 1]].filter(Boolean);
+        return near.length && Float32Array.from({ length: AROUND_LEG }, (_, a) => Math.max(...near.flatMap((row) => [-1, 0, 1].map((k) => row[(a + k + AROUND_LEG) % AROUND_LEG]))));
+      });
+    }
+    // The spots of each hand that stick out most, seen from the wrist
+    const { position: p, skinIndex, skinWeight } = shape.geometry.attributes, ways = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x || y || z) ways.push(V(x, y, z));
+    parts.hands = SIDES.map((name) => {
+      const bone = LIMBS.indexOf("hand" + name), back = restOf("hand" + name).invert(), spots = [];
+      for (let i = 0; i < p.count; i++) if (skinIndex.getX(i) === bone && skinWeight.getX(i) > 0.8) spots.push(V().fromBufferAttribute(p, i).applyMatrix4(back));
+      const furthest = (way) => spots.reduce((best, spot) => (spot.dot(way) > best.dot(way) ? spot : best));
+      const ends = [...new Set(ways.map(furthest))], middle = ends.reduce((sum, spot) => sum.add(spot), V()).divideScalar(ends.length);
+      return [middle, ...ends, ...ends.map((spot) => spot.clone().lerp(middle, 0.5))];
+    });
+    return Object.assign(thick, { key, parts }).parts;
+  }
   const shoesMade = {};
   let shoeLevel = 0;
   // The right shoe of a pair, or the left one, which is its mirror image
@@ -373,7 +412,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -941,6 +980,36 @@ function clearOf(at, a, b, space) {
   if (far < space) at.addScaledVector(_dir, space / far - 1);
 }
 
+// How wide the cloth is at a height and an angle, between the measured spots
+function widthAt(rows, y, angle) {
+  const j = Math.floor(y), a = Math.floor(angle), row = rows[j], next = rows[j + 1];
+  const wide = (r) => (r ? mix(r[a % AROUND_LEG], r[(a + 1) % AROUND_LEG], angle - a) : 0);
+  return row && next ? mix(wide(row), wide(next), y - j) : Math.max(wide(row), wide(next));
+}
+// Moves a hand out of the trousers, for the way that it is turned now. "i" is 1 for her right hand.
+// "ease" is how much of a change it takes at once, so that hands glide over the folds.
+const _spotOn = V(), _out = V(), _free = V(), _back = new THREE.Quaternion(), HAND_ROOM = 1.2 * SIZE;
+function besideLegs(at, i, holding, ease) {
+  const { bones, hands } = model, parts = model.thickness(), side = i ? 1 : -1, spots = parts.hands[i];
+  const push = hands[i].userData.push || (hands[i].userData.push = V());
+  _free.copy(at);
+  if (!holding) for (let turn = 0; turn < 3; turn++) for (const { name, rows } of parts) {
+    if (name.endsWith(SIDES[1 - i])) continue;   // the other leg
+    const bone = bones[name];
+    _back.copy(bone.quaternion).invert();
+    let most = 0;
+    for (const spot of spots) {
+      const p = _spotOn.copy(spot).applyQuaternion(hands[i].quaternion).add(_free).sub(bone.position).applyQuaternion(_back), far = Math.hypot(p.x, p.z);
+      // Straight out from the leg, and always to her own side
+      if (spot === spots[0]) _out.set(side * Math.max(Math.abs(p.x), far * 0.5, 0.1), 0, p.z).normalize();
+      const wide = widthAt(rows, p.y / LEG_SLICE + 40, (Math.atan2(p.z, p.x) / (Math.PI * 2) + 1) * AROUND_LEG);
+      if (wide) most = Math.max(most, wide + HAND_ROOM - far);
+    }
+    if (most > 0) _free.addScaledVector(_out.applyQuaternion(bone.quaternion), most);
+  }
+  at.add(push.lerp(_free.sub(at), ease));
+}
+
 let modelTime = 0;
 let headTurn = { x: 0, y: 0, roll: 0, back: 0 };
 const _push = V();
@@ -982,6 +1051,27 @@ function drawClimberModel() {
   // The hips turn around their own middle, joined to the back
   bones.hips.position.copy(c).add(_b.copy(starts.hips).applyQuaternion(bones.chest.quaternion));
 
+  // Legs. They come before the arms, so that the hands can stay clear of them
+  body.feet.forEach((f, side) => {
+    const s = side ? 1 : -1, i = turned < 0 ? 1 - side : side, bone = SIDES[i];
+    _a.copy(starts["thigh" + bone]).sub(starts.hips).applyQuaternion(bones.hips.quaternion).add(bones.hips.position);
+    _b.copy(f.p);
+    const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
+    if (onWall) _b.z += 6;
+    _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
+    if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
+    poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
+    const shoe = shoes[i];
+    shoe.position.copy(_b);
+    _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
+    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
+    else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
+    else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
+    else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
+    _e.order = "XYZ";
+    turnTo(shoe, _want, ease, walking ? 60 : 14);
+  });
+
   // Arms
   body.hands.forEach((w, side) => {
     const s = side ? 1 : -1;
@@ -1007,6 +1097,7 @@ function drawClimberModel() {
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
     _b.y -= 11 * wrist;
     _b.z += 6 * wrist;
+    besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
     poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, naturalArm());
     const hand = hands[i];
     hand.position.copy(_b);
@@ -1020,27 +1111,6 @@ function drawClimberModel() {
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
     turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), ease, 20);
-  });
-
-  // Legs
-  body.feet.forEach((f, side) => {
-    const s = side ? 1 : -1, i = turned < 0 ? 1 - side : side, bone = SIDES[i];
-    _a.copy(starts["thigh" + bone]).sub(starts.hips).applyQuaternion(bones.hips.quaternion).add(bones.hips.position);
-    _b.copy(f.p);
-    const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
-    if (onWall) _b.z += 6;
-    _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
-    if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
-    poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
-    const shoe = shoes[i];
-    shoe.position.copy(_b);
-    _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
-    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
-    else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
-    else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
-    else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
-    _e.order = "XYZ";
-    turnTo(shoe, _want, ease, walking ? 60 : 14);
   });
 
   // Head: looks at the target, or at you
