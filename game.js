@@ -11,6 +11,7 @@ const game = {
   // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
+  turn: 0,   // how far she was turned around in the shop, by dragging
   over: false, overTime: 0,
   at: null,        // where the climber is
   prev: null,      // the hold before that
@@ -705,7 +706,7 @@ function draw(dt = 1 / 60) {
   drawChests();
   updateCloseShadows();
   // Shadows are more than half of the drawing, so on a phone or a slow computer they are made anew every other frame
-  const easy = touch.on || steady.light || detail < 0.7;
+  const easy = (touch.on || steady.light || detail < 0.7) && !game.shopping;   // the shop is quick to draw, and there she is seen from close by
   renderer.shadowMap.autoUpdate = !easy;
   if (easy) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
   renderer.render(scene, camera);

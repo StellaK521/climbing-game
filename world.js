@@ -434,7 +434,7 @@ rig.add(motes);
 // ---------- Camera ----------
 
 // "eye" is where the camera is and "look" is what it looks at, from the tree's side
-const cam = { eye: new THREE.Vector3(0, 200, 700), look: new THREE.Vector3(0, 150, 0), fov: 50, shake: 0, orbit: 0, roll: 0, ready: false };
+const cam = { eye: new THREE.Vector3(0, 200, 700), look: new THREE.Vector3(0, 150, 0), fov: 50, shake: 0, roll: 0, ready: false };
 const _size = new THREE.Vector2(), _eye = new THREE.Vector3(), _look = new THREE.Vector3();
 
 // In the shop on a phone the camera goes close to what you are choosing.
@@ -454,8 +454,8 @@ function updateCamera(dt) {
   if (mode === "title") {
     const s = flat(game.at), wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1);
     if (game.shopping) {
-      _eye.set(s.x + Math.sin(cam.orbit) * 330, 135, s.z + Math.cos(cam.orbit) * 330);
-      _look.set(s.x + Math.cos(cam.orbit) * 105 * wide, 104, s.z - Math.sin(cam.orbit) * 105 * wide);
+      _eye.set(s.x, 135, s.z + 330);
+      _look.set(s.x + 105 * wide, 104, s.z);
       if (!wide) { _eye.multiplyScalar(1.25); _look.y = 40; }
       const close = CLOSE_UPS[closeUp()] || CLOSE_UPS.whole, shopTop = $("shop").offsetTop;
       if (touch.on && shopTop > 0) {
@@ -464,12 +464,12 @@ function updateCamera(dt) {
         const sharp = tall / 2 / Math.tan((fov * Math.PI) / 360), away = ((high - low) * sharp * 1.05) / (bottom - top);
         const middle = (low + high) / 2, eyeH = middle + away * 0.12;
         const down = Math.atan(0.12) - Math.atan(((top + bottom) / 2 - tall / 2) / sharp);
-        _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
+        _eye.set(s.x, eyeH, s.z + away);
         _look.set(s.x, eyeH - away * Math.tan(down), s.z);
       } else if (touch.on && wide && close.side) {
         const [away, eyeH, lookH] = close.side, aside = 0.45 * wide * away;
-        _eye.set(s.x + Math.sin(cam.orbit) * away, eyeH, s.z + Math.cos(cam.orbit) * away);
-        _look.set(s.x + Math.cos(cam.orbit) * aside, lookH, s.z - Math.sin(cam.orbit) * aside);
+        _eye.set(s.x, eyeH, s.z + away);
+        _look.set(s.x + aside, lookH, s.z);
       }
     } else if (!wide && touch.on && document.body.classList.contains("on-title")) {
       // On a phone held upright the camera looks up the tree, and she stands at the left, beside the title and the buttons

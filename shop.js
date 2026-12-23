@@ -11,7 +11,7 @@ const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", 
 let shelf = "pants";
 
 // Turns her around in the shop, to show the chalk bag on her back
-const showBack = (on) => { cam.orbit = 0; game.spinView = on ? Math.PI : 0; };
+const showBack = (on) => { game.turn = 0; game.spinView = on ? Math.PI : 0; };
 let shopTab = "clothes";
 
 // On a phone there is little room, so the camera goes close to what you are choosing: "pants", "shoes" or "bag".
@@ -514,12 +514,12 @@ for (const t of document.querySelectorAll(".tab")) t.onclick = () => { trying = 
 $("close").onclick = closeShop;
 for (const id of ["open-shop", "over-shop"]) $(id).onclick = () => { sound.start(); openShop("maps"); };
 
-// Drag to look at her from all sides
+// Drag to turn her around and see all sides. The camera and the shop stay where they are
 let dragging = false, dragX = 0;
 $("game").addEventListener("pointerdown", (e) => { dragging = true; dragX = e.clientX; });
 window.addEventListener("pointerup", () => { dragging = false; });
 window.addEventListener("pointercancel", () => { dragging = false; });
 window.addEventListener("pointermove", (e) => {
-  if (dragging && game.shopping) cam.orbit -= (e.clientX - dragX) * 0.011;
+  if (dragging && game.shopping) game.turn += (e.clientX - dragX) * 0.011;
   dragX = e.clientX;
 });
