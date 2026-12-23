@@ -156,7 +156,7 @@ const gull = { on: false, state: "", t: 0, long: 1, next: 0, from: new THREE.Vec
     before3.copy(gull.p);
     if (gull.state === "come") {
       const k = gull.t / gull.long, c = body.chest.p;
-      if (game.over || game.mode === "swept") gull.state = "leave";
+      if (game.over || game.mode === "swept" || game.mode === "chute") gull.state = "leave";
       else if (game.mode === "platform") { gull.state = "leave"; say("Safe on the ledge!"); }
       else {
         // In a curve, first past the side of the cliff and then straight at her

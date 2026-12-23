@@ -390,12 +390,21 @@ function drawShop() {
   if (shopTab === "boosts") {
     const full = save.boosts.length >= SETTINGS.boostSlots;
     make("h3", "", `Equipped: ${save.boosts.length} of ${SETTINGS.boostSlots}`);
-    make("p", "note", "Chests on platforms hold one of the boosts you have equipped.");
+    make("p", "note", "Chests on platforms hold one of the boosts you have equipped." + (full && BOOSTS.filter(ownsBoost).length > SETTINGS.boostSlots ? " Take one off to equip another." : ""));
     for (const boost of BOOSTS) {
       const on = save.boosts.includes(boost.id), stuck = on ? save.boosts.length === 1 : full;
       const box = make("div", "upgrade equip" + (on ? " on" : ""));
       make("div", "icon", undefined, box).innerHTML = `<svg viewBox="0 0 32 32">${boost.icon}</svg>`;
       nameAndText("boost-" + boost.id, boost.name, boost.about, box);
+      if (!ownsBoost(boost)) {
+        make("p", "next", `${boost.now} ${boost.says(boost.levels[0])}`, box);
+        const get = make("button", boost.price > save.coins ? "poor" : "", "Buy ", box);
+        make("i", "coin", undefined, get);
+        get.append(" " + boost.price);
+        get.setAttribute("aria-label", `Buy ${boost.name} for ${boost.price} coins`);
+        get.onclick = () => buyBoost(boost.id);
+        continue;
+      }
       const b = make("button", on || stuck ? "poor" : "", on ? "Take off" : "Equip", box);
       b.disabled = stuck;
       if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";

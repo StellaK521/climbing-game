@@ -23,7 +23,8 @@ const newSave = () => ({
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
   gymTutorial: false,   // has the tutorial in the gym been done or skipped?
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
-  boostUpgrades: { chalk: 0, magnet: 0, trampoline: 0 },   // how many of the six upgrades each boost has
+  boostUpgrades: { chalk: 0, magnet: 0, trampoline: 0, parachute: 0 },   // how many of the six upgrades each boost has
+  boostsBought: [],   // the boosts that are for sale and were bought
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
   wearing: { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", bag: "bag-none" },
 });
@@ -52,6 +53,7 @@ function readSave(old) {
   if (canClimb(old.map)) save.map = old.map;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
+  if (Array.isArray(old.boostsBought)) save.boostsBought = [...new Set(old.boostsBought)];
   for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);
   if (old.look) {
     save.look.skin = whole(old.look.skin, 6);

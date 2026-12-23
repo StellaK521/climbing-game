@@ -81,6 +81,7 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 - [x] Trampoline boost, which throws you up about five holds when you press Space on it
 - [x] Choosing which three boosts can be in the chests, in the Boosts part of the shop
 - [x] Six upgrades for each boost: every two make chalk and magnet last longer, up to 40 seconds, and the trampoline throw higher
+- [x] A parachute boost to buy: a backpack that opens when you fall and brings you to the platform below
 - [ ] More boosts to buy in the shop
 
 ### New clothes
