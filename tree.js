@@ -71,7 +71,7 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
+  tree = { points: [], sections: [], coins: [], platforms: [], branches: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   if (onSnow()) ground.deck.fire = START_FIRE;   // see campfire.js
   tree.points.push(ground);
@@ -95,6 +95,7 @@ function growTree(h) {
     tree.points = tree.points.filter(above);
     tree.coins = tree.coins.filter(above);
     tree.platforms = tree.platforms.filter(above);
+    tree.branches = tree.branches.filter(above);
     tree.goats = tree.goats.filter((g) => above(g.rock));
     tree.snacks = tree.snacks.filter((s) => above(s.at));
   }
@@ -350,6 +351,7 @@ function addSection() {
   const section = tree.next;
   const last = tree.last;
   tree.platforms.push(...section.platforms);
+  tree.branches.push(...section.branches.filter((b) => !b.grab));   // those are only in the way
   tree.next = last.top ? null : planNext();
 
   // Take out extra places that lead nowhere, working down from the top
@@ -408,6 +410,36 @@ function moveDistance(from, to) {
 const isSmall = (p) => p.kind === "small" || p.kind === "vine";
 const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance || (pastFinish(to) && !pastFinish(from));   // through the finish line of a race is always a dyno
 
+// How long a dyno takes, and the curve of it
+const DYNO_GRAVITY = 950, dynoSeconds = (distance) => 0.44 + distance * 0.0011;
+const dynoRise = (distance) => 0.5 * DYNO_GRAVITY * dynoSeconds(distance) ** 2;
+
+// Would she hit a platform or a thick branch on this dyno? This follows her body the way it flies (see "dyno" in
+// updateClimber() in climber.js), because she hangs well below her hands and jumps in a curve.
+const BODY = { wide: 18, up: 45, down: 45 };   // from her chest to her sides, the top of her head and her hips
+const DECK_THICK = 38;
+function hitsOnTheWay(from, to) {
+  const s = flat(moveOrigin(from), from.camA, from.h), e = flat(to, from.camA, from.h);
+  const startY = from.kind === "platform" ? from.h + STAND : s.h - pickLow(from) - clamp(s.h - pickLow(from) - floorUnder(from) - 112, 38, HANG);
+  const endY = e.h - pickLow(to) - 74, rise = dynoRise(moveDistance(from, to));
+  const low = Math.min(startY, endY) - BODY.down, high = Math.max(startY, endY) + rise / 4 + BODY.up;
+  const decks = tree.platforms.filter((d) => d.h > low && d.h - DECK_THICK < high);
+  const branches = tree.branches.filter((b) => b.h + b.thick > low && b.h - b.thick < high);
+  if (!decks.length && !branches.length) return false;
+  const STEPS = 16;
+  for (let i = 0; i <= STEPS; i++) {
+    const go = i / STEPS, x = mix(s.x, e.x, go), y = mix(startY, endY, go) + rise * go * (1 - go);
+    const middle = flat({ a: 0, rad: 0, h: y }, from.camA, from.h), across = clamp(x - middle.x, -R, R), out = Math.sqrt(R * R - across * across) + 40;
+    const a = from.camA + Math.atan2(across, out), side = BODY.wide / Math.hypot(across, out);
+    for (const d of decks) {
+      if (y - BODY.down < d.h && y + BODY.up > d.h - DECK_THICK &&
+        (d.ledge ? Math.abs(turnBetween((d.lo + d.hi) / 2, a)) < (d.hi - d.lo) / 2 + side : gapNear(d, a) > GAP - side)) return true;
+    }
+    if (branches.some((b) => y - BODY.down < b.h + b.thick && y + BODY.up > b.h - b.thick / 2 && Math.abs(turnBetween(b.a, a)) < side + b.thick / 2 / (R + 40))) return true;
+  }
+  return false;
+}
+
 // Can p be reached from here? "far" is the longest dyno: strength upgrades make it longer, but the tree is planned
 // so that you never need them. "farSmall" is the longest dyno to a small hold or a vine.
 function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDistance) {
@@ -419,7 +451,7 @@ function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDista
   if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
   const d = moveDistance(from, p);
   const farthest = p.kind === "platform" || p.crack ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
-  if (d > SETTINGS.reachDistance && d > farthest) return false;
+  if (d > SETTINGS.reachDistance && (d > farthest || hitsOnTheWay(from, p))) return false;
   // No going through the planks of a platform
   return !tree.platforms.some((b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
     coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h))));
