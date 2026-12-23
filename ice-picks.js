@@ -3,7 +3,7 @@
 
 // Where the point of a pick is, seen from the middle of the hand: this far up, and this far towards the mountain.
 const PICK = { up: 27, out: 17, deep: 6 };   // "deep" is how far the point goes into the ice
-const usesPick = (p) => onSnow() && (p.kind === "small" || p.kind === "big");
+const usesPick = (p) => onSnow() && (isSmall(p) || p.kind === "big");
 const pickLow = (p) => (usesPick(p) ? PICK.up : 0);   // how much lower her hand is than the hold
 
 let pickParts = null;

@@ -530,6 +530,7 @@ function gripPoint(p, out = V()) {
   const s = flat(p);
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
+  if (p.crack) return crackSpot(p.crack, p.h, out);   // see cracks.js
   if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
   if (p.goat) return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 27);
   out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
@@ -581,6 +582,7 @@ function footPoint(place, out) {
   const s = flat(place), hold = place.hold;
   const up = !hold ? 0 : hold.kind === "big" ? 17 : hold.kind === "rung" ? 9 : 11;
   const outward = !hold ? 9 : hold.kind === "rung" ? 19 : 14;
+  if (place.crack) return out.set(s.x, s.h, barkZ(s.x, s.h) + 3);   // the toes are inside
   return out.set(s.x + place.side, s.h + up, barkZ(s.x, s.h) + outward);
 }
 
@@ -589,7 +591,7 @@ function findFoothold(i, x, y, floor, crouch) {
   const s = i ? 1 : -1, hips = body.hips.p, other = body.feet[1 - i].place;
   let best = null, least = 36;
   for (const p of tree.points) {
-    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || p.goat || Math.cos(p.a - view.cam) < 0.3) continue;
+    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || p.goat || p.crack || Math.cos(p.a - view.cam) < 0.3) continue;
     const f = flat(p), across = (f.x - hips.x) * s, down = hips.y - f.h;
     if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 - crouch * 32 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
     if (other && other.hold === p && p.kind !== "rung") continue;
@@ -779,6 +781,8 @@ function updateClimber(dt) {
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
       else follow(hands[1], _w.set(chest.p.x + 31, hips.p.y + 1, s.z + 2), 7, dt);
     }
+  } else if (inCrack()) {
+    mode === "hold" ? crackHang(dt) : crackClimb(dt);   // see cracks.js
   } else if (mode === "hold") {
     gripPoint(at, _grip);
     const crouch = aim && aim.dyno ? smooth(aim.t / 0.3) : 0;
@@ -945,6 +949,7 @@ function updateClimber(dt) {
     dangleFeet(dt, true);
   }
 
+  easeJams(dt);
   const pull = clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45) + lean;
   body.tilt += (pull - body.tilt) * (1 - Math.exp(-12 * dt));
 }
@@ -1074,7 +1079,7 @@ function relaxHands(step) {
   moveFingers(step, (i) => {
     const side = front ? 1 - i : i;   // seen from the front, left and right swap places
     const waves = game.mode === "title" && !game.shopping && !icePicks.shown() && side === 1 && body.hands[1].p.y > body.chest.p.y + 10;
-    return body.clap || waves ? OPEN : holdsOn(side) ? HOLDS : LOOSE;
+    return body.clap || waves ? OPEN : body.hands[side].jam > 0.3 ? JAMMED : holdsOn(side) ? HOLDS : LOOSE;
   });
 }
 
@@ -1129,12 +1134,14 @@ function drawClimberModel() {
     const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
     if (onWall) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
+    if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
     if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
     poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
     shoe.position.copy(_b);
     _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
-    if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
+    if (onWall && f.place && f.place.crack) poseCrackFoot(f, s, _want);
+    else if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
     else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
@@ -1173,7 +1180,8 @@ function drawClimberModel() {
       _b.y -= 11 * wrist;
       _b.z += 6 * wrist;
     }
-    if (!clap) besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
+    if (w.jam) placeJam(side, _b);   // see cracks.js
+    if (!clap) besideLegs(_b, i, grip || w.jam > 0, 1 - Math.exp(-14 * step));
     poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, ARM_RELAXED);
     const hand = hands[i];
     hand.position.copy(_b);
@@ -1186,6 +1194,7 @@ function drawClimberModel() {
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
     if (pick) { _dir.copy(_picking.way); _pole.copy(_picking.back); }
+    if (w.jam) turnJam(side, _dir, _pole);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
     turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, pick ? 45 : 20);
