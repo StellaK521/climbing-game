@@ -52,6 +52,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `prints.js` | The pictures printed on tops: the mountains, and the vizsla and "Gurthy Murphy" |
 | `hats.js` | The bucket hats, the fur hat, the frog hat and the hibiscus flower |
 | `shop.js` | The shops, and choosing a map |
+| `shop-room.js` | The climbing shop she stands in while the shop is open |
 | `shop-pictures.js` | The small pictures in the shop, ready-made so that it opens at once. After changing how clothes, shoes, chalk bags or bodies look, make them again: see `saveShopPictures()` in `shop.js` |
 | `game.js` | The rules, keys, aiming and what is on the screen |
 | `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own |
