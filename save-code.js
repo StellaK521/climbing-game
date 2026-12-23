@@ -42,6 +42,7 @@ const saveCode = (() => {
       readSave(data);
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
       most(save.bests, mine.bests);
+      save.gymTutorial ||= mine.gymTutorial;
       most(save.upgrades, mine.upgrades);
       most(save.boostUpgrades, mine.boostUpgrades);
       for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);

@@ -385,7 +385,7 @@ function addSection() {
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
   tree.goats.push(...section.goats);
   tree.top = section.to;
-  section.model = onRock() ? makeCliffModel(section) : makeSectionModel(section);
+  section.model = onGym() ? gym.makeModel(section) : onRock() ? makeCliffModel(section) : makeSectionModel(section);
   if (section.finish) addTape(section);   // see race.js
   tree.sections.push(section);
 }
