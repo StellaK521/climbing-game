@@ -150,7 +150,7 @@ function updateRising(dt) {
   if (rise.t >= keys[keys.length - 1].t) climbOn();
 }
 
-// She stands: from here on it is an ordinary rest on a platform
+// She stands, with all her strength back: from here on it is an ordinary rest on a platform
 function climbOn() {
   const J = ragdoll.joints;
   body.chest.p.copy(model.bones.chest.position);
@@ -162,7 +162,7 @@ function climbOn() {
   body.tilt = 0;
   body.turn = game.at.a - view.cam;
   Object.assign(ragdoll, { on: false, floor: null });
-  Object.assign(game, { mode: "platform", hand: 1, swing: 0, holdLeft: 1, landed: false, landTime: 0, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
+  Object.assign(game, { mode: "platform", strength: maxStrength(), tired: 0, hand: 1, swing: 0, holdLeft: 1, landed: false, landTime: 0, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
   race.rise = null;
   suggestTarget();
 }
