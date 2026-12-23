@@ -18,8 +18,8 @@ const SETTINGS = {
   holdSecondsLeast: 1.5,   // but never less than this
   reachCost: 2.7,          // strength used by a reach
   dynoCost: 22,            // strength used by a dyno
-  crackCost: 8,            // strength used by a move up a crack. It goes 3 metres up, and a reach 2.4 at most
-  crackSeconds: 1.25,      // how long that move takes
+  crackCost: 3,            // strength used by each hand in a crack, for one metre
+  crackSpeed: 0.42,        // seconds for each hand in a crack
   cracksPerSection: 9,     // cracks between two ledges, all around the cliff
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform

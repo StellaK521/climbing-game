@@ -1,12 +1,11 @@
 // Cracks in the rock of the goat cliff and the Shark cliff. She climbs them like real cracks: flat hands go in with the
 // thumb up and are turned until they are stuck, and the feet go in on their side and are twisted. There is nothing to
-// grab beside them. One move goes higher than a reach, but costs more strength.
+// grab beside them. She climbs a crack like a ladder, with W and S, but every hand she moves costs strength.
 //
-// A crack has places to jam a hand, "jams". Each one knows the jam above (over) and below (under) it.
+// A crack has places to jam a hand, "jams". Each one knows the next one up and down, like the rungs of a ladder.
 
 const CRACK = {
-  step: 125,        // from one jam to the next. The farthest reach is 97
-  low: 36,          // how far the lower hand is under the upper one
+  step: 42,         // from one jam to the next: a hand goes up past the other one. The lower hand stays one jam below
   below: 185, above: 28,   // how much of the crack is under the lowest jam, for her feet, and over the highest
   deep: 50,         // how deep it goes into the rock
   bed: 56,          // the wall is made anew this far to both sides of it
@@ -22,8 +21,8 @@ function planCracks({ rnd, from, to, route, free, note, addHold, points }) {
   const cracks = [], between = (lo, hi) => mix(lo, hi, rnd()), steps = route.filter((p) => p.h > from + 150 && p.h < to - 260);
   for (let tries = 0; tries < 1500 && cracks.length < SETTINGS.cracksPerSection; tries++) {
     const beside = cracks.length < 3 && tries < 900 && steps.length ? steps[Math.floor(rnd() * steps.length)] : null;
-    const count = tries % 3 ? 3 : tries < 300 ? 4 : 2, a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(66, 200)) / R : rnd() * Math.PI * 2;
-    const first = beside ? beside.h + between(-20, 60) : between(from + 230, to - 420), last = first + (count - 1) * CRACK.step;
+    const count = tries % 3 ? 6 : tries < 300 ? 9 : 3, a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(66, 200)) / R : rnd() * Math.PI * 2;
+    const first = beside ? beside.h + between(-20, 60) : between(from + 230, to - 420), last = first + count * CRACK.step;
     if (first < from + 200 || last > to - 75) continue;
     const lean = between(-0.1, 0.1), seed = rnd() * 99;
     const path = (h) => a + ((h - first) * lean + Math.sin(h * 0.019 + seed) * 5 + bumps(h / 26, seed) * 1.8) / R;
@@ -35,9 +34,9 @@ function planCracks({ rnd, from, to, route, free, note, addHold, points }) {
     const near = points.find((p) => p.kind !== "platform" && !p.goat && barkDistance(p, path(first), first) < 90 && p.h < first + 10);
     const start = near ? null : { a: path(first) + (s * 63) / R, h: first - 34 };
     if (!clear || !free(out.a, out.h, 42) || (start && !free(start.a, start.h, 42))) continue;
-    for (let i = 0; i < count; i++) {
-      const h = first + i * CRACK.step, p = { kind: "jam", a: path(h), h, rad: R, camA: path(h), r: 17, extra: true, crack };
-      if (i) { p.under = crack.jams[i - 1]; p.under.over = p; }
+    for (let i = 0; i <= count; i++) {
+      const h = first + i * CRACK.step, p = { kind: "jam", a: path(h), h, rad: R, camA: path(h), r: 17, extra: true, crack, entry: i % 2 === 0 };   // she can get in at every second one
+      if (i) { p.down = crack.jams[i - 1]; p.down.up = p; }
       crack.jams.push(p);
       points.push(p);
     }
@@ -67,7 +66,7 @@ function pushedIn(cracks, a, h) {
 // Half as wide as the opening. It is about as wide as a flat hand is thick, and closes at both ends
 function crackWide(c, h) {
   const ends = smooth((h - c.from) / 30) * smooth((c.to - h) / 26);
-  return (5.4 + bumps(h / 47, c.seed + 5) * 1.7 + bumps(h / 13, c.seed + 9) * 0.7) * ends;
+  return (5.9 + bumps(h / 47, c.seed + 5) * 1.7 + bumps(h / 13, c.seed + 9) * 0.7) * ends;
 }
 
 // Which way the wall faces, measured over the same distance as in makeWall()
@@ -81,7 +80,7 @@ function makeCrack(c) {
   const half = [[-CRACK.bed, -7, 0], [-CRACK.bed + 9, 0.5, 0], [-34, 1, 0], [-23, 1, 0], [-17, 1, 0], [-12, 0.7, 0], [-8, 0.5, 0], [-4.5, 0.4, 1], [-1.6, -0.8, 1], [0, -4, 1], [0, -13, 0.94], [0, -28, 0.7], [0, -CRACK.deep, 0.3]];
   const columns = [...half, ...half.map(([x, out, wide]) => [-x, out, -wide]).reverse()].map(([x, out, wide], i, all) => ({ x, out, wide: i < all.length / 2 ? -wide : -wide }));
   const wide = columns.length, from = c.from - 24, to = c.to + 24, up = Math.ceil((to - from) / 7), pos = [], normal = [], uv = [], colour = [], index = [], lip = [];
-  const face = new THREE.Vector3(), tint = [], jamAt = (h) => c.jams.reduce((n, p) => Math.max(n, 1.25 - Math.abs(p.h - 4 - h) / 34, 0.9 - Math.abs(p.h - CRACK.low - h) / 22), 0);
+  const face = new THREE.Vector3(), tint = [], jamAt = (h) => c.jams.reduce((n, p) => Math.max(n, 1.15 - Math.abs(p.h - 4 - h) / 30), 0);
   for (let j = 0; j <= up; j++) {
     const h = mix(from, to, j / up), middle = c.path(h), open = crackWide(c, h), end = j === 0 || j === up ? 7 : 0, chalk = smooth(jamAt(h));
     columns.forEach(({ x, out, wide: w }, i) => {
@@ -124,7 +123,7 @@ function crackSpot(c, h, out) {
   const s = flat({ a: c.path(h), rad: R, h });
   return out.set(s.x, h, barkZ(s.x, h));
 }
-const lowJam = (p) => Math.max(p.h - CRACK.low, p.crack.from + 9);
+const lowJam = (p) => Math.max(p.h - CRACK.step, p.crack.from + 9);
 
 // Is she hanging in a crack, and staying in it?
 const inCrack = () => Boolean(game.at && game.at.crack) && game.swing <= 0 && !game.aim?.dyno &&
@@ -193,7 +192,7 @@ function stayClose(i, dt) {
 // Hanging in the crack: straight arms, hips close to the rock, one hand under the other
 function crackHang(dt) {
   const { at, prev, aim } = game, c = at.crack, { chest, hands } = body, i = leadHand(), free = hands[1 - i], side = i ? -1 : 1;
-  const load = aim ? smooth(aim.t / 0.35) : 0, reachOut = aim && !sameCrack(aim.to || game.target, at);
+  const load = aim ? smooth(aim.t / 0.35) : 0, reachOut = aim;
   crackSpot(c, at.h, _grip);
   const drop = Math.max(38, Math.min(HANG, at.h - floorUnder(at) - 112));
   crackSpot(c, at.h - drop, _hang);
@@ -205,14 +204,10 @@ function crackHang(dt) {
     gripPoint(game.target, _aim);
     chestFor(_aim, aim.hand, _hang, _reach);
     _hang.lerp(_reach, load);
-  } else if (load) {
-    // Sinks onto straight arms and leans back, ready to pull and stand up
-    _hang.y -= load * (4 + Math.sin(aim.t * 6) * 2);
-    _hang.z += load * 7;
   }
   spring(chest, _hang, reachOut ? 95 : 78, 13, dt);
   chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 24);
-  hipsFollow(dt, 3 + load * 5);
+  hipsFollow(dt, 3);
   moveJam(i, c, at.h, at.h, 1, dt);
   stayClose(i, dt);
   if (reachOut) { free.wantJam = 0; handToAim(free, dt); }
@@ -231,44 +226,23 @@ function crackHang(dt) {
   crackFeet(dt, load);
 }
 
-// From one jam to the next: hand over hand past each other, while the feet walk up and push her
+// Up or down, as long as W or S is held. See climbLadder() in game.js
+const onCrack = () => Boolean(game.at.crack) && (!game.move || sameCrack(game.move.from, game.move.to));
+
+// From one jam to the next: the lower hand goes up past the other one, or the upper one down, while the feet walk along
 function crackClimb(dt) {
-  const { move } = game, { from, to, t } = move, c = to.crack, { chest } = body, lead = move.hand, other = 1 - lead, way = Math.sign(to.h - from.h);
-  const h0 = from.h, h1 = to.h, low0 = lowJam(from), low1 = lowJam(to);
-  const hops = !move.caught ? [[lead, low0, h0 + way * 40, 0, 0.8]] :
-    way > 0 ? [[lead, low0, h0 + 45, 0.02, 0.3], [other, h0, low1, 0.34, 0.62], [lead, h0 + 45, h1, 0.66, 0.96]] :
-      [[other, h0, h0 - 76, 0.02, 0.3], [lead, low0, h1, 0.34, 0.62], [other, h0 - 76, low1, 0.66, 0.96]];
-  // She pulls up in one go for every hand, a bit slower in between
-  const go = move.caught ? clamp(t - (Math.sin(t * Math.PI * 6) / (Math.PI * 6)) * 0.45, 0, 1) : t * 0.2, h = mix(h0, h1, go) - HANG;
-  crackSpot(c, h, _hang);
-  const pulls = hops.find((o) => t < o[4]), hangs = pulls ? 1 - pulls[0] : lead;
-  _hang.x += (hangs ? 1 : -1) * -7 * (move.caught ? 1 : 0.5);   // her weight swings under the hand that holds on
-  _hang.y += (way * CRACK.step * 0.055 * Math.min(1, t * 6)) * (1 - smooth((t - 0.85) / 0.15));   // springs lag behind
+  const { move } = game, { from, to, t } = move, c = to.crack, { chest } = body, way = Math.sign(to.h - from.h);
+  // Which hand moves, from where, and to where. "hand" is the one that is the upper one at the end
+  const [i, h0, h1] = way > 0 ? [move.hand, lowJam(from), to.h] : [1 - move.hand, from.h, lowJam(to)], still = way > 0 ? from.h : to.h;
+  crackSpot(c, mix(from.h, to.h, t) - HANG + way * 8, _hang);   // a little ahead, because the spring lags behind
+  _hang.x += (i ? -1 : 1) * 7;   // her weight swings under the hand that holds on
   _hang.z += 32;
   spring(chest, _hang, 210, 24, dt);
   chest.p.z = Math.max(chest.p.z, barkZ(chest.p.x, chest.p.y) + 24);
   hipsFollow(dt, 5, 170, 16);
-  const done = move.done || (move.done = []);
-  [0, 1].forEach((i) => {
-    let at = i === lead ? low0 : h0, hop = null;
-    hops.forEach((o, n) => {
-      if (o[0] !== i || t < o[3]) return;
-      if (t < o[4]) hop = o;
-      else {
-        at = o[2];
-        if (!done[n] && move.caught) {
-          done[n] = true;
-          crackSpot(c, at, _jam);
-          sound.grab();
-          puff(_jam, 4, { size: 11, speed: 45 });
-        }
-      }
-    });
-    if (hop) moveJam(i, c, hop[1], hop[2], clamp((t - hop[3]) / (hop[4] - hop[3]), 0.001, 0.999), dt);
-    else { moveJam(i, c, at, at, 1, dt); if (i === hangs) stayClose(i, dt); }
-  });
-  // A missed jam: the hand comes out again
-  if (!move.caught && t > 0.75) { body.hands[lead].p.z += 90 * dt; body.hands[lead].wantJam = 0; }
+  moveJam(1 - i, c, still, still, 1, dt);
+  stayClose(1 - i, dt);
+  moveJam(i, c, h0, h1, clamp((t - 0.04) / 0.92, 0.001, 0.999), dt);
   crackFeet(dt);
 }
 
