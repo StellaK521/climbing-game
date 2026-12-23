@@ -102,15 +102,15 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
-// In a race everyone climbs with the same upgrades: the strength of a chubby climber and the first pair of shoes
-const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS };
+// In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
+const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
 const powers = () => (race.on ? RACE_UPGRADES : save.upgrades);
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
 const maxStrength = () => 100 + powers().strength * SETTINGS.strengthPerTier;
 const restSpeed = () => SETTINGS.restPerSecond + powers().strength * SETTINGS.restPerTier;
-// How much of a strong climber she is: 0 up to chubby, 1 at ripped
-const muscle = () => clamp((powers().strength - TIERS) / (TIERS * 2), 0, 1);
+// How much of a strong climber she is: 0 up to chubby, 1 at ripped. Races are fast, so there nobody gets tired on the way up
+const muscle = () => (race.on ? 0 : clamp((powers().strength - TIERS) / (TIERS * 2), 0, 1));
 const snackEnergy = () => mix(SETTINGS.snackEnergy, SETTINGS.snackEnergyRipped, muscle());
 const moveCost = () => 1 - powers().chalk * SETTINGS.chalkPerStep;
 const gripTime = () => {
