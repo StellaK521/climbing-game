@@ -2,6 +2,8 @@
 // Friends race each other in a party (party.js). Adding ?race to the address of the game is for trying a race on your own.
 
 const RACE_ALONE = new URLSearchParams(location.search).has("race");
+// In a race and in the training gym a fall takes her back to the last platform. Everywhere else it ends the climb
+const fallsToPlatform = () => race.on || onGym();
 const race = { on: RACE_ALONE, time: 0, wait: 0, won: false, tape: null, rise: null };
 
 // ---------- Falling back to the last platform ----------
@@ -9,7 +11,9 @@ const race = { on: RACE_ALONE, time: 0, wait: 0, won: false, tape: null, rise: n
 // Where she lands: the last platform she got to, on a spot between the gaps and away from a chest
 function landingPlace() {
   const c = body.chest.p, m = flat({ a: 0, rad: 0, h: c.y }), a = view.cam + Math.atan2(c.x - m.x, c.z - m.z);
-  const deck = tree.platforms.reduce((best, d) => (d.h < c.y - 40 && d.h <= game.highest + 1 && (!best || d.h > best.h) ? d : best), null);
+  // The ledges in the gym are side by side, so there it is the one where she stood last
+  const { rested } = game, last = onGym() && rested && !rested.ground && rested.h < c.y - 40 ? rested : null;
+  const deck = last || tree.platforms.reduce((best, d) => (d.h < c.y - 40 && d.h <= game.highest + 1 && (!best || d.h > best.h) ? d : best), null);
   if (!deck) {
     const ground = tree.points.find((p) => p.ground), side = clamp(turnBetween(0, a), -0.25, 0.25);
     return { ...ground, a: side, camA: side };
@@ -347,15 +351,17 @@ function winRace() {
 }
 
 function updateRace(dt) {
-  if (!race.on || game.mode === "title") return;
-  if (party.on) party.clock();
-  else if (!race.won && game.moves) race.time += dt;
-  updateTape(dt);
-  updateConfetti(dt);
-  if (podium.coming) toPodium(dt);
-  if (race.won) {
-    if (!party.on && !podium.coming && game.overTime > 2.2) goToPodium(pretendResults());
-    return;
+  if (game.mode === "title" || !fallsToPlatform()) return;
+  if (race.on) {
+    if (party.on) party.clock();
+    else if (!race.won && game.moves) race.time += dt;
+    updateTape(dt);
+    updateConfetti(dt);
+    if (podium.coming) toPodium(dt);
+    if (race.won) {
+      if (!party.on && !podium.coming && game.overTime > 2.2) goToPodium(pretendResults());
+      return;
+    }
   }
   if (game.mode !== "fall" || game.over) return;
   if (ragdoll.landed) game.landTime += dt;

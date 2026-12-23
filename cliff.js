@@ -41,7 +41,7 @@ function planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const points = [], coins = [], platforms = [], goats = [], bare = [];
-  const level = onGym() ? gymLevels.now() : null;   // see gym-levels.js
+  const level = gymLevels.now();   // see gym-levels.js
   const finish = SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
 
   function addHold(kind, a, h) {
@@ -103,7 +103,7 @@ function planCliff() {
     platforms.push(deck);
     if (igloo) planIgloo(deck);   // see campfire.js
     for (const t of [0.3, 0.5, 0.7]) { const a = mix(deck.lo, deck.hi, t); coins.push({ a, h: deck.h + 112, rad: mix(R + 50, R + IGLOO.walk, besideIgloo(deck, a)), near: true }); }
-    if (!igloo) planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
+    if (!igloo && !level) planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
@@ -171,9 +171,10 @@ function planCliff() {
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
 
-  if (onGym()) {
-    // Its walls go in and out more, so the holds and the coins on them do too
-    for (const p of [...points, ...coins]) if (p.kind !== "platform" && !p.near) p.rad += gym.radius(p.a, p.h) - R;
+  if (level) {
+    coins.length = 0;   // the gym is for practice: no coins, and no chests either
+    // Its walls go in and out more, so the holds on them do too
+    for (const p of points) if (p.kind !== "platform") p.rad += gym.radius(p.a, p.h) - R;
   }
 
   points.sort((p, q) => p.h - q.h);
