@@ -85,18 +85,19 @@ const SETTINGS = {
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
 
-  // Upgrades. It takes 5 small steps to get to the next big level, and each step adds this much.
+  // Upgrades. Chalk and shoes take 5 small steps to get to the next big level. Strength has six tiers, and every two open a new build.
   stepsPerLevel: 5,
+  tiersPerBuild: 2,
   chalkPerStep: 0.022,     // chalk: moves cost 2.2% less strength
   barefootGrip: 0.55,      // without shoes you only get about half the time on each hold
   shoesPerPair: 0.16,      // shoes: every pair after the first holds on 16% longer. The steps before it add a fifth of that each
-  strengthPerStep: 5,      // strength: 5 more strength
-  dynoPerStep: 6,          // strength: dynos reach this much farther
-  restPerStep: 1.7,        // strength: this much more comes back each second on a platform
-  // What one step costs, for each big level: a build, a pair of shoes, or a chalk level
+  strengthPerTier: 12.5,   // strength: 12.5 more strength
+  dynoPerTier: 15,         // strength: dynos reach this much farther
+  restPerTier: 4.25,       // strength: this much more comes back each second on a platform
+  // What one step costs, for each big level: a pair of shoes, or a chalk level
   stepPrices: {
     chalk: [5, 15, 25, 40, 60],
     shoes: [5, 15, 30, 60],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
-    strength: [5, 30, 90],        // chubby, fit, ripped
   },
+  strengthPrices: [10, 15, 60, 90, 200, 250],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
 };

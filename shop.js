@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const UPGRADES = [
   { id: "chalk", name: "Chalk", text: "Less fatigue: every move takes less strength. Every 5 upgrades you get a new chalk bag to wear." },
   { id: "shoes", name: "Climbing shoes", text: "More grip: stay on each hold for longer. You start barefoot. The first upgrade gets your first pair, and later ones get better pairs." },
-  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. Every 5 upgrades open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
+  { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. There are six tiers, and every two open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
 ];
 // The shelves of the clothes shop
 const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"], ["bag", "Chalk bags"]];
@@ -204,7 +204,7 @@ function buyUpgrade(id) {
   drawShop();
 }
 
-// The four builds under Strength. Every big level of strength opens one.
+// The four builds under Strength. Fat is open from the start, and every two tiers open the next one.
 function pickBuild(build) {
   if (!buildOpen(build)) { sound.no(); return; }
   save.build = build;
@@ -356,9 +356,13 @@ function drawShop() {
       // The steps towards the next big level. The first pair of shoes takes one step, and the second comes at the second big level
       const full = cost === undefined, big = u.id === "shoes" ? shoePair() : bigLevel(u.id);
       const from = u.id === "shoes" && big < 2 ? big : big * STEPS, steps = u.id === "shoes" && big < 2 ? (big ? STEPS * 2 - 1 : 1) : STEPS, done = full ? steps : level - from, left = steps - done;
-      for (let i = 0; i < steps; i++) make("i", i < done ? "on" : "", undefined, dots);
-      const next = { chalk: big ? "the next chalk bag" : "your first chalk bag", shoes: big ? "the next pair" : "your first pair", strength: BUILDS[big + 1] }[u.id];
-      make("p", "next", full ? "You have it all!" : `${left} more ${left === 1 ? "upgrade" : "upgrades"} to ${next}`, box);
+      if (u.id === "strength") {   // all six tiers, in pairs: one pair for each build
+        dots.classList.add("tiers");
+        prices.forEach((_, i) => make("i", (i < level ? "on" : "") + (i % TIERS === TIERS - 1 ? " last" : ""), undefined, dots));
+      } else for (let i = 0; i < steps; i++) make("i", i < done ? "on" : "", undefined, dots);
+      const next = { chalk: big ? "the next chalk bag" : "your first chalk bag", shoes: big ? "the next pair" : "your first pair" }[u.id];
+      const toBuild = (big + 1) * TIERS - level;
+      make("p", "next", full ? "You have it all!" : u.id === "strength" ? `Tier ${level} of ${prices.length}. ${toBuild} more to open ${BUILDS[big + 1].toLowerCase()}` : `${left} more ${left === 1 ? "upgrade" : "upgrades"} to ${next}`, box);
       const b = make("button", cost > save.coins ? "poor" : "", cost === undefined ? "Full" : undefined, box);
       if (cost !== undefined) { make("i", "coin", undefined, b); b.append(" " + cost); }
       b.disabled = cost === undefined;
@@ -369,9 +373,9 @@ function drawShop() {
           const open = buildOpen(i), on = currentBuild() === i, pick = make("button", (on ? "on" : "") + (open ? "" : " locked"), undefined, builds);
           make("i", "", undefined, pick).style.backgroundImage = `url(${buildPicture(save.who || "girl", i)})`;
           make("span", "", name, pick);
-          make("em", "", on ? "You" : open ? "Pick" : `${i * STEPS - level} to go`, pick);
+          make("em", "", on ? "You" : open ? "Pick" : `Tier ${i * TIERS}`, pick);
           pick.disabled = !open;
-          if (!open) pick.title = `Opens after ${i * STEPS - level} more strength upgrades`;
+          if (!open) pick.title = `Opens at strength tier ${i * TIERS}`;
           pick.onclick = () => pickBuild(i);
         });
       }
