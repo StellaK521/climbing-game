@@ -108,9 +108,14 @@ async function makeParty(tries = 0) {
       else if (!trying.size) failTry(PEER_TROUBLE[e.type] || NO_SERVICE);
     });
   };
+  trying.add(null);   // PeerJS itself, while it loads
   if (SETTINGS.partyRelay) listen(new RelayPeer(PARTY_ID + code));
-  try { await loadPeer(); } catch (e) { if (now === party.try && !trying.size) failTry(NO_SERVICE); return; }
-  if (now === party.try) listen(newPeer(PARTY_ID + code));
+  let loaded = true;
+  try { await loadPeer(); } catch (e) { loaded = false; }
+  if (now !== party.try) return;
+  if (loaded) listen(newPeer(PARTY_ID + code));
+  trying.delete(null);
+  if (!trying.size && !party.on) failTry(NO_SERVICE);
 }
 
 const RELAY_AFTER = 4000;   // milliseconds a direct connection gets before the relay is tried as well

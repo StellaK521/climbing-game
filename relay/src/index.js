@@ -40,9 +40,9 @@ export class Room {
     this.speed = new Map();     // how many messages each connection sent this second
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     for (const socket of ctx.getWebSockets()) {   // awake again
-      const { key, id, old } = socket.deserializeAttachment() || {};
-      if (!key || old || socket.readyState !== 1) continue;
-      const player = { key, socket, missed: [] };
+      const { key, id, turn } = socket.deserializeAttachment() || {};
+      if (!key || socket.readyState !== 1) continue;
+      const player = { key, socket, turn, missed: [] };
       id ? this.guests.set(id, player) : (this.host = player);
     }
   }
@@ -75,10 +75,11 @@ export class Room {
       }
     }
     this.ctx.acceptWebSocket(socket);
-    socket.serializeAttachment({ key, id });
     const before = player.socket;
     player.socket = socket;
-    if (before) { before.serializeAttachment({ old: true }); before.close(REPLACED); }
+    player.turn = crypto.randomUUID();   // to tell this connection from the one before
+    socket.serializeAttachment({ key, id, turn: player.turn });
+    if (before) { before.serializeAttachment(null); before.close(REPLACED); }
     socket.send("=");
     if (isHost) for (const other of this.guests.keys()) socket.send("+" + other);   // a host who comes back may have missed someone
     for (const words of player.missed.splice(0)) socket.send(words);
@@ -86,8 +87,8 @@ export class Room {
   }
 
   playerOf(socket) {
-    const { key, id, old } = socket.deserializeAttachment() || {}, player = id ? this.guests.get(id) : this.host;
-    return !old && key && player?.socket === socket ? { player, id } : null;
+    const { id, turn } = socket.deserializeAttachment() || {}, player = id ? this.guests.get(id) : this.host;
+    return turn && player?.turn === turn ? { player, id } : null;
   }
   webSocketMessage(socket, data) {
     const who = this.playerOf(socket);
@@ -102,8 +103,9 @@ export class Room {
   webSocketClose(socket) {
     const who = this.playerOf(socket);
     this.speed.delete(socket);
+    try { socket.close(); } catch { /* closed already */ }
     if (!who) return;
-    who.player.socket = null;
+    who.player.socket = who.player.turn = null;
     who.player.away = Date.now();
     if (!who.id) this.ctx.waitUntil(this.remember());
   }

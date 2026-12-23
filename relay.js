@@ -23,7 +23,9 @@ class RelayPeer {
 
   dial(id) {
     const host = this.id === id, code = id.slice(PARTY_ID.length);
-    const socket = this.socket = new WebSocket(`${SETTINGS.partyRelay}/party/${code}?key=${this.key}${host ? "&host" : ""}`);
+    let socket;
+    try { socket = this.socket = new WebSocket(`${SETTINGS.partyRelay}/party/${code}?key=${this.key}${host ? "&host" : ""}`); }
+    catch (e) { setTimeout(() => this.tell("error", { type: "network" })); return; }   // not a proper address
     socket.onmessage = ({ data }) => { if (socket === this.socket) this.got(data, host); };
     socket.onclose = ({ code: why }) => {
       if (socket !== this.socket || this.destroyed) return;
