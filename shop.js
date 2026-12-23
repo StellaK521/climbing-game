@@ -43,7 +43,7 @@ function chooseWho(who) {
   for (const slot in first) if (!canWear(clothesById(save.wearing[slot]), who)) save.wearing[slot] = first[slot];
   if (trying && !canWear(trying, who)) trying = null;
   sound.tick();
-  dressClimber();
+  dressSoon();
   for (const b of document.querySelectorAll("[data-who]")) b.classList.toggle("on", b.dataset.who === who);
   drawLook($("first-look"));
 }
@@ -61,7 +61,7 @@ function drawLook(place) {
       b.title = name;
       b.className = (colour ? "dot" : "") + (on ? " on" : "");
       if (colour) b.style.background = colour; else b.textContent = name;
-      b.onclick = () => { b.blur(); pick(); sound.tick(); storeSave(); pickedAgain(); drawLook(place); };
+      b.onclick = () => { b.blur(); pick(); sound.tick(); storeSave(); drawLook(place); dressSoon(); };
       line.append(b);
     }
     place.append(h, line);
@@ -79,8 +79,12 @@ function doneChoosing() {
 }
 $("chosen").onclick = doneChoosing;
 
-// Small pictures of the clothes, made one at a time so the shop opens at once
+// Small pictures of the clothes. They are ready-made in shop-pictures.js, so that the shop opens at once.
+// Something new that is not in there yet gets its picture here, which takes a moment.
 const thumbs = {};
+// Tops and trousers have another shape for the girl and the boy
+const pictureName = (item, who = save.who || "girl") => (item.slot === "top" || item.slot === "pants" ? who + " " : "") + item.id;
+const shoePicture = (pair) => ({ id: "shoes-" + pair, shoes: pair });
 const thumbSize = 192;
 let thumbStage = null;
 function makeThumb(item) {
@@ -136,9 +140,38 @@ function takePicture(source, from) {
 }
 function showThumb(item, swatch) {
   if (item.make === "none") return;
-  const show = () => { swatch.style.backgroundImage = `url(${thumbs[item.id]})`; };
-  if (thumbs[item.id]) { show(); return; }
-  setTimeout(() => { thumbs[item.id] = thumbs[item.id] || makeThumb(item); show(); }, 60);
+  const name = pictureName(item), show = () => { swatch.style.backgroundImage = `url(${SHOP_PICTURES[name] || thumbs[name]})`; };
+  if (SHOP_PICTURES[name] || thumbs[name]) { show(); return; }
+  setTimeout(() => { thumbs[name] = thumbs[name] || makeThumb(item); show(); }, 60);
+}
+
+// Makes shop-pictures.js again. After changing how clothes, shoes, bags or bodies look, type saveShopPictures() in the
+// console of Chrome and put the downloaded file in place of the old one.
+async function shopPicturesFile() {
+  const made = {}, { who, build } = save;
+  const small = async (url) => {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    return makeCanvas(image.width, image.height, (g) => g.drawImage(image, 0, 0)).toDataURL("image/webp", 0.9);
+  };
+  for (const id of ["girl", "boy"]) {
+    save.who = id;
+    dressModel({ who: id, build: 2, skin: 2, colour: 2, hair: "bald", shoes: 0, wearing: newSave().wearing });   // the clothes are shown in the size for fit
+    for (const item of CLOTHES) if (item.make !== "none" && canWear(item, id) && !made[pictureName(item)]) made[pictureName(item)] = await small(makeThumb(item));
+    for (let i = 0; i < BUILDS.length; i++) made[`${id} build ${i}`] = await small(buildPicture(id, i));
+  }
+  for (let pair = 1; pair <= SETTINGS.stepPrices.shoes.length; pair++) made["shoes-" + pair] = await small(makeThumb(shoePicture(pair)));
+  Object.assign(save, { who, build });
+  dressClimber();
+  return "// Small pictures for the shop. Made by saveShopPictures() in shop.js: do not edit by hand.\nconst SHOP_PICTURES = {\n" +
+    Object.keys(made).map((name) => `  ${JSON.stringify(name)}: "${made[name]}",\n`).join("") + "};\n";
+}
+async function saveShopPictures() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([await shopPicturesFile()], { type: "text/javascript" }));
+  a.download = "shop-pictures.js";
+  a.click();
 }
 
 // The explanations that are open. Each one is hidden until you tap the question mark beside its name.
@@ -192,8 +225,8 @@ function pickClothes(item) {
     sound.tick();
   }
   storeSave();
-  pickedAgain();
   drawShop();
+  dressSoon();
 }
 
 function buyUpgrade(id) {
@@ -204,8 +237,8 @@ function buyUpgrade(id) {
   if (BUILDS.filter((_, i) => buildOpen(i)).length > opened) save.build = null;   // show the new build at once
   if (bigLevel("chalk") > chalk) { save.wearing.bag = "bag-" + bigLevel("chalk"); showBack(true); }   // a new chalk bag. It hangs on her back
   storeSave();
-  dressClimber();
   drawShop();
+  dressSoon();
 }
 
 // The four builds under Strength. Fat is open from the start, and every two tiers open the next one.
@@ -214,8 +247,8 @@ function pickBuild(build) {
   save.build = build;
   sound.tick();
   storeSave();
-  dressClimber();
   drawShop();
+  dressSoon();
 }
 // A small shadow picture of a build, with the arms down
 const buildPictures = {};
@@ -261,6 +294,12 @@ function pickMap(m) {
 
 // Puts what is being tried on back on, after a change of climber
 const pickedAgain = () => dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
+// The same, but first the screen shows what was tapped: something she wears for the first time takes a moment to make
+let dressing = 0;
+function dressSoon() {
+  const now = ++dressing;
+  requestAnimationFrame(() => setTimeout(() => { if (now === dressing) pickedAgain(); }));
+}
 
 function drawShop() {
   $("purse").lastElementChild.textContent = save.coins;
@@ -332,7 +371,7 @@ function drawShop() {
     for (const [id, word] of [["girl", "Girl"], ["boy", "Boy"]]) {
       const b = make("button", save.who === id ? "on" : "", word, who);
       b.dataset.who = id;
-      b.onclick = () => { chooseWho(id); storeSave(); drawShop(); pickedAgain(); };
+      b.onclick = () => { chooseWho(id); storeSave(); drawShop(); };
     }
     drawLook(make("div", "look"));
   } else if (shopTab === "clothes") {
@@ -363,7 +402,7 @@ function drawShop() {
       nameAndText("upgrade-" + u.id, u.name, u.text, box);
       if (u.id === "chalk") showThumb(clothesById("bag-" + Math.min(bigLevel("chalk") + 1, prices.length / STEPS)), make("div", "swatch bag", undefined, box));
       // The next pair of shoes, or the best pair once you have it
-      if (u.id === "shoes") { const pair = Math.min(shoePair() + 1, prices.length / STEPS); showThumb({ id: "shoes-" + pair, shoes: pair }, make("div", "swatch", undefined, box)); }
+      if (u.id === "shoes") { const pair = Math.min(shoePair() + 1, prices.length / STEPS); showThumb(shoePicture(pair), make("div", "swatch", undefined, box)); }
       const dots = make("div", "dots", undefined, box);
       // The steps towards the next big level. The first pair of shoes takes one step, and the second comes at the second big level
       const full = cost === undefined, big = u.id === "shoes" ? shoePair() : bigLevel(u.id);
@@ -383,7 +422,7 @@ function drawShop() {
         const builds = make("div", "builds", undefined, box);
         BUILDS.forEach((name, i) => {
           const open = buildOpen(i), on = currentBuild() === i, pick = make("button", (on ? "on" : "") + (open ? "" : " locked"), undefined, builds);
-          make("i", "", undefined, pick).style.backgroundImage = `url(${buildPicture(save.who || "girl", i)})`;
+          make("i", "", undefined, pick).style.backgroundImage = `url(${SHOP_PICTURES[`${save.who || "girl"} build ${i}`] || buildPicture(save.who || "girl", i)})`;
           make("span", "", name, pick);
           make("em", "", on ? "You" : open ? "Pick" : `Tier ${i * TIERS}`, pick);
           pick.disabled = !open;

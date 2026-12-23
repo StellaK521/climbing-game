@@ -718,6 +718,7 @@ if (save.who) {
   dressClimber();
   showScreen("title");
 } else {
+  dressClimber();
   chooseWho("girl");
   showScreen("choose");
 }
