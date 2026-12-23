@@ -2,17 +2,24 @@
 // while she climbs. In front of an igloo she gets warm again. Without any warmth left she freezes, and falls.
 
 // How big an igloo is, how close to the middle of it she gets warm, and how far out she walks around it
-const IGLOO = { wide: 88, deep: 82, high: 122, door: 41, straight: 40, porch: 17, near: 92, walk: 141, edge: 170 };
+const IGLOO = { wide: 88, deep: 82, high: 122, door: 41, straight: 40, porch: 17, near: 150, walk: 141, edge: 170 };
 const START_FIRE = { a: 172 / 560, rad: 560 + 44, near: 125 };   // the one beside the place where you start
 
 // An igloo in the middle of a ledge, where the rock leaves the most room for it
 function planIgloo(deck) {
   const most = (a) => Math.max(...[-40, 0, 40].flatMap((x) => [10, 60].map((y) => trunkRadius(a + x / R, deck.h + y))));
-  const best = [0.46, 0.5, 0.54].map((t) => ({ a: mix(deck.lo, deck.hi, t) })).map((p) => ({ ...p, rock: most(p.a) })).sort((p, q) => p.rock - q.rock)[0];
+  const best = [0.48, 0.5, 0.52].map((t) => ({ a: mix(deck.lo, deck.hi, t) })).map((p) => ({ ...p, rock: most(p.a) })).sort((p, q) => p.rock - q.rock)[0];
   deck.fire = { a: best.a, rad: R + 34, near: IGLOO.near };
 }
 // 1 in front of the igloo of a ledge, and 0 away from it
 const besideIgloo = (deck, a) => (deck.fire && !deck.ground ? smooth((132 - Math.abs(turnBetween(deck.fire.a, a)) * R) / 52) : 0);
+// Is an igloo between her and the rock? Then she has to walk to the side of it before she can climb.
+const behindIgloo = (p) => p.kind === "platform" && Boolean(p.deck && p.deck.fire) && !p.deck.ground && Math.abs(turnBetween(p.deck.fire.a, p.a)) * R < 118;
+// Would she hang inside an igloo from a hold here? Her feet are 200 below it, and her knees 50 to each side.
+function overIgloo({ fire, h: low }, a, h) {
+  const feet = clamp((h - low - 200) / IGLOO.high, 0, 1);
+  return h > low && h < low + 200 + IGLOO.high && Math.abs(turnBetween(fire.a, a)) * R < IGLOO.wide * Math.sqrt(1 - feet * feet) + 50;
+}
 // A ledge sticks out further in front of its igloo, so that there is room to walk around it
 const ledgeEdge = (deck, a) => mix(PLATFORM_RAD, R + IGLOO.edge, besideIgloo(deck, a));
 
@@ -176,8 +183,6 @@ function getIglooParts() {
     }
   }
   const snow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-  snow.customProgramCacheKey = () => "igloo";
-  snow.onBeforeCompile = seeThrough;
   catchShadow(snow);
   iglooParts = { outside: done(outside), inside: done(inside), snow, lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
   return iglooParts;
