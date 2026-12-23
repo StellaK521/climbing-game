@@ -2,7 +2,7 @@
 // The browsers are connected directly with PeerJS. Its server only introduces them to each other, with the code.
 //
 // The player who made the party is the host: the others only talk to the host, who tells everyone what happens.
-// Everyone grows the same tree from the same seed, so only heights and times are sent.
+// Everyone grows the same tree from the same seed, so only heights and times are sent, and poses to see each other climb (friends.js).
 
 const PARTY_MOST = 4, PARTY_VERSION = 1;
 const PARTY_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";   // without I and O, which look like 1 and 0
@@ -142,7 +142,11 @@ function welcome(link) {
       peopleChanged();
     } else if (!person || party.links[id] !== link) return;
     else if (m.t === "at" && party.racing) person.metres = Math.floor(cleanNumber(m.metres, 1e4));
-    else if (m.t === "done" && party.racing && person.racing && person.seconds === null && Number.isFinite(m.seconds)) someoneFinished(person, clamp(m.seconds, 1, 1e5));
+    else if (m.t === "pose") {
+      if (!party.racing || !person.racing) return;
+      gotPose(person, m);
+      for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], { t: "pose", id, at: m.at, pose: m.pose });
+    } else if (m.t === "done" && party.racing && person.racing && person.seconds === null && Number.isFinite(m.seconds)) someoneFinished(person, clamp(m.seconds, 1, 1e5));
   });
   link.on("close", () => { if (now === party.try) someoneLeft(id, link); });
 }
@@ -214,7 +218,8 @@ function fromHost(m, code) {
     party.endAt = Number.isFinite(m.left) ? performance.now() + m.left * 1000 : 0;
     party.busy = !party.racing && Boolean(m.racing);
     if (game.mode === "party") drawParty();
-  } else if (m.t === "over" && Array.isArray(m.results) && party.racing) raceOver(m.results);
+  } else if (m.t === "pose") { if (party.racing) gotPose(personIn(m.id), m); }
+  else if (m.t === "over" && Array.isArray(m.results) && party.racing) raceOver(m.results);
 }
 
 // A few times a second everyone says how high they are. This goes on in the background too, so nobody seems to be gone.
@@ -357,6 +362,7 @@ function beginRace(seed, racers) {
   for (const p of party.people) Object.assign(p, { racing: racers.includes(p.id), metres: 0, seconds: null });
   newGame(seed);
   readyToClimb();
+  startFriends();
   Object.assign(party, { racing: true, busy: false, seed, startAt: performance.now() + 3000, endAt: 0 });
   document.body.classList.add("party-race");
   party.clock();
