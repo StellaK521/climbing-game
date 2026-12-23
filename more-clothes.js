@@ -54,6 +54,17 @@ Object.assign(PATTERNS, {
     c = line(c, B, p.y + 31.6, 0.15);
     c = over(c, C, 1.6 - edge);
     c = line(c, B, edge - 1.7, 0.14);`,
+  // Thick cotton that is washed out, a little darker along the seams, with a ribbed collar and stitches at the bottom and the sleeves
+  washed: `
+    float ax = abs(p.x);
+    c *= 0.95 + 0.1 * blobs(p * 0.35) + 0.04 * blobs(p * 2.4);
+    float seam = min(min(abs(p.y + 36.0), abs(ax - 80.6)), p.y > -6.0 ? abs(ax - 16.4 - (4.0 - p.y) * 0.1) : 9.0);
+    c = mix(c, B, 0.35 * exp(-seam * 1.6));
+    c = over(c, A * (0.94 + 0.08 * sin(atan(p.x, p.z) * 90.0)), 1.9 - edge);
+    c = line(c, B, edge - 2.0, 0.13);
+    if (p.y > -6.0 && ax < 20.0) c = line(c, B, ax - 16.4 - (4.0 - p.y) * 0.1, 0.14);
+    c = line(c, B, abs(p.y + 34.4) - 0.3, 0.09);
+    c = line(c, B, abs(ax - 79.0) - 0.3, 0.09);`,
   // Dark shoulders and side panels, with a pale seam around each of them
   yoke: `
     float ax = abs(p.x);
@@ -509,6 +520,17 @@ Object.assign(GARMENTS, {
     edge: (x, y) => Math.hypot(x, (y - 14.6) / 1.12) - 7,
     parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.6 }, { a: 45, b: 74, ra: 3.6, rb: 2.6, cut: true }]),
     material: patternMaterial(item),
+  }),
+
+  // Sleeves that are too long: they come over the wrists to the start of the fingers, and lie in folds on the lower arm.
+  // The fingers stay free, so that hands look right on a hold.
+  extraLongTop: (item) => ({
+    ...GARMENTS.longTop(item),
+    parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.8 }, { a: 45, b: 81.5, ra: 3.8, rb: 3.8, cut: true }]),
+    ripple: (x, y, z) => {
+      const ax = Math.abs(x), low = smooth((ax - 50) / 20), folds = Math.sin(ax * 1.15 + z * 0.35 + 0.9 * Math.sin(y * 0.5 + ax * 0.21) + (x > 0 ? 1.7 : 0));
+      return -0.75 * low - 0.42 * low * smooth((80 - ax) / 4) * folds;
+    },
   }),
 
   // A smooth jacket that follows the body and the arms, with a collar that stands up under the chin.
