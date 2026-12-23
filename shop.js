@@ -189,9 +189,9 @@ function openShop(tab) {
   drawShop();
 }
 
-// The snowy mountain is too cold without a jacket, snow pants and goggles
-const WARM = { top: { make: "jacket", one: "a jacket", name: "jacket", are: "costs" }, pants: { make: "snow", one: "snow pants", name: "snow pants", are: "cost" }, eyes: { make: "goggles", one: "goggles", name: "goggles", are: "cost" } };
-const isWarm = (item) => Boolean(WARM[item.slot]) && item.make === WARM[item.slot].make;
+// The snowy mountain is too cold without a jacket or fleece, snow pants and goggles
+const WARM = { top: { makes: ["jacket", "fleece"], one: "a jacket or fleece", name: "jacket or fleece", are: "costs" }, pants: { makes: ["snow"], one: "snow pants", name: "snow pants", are: "cost" }, eyes: { makes: ["goggles"], one: "goggles", name: "goggles", are: "cost" } };
+const isWarm = (item) => Boolean(WARM[item.slot]) && WARM[item.slot].makes.includes(item.make);
 const missingWarm = () => Object.keys(WARM).filter((slot) => !isWarm(clothesById(save.wearing[slot])));
 // So Climb first asks for them, one after the other. Once she has both on, the climb starts at once
 function askForWarm() {
