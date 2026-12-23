@@ -21,6 +21,7 @@ const newSave = () => ({
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
+  gymTutorial: false,   // has the tutorial in the gym been done or skipped?
   boosts: ["chalk", "magnet", "trampoline"],   // the ones that can be in the chests, see boosts.js
   boostUpgrades: { chalk: 0, magnet: 0, trampoline: 0 },   // how many of the six upgrades each boost has
   owned: ["pants-jeans", "top-tank", "hat-none", "eyes-none"],
@@ -47,6 +48,7 @@ function readSave(old) {
     if (Array.isArray(old.maps) && old.maps.includes(id)) save.maps.push(id);
   }
   save.bests.gym = whole(old.bests?.gym, 1e6);
+  save.gymTutorial = old.gymTutorial === true;
   if (canClimb(old.map)) save.map = old.map;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;

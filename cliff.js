@@ -50,14 +50,15 @@ function planCliff() {
   const bringCloser = (p, before, most) => { while (moveDistance(before, p) > most - 4 && p.h > before.h + 20) p.h -= 4; };
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
-  const next = Math.min(from.h + mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard) * PX, finish);
+  const learning = tutorial.on && from.ground;   // the first ledge is lower then, and nothing on the way needs a dyno
+  const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard)) * PX, finish);
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
   while (cur.h < next - 55) {
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
     const across = between(-50, 50) + clamp((goal - cur.a) * R * 0.3, -24, 24);
-    const jump = m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36);
+    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36);
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
     else cur = addHold(rnd() < 0.26 ? "big" : "small", cur.a + across / R, cur.h + between(46, 74));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
