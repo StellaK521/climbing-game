@@ -57,7 +57,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
 | `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
-| `hats.js` | The bucket hats, the fur hat, the frog hat and the hibiscus flower |
+| `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the goggles on the head |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
 | `shop-pictures.js` | The small pictures in the shop, ready-made so that it opens at once. After changing how clothes, shoes, chalk bags or bodies look, make them again: see `saveShopPictures()` in `shop.js` |
@@ -92,6 +92,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |
+| `coin-burst.js` | The coins that jump out where a goat or a seagull was |
 | `tree.js` | Where holds, branches, platforms, chests, coins and energy bars go |
 | `climber.js` | The climber's body and how it moves |
 | `chalk-bag.js` | The chalk bags, their designs, and how they hang and swing |

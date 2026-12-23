@@ -139,10 +139,8 @@ const gull = { on: false, state: "", t: 0, long: 1, next: 0, from: new THREE.Vec
     sound.gullStop();
     puff(gull.p, 26, { colour: "#ffffff", size: 17, speed: 190, long: 1.1, fall: 90 });
     cam.shake = 5;
-    const at = Math.atan2(gull.p.x, R) + view.cam;
-    for (let i = 0; i < SETTINGS.gullCoins; i++) takeCoin({ a: at + ((i - 2) * 24) / R, h: gull.p.y + (i % 2) * 18, rad: R + 60 }, i);
+    coinBurst.start(gull.p, SETTINGS.gullCoins);   // see coin-burst.js
     game.holdLeft = 1;
-    say(`Got it! +${SETTINGS.gullCoins} coins`);
   }
 
   function updateGull(dt) {
