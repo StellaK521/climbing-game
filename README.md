@@ -11,7 +11,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - If your time on a hold runs out, you fall
 - On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
 - Some platforms have a treasure chest. Stand next to it and press **E** to open it and get a boost
-  - **Chalk**: for 5 to 40 seconds of climbing, moves cost no strength and you can stay on holds twice as long
+  - **Chalk**: for 5 to 20 seconds of climbing, moves cost no strength and you can stay on holds twice as long
   - **Magnet**: for 5 to 40 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
   - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
