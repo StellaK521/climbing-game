@@ -32,7 +32,7 @@ function cleanLook(look) {
   }
   return {
     who, wearing, build: whole(l.build, BUILDS.length - 1), skin: whole(l.skin, SKINS.length - 1), colour: whole(l.colour, HAIR_COLOURS.length - 1),
-    hair: HAIRS.some((h) => h.id === l.hair) ? l.hair : "short", shoes: whole(l.shoes, SETTINGS.stepPrices.shoes.length),
+    hair: HAIRS.some((h) => h.id === l.hair) ? l.hair : "buzz", shoes: whole(l.shoes, SETTINGS.stepPrices.shoes.length),
   };
 }
 function myLook() {

@@ -108,6 +108,16 @@ const bodyShape = (() => {
   };
 })();
 
+// The pictures of the skin have short hairs on the scalp. This is where those are, for a climber who is bald: there the
+// skin gets the colour of the temple. In the pictures the scalp is left of the face.
+function scalpOf({ at }) {
+  const { from, uv } = bodyParts;
+  return Float32Array.from(from, (spot, i) => {
+    const across = uv[i * 2] / 65535, side = Math.abs(1 - uv[i * 2 + 1] / 65535 - 0.514);
+    return smooth((onHead[spot] - 0.1) / 0.4) * smooth((at[spot * 3 + 1] - 12) / 6) * (1 - smooth((across - mix(0.79, 0.9, smooth((side - 0.09) / 0.13))) / 0.04));
+  });
+}
+
 // The skin takes the chosen colour. Folds are darker and redder.
 const skinMaterial = (() => {
   const made = {};
@@ -118,8 +128,9 @@ const skinMaterial = (() => {
       if (ripped) m.normalMap = pictureOf(sex + "_relief");   // the six pack and the muscles in the legs
       m.customProgramCacheKey = () => "skin" + ripped;
       m.onBeforeCompile = (shader) => {
-        shader.vertexShader = ("attribute float shade; varying float vShade;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade;");
-        shader.fragmentShader = ("varying float vShade;\n" + shader.fragmentShader).replace("#include <color_fragment>", `
+        shader.vertexShader = ("attribute float shade, bald; varying float vShade, vBald;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade; vBald = bald;");
+        shader.fragmentShader = ("varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.9, 0.771), 3.0).rgb, vBald);`).replace("#include <color_fragment>", `
           diffuseColor.rgb *= mix(vec3(0.60, 0.42, 0.37), vec3(1.0), smoothstep(0.1, 0.85, vShade));`);
       };
     }

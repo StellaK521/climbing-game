@@ -6,7 +6,7 @@ const podium = { on: false, spot: { x: 0, z: 0 }, group: null, racers: [], shown
 const PRETEND_RACERS = [
   { name: "Player 2", behind: 9, look: { who: "boy", build: 3, skin: 1, colour: 3, hair: "curls", shoes: 1, wearing: { pants: "pants-navy", top: "top-blue", hat: "hat-none", eyes: "eyes-none" } } },
   { name: "Player 3", behind: 41, look: { who: "girl", build: 1, skin: 5, colour: 0, hair: "afro", shoes: 1, wearing: { pants: "shorts-violet", top: "top-sun", hat: "hat-none", eyes: "eyes-none" } } },
-  { name: "Player 4", metres: 87, look: { who: "boy", build: 0, skin: 3, colour: 1, hair: "short", shoes: 1, wearing: { pants: "pants-storm", top: "top-keep", hat: "hat-beanie", eyes: "eyes-none" } } },
+  { name: "Player 4", metres: 87, look: { who: "boy", build: 0, skin: 3, colour: 1, hair: "buzz", shoes: 1, wearing: { pants: "pants-storm", top: "top-keep", hat: "hat-beanie", eyes: "eyes-none" } } },
 ];
 const RACER_COLOURS = ["#ffb02e", "#4f8dff", "#9be15d", "#ff6b3d"];
 const PLACES = ["1st", "2nd", "3rd", "4th"];
