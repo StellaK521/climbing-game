@@ -254,11 +254,18 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 #grab.down::after { background: var(--sun); }
 #grab.green::after { background: #7dff5a; box-shadow: 0 0 0 9px rgba(125, 255, 90, .4); }
 #grab.idle::after { opacity: .45; }
-.touch .on-play #open-chest:not([hidden]) { display: block; position: fixed; right: calc(var(--right) + 28px); bottom: calc(var(--low) + 240px); width: 112px; height: 62px; padding: 0; background: var(--sun); font: 400 23px "Lilita One", sans-serif; }
+.touch .on-play #open-chest:not([hidden]) { display: block; position: fixed; right: calc(var(--right) + 28px); bottom: calc(var(--low) + var(--up) + 156px * var(--grab) + 58px); width: 112px; height: 62px; padding: 0; background: var(--sun); font: 400 23px "Lilita One", sans-serif; }
 /* The buttons are drawn at 156 pixels, and this makes them larger or smaller */
 .touch { --press: 1.12; --side: max(10px, env(safe-area-inset-left), env(safe-area-inset-right)); }
 .touch .on-play #pad { left: var(--side); transform: scale(var(--press)); transform-origin: 0 100%; }
-.touch .on-play #grab { right: var(--side); transform: scale(var(--press)); transform-origin: 100% 100%; }
+.touch .on-play #pad.away { opacity: 0; pointer-events: none; }
+#pad { transition: opacity .2s; }
+#pad.ladder [data-key="KeyA"], #pad.ladder [data-key="KeyD"] { display: none; }
+/* The round button is larger than the arrows, and further from the edge and the corner */
+.touch { --grab: 1.2; --in: min(10vw, 60px); --up: 12px; }
+.touch .on-play #grab { right: max(var(--in), env(safe-area-inset-right)); bottom: calc(var(--low) + var(--up)); transform: scale(var(--grab)); transform-origin: 100% 100%; }
+@media (max-width: 404px) { .touch { --in: 6vw; } }
+@media (max-width: 380px) { .touch { --in: 4vw; --grab: 1.15; } }
 /* The start screen, with everything in the middle */
 .touch #title { --big: min(30vw, 17dvh); left: 0; right: 0; top: calc(50dvh - .9 * var(--big) - 20px); bottom: auto; transform: none; text-align: center; }
 .touch h1 { font-size: var(--big); }
@@ -268,7 +275,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .touch #height { top: var(--high); left: var(--left); }
 .touch #purse { top: calc(var(--high) + 4px); right: calc(var(--right) + 54px); }
 .touch #mute { top: calc(var(--high) + 4px); right: var(--right); }
-.touch #strength { bottom: calc(var(--low) + 188px); padding: 8px 14px; font-size: 15px; }
+.touch #strength { bottom: calc(var(--low) + var(--up) + 156px * var(--grab) + 5px); padding: 8px 14px; font-size: 15px; }
 .touch #toast, .touch #warning { width: max-content; max-width: 92vw; white-space: normal; text-align: center; font-size: 19px; }
 .touch #toast { top: calc(var(--high) + 136px); }
 .touch #warning { top: calc(var(--high) + 170px); }
@@ -298,7 +305,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 
 /* A phone on its side: there is width, but hardly any height */
 @media (max-height: 500px) and (orientation: landscape) {
-  .touch { --press: 1.2; }
+  .touch { --press: 1.2; --grab: 1.28; --in: 7vw; --up: 0px; }
   .touch #title { --big: min(28dvh, 12vw); padding-top: 14px; top: 50%; transform: translateY(-50%); }
   .touch h1 br { display: none; }
   .touch #choose { left: max(28px, env(safe-area-inset-left)); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
@@ -329,7 +336,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 }
 /* Small phones */
 @media (max-width: 360px), (max-height: 340px) and (orientation: landscape) {
-  .touch { --press: .95; }
+  .touch { --press: .95; --grab: 1.04; }
   .touch #warning { font-size: 16px; padding: 6px 14px; }
   .touch #title p { margin: 10px 0 12px; font-size: 18px; }
   .touch .on-play #touch-help { font-size: 13px; padding: 8px 10px; }
@@ -339,7 +346,7 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch #over .big { font-size: 26px; }
 }
 @media (max-height: 340px) and (orientation: landscape) {
-  .touch .on-play #open-chest:not([hidden]) { bottom: calc(var(--low) + 156px); height: 50px; }
+  .touch .on-play #open-chest:not([hidden]) { bottom: calc(var(--low) + 170px); height: 50px; }
   .touch .on-play #touch-help { max-width: calc(100vw - 350px); }
 }
 
