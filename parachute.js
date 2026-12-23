@@ -1,37 +1,71 @@
 // The parachute boost: a backpack she wears for a while. If she falls, the parachute in it opens and takes her
-// down to the platform below, where she can go on. If she does not fall in time, the backpack slips off.
+// down to the platform below, where she can go on. If she does not fall in time, the backpack vanishes in a puff of smoke.
 // How long it stays on and what it costs is in SETTINGS.
 
 const CHUTE = { wide: 80, tall: 46, gores: 12, up: 152, out: 185 };   // half its width, its height, its panels, how far it is above her chest, and how far from the bark she glides
-const SLIP_TIME = 1.6;        // the backpack comes loose this many seconds before it slips off
 const LAND_TIME = 0.6;        // seconds to stand up after she lands
 
 // ---------- Shapes ----------
 
-// A box with very round corners
-function cushion(w, h, d, x = 0, y = 0, z = 0) {
-  const g = new THREE.SphereGeometry(1, 36, 26), p = g.attributes.position, round = (v) => Math.sign(v) * Math.sqrt(Math.abs(v));
-  for (let i = 0; i < p.count; i++) p.setXYZ(i, round(p.getX(i)) * w / 2 + x, round(p.getY(i)) * h / 2 + y, round(p.getZ(i)) * d / 2 + z);
-  g.computeVertexNormals();
-  return g;
+// The backpack is a flat, quilted pad, like the ones pilots wear. "deep" is how thick it is, and "middle" how high it sits
+const PACK = { wide: 26, tall: 41, deep: 7.5, middle: -9.5 };
+const packMaterials = {
+  cloth: new THREE.MeshStandardMaterial({ color: "#ee5220", roughness: 0.82 }), edge: new THREE.MeshStandardMaterial({ color: "#15172a", roughness: 0.7 }),
+  web: new THREE.MeshStandardMaterial({ color: "#1d2340", roughness: 0.75, side: THREE.DoubleSide }), steel: new THREE.MeshStandardMaterial({ color: "#dfe4ea", roughness: 0.28, metalness: 0.45 }),
+};
+// The dark seams on the outside, from -1 to 1 across and up: a long panel in the middle, and a line from each of its corners to the side
+const SEAMS = [
+  [[-0.2, 0.42], [0.2, 0.42], [0.27, -0.56], [-0.27, -0.56], [-0.2, 0.42]],
+  [[-0.2, 0.42], [-1, 0.76]], [[0.2, 0.42], [1, 0.76]], [[-0.27, -0.56], [-1, -0.8]], [[0.27, -0.56], [1, -0.8]],
+].map((line) => line.map(([x, y]) => [(x * PACK.wide) / 2, (y * PACK.tall) / 2]));
+
+const seamDistance = (x, y) => Math.min(...SEAMS.flatMap((line) => line.slice(1).map(([bx, by], i) => {
+  const [ax, ay] = line[i], t = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1);
+  return Math.hypot(x - mix(ax, bx, t), y - mix(ay, by, t));
+})));
+// How thick the pad is at a spot: round at its edge, and pulled in at the seams, with soft creases beside them
+function padDeep(x, y) {
+  const { wide, tall, deep } = PACK, edge = clamp(Math.min(wide / 2 - Math.abs(x), tall / 2 - Math.abs(y)) / 4.5, 0, 1), seam = seamDistance(x, y);
+  const crease = Math.sin(x * 0.9 + y * 0.35) * Math.sin(y * 0.8 - x * 0.3) * 0.22 * Math.min(1, seam / 3);
+  return (deep - 1.9 * Math.exp(-(seam * seam) / 4) + crease) * Math.sqrt(1 - (1 - edge) ** 2);
 }
 
-const PACK = { wide: 25, tall: 35, deep: 12, middle: -8 };
-const packMaterials = {
-  cloth: new THREE.MeshStandardMaterial({ color: "#d8432c", roughness: 0.85 }), dark: new THREE.MeshStandardMaterial({ color: "#2b2d36", roughness: 0.8 }),
-  bright: new THREE.MeshStandardMaterial({ color: "#ffc93c", roughness: 0.5 }),
-};
-// The backpack. It is as large as on her back, its outside points to z
+// The backpack. It is as large as on her back, with its back at z = 0 and its outside towards z
+let padShape = null;
 function makePack() {
-  const g = new THREE.Group(), { wide, tall, deep } = PACK, { cloth, dark, bright } = packMaterials;
+  const g = new THREE.Group(), { wide, tall } = PACK, { cloth, edge, steel } = packMaterials, ACROSS = 52, UP_IT = 80;
   const add = (shape, material) => { const m = new THREE.Mesh(shape, material); m.castShadow = m.receiveShadow = true; g.add(m); };
-  add(cushion(wide, tall, deep), cloth);
-  add(cushion(wide * 0.98, 11, deep * 1.08, 0, tall / 2 - 5.5, 0.4), dark);             // the flap at the top
-  add(cushion(wide * 0.74, 14, 5, 0, -tall / 2 + 9.5, deep / 2 - 0.4), cloth);          // a pocket
-  add(cushion(wide * 0.76, 2, 2.4, 0, -tall / 2 + 16.4, deep / 2 + 1), dark);
-  for (const s of [-1, 1]) add(cushion(2.2, tall * 0.62, 1.6, s * wide * 0.3, 1.5, deep / 2 + 0.1), dark);
-  add(makeTube([V(-4, tall / 2 - 1), V(-3.4, tall / 2 + 3), V(3.4, tall / 2 + 3), V(4, tall / 2 - 1)], 0.8, 0.8, 14, 8), dark);
-  add(new THREE.TorusGeometry(2.3, 0.75, 10, 22).translate(wide * 0.3, 2, deep / 2 + 1.7), bright);   // the ring to pull
+  if (!padShape) {
+    const at = [], index = [], row = ACROSS + 1;
+    for (const back of [0, 1]) for (let j = 0; j <= UP_IT; j++) for (let i = 0; i <= ACROSS; i++) {
+      // More points near the edge, where it is round
+      const near = (t) => Math.sin(t * Math.PI / 2) * 0.6 + t * 0.4, x = near((i / ACROSS) * 2 - 1) * wide / 2, y = near((j / UP_IT) * 2 - 1) * tall / 2;
+      const cx = Math.max(0, Math.abs(x) - wide / 2 + 3), cy = Math.max(0, Math.abs(y) - tall / 2 + 3), pull = Math.max(0, Math.hypot(cx, cy) / 3 - 1) / Math.max(0.01, Math.hypot(cx, cy) / 3);
+      at.push(x - Math.sign(x) * cx * pull, y - Math.sign(y) * cy * pull, back ? padDeep(x, y) * -0.12 : padDeep(x, y));
+      if (i < ACROSS && j < UP_IT) {
+        const q = back * row * (UP_IT + 1) + j * row + i;
+        index.push(...(back ? [q, q + row, q + 1, q + 1, q + row, q + row + 1] : [q, q + 1, q + row, q + 1, q + row + 1, q + row]));
+      }
+    }
+    padShape = new THREE.BufferGeometry();
+    padShape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+    padShape.setIndex(index);
+    padShape.computeVertexNormals();
+  }
+  add(padShape, cloth);
+  // The seams have a dark band sewn over them, and so does the edge
+  const w = wide / 2 - 0.1, h = tall / 2 - 0.1, c = 1.4;
+  const rim = [[-w, 0], [-w, h - c * 2], [-w + c * 0.6, h - c * 0.6], [-w + c * 2, h], [0, h], [w - c * 2, h], [w - c * 0.6, h - c * 0.6], [w, h - c * 2], [w, 0], [w, c * 2 - h], [w - c * 0.6, c * 0.6 - h], [w - c * 2, -h], [0, -h], [c * 2 - w, -h], [c * 0.6 - w, c * 0.6 - h], [-w, c * 2 - h], [-w, 0]];
+  add(makeTube(rim.map(([x, y]) => V(x, y, 0.4)), 0.62, 0.62, 120, 8), edge);
+  for (const line of SEAMS) for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    add(makeTube(Array.from({ length: 15 }, (_, k) => { const x = mix(a[0], b[0], k / 14), y = mix(a[1], b[1], k / 14); return V(x, y, padDeep(x, y) + 0.05); }), 0.55, 0.55, 28, 8), edge);
+  }
+  // The small sleeve with the handle, low on the left
+  const handle = (y, k) => V(mix(-wide / 2 + 0.6, -4.4, k), y, padDeep(mix(-wide / 2 + 0.6, -4.4, k), y) + 0.25);
+  add(makeTube([0, 0.2, 0.5, 0.8, 1].map((k) => handle(-tall * 0.27, k)), 1.15, 1.15, 20, 10), cloth);
+  for (const y of [-1.3, 1.3]) add(makeTube([0, 0.2, 0.5, 0.8, 1].map((k) => handle(-tall * 0.27 + y, k)), 0.35, 0.35, 20, 6), edge);
+  add(new THREE.TorusGeometry(2.3, 0.45, 10, 24).scale(0.75, 1, 1).translate(-wide / 2 - 0.5, -tall * 0.25, 1.6), steel);
   return g;
 }
 boostShapes.parachute = () => { const g = makePack(); g.scale.setScalar(0.72); return g; };
@@ -67,78 +101,169 @@ function makeCanopy() {
 
 // ---------- On her back ----------
 
-// Everything on her back is measured from her chest, like the bodies: y is up and z comes out of her back
-const pack = { holder: new THREE.Group(), bag: makePack(), straps: null, fits: "", z: 0, model, loose: null };
-pack.holder.visible = false;
+// Everything here is measured from her chest, like the bodies: y is up and z comes out of her back.
+// The straps have three parts, because they go with her chest, her hips and her legs.
+const pack = { holder: new THREE.Group(), hips: new THREE.Group(), legs: SIDES.map(() => new THREE.Group()), bag: makePack(), straps: [], fits: "", z: 0, model };
+const packParts = [pack.holder, pack.hips, ...pack.legs];
 pack.holder.add(pack.bag);
-pack.holder.scale.setScalar(SIZE);
 model.bones.chest.add(pack.holder);
+model.bones.hips.add(pack.hips);
+SIDES.forEach((name, i) => model.bones["thigh" + name].add(pack.legs[i]));
+for (const part of packParts) { part.visible = false; part.scale.setScalar(SIZE); }
 
 const packOn = () => boosted("parachute") || Boolean(game.chute);
 
-// The pack lies against her back, and its straps go over whatever she wears
+// A flat strap. "rows" has three spots across it for every step along it, and the way that is out from the body
+function strapShape(rows, thick) {
+  const at = [], index = [], rings = rows.map(({ spots: [a, b, c], out }) => {
+    const up = (p, more) => p.clone().addScaledVector(out, more);
+    return [a, up(a, thick), up(b, thick * 1.12), up(c, thick), c];
+  });
+  for (let side = 0; side < 4; side++) rings.forEach((ring, k) => {
+    const q = at.length / 3;
+    for (const p of [ring[side], ring[side + 1]]) at.push(p.x, p.y, p.z);
+    if (k < rings.length - 1) index.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+// Fits the backpack and its straps to this body, over whatever she wears
 function fitPack() {
-  const top = model.worn.top, key = model.shape.key + (top && top.uuid);
+  const { top, pants } = model.worn, key = [model.shape.key, top && top.uuid, pants && pants.uuid].join();
   if (key === pack.fits) return;
   pack.fits = key;
-  const { bulk = 0, back } = top ? top.userData : {}, distance = skinDistance(model.shape), { tall, deep, middle } = PACK;
-  let out = 0;
-  for (let y = middle - tall * 0.4; y <= middle + tall * 0.4; y += 2) out = Math.max(out, back ? backAt(back, y) : backAt(model.shape, y) + bulk);
-  pack.z = out + deep / 2 - 0.6;
-  pack.bag.position.set(0, middle, pack.z);
-  if (pack.straps) { pack.holder.remove(pack.straps); pack.straps.traverse((m) => m.geometry && m.geometry.dispose()); }
-  pack.straps = new THREE.Group();
-  const inside = pack.z - deep / 2 + 2;
-  for (const s of [-1, 1]) {
-    let high = 24;   // where her shoulder is
-    while (high > 0 && distance(s * 11, high, 2) > 0) high -= 0.5;
-    const over = [[10, high - 2.5, 7], [10.8, high, 2], [11, high - 2.5, -4], [11, high - 8, -9], [12, high - 15, -10], [14.5, -7, -7], [17, -11, 0], [15.5, -15, 7]]
-      .map(([x, y, z]) => V(...onSkin(distance, [s * x, y, z], 1.3 + bulk)));
-    const m = new THREE.Mesh(makeTube([V(s * 9, middle + tall / 2 - 6, inside), ...over, V(s * 10, middle - tall / 2 + 6, inside)], 1.5, 1.3, 60, 10), packMaterials.dark);
+  for (const m of pack.straps) { m.parent.remove(m); m.geometry.dispose(); }
+  pack.straps = [];
+  const { cloth, edge, web, steel } = packMaterials, { bulk = 0, back } = top ? top.userData : {}, { tall, middle } = PACK, distance = skinDistance(model.shape);
+  const add = (parent, shape, material) => {
+    const m = new THREE.Mesh(shape, material);
     m.castShadow = m.receiveShadow = true;
-    pack.straps.add(m);
+    parent.add(m);
+    pack.straps.push(m);
+    return m;
+  };
+  // How far her top is from her skin at the front. A few folds may stick out further
+  const folds = [], woven = top && top.geometry ? top.geometry.attributes.position.array : [];
+  for (let i = 0; i < woven.length; i += 9) {
+    const [x, y, z] = [woven[i] / SIZE, woven[i + 1] / SIZE, woven[i + 2] / SIZE];
+    if (Math.abs(x) < 15 && y > -20 && y < 4 && z < -3) folds.push(distance(x, y, z));
   }
-  pack.holder.add(pack.straps);
+  folds.sort((a, b) => a - b);
+  const over = 0.45 + Math.max(0, folds[Math.floor(folds.length * 0.93)] || 0);
+  let far = 0;
+  for (let y = middle - tall * 0.42; y <= middle + tall * 0.42; y += 2) far = Math.max(far, back ? backAt(back, y) : backAt(model.shape, y) + bulk);
+  pack.z = far - 0.3;
+  pack.bag.position.set(0, middle, pack.z);
+
+  // A strap that lies on her: along a line of spots, and each side of it on the skin too
+  const outAt = ({ x, y, z }) => V(distance(x + 0.8, y, z) - distance(x - 0.8, y, z), distance(x, y + 0.8, z) - distance(x, y - 0.8, z), distance(x, y, z + 0.8) - distance(x, y, z - 0.8)).normalize();
+  const onHer = (p, above) => V(...onSkin(distance, [p.x, p.y, p.z], above));
+  const lay = (line, wide, above, free = 0) => {
+    const steps = 44, curve = new THREE.CatmullRomCurve3(line), mids = Array.from({ length: steps + 1 }, (_, k) => {
+      const p = curve.getPointAt(k / steps), loose = clamp(1 - (k / steps) / (free || 1e-6), 0, 1);   // it comes loose from the pad first
+      return onHer(p, above).lerp(p, loose);
+    });
+    return mids.map((p, k) => {
+      const way = mids[Math.min(steps, k + 1)].clone().sub(mids[Math.max(0, k - 1)]).normalize(), out = outAt(p);
+      out.addScaledVector(way, -out.dot(way)).normalize();
+      const side = V().crossVectors(way, out).multiplyScalar(wide / 2), loose = k / steps < free;
+      return { spots: [-1, 0, 1].map((u) => { const q = p.clone().addScaledVector(side, u); return loose || !u ? q : onHer(q, above); }), out, way };
+    });
+  };
+  // A steel buckle around a strap
+  const buckle = (parent, { spots, out, way }, wide, high, thick = 0.42) => {
+    const m = add(parent, new THREE.TorusGeometry(Math.SQRT1_2, thick / Math.min(wide, high), 8, 4).rotateZ(Math.PI / 4).scale(wide, high, Math.min(wide, high) * 0.9), steel);
+    m.position.copy(spots[1]).addScaledVector(out, 1.1);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(way, out), way, out));
+  };
+
+  let high = 24;   // where her shoulder is
+  while (high > 0 && distance(11, high, 2) > 0) high -= 0.5;
+  const front = (x, y) => { let z = -27; while (z < 0 && distance(x, y, z) > over) z += 0.3; return z; };
+  const ends = [];
+  for (const s of [-1, 1]) {
+    // The padded part over her shoulder, with a dark edge
+    const pad = lay([V(s * 9.3, middle + tall / 2 - 3, pack.z + 1.6), V(s * 9.8, high - 1, 7.5), V(s * 10.6, high, 2), V(s * 11, high - 2.5, -4), V(s * 11, high - 7.5, -8)], 7.4, over, 0.22);
+    add(pack.holder, strapShape(pad, 1.7), cloth);
+    const border = [...pad.map((r) => [r, 0]), ...[0, 1, 2].map((k) => [pad[pad.length - 1], k]), ...pad.map((r) => [r, 2]).reverse()].map(([r, k]) => r.spots[k].clone().addScaledVector(r.out, 1.1));
+    add(pack.holder, makeTube(border.filter((p, i) => !i || p.distanceTo(border[i - 1]) > 0.05), 0.62, 0.62, 130, 7), edge);
+    // Webbing from there down her front to her side
+    const down = lay([V(s * 11, high - 5, -7.5), V(s * 11, high - 11, -10), V(s * 11.8, high - 18, -11), V(s * 14, -13, -9), V(s * 16.5, -20, -3), V(s * 17, -26, 1.5)], 3.5, over + 0.1);
+    add(pack.holder, strapShape(down, 0.6), web);
+    buckle(pack.holder, down[12], 5.2, 4);
+    ends.push(down[18].spots[1]);
+    // And from her side to the pad
+    add(pack.holder, strapShape(lay([V(s * 11, -25, pack.z + 1.5), V(s * 15, -23.5, 8), V(s * 17, -22.5, 1)], 3.3, over, 0.3), 0.6), web);
+  }
+  // Across her chest. It is tight, so it does not go in between
+  const [left, right] = ends, across = Array.from({ length: 25 }, (_, k) => V(0, 0, 0).lerpVectors(left, right, k / 24));
+  across.forEach((p) => { p.z = Math.min(p.z, front(p.x, p.y)); });
+  const chest = across.map((p, k) => {
+    const way = across[Math.min(24, k + 1)].clone().sub(across[Math.max(0, k - 1)]).normalize(), out = V().crossVectors(way, V(0, 1, 0)).normalize();
+    if (out.z > 0) out.negate();
+    return { spots: [-1.5, 0, 1.5].map((u) => p.clone().setY(p.y - u)), out, way };
+  });
+  add(pack.holder, strapShape(chest, 0.6), web);
+  for (const k of [5, 19]) buckle(pack.holder, chest[k], 4.4, 3.4);
+  // The handle that opens it
+  const pull = chest[21], ring = add(pack.holder, new THREE.TorusGeometry(2.7, 0.5, 10, 26).scale(0.7, 1.15, 1), steel);
+  ring.position.copy(pull.spots[1]).addScaledVector(pull.out, 1.2);
+  ring.quaternion.setFromUnitVectors(V(0, 0, 1), pull.out);
+
+  // Down the sides of her hips. These are measured, because trousers are not as tight as tops
+  const cloths = [[model.shape.at, 1], ...[top, pants].filter((m) => m && m.geometry).map((m) => [m.geometry.attributes.position.array, SIZE])];
+  const sideAt = (s, y) => {
+    let x = 0;
+    for (const [list, scale] of cloths) for (let i = 0; i < list.length; i += 3) if (Math.abs(list[i + 1] / scale - y) < 1.6 && Math.abs(list[i + 2] / scale - 1.5) < 2.5) x = Math.max(x, (s * list[i]) / scale);
+    return x + 0.1;
+  };
+  const legs = model.thickness();
+  [-1, 1].forEach((s, i) => {
+    const heights = [-23, -27, -31, -35, -39, -43, -47, -50], wide = heights.map((y) => sideAt(s, y));
+    const line = heights.map((y, k) => V(s * Math.max(wide[k], (wide[Math.max(0, k - 1)] + wide[Math.min(7, k + 1)]) / 2), y + 36, 1.5));
+    const curve = new THREE.CatmullRomCurve3(line), rows = Array.from({ length: 25 }, (_, k) => ({ spots: [-1.7, 0, 1.7].map((u) => curve.getPoint(k / 24).add(V(0, 0, s * u))), out: V(s, 0, 0), way: V(0, -1, 0) }));
+    add(pack.hips, strapShape(rows, 0.6), web);
+    // Around the top of her leg, higher on the outside
+    const { rows: leg } = legs.find((p) => p.name === "thigh" + SIDES[i]), N = 40, loop = [];
+    const farAt = (y, a) => widthAt(leg, (y * SIZE) / LEG_SLICE + 40, (a / (Math.PI * 2) + 1) * AROUND_LEG) / SIZE;
+    for (let k = 0; k <= N; k++) {
+      const a = ((k / N) * Math.PI * 2) % (Math.PI * 2), y = -11.5 + s * Math.cos(a) * 3.5, out = V(Math.cos(a), 0, Math.sin(a));
+      const r = [-0.35, -0.17, 0, 0.17, 0.35].reduce((sum, d) => sum + farAt(y, a + d) / 5, 0) + 0.35;
+      loop.push({ spots: [1.7, 0, -1.7].map((u) => out.clone().multiplyScalar(r).setY(y + u)), out, way: V(-Math.sin(a), 0, Math.cos(a)) });
+    }
+    add(pack.legs[i], strapShape(loop, 0.6), web);
+    buckle(pack.legs[i], loop[s > 0 ? 34 : 26], 3.4, 4.6);
+  });
 }
 
 // How far the pack comes out at a height, so that braids lie on top of it (see updateHair in climber.js)
 function packBack(y) {
   if (!pack.holder.visible || model !== pack.model) return 0;
   const off = Math.abs(y - PACK.middle) / (PACK.tall / 2 + 3);
-  return off < 1 ? (pack.z + PACK.deep / 2 + 1) * Math.sqrt(Math.sqrt(1 - off * off * off * off)) : 0;
+  return off < 1 ? (pack.z + PACK.deep + 0.8) * Math.sqrt(Math.sqrt(1 - off * off * off * off)) : 0;
 }
 
-// Too late: it slips off her back and falls away
-function dropPack() {
-  const c = body.chest.p;
-  pack.loose = { ...fromMiddle(c), v: -20, t: 0, model: pack.loose ? pack.loose.model : makePack() };
-  const { model: m } = pack.loose;
-  m.scale.setScalar(SIZE);
-  m.visible = true;
-  rig.add(m);
-  say("Your backpack slipped off!");
+// It is used up, or its time is over: it vanishes in a puff of smoke
+function packSmoke() {
+  rig.updateMatrixWorld(true);
+  const p = rig.worldToLocal(pack.bag.getWorldPosition(_w.set(0, 0, 0)));
+  p.z += 6;
+  puff(p, 22, { colour: "#f4f1ea", size: 40, speed: 95, long: 1, opacity: 0.9, fall: -30 });
+  sound.poof();
+}
+function losePack() {
+  packSmoke();
+  say("Your backpack is gone!");
 }
 
-function drawPack(dt) {
-  const on = packOn(), { holder, loose } = pack;
-  holder.visible = on;
-  if (on) {
-    fitPack();
-    // It hangs lower and wobbles before it slips off
-    const slip = game.chute ? 0 : smooth(1 - boosts.parachute / SLIP_TIME);
-    holder.position.set(Math.sin(view.time * 13) * slip * 2, -9 * slip, 2 * slip).multiplyScalar(SIZE);
-    holder.rotation.set(0, 0, Math.sin(view.time * 13) * 0.09 * slip);
-  }
-  if (loose && loose.model.visible) {
-    loose.t += dt;
-    loose.v -= 1000 * dt;
-    loose.h += loose.v * dt;
-    loose.rad += 85 * dt;
-    const s = flat(loose);
-    loose.model.position.set(s.x, s.h, s.z);
-    loose.model.rotation.set(loose.t * 2.6, 0, loose.t * 1.4);
-    if (loose.t > 2) loose.model.visible = false;
-  }
+function drawPack() {
+  const on = packOn();
+  for (const part of packParts) part.visible = on;
+  if (on) fitPack();
 }
 
 // ---------- The way down ----------
@@ -242,7 +367,7 @@ function updateChute(dt) {
     Object.assign(game, { hand: 1, holdLeft: 1, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
     game.warmth = Math.max(game.warmth, 25);   // on the snowy mountain: enough to walk to the fire
     canopy.gone = { t: chute.down };
-    puff(_w.copy(chest.p).setZ(chest.p.z + 22), 9, { size: 17, speed: 50 });   // the empty backpack is gone
+    packSmoke();
     game.chute = null;
     suggestTarget();
   }
@@ -306,7 +431,7 @@ function drawCanopy(dt) {
     before();
     const dt = clamp(view.time - time, 0, 0.05);
     time = view.time;
-    drawPack(dt);
+    drawPack();
     drawCanopy(dt);
   };
 }
@@ -314,5 +439,4 @@ function drawCanopy(dt) {
 // A new game starts without any of it
 function clearParachute() {
   game.chute = canopy.gone = null;
-  if (pack.loose) pack.loose.model.visible = false;
 }

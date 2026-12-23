@@ -14,7 +14,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Chalk**: for 5 to 40 seconds of climbing, moves cost no strength and you can stay on holds twice as long
   - **Magnet**: for 5 to 40 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
-  - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it slips off
+  - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes

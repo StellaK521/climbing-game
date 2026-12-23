@@ -33,12 +33,12 @@ const BOOSTS = [
   // A backpack on her back: see parachute.js. The ones with a price have to be bought first
   {
     id: "parachute", name: "Parachute", price: SETTINGS.parachutePrice, text: "A parachute! It opens if you fall",
-    about: "A backpack for your climber. If you fall while it is on, the parachute opens and you land on the platform below. The time only runs while you climb. When it is over, the backpack slips off.",
+    about: "A backpack for your climber. If you fall while it is on, the parachute opens and you land on the platform below. The time only runs while you climb. When it is over, the backpack vanishes.",
     levels: SETTINGS.parachuteSeconds, now: "Stays on for", says: (n) => `${n} seconds`,
     runs: whileClimbing,
     icon: '<path d="M4 14a12 11 0 0 1 24 0z" fill="#e2412f"/><path d="M11 14c0-6 2.500-11 5-11s5 5 5 11z" fill="#fff4dc"/><path d="M4.500 14.500L14 25M27.500 14.500L18 25M11 14.500l4 9M21 14.500l-4 9" stroke="#dfe6ee" stroke-width="1.300" fill="none"/><rect x="11.500" y="22" width="9" height="8" rx="2.500" fill="#ffc93c"/>',
     start() {},
-    end: () => dropPack(),
+    end: () => losePack(),
   },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
