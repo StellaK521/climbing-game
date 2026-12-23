@@ -370,7 +370,7 @@ function drawBoosts() {
   if (chest && !touch.on) {   // on a touch screen there is a button for it
     // The key to press, above the chest
     const s = flat({ a: chest.a, rad: chest.rad, h: game.at.h + 62 }), p = toScreen({ x: s.x, y: s.h, z: s.z }), y = p.y + Math.sin(view.time * 4) * 3;
-    ctx.font = "24px 'Lilita One', sans-serif";
+    ctx.font = "900 24px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     const [key, words] = chest.trampoline ? ["Space", "Jump"] : ["E", "Open"], cap = key === "E" ? 34 : ctx.measureText(key).width + 20;

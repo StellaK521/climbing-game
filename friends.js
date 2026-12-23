@@ -142,7 +142,7 @@ function drawFriends(dt) {
 function drawFriendNames() {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "20px 'Lilita One', sans-serif";
+  ctx.font = "800 20px 'Roboto Condensed', sans-serif";
   for (const p of friendsShown()) {
     const { root, head } = p.climber.model;
     if (!root.visible || Math.cos(aroundTree(_at.setFromMatrixPosition(head.matrixWorld)) - view.cam) < 0.15) continue;   // behind the trunk

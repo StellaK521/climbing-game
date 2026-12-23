@@ -14,12 +14,13 @@ const quake = (() => {
   rig.add(lumps);
   const o = new THREE.Object3D();
 
-  const ground = () => (onCliff() ? getCliffLand() : forestLand).getObjectByName("ground");
+  const ground = () => (onSnow() ? getSnowLand() : onCliff() ? getCliffLand() : forestLand).getObjectByName("ground");
   function start(where, hard) {
     t = rings = 0;
     strong = mix(0.75, 1, hard);
     middle.set(where.x, 1.2, where.z);
     lumps.visible = true;
+    lumps.material.color.set(onSnow() ? "#e6eef8" : "#6b4a2c");   // lumps of snow, or of earth
     for (const l of flying) {
       const a = Math.random() * Math.PI * 2, out = 15 + Math.random() * 85, fast = 40 + Math.random() * 110;
       l.p.set(where.x + Math.cos(a) * out, 0, where.z + Math.sin(a) * out);
@@ -53,7 +54,7 @@ const quake = (() => {
       const out = 28 + rings * 34;
       for (let i = 0; i < 12; i++) {
         const a = ((i + (rings % 2) / 2) / 12) * Math.PI * 2;
-        puff(spot.set(middle.x + Math.cos(a) * out, 6, middle.z + Math.sin(a) * out), 1, { size: 34 - rings * 2, speed: 45, long: 1.3, opacity: 0.6, colour: "#cdb88e", fall: 5 });
+        puff(spot.set(middle.x + Math.cos(a) * out, 6, middle.z + Math.sin(a) * out), 1, { size: 34 - rings * 2, speed: 45, long: 1.3, opacity: 0.6, colour: onSnow() ? "#f4f9ff" : "#cdb88e", fall: 5 });
       }
       rings++;
     }
