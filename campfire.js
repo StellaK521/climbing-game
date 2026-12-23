@@ -26,7 +26,7 @@ function getFireParts() {
     parts.push({ a: [Math.sin(a) * d, r * 0.45, Math.cos(a) * d], ra: r, squash: [1 + rnd() * 0.25, 0.85, 1 + rnd() * 0.25] });
   }
   const stones = makeShape(parts, {
-    step: 1.1, blend: 0.8, ripple: (x, y, z) => Math.abs(wobble(x * 0.6, y * 0.6, z * 0.6)) * 0.9 + wobble(x * 1.7, y * 1.5, z * 1.6) * 0.2,
+    step: 1.9, blend: 0.8, ripple: (x, y, z) => Math.abs(wobble(x * 0.6, y * 0.6, z * 0.6)) * 0.9 + wobble(x * 1.7, y * 1.5, z * 1.6) * 0.2,
     paint: (x, y, z, up) => {
       const d = Math.hypot(x, z), c = GREY.clone().lerp(DARK, clamp(0.5 + wobble(x, y, z) * 0.6, 0, 1));
       return c.lerp(BURNT, smooth((21 - d) / 6) * 0.6).lerp(SNOW, smooth((up - 0.55) * 4) * smooth((d - 20) / 4));
@@ -39,14 +39,14 @@ function getFireParts() {
     logs.push({ a: [Math.sin(a) * far, 1.5, Math.cos(a) * far], b: [-Math.sin(a + 0.5) * over, tall, -Math.cos(a + 0.5) * over], ra: 2.7 + rnd() * 0.8, rb: 2 + rnd() * 0.5, cut: true });
   }
   const wood = makeShape(logs, {
-    step: 0.85, blend: 0.5, ripple: (x, y, z) => Math.sin(Math.atan2(x, z) * 34 + y * 0.4) * 0.22 + wobble(x * 2, y * 0.5, z * 2) * 0.2,
+    step: 1.35, blend: 0.5, ripple: (x, y, z) => Math.sin(Math.atan2(x, z) * 34 + y * 0.4) * 0.22 + wobble(x * 2, y * 0.5, z * 2) * 0.2,
     paint: (x, y, z, up) => {
       const c = BARK.clone().lerp(BURNT, clamp(1.1 - y / 24 + wobble(x, y * 0.6, z) * 0.35, 0, 0.95));
       return y > 33 && up > 0.6 ? CUT : c;
     },
   });
   const coals = makeShape([{ a: [0, 0, 0], ra: 13, squash: [1, 0.36, 1] }], {
-    step: 1, ripple: (x, y, z) => Math.abs(wobble(x * 1.1, y, z * 1.1)) * 1.6,
+    step: 1.8, ripple: (x, y, z) => Math.abs(wobble(x * 1.1, y, z * 1.1)) * 1.6,
     paint: (x, y, z) => BURNT.clone().lerp(GLOW, smooth(0.62 - Math.abs(wobble(x * 1.1, y, z * 1.1)) * 1.3)),
   });
 
@@ -129,8 +129,9 @@ scene.add(fireLight);
 let nextSpark = 0;
 const _fire = new THREE.Vector3();
 function updateFires() {
-  fireLight.visible = onSnow() && view.h < 320 * PX + 600;
-  if (!fireLight.visible) return;
+  fireLight.visible = onSnow();   // turning a lamp on or off in a climb would make every material anew
+  fireLight.intensity = 0;
+  if (!onSnow() || view.h > 320 * PX + 600) return;
   fireTime.value = view.time;
   const { x, y, z } = body.chest.p;
   let best = null, least = 1e9;
