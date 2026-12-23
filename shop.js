@@ -335,11 +335,11 @@ function buildPicture(who, build) {
 }
 
 // Climb this map from now on. The first time, it has to be bought.
-function pickMap(m, again = false) {
+function pickMap(m) {
   if (!canClimb(m.id)) {
     if (!pay(m.price)) return;
     save.maps.push(m.id);
-  } else if (map === m && !again) return;
+  } else if (map === m) return;
   else sound.tick();
   save.map = m.id;
   storeSave();
@@ -389,19 +389,17 @@ function drawShop() {
 
   if (shopTab === "maps") {
     for (const m of MAPS) {
-      const owned = canClimb(m.id), gymCard = m.id === "gym", b = make("button", "map" + (gymCard ? " has-levels" : "") + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
+      const owned = canClimb(m.id), level = m.id === "gym" && GYM_LEVELS[save.gymLevel], b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
       if (m.coins) { const worth = make("p", "worth", undefined, b); make("i", "coin three", undefined, worth); worth.append(` Every coin here is worth ${m.coins}!`); }
-      const best = save.bests[gymCard ? GYM_LEVELS[save.gymLevel].best : m.id];
-      if (best) make("p", "", `Best climb: ${best}m`, b);
+      const best = save.bests[level ? level.best : m.id];
+      if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, b);
       if (map === m) make("em", "", "You climb this one", b);
       else if (owned) make("em", "", !m.price || save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
       else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
       b.onclick = () => pickMap(m);
-      // How hard the wall is, as a part of the card. Picking one also picks the gym
-      if (gymCard) gymLevels.fill(make("div", "levels choices"), (level) => { save.gymLevel = level; pickMap(m, true); });
     }
     return;
   }
