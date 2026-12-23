@@ -3,12 +3,13 @@
 
 const GYM_LEVELS = {
   // rest: metres between the ledges, at the bottom and at hardMetres. ledges: how many there are side by side
+  // long: how long the ledge at the end of the way up is (40 = 1 metre), so that it keeps clear of the ones beside it
   // good: how many holds are big ones (0 to 1), on the way up and around it
   // step: how far the next hold on the way up is (40 = 1 metre). apart: room around the other holds, and where there are fewer of them
   // dynos: how often the way up needs one, compared with the other maps
-  easy: { name: "Easy", best: "gymEasy", rest: [14, 24], ledges: 4, good: [0.6, 0.5], step: [42, 62], apart: [56, 66], dynos: 0 },
-  medium: { name: "Medium", best: "gym", rest: [24, 42], ledges: 3, good: [0.26, 0.2], step: [46, 74], apart: [60, 74], dynos: 1 },
-  hard: { name: "Hard", best: "gymHard", rest: [32, 50], ledges: 2, good: [0.08, 0.05], step: [58, 84], apart: [70, 86], dynos: 1 },
+  easy: { name: "Easy", best: "gymEasy", rest: [14, 24], ledges: 4, long: [210, 300], good: [0.6, 0.5], step: [42, 62], apart: [56, 66], dynos: 0 },
+  medium: { name: "Medium", best: "gym", rest: [24, 42], ledges: 3, long: [270, 430], good: [0.26, 0.2], step: [46, 74], apart: [60, 74], dynos: 1 },
+  hard: { name: "Hard", best: "gymHard", rest: [32, 50], ledges: 2, long: [270, 430], good: [0.08, 0.05], step: [58, 84], apart: [70, 86], dynos: 1 },
 };
 
 const gymLevels = (() => {
