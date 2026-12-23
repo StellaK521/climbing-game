@@ -393,7 +393,7 @@ function drawShop() {
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
-      if (m.coins) { const worth = make("p", "worth", undefined, b); make("i", "coin ice", undefined, worth); worth.append(` Every coin here is worth ${m.coins}!`); }
+      if (m.coins) { const worth = make("p", "worth", undefined, b); make("i", "coin three", undefined, worth); worth.append(` Every coin here is worth ${m.coins}!`); }
       const best = save.bests[gymCard ? GYM_LEVELS[save.gymLevel].best : m.id];
       if (best) make("p", "", `Best climb: ${best}m`, b);
       if (map === m) make("em", "", "You climb this one", b);

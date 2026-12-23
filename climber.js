@@ -481,7 +481,8 @@ function makeModel() {
       for (const b of pair) { b.low.visible = b.upper.visible = true; b.upper.scale.set(wide, 1, wide); }
       boots = { id, pair, high: pair[0].high, wide };
     }
-    if (worn.pants && worn.pants.geometry) tuckTrousers(worn.pants.geometry, starts, boots, boots ? boots.wide : 1);
+    const covered = worn.pants && worn.pants.geometry && hangOverBoots(worn.pants.geometry, starts, boots, boots ? boots.wide : 1);
+    if (boots) for (const b of boots.pair) b.upper.visible = !covered;
   }
   function setShoes(level, bootsId) {
     setBoots(bootsId);
