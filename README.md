@@ -62,7 +62,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
 | `shop-pictures.js` | The small pictures in the shop, ready-made so that it opens at once. After changing how clothes, shoes, chalk bags or bodies look, make them again: see `saveShopPictures()` in `shop.js` |
 | `game.js` | The rules, keys, aiming and what is on the screen |
-| `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own |
+| `race.js` | Races, still being made: falling back to the last platform, getting up, and the finish line. Add `?race` to the address to try it on your own. The climbing gym uses the same falls |
 | `podium.js` | The podium after a race, with the first three climbers on it, and the results |
 | `party.js` | Racing friends: making and joining a party with a code, and starting together |
 | `fresh.js` | Makes a new version of the game show up at once, instead of after ten minutes |
@@ -75,7 +75,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `cracks.js` | The cracks in the goat cliff and the shark cliff: where they are, their shape, and how hands and feet are jammed in them |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The training gym: its plywood tower, holds, ledges, and the hall around it |
-| `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard |
+| `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard, how fast the dotted line moves there, and the Exit button |
 | `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them. The Tutorial button on the start screen goes there from every map |
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |

@@ -27,7 +27,7 @@ const game = {
 };
 
 function showScreen(name) {
-  document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
+  document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
   $("purse").lastElementChild.textContent = save.coins;
   drawSign(onSnow() && missingWarm().length ? "Dress warm! Coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
@@ -63,7 +63,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   Object.assign(game, {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
-    hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h,
+    hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h, rested: null,
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
@@ -72,6 +72,14 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   view.h = start.h + STAND - 20;
   cam.ready = false;
   placeClimber(start);
+}
+
+// Back to the start screen, with a new tree behind it
+function toTitle() {
+  newGame();
+  dressClimber();
+  game.mode = "title";
+  showScreen("title");
 }
 
 function startClimb() {
@@ -132,6 +140,7 @@ window.addEventListener("keydown", (e) => {
   else if (e.code === "KeyM") toggleMute();
   else if (e.code === "KeyR" && game.mode !== "title") startClimb();
   else if (e.code === "Escape" && game.shopping) closeShop();
+  else if (e.code === "Escape" && !$("exit-gym").hidden) gymLevels.exit();
 });
 window.addEventListener("keyup", (e) => {
   held.delete(e.code);
@@ -255,7 +264,7 @@ function updateAim(dt) {
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
   const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
-  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower();
+  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower() * (gymLevels.now()?.line || 1);
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   const turn = Math.PI / 2 + Math.max(0, aim.t - SETTINGS.aimExtendSeconds) * speed;
@@ -318,7 +327,7 @@ const wornOut = () => game.strength < maxStrength() * SETTINGS.emptyBar;
 function secondsToHold() {
   const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
   const high = 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
-  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1);
+  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
 }
 
 // On a ladder or in a crack: hold W or S to go up or down. No aiming needed, but in a crack every hand costs strength.
@@ -397,6 +406,7 @@ function land() {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
     if (p.top) { endGame("You reached the top!"); return; }
+    if (onGym()) gymLevels.noteBest();
     if (!game.walked) say(hint("Hold A or D to walk around", "Hold an arrow to walk around"));
   } else {
     game.mode = "hold";
@@ -447,7 +457,8 @@ function fall(reason, move, speed) {
     puff(move.spot, 9, { colour: "#e8d9c0", size: 12, fall: 200 });
   }
   cam.shake = 5;
-  if (race.on) raceFall(reason);   // back to the last platform: see race.js
+  if (onGym()) gymLevels.noteBest();
+  if (fallsToPlatform()) raceFall(reason);   // back to the last platform: see race.js
   else endGame(reason);
 }
 
@@ -583,6 +594,7 @@ function update(realDt) {
   updateBoosts(dt);
   walk(dt);
   tutorial.update(dt);
+  if (game.mode === "platform") game.rested = game.at.deck;   // where a fall in the gym takes her
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
