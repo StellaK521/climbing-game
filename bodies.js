@@ -56,14 +56,17 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
 // [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
 const FACES = {
   jan: [
-    [[2.3, 18.1, -11.6], 1.2, [0.24, 0.42, 0.1]],     // the corners of the mouth: a small smile
-    [[4.9, 20.6, -10.2], 1.9, [0.3, 0.3, -0.22]],     // high, round cheeks
+    [[2.5, 18.1, -11.6], 1.3, [-0.02, 0.42, 0.08]],   // a small smile
+    [[5.2, 21.6, -9.6], 2.2, [0.1, 0.2, -0.3]],      // high, round cheeks
+    [[5.8, 18, -8.6], 2.8, [-0.4, 0, 0]],             // which go in below
     [[0, 24.4, -12.8], 1.8, [0, 0, -0.95]],           // a straight nose with a high bridge
     [[0, 21.2, -14.5], 1.2, [0, -0.2, -0.4]],         // a long, round tip
     [[0.6, 21.1, -14.1], 0.75, [0.24, 0.05, -0.1]],
     [[1.35, 21.1, -12.8], 0.85, [0.32, 0.1, -0.15]],  // and round nostrils
-    [[5.4, 15.6, -6.5], 2.6, [-0.5, 0.2, 0]],         // a narrow jaw
-    [[0, 14.2, -11], 1.8, [0, 0.35, -0.3]],           // and a small chin
+    [[5.4, 15.4, -6.5], 3.2, [-0.75, 0.3, 0]],        // a soft, narrow jaw
+    [[2.6, 14.6, -10.6], 1.6, [-0.5, 0.1, 0]],        // and a small, round chin
+    [[0, 14, -11.2], 1.6, [0, 0.1, -0.25]],
+    [[3.6, 27, -11.4], 0.8, [0, -0.22, -0.04]],       // calmer eyes
     [[3.7, 27.6, -11.5], 1.5, [0.1, 0.3, 0.1]],       // the eyebrows a little higher
   ],
 };
