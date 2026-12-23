@@ -72,7 +72,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The climbing gym, still being made: its plywood tower, holds, ledges, and the hall around it. Add `?gym` to the address to try it |
-| `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them |
+| `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them. The Tutorial button on the start screen goes there from every map |
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
