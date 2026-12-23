@@ -9,7 +9,7 @@ const superPower = (() => {
   const MOVING = 1.2;   // seconds to get into the position, and out of it again
   // Where everything goes: [away from the hold in her hand, below it]. Away is to the side of her free hand.
   const CHEST = [34, 86], SHIFTED = [20, 97], HAND = [106, 24], HIGH_FOOT = [16, 160], FAR_FOOT = [96, 180];
-  const me = { ready: 1, t: 0, done: 0, state: "", shift: 0, touched: false, from: [], places: [], hand: null, old: null };
+  const me = { ready: 0, t: 0, done: 0, state: "", shift: 0, touched: false, from: [], places: [], hand: null, old: null };
 
   const has = () => Boolean(playingAs() && playingAs().power);
   const onWall = (p) => !["platform", "branch", "rung", "jut"].includes(p.kind) && !p.goat && !p.crack;
@@ -50,7 +50,7 @@ const superPower = (() => {
     me.t = 0;
   }
   function reset() {
-    Object.assign(me, { ready: 1, t: 0, done: 0, state: "" });
+    Object.assign(me, { ready: 0, t: 0, done: 0, state: "" });   // it has to fill up before the first time too
   }
 
   // A real hold if there is one in the right place. Else a small one grows out of the wall for as long as she needs it

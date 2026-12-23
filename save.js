@@ -14,6 +14,8 @@ const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 const SAVE_KEY = "girth-boss-2";
 const newSave = () => ({
   who: null,   // "girl" or "boy", once chosen
+  character: null,   // or the character she climbs as instead, see characters.js
+  winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
@@ -77,6 +79,8 @@ function readSave(old) {
     if (k === "strength") had = old.tiers ? (had / old.tiers) * TIERS : tiersFromSteps(whole(had, 15));
     save.upgrades[k] = whole(had, pricesFor(k).length);
   }
+  if (typeof old.character === "string") save.character = old.character;
+  for (const slot in save.winter) save.winter[slot] = old.winter?.[slot] || null;
   if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;
   if (old.who === "girl" || old.who === "boy") {
     save.who = old.who;
@@ -127,11 +131,11 @@ function storeSave() {
 const BEST_UPGRADES = { shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
 // In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
-// Some characters are fully trained, whatever the player bought ("strong" in characters.js)
+// Characters have no upgrades: what the player bought does not count for them. Some are fully trained ("strong" in characters.js)
 const powers = () => {
   if (race.on) return RACE_UPGRADES;
   const who = playingAs();
-  return who && who.strong ? { ...save.upgrades, strength: BEST_UPGRADES.strength } : save.upgrades;
+  return who ? { chalk: 0, shoes: 0, strength: who.strong ? BEST_UPGRADES.strength : 0 } : save.upgrades;
 };
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
