@@ -225,6 +225,8 @@ function makeModel() {
   strandHair.frustumCulled = false;
   strandHair.castShadow = strandHair.receiveShadow = true;
   root.add(strandHair);
+  let fitted = [];   // what the hair was made for
+  // Comes last, when she has everything on. Making the shape takes a while, so that is only done when it has to change.
   function fitHair() {
     // Without thick hair to cover it, the head would come through the edge of a hat: that is a little wider then
     const { scale } = measureHead(shape).hat, wide = coversHair(hat) && (style.dull || style.id === "bald") ? 1.055 : 1;
@@ -245,7 +247,11 @@ function makeModel() {
     const kind = (sculpted ? "locks" : "strands") + (style.dull ? "Dull" : "");
     const material = hairMaterials[kind] = hairMaterials[kind] || ownCopy(sculpted ? (style.dull ? dullMaterial : sculptedMaterial) : strandMaterial(Boolean(style.dull)));
     material.color.copy(hair.color).multiplyScalar(light);
-    const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0, worn.top && worn.top.userData.back), { roots } = strandParts(name);
+    strandHair.material = material;
+    const { bulk = 0, back = null } = worn.top ? worn.top.userData : {}, now = [name, shape, hat, bulk, back];
+    if (now.every((v, i) => v === fitted[i])) return;
+    fitted = now;
+    const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, bulk, back), { roots } = strandParts(name);
     const still = new THREE.Matrix4(), rest = [still, still, still];
     tails.forEach((t, i) => {
       const r = roots[i] || [0, 14, 6];
@@ -256,7 +262,6 @@ function makeModel() {
     if (strandHair.geometry) strandHair.geometry.dispose();
     if (strandHair.skeleton) strandHair.skeleton.dispose();
     strandHair.geometry = g;
-    strandHair.material = material;
     strandHair.bind(new THREE.Skeleton(hairBones, rest), still);
   }
   // Puts the flower behind the ear, on top of the hair
@@ -282,12 +287,8 @@ function makeModel() {
     skin.material.color.set(skinColour).multiplyScalar(1.42);
     hair.color.set(look.colour);
     brows.material.color.copy(hair.color).multiplyScalar(0.8);
-    const { round } = style;
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
-    if (style.round !== round) hideCovered();
     showScalp();
-    fitHair();
-    placeFlower();
     tails.forEach((t) => {
       t.lie = style.tails === "two" || style.tails === "high" ? t.side : 0;
       t.high = style.tails === "high";
@@ -348,8 +349,6 @@ function makeModel() {
     worn[slot] = m;
     worn[slot].visible = true;
     if (slot === "hat") hat = item.make;
-    if (slot === "hat" || (slot === "top" && style.id === "waves")) fitHair();
-    placeFlower();
   }
   // How far the clothes and the legs stick out around the middle of the hips, thighs and shins, for a height and a direction.
   // Hands use this to stay outside the cloth: see besideLegs().
@@ -412,7 +411,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -424,6 +423,8 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoes);
   model.hideCovered();
+  model.fitHair();
+  model.placeFlower();
 }
 function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { skin, colour, hair } = save.look;
