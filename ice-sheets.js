@@ -105,47 +105,58 @@ function getSheetParts() {
 const SHEET_DEEP = new THREE.Color("#4aa3d2"), SHEET_LIGHT = new THREE.Color("#c4eafa"), SHEET_SNOW = new THREE.Color("#ffffff");
 const sheetColour = (c, lane, x, h, a, snowy) => c.copy(SHEET_DEEP).lerp(SHEET_LIGHT, clamp(iceBumps(a, h) / 13 + bumps(x / 40, h / 90 + lane) * 0.25, 0, 1)).lerp(SHEET_SNOW, clamp(snowy, 0, 1));
 
-// The icicles at the lower end of a sheet, side by side over its whole width: where, how wide and how long
-const FRINGE = 9;
-const fringeAt = (lane, i, left, right) => mix(-left, right, (i + 0.5 + Math.sin(i * 2.7 + lane) * 0.2) / FRINGE);
-function betweenIcicles(lane, x, left, right) {
-  let near = 1e9;
-  for (let i = 0; i < FRINGE; i++) near = Math.min(near, Math.abs(x - fringeAt(lane, i, left, right)));
-  return clamp((near * FRINGE) / (left + right || 1), 0, 1);
-}
-// They begin inside the ice, come out of it little by little, and have its colours and its streaks, so that you
-// can't see where the ice ends and an icicle begins
-function makeFringe(lane, from) {
-  const AROUND = 10, ROWS = 12, pos = [], uv = [], colour = [], index = [], c = new THREE.Color(), TIP = new THREE.Color("#8fd0ee");
-  const left = sheetHalf(lane, from + 0.1, -1), right = sheetHalf(lane, from + 0.1, 1), middle = laneMiddle(lane, from), space = (left + right) / FRINGE;
-  for (let i = 0; i < FRINGE; i++) {
-    const x0 = fringeAt(lane, i, left, right), wide = space * (0.62 + 0.2 * Math.abs(Math.sin(i * 1.9 + lane * 2.1))), long = 24 + 46 * Math.abs(Math.sin(i * 2.3 + lane * 1.3 + 0.4)), a0 = middle + x0 / R;
-    const top = from + 46, first = pos.length / 3, hang = snowRadius(a0, from + 26) - wide * 0.75;   // straight down from here
+const END_OUT = 10;   // the lower end of a sheet comes away from the rock, so that no rock or snow pokes through it
+// At its lower end the ice splits up, and every part of it gets round and narrow until it is an icicle. This adds
+// them to the shape of the sheet, below its first row of points, so that there is no edge between the two.
+function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
+  const EACH = 2, ACROSS = 12, ROWS = 16, middle = laneMiddle(lane, from), c = new THREE.Color(), above = new THREE.Color(), TIP = new THREE.Color("#9fdaf3");
+  const some = (k) => Math.abs(Math.sin(k * 2.3 + lane * 1.3 + 0.4)), split = (i) => 5 + 22 * some(i * 1.7 + 3);   // how far down two of them come apart
+  const at = (list, size, i, k) => list[i * size + k], point = new THREE.Vector3(), round = new THREE.Vector3(), out = new THREE.Vector3();
+  const left = sheetHalf(lane, from, -1), right = sheetHalf(lane, from, 1);
+  const spot = (i) => { const x = mix(-left, right, i / columns); return { x, r: snowRadius(middle + x / R, from) + (i % columns ? END_OUT : END_OUT * 0.5 - 7) }; };   // the same points as in makeSheet
+  for (let n = 0; n * EACH < columns; n++) {
+    const first = n * EACH, long = 40 + 52 * some(n), start = pos.length / 3, l = spot(first), m = spot(first + 1), r = spot(first + 2);
+    const cx = m.x, lean = Math.sin(n * 3.1 + lane) * 1.5, shape = new THREE.BufferGeometry(), points = [], tris = [], round01 = [];
+    // How far the rock comes out behind every row, and just above and below it
+    const clear = Array.from({ length: ROWS + 1 }, (_, j) => Math.max(...[-14, -5, 5, 14].flatMap((up) => [l.x, cx, r.x].map((x) => snowRadius(middle + x / R, Math.min(from - 1, from - (j / ROWS) * long + up))))));
     for (let j = 0; j <= ROWS; j++) {
-      const t = j / ROWS, h = mix(top, from - long, t), below = clamp((from + 14 - h) / (long + 14), 0, 1), up = clamp((h - from - 14) / 32, 0, 1);
-      const r = wide * (1 - below) ** 0.8 * (1 + Math.sin(h * 0.55 + i) * 0.07 * (1 - up)) + 0.35;
-      // Higher up its middle goes into the ice, and lower down it stays in front of the rock
-      const deep = h > from ? mix(hang, snowRadius(a0, h) - wide * 1.15 - 9 * up, smooth(up)) : Math.max(hang, snowRadius(a0, h) + r * 0.15);
-      for (let k = 0; k <= AROUND; k++) {
-        const turn = (k / AROUND) * Math.PI * 2, x = x0 + Math.sin(turn) * r, a = middle + x / R, p = place(a, deep + Math.cos(turn) * r * 0.8, h);
-        pos.push(p.x, p.y, p.z);
-        uv.push((x + Math.abs(k / AROUND - 0.5) * 6) / 128 + lane * 0.37, h / 256);
-        sheetColour(c, lane, x, Math.max(h, from + 1), a, 0).lerp(TIP, below * 0.75);
+      const d = (j / ROWS) * long, h = from - d;
+      for (let k = 0; k <= ACROSS; k++) {
+        const u = (k / ACROSS) * 2 - 1, side = u < 0 ? l : r, apart = split(u < 0 ? n : n + 1), q = clamp((d - apart) / (long - apart), 0, 1);
+        const wide = Math.abs(side.x - cx) * (1 - q) ** 1.15 + 0.25 * q, B = smooth(clamp((d - apart) / 20, 0, 1)), turn = u * Math.PI * (0.5 + 0.5 * B);
+        const x = cx + lean * q + mix(u * wide, Math.sin(turn) * wide, B), a = middle + x / R;
+        const flat = mix(m.r, side.r, Math.abs(u)), rock = clear[j] + 3 + wide * 0.5;   // in front of the rock
+        const push = (deep) => deep + Math.max(0, rock - deep) * smooth(clamp(d / 14, 0, 1));
+        const deep = mix(push(flat), push(m.r) - wide * (1 - Math.cos(turn)), B);
+        point.copy(place(a, deep, h));
+        points.push(point.x, point.y, point.z);
+        round01.push(B);
+        const flatX = cx + u * Math.abs(side.x - cx);
+        uv.push(flatX / 128 + lane * 0.37, h / 256);
+        const p0 = first + Math.min(EACH - 1, Math.floor((k / ACROSS) * EACH)), t0 = (k / ACROSS) * EACH - (p0 - first);   // the colour of the ice right above
+        above.setRGB(...[0, 1, 2].map((v) => mix(at(colour, 3, p0, v), at(colour, 3, p0 + 1, v), t0)));
+        sheetColour(c, lane, flatX, from + 1, middle + flatX / R, 0).lerp(above, 1 - smooth(clamp(d / 34, 0, 1))).lerp(TIP, smooth(d / long) * 0.6);
         colour.push(c.r, c.g, c.b);
-        if (k < AROUND && j < ROWS) { const at = first + j * (AROUND + 1) + k, low = at + AROUND + 1; index.push(at, low, at + 1, at + 1, low, low + 1); }
+        if (k < ACROSS && j < ROWS) { const p = j * (ACROSS + 1) + k, low = p + ACROSS + 1; tris.push(p, low, p + 1, p + 1, low, low + 1); }
       }
     }
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+    shape.setIndex(tris);
+    shape.computeVertexNormals();
+    // Where they are still one piece they catch the light like the ice above them
+    for (let i = 0; i < round01.length; i++) {
+      const u = ((i % (ACROSS + 1)) / ACROSS) * EACH, k = Math.min(EACH - 1, Math.floor(u)), t = u - k;
+      out.set(...[0, 1, 2].map((v) => mix(at(normal, 3, first + k, v), at(normal, 3, first + k + 1, v), t)));
+      round.fromBufferAttribute(shape.attributes.normal, i).lerp(out, 1 - round01[i]).normalize();
+      normal.push(round.x, round.y, round.z);
+    }
+    pos.push(...points);
+    index.push(...tris.map((i) => i + start));
+    shape.dispose();
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g;
 }
 
-// The ice of one lane between two heights ("lowest" is where the icicles are), or nothing where it has none
+// The ice of one lane between two heights ("lowest" is its lower end, with the icicles), or nothing where it has none
 function makeSheet(lane, from, to, lowest) {
   const COLUMNS = 16, rows = Math.max(1, Math.ceil((to - from) / 10)), wide = COLUMNS + 1, spots = [], pos = [], normal = [], uv = [], colour = [], index = [];
   const c = new THREE.Color();
@@ -155,9 +166,7 @@ function makeSheet(lane, from, to, lowest) {
     const h = mix(from, to, Math.max(j, lowest ? 0 : -1) / rows), left = sheetHalf(lane, h, -1), right = sheetHalf(lane, h, 1), middle = laneMiddle(lane, h);
     for (let i = 0; i < wide; i++) {
       const x = mix(-left, right, i / COLUMNS), a = middle + x / R, end = i === 0 || i === COLUMNS;
-      // The lower end is round, and higher between two icicles than above one
-      const under = lowest ? clamp(1 - (h - from) / 24, 0, 1) : 0, gap = lowest ? clamp(1 - (h - from) / 40, 0, 1) * 13 * betweenIcicles(lane, x, left, right) : 0;
-      spots.push({ p: place(a, snowRadius(a, h) - (end ? 7 : 0) - under * under * 13 - (j < 0 ? 12 : 0), h + gap), x, h, a });
+      spots.push({ p: place(a, snowRadius(a, h) + (lowest ? END_OUT * smooth(clamp(1 - (h - from) / 70, 0, 1)) : 0) * (end ? 0.5 : 1) - (end ? 7 : 0), h), x, h, a });
     }
   }
   const across = new THREE.Vector3(), rise = new THREE.Vector3();
@@ -182,6 +191,7 @@ function makeSheet(lane, from, to, lowest) {
       }
     }
   }
+  if (lowest) growIcicles(lane, from, COLUMNS, { pos, normal, uv, colour, index });
   return meshData(pos, normal, uv, colour, index);
 }
 
@@ -199,14 +209,6 @@ function addSheets(section, group, own, sides, copy) {
       own.push(shape);
       sides.push(m);
       group.add(m);
-      if (lowest) {
-        const fringe = makeFringe(lane, from), icicles = new THREE.Mesh(fringe, parts.ice);
-        icicles.castShadow = icicles.receiveShadow = true;
-        icicles.userData.side = m.userData.side;
-        own.push(fringe);
-        sides.push(icicles);
-        group.add(icicles);
-      }
     }
   }
 }
