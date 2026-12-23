@@ -1,5 +1,6 @@
 // Racing friends. One player makes a party and gets a code, the others join with it.
-// The browsers are connected directly with PeerJS. Its server only introduces them to each other, with the code.
+// With "partyRelay" in settings.js the messages go through a relay of our own, which works on every network (relay.js).
+// Without it the browsers are connected directly with PeerJS. Its server only introduces them to each other, with the code.
 //
 // The player who made the party is the host: the others only talk to the host, who tells everyone what happens.
 // Everyone grows the same tree from the same seed, so only heights and times are sent, and poses to see each other climb (friends.js).
@@ -46,6 +47,7 @@ const partyWords = (words) => { $("party-words").textContent = words; };
 // PeerJS is only loaded by who wants to race
 let peerLoading = null;
 function loadPeer() {
+  if (SETTINGS.partyRelay) return Promise.resolve();
   peerLoading = peerLoading || new Promise((done, fail) => {
     const s = document.createElement("script");
     s.src = "peerjs.js";
@@ -55,10 +57,12 @@ function loadPeer() {
   });
   return peerLoading;
 }
-const newPeer = (id) => (SETTINGS.partyServer ? new Peer(id, SETTINGS.partyServer) : new Peer(id));
+const newPeer = (id) => (SETTINGS.partyRelay ? new RelayPeer(id) : SETTINGS.partyServer ? new Peer(id, SETTINGS.partyServer) : new Peer(id));
 
 const PEER_TROUBLE = {
   "peer-unavailable": "There is no party with that code. Check the letters, or ask your friend for a new code.",
+  "host-away": "Your friend's game is not open right now. Ask them to go back to it, then join again.",
+  "party-full": "This party is full.",
   "browser-incompatible": "This browser cannot race friends. Try a newer one.",
 };
 const NO_SERVICE = "The party service cannot be reached. Check your internet, or try again in a minute.";
@@ -145,7 +149,8 @@ function welcome(link) {
     else if (m.t === "pose") {
       if (!party.racing || !person.racing) return;
       gotPose(person, m);
-      for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], { t: "pose", id, at: m.at, pose: m.pose });
+      const passOn = { t: "pose", id, at: m.at, pose: m.pose };
+      for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], passOn);
     } else if (m.t === "done" && party.racing && person.racing && person.seconds === null && Number.isFinite(m.seconds)) someoneFinished(person, clamp(m.seconds, 1, 1e5));
   });
   link.on("close", () => { if (now === party.try) someoneLeft(id, link); });
