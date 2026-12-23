@@ -361,7 +361,7 @@ function addSection() {
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
   const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance + SETTINGS.dynoNotFat));
-  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || (p.crack && !p.over ? all.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, all));   // out of a crack without a dyno
+  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || (p.crack ? all.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, all));   // out of a crack without a dyno
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));
     all = all.filter((p) => !gone(p));
@@ -406,12 +406,12 @@ function moveDistance(from, to) {
 }
 
 const isSmall = (p) => p.kind === "small" || p.kind === "vine";
-const isDyno = (from, to) => !sameCrack(from, to) && (moveDistance(from, to) > SETTINGS.reachDistance || (pastFinish(to) && !pastFinish(from)));   // through the finish line of a race is always a dyno
+const isDyno = (from, to) => moveDistance(from, to) > SETTINGS.reachDistance || (pastFinish(to) && !pastFinish(from));   // through the finish line of a race is always a dyno
 
 // Can p be reached from here? "far" is the longest dyno: strength upgrades make it longer, but the tree is planned
 // so that you never need them. "farSmall" is the longest dyno to a small hold or a vine.
 function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDistance) {
-  if (sameCrack(from, p)) return p === from.over || p === from.under;   // see cracks.js
+  if (p.crack && (!p.entry || p.crack === from.crack)) return false;   // in a crack she climbs with W and S: see cracks.js
   const highest = from.kind === "platform" ? far + 165 : far + 5;
   if (p === from || (p.deck && p.deck === from.deck) || p.h - from.h > highest || from.h - p.h > far + 5) return false;
   if (Math.cos(p.a - from.camA) < 0.25 || Math.abs(Math.sin(p.a - from.camA)) * R > far + 100) return false;
