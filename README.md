@@ -31,8 +31,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
 - On the snowy mountain long sheets of ice take the place of the vines
-- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket or fleece, snow pants and goggles to start
-- You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. With no warmth left you freeze, and fall
+- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket or fleece, snow pants, goggles and snow boots to start. Every coin there is worth 3
+- You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. With no warmth left you freeze into an ice block, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
@@ -80,6 +80,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
 | `ice-sheets.js` | The long sheets of ice on the snowy mountain, climbed like the vines |
+| `boots.js` | The Gurth boots, for the snowy mountain |
+| `ice-spikes.js` | The clusters of sharp ice on the snowy mountain |
+| `ice-block.js` | The ice block around you when you have no warmth left |
 | `campfire.js` | The igloos with campfires, and how warm you are |
 | `ice-picks.js` | The ice picks on the snowy mountain |
 | `leopard.js` | The snow leopard |

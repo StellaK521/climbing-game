@@ -83,7 +83,7 @@ function stepRagdoll() {
     j.p.y -= 1150 * dt * dt;
     if (!ragdoll.landed) {
       // Arms and legs wave about a little in the air
-      const wave = j.kind === "hand" ? 900 : j.kind === "foot" ? 600 : 0;
+      const wave = iceBlock.on ? 0 : j.kind === "hand" ? 900 : j.kind === "foot" ? 600 : 0;
       if (wave) {
         const side = j === ragdoll.joints.handLeft || j === ragdoll.joints.footRight ? 1 : -1;
         j.p.y += Math.sin(ragdoll.time * 13) * side * wave * dt * dt;
@@ -97,7 +97,7 @@ function stepRagdoll() {
   }
 
   for (let round = 0; round < 6; round++) {
-    for (const s of ragdoll.sticks) {
+    for (const s of iceBlock.on ? iceBlock.sticks : ragdoll.sticks) {
       _move.subVectors(s.b.p, s.a.p);
       const long = _move.length() || 0.001, goal = clamp(long, s.least, s.most);
       if (goal === long) continue;

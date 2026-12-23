@@ -25,7 +25,7 @@ const cleanName = (name) => String(name ?? "").replace(/[^\p{L}\p{N} .'!-]/gu, "
 const cleanNumber = (n, most) => (Number.isFinite(n) ? clamp(n, 0, most) : 0);
 function cleanLook(look) {
   const l = look && typeof look === "object" ? look : {}, who = l.who === "boy" ? "boy" : "girl", wearing = {};
-  const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none" };
+  const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", boots: "boots-none" };
   for (const slot in first) {
     const item = clothesById(l.wearing?.[slot]);
     wearing[slot] = item && item.slot === slot && canWear(item, who) ? item.id : first[slot];
@@ -36,8 +36,8 @@ function cleanLook(look) {
   };
 }
 function myLook() {
-  const who = save.who || "girl", { skin, colour, hair } = save.look, { pants, top, hat, eyes } = save.wearing;
-  return cleanLook({ who, build: currentBuild(), skin, colour, hair: hair[who], shoes: shoePair(), wearing: { pants, top, hat, eyes } });
+  const who = save.who || "girl", { skin, colour, hair } = save.look, { pants, top, hat, eyes, boots } = save.wearing;
+  return cleanLook({ who, build: currentBuild(), skin, colour, hair: hair[who], shoes: shoePair(), wearing: { pants, top, hat, eyes, boots } });
 }
 const personIn = (id) => party.people.find((p) => p.id === id);
 

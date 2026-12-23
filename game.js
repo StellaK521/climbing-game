@@ -29,7 +29,7 @@ function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
-  drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
+  drawSign(onSnow() && missingWarm().length ? "Dress warm! Coins ×3" : map.words);
 }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
@@ -48,6 +48,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   shark.stop();
   tutorial.prepare();
   leopard.stop();
+  iceBlock.clear();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
   let start = tree.points.find((p) => p.ground);
@@ -91,6 +92,7 @@ function readyToClimb() {
   ragdoll.on = false;
   showScreen("play");
   suggestTarget();
+  if (coinWorth() > 1) say(`Every coin here is worth ${coinWorth()}!`);
 }
 
 let toastTimer = 0;
@@ -160,7 +162,7 @@ for (const b of $("sounds").children) {
 }
 window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
 
-const canMove = () => !game.over && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
+const canMove = () => !game.over && !iceBlock.on && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
 
 // Holds in a direction, best first
 function holdsTowards(dx, dy, widest) {
@@ -328,11 +330,11 @@ function climbLadder() {
 
 function takeCoin(c, n = 0) {
   c.taken = true;
-  save.coins++;
-  game.earned++;
+  save.coins += coinWorth();
+  game.earned += coinWorth();
   setTimeout(() => sound.coin(n), n * 90);
   const s = flat(c);
-  puff(new THREE.Vector3(s.x, s.h, s.z), 4, { colour: "#ffd75e", size: 9, speed: 90 });
+  puff(new THREE.Vector3(s.x, s.h, s.z), 4, { colour: onSnow() ? "#8fe6ff" : "#ffd75e", size: 9, speed: 90 });
   const purse = $("purse");
   purse.lastElementChild.textContent = save.coins;
   purse.classList.remove("bump");
@@ -482,7 +484,7 @@ function walk(dt) {
   game.walk.moved = 0;   // how far around the tree she went in this frame
   if (game.mode !== "platform") { game.walk.dir = game.walk.speed = 0; return; }
   const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
-  let dir = game.aim || game.bounce ? 0 : game.opening ? towardsChest() : right - left;
+  let dir = game.aim || game.bounce || iceBlock.on ? 0 : game.opening ? towardsChest() : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
   if (!dir && overGap && !game.aim && !game.opening && !game.bounce) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
   // Roots, or the ends of a ledge, are in the way of going further
@@ -554,6 +556,7 @@ function update(realDt) {
   }
 
   if (game.over && game.mode === "hold");   // she won, and may hang there as long as she likes
+  else if (iceBlock.on);   // nothing runs out any more
   else if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
   else if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
@@ -588,7 +591,8 @@ function update(realDt) {
   updateDragon(dt);
   updateGoats(dt);
   if (game.aim) updateAim(dt);
-  updateClimber(dt);
+  if (!iceBlock.on || game.over) updateClimber(dt);   // frozen: she keeps still
+  iceBlock.update(dt);
   shark.update(dt);
   leopard.update(dt);
   collectCoins();

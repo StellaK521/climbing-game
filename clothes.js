@@ -665,6 +665,12 @@ const CLOTHES = [
   { id: "hat-fur", slot: "hat", name: "Fur hat", price: 80, make: "fur" },
   { id: "hat-frog", slot: "hat", name: "Frog hat", price: 90, make: "frog", fit: true, color: "#43c421", dark: "#2f9c17" },
   { id: "hat-flower", slot: "hat", name: "Hibiscus flower", price: 40, make: "flower" },
+  // Snow boots, see boots.js. They are worn over the climbing shoes
+  { id: "boots-none", slot: "boots", name: "No boots", price: 0, make: "none" },
+  { id: "boots-red", slot: "boots", name: "Red Gurth boots", price: 50, make: "boots", kind: "tall", color: "#d3141d", shell: "#c40f18", cord: "#b80d16" },
+  { id: "boots-black", slot: "boots", name: "Black Gurth boots", price: 50, make: "boots", kind: "tall", color: "#1d1d20", shell: "#121214", cord: "#0c0c0d" },
+  { id: "boots-blue", slot: "boots", name: "Light blue Gurth boots", price: 50, make: "boots", kind: "low", color: "#b9d9e6", shell: "#aecfe0", cord: "#9fc4d8", stripe: "#dcebf2", letters: "#eef7fb" },
+
   { id: "eyes-none", slot: "eyes", name: "No glasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
   { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },

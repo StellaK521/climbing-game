@@ -310,8 +310,30 @@ const coinLeaf = makeShape([{ a: [0, -4.4, 0], b: [0, 3.6, 0], ra: 1.2, rb: 3, s
 const coinMaterial = new THREE.MeshStandardMaterial({ color: "#ffc62e", roughness: 0.28, metalness: 0.35, emissive: "#b06a00", emissiveIntensity: 0.55 });
 const coinDark = new THREE.MeshStandardMaterial({ color: "#ffe486", roughness: 0.25, metalness: 0.3, emissive: "#c98500", emissiveIntensity: 0.55 });
 
+// On the snowy mountain a coin is worth 3: bigger, of blue ice with a golden rim, and a white 3 on both sides
+let iceCoin = null;
+function getIceCoin() {
+  if (iceCoin) return iceCoin;
+  const parts = [], arc = (y, from, to, z, s) => {
+    const at = (t) => { const a = mix(from, to, t); return [s * Math.sin(a) * 2.7, y + Math.cos(a) * 2.6, z]; };
+    for (let i = 0; i < 7; i++) parts.push({ a: at(i / 7), b: at((i + 1) / 7), ra: 1.05 });
+  };
+  for (const s of [-1, 1]) { arc(2.7, -1.1, Math.PI, s * 1.5, s); arc(-2.6, 0, Math.PI + 1.1, s * 1.5, s); }
+  return (iceCoin = {
+    three: makeShape(parts, { step: 0.55, blend: 0.4 }),
+    ice: new THREE.MeshStandardMaterial({ color: "#1b7fe0", roughness: 0.12, metalness: 0.2, emissive: "#0a4fc0", emissiveIntensity: 0.6 }),
+    white: new THREE.MeshStandardMaterial({ color: "#f4fbff", roughness: 0.2, metalness: 0.3, emissive: "#8fb8d8", emissiveIntensity: 0.55 }),
+  });
+}
+
 function makeCoin() {
   const g = new THREE.Group();
+  if (coinWorth() > 1) {
+    const { three, ice, white } = getIceCoin();
+    g.add(new THREE.Mesh(coinShape, ice), new THREE.Mesh(coinRim, coinMaterial), new THREE.Mesh(three, white));
+    for (const m of g.children) m.scale.setScalar(1.3);
+    return g;
+  }
   g.add(new THREE.Mesh(coinShape, coinMaterial), new THREE.Mesh(coinRim, coinDark), new THREE.Mesh(coinLeaf, coinDark));
   g.children[2].scale.set(1, 1, 1);
   return g;
