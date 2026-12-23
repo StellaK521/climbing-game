@@ -56,7 +56,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `strands.js` | Turns those strands, or a few smooth locks, into hair that fits any head, goes under hats and swings |
 | `clothes.js` | Skin and hair colours, hairstyles, shoes, and everything the clothes shop sells |
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
-| `prints.js` | The pictures printed on tops: the mountains, and the vizsla and "Gurthy Murphy" |
+| `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
 | `hats.js` | The bucket hats, the fur hat, the frog hat and the hibiscus flower |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
