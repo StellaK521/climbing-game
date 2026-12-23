@@ -136,6 +136,8 @@ function makeModel() {
   const skins = {};
   const underTheTop = (m) => { m.onBeforeRender = () => { underTop.value = hem; }; return m; };
   const skin = bend(undefined, undefined);
+  const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
+  const showScalp = () => skin.geometry.setAttribute("bald", style.id === "bald" ? scalps[shape.key] = scalps[shape.key] || new THREE.BufferAttribute(scalpOf(shape), 1) : noScalp);
   function setBuild(who, build) {
     shape = bodyShape(who, build);
     // Two climbers can have the same body, but not the same clothes or skin colour
@@ -146,6 +148,7 @@ function makeModel() {
       skins[shape.key] = [g, ownCopy(skinMaterial(who, build))];
     }
     [skin.geometry, skin.material] = skins[shape.key];
+    showScalp();
     skin.morphTargetInfluences = undefined;
     skin.updateMorphTargets();
     skin.material.color.set(skinColour).multiplyScalar(1.42);   // the pictures of the skin are a little dark, to leave room for light spots
@@ -206,9 +209,6 @@ function makeModel() {
   // Hair. Under a hat it is pressed flat.
   let style = HAIRS[0], hat = "none";   // which kind of hat is on
   const hairMaterials = {};
-  const hairMesh = solid(face, undefined, undefined), wisps = solid(face, undefined, undefined);   // wisps are the soft edge of the hair
-  wisps.renderOrder = 1;
-  wisps.castShadow = false;
   // Styles made of strands (see strands.js) bend with the head, the back and the links of two tails
   const sway = new THREE.Group(), tails = [-1, 1].map((side) => ({
     side, lie: side, room: 2.6, root: V(),
@@ -225,51 +225,48 @@ function makeModel() {
   strandHair.castShadow = strandHair.receiveShadow = true;
   root.add(strandHair);
   function fitHair() {
-    const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
+    // Without thick hair to cover it, the head would come through the edge of a hat: that is a little wider then
+    const { scale } = measureHead(shape).hat, wide = coversHair(hat) && (style.dull || style.id === "bald") ? 1.055 : 1;
+    hatPlace.scale.set(scale[0] * wide, scale[1], scale[2] * wide);
+    strandHair.visible = style.id !== "bald";
+    if (!strandHair.visible) return;
+    const name = style.id, sculpted = isSculpted(name), light = sculpted ? 1.35 : 2.2, fit = measureHead(shape).hat;
     const press = coversHair(hat) && underHat(hat, style.knot, style.round);
     const squeeze = press && ((q, tail) => {
       if (tail && style.id === "bun") return ["frog", "bucket", "fur"].includes(hat);   // no room for a bun under these
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
-      const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
+      const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
       if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
-      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round ? 2.2 : 1);   // out of sight
+      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round || style.dull ? 2.2 : 1);   // out of sight
     });
-    hairMesh.visible = wisps.visible = !strands;
-    strandHair.visible = strands;
-    const strandKind = sculpted ? "locks" : style.dull ? "dull" : "strands";
-    const materials = strands ? [hairMaterials[strandKind] = hairMaterials[strandKind] || ownCopy(sculpted ? sculptedMaterial : strandMaterial(Boolean(style.dull)))] : hairMaterials[name] = hairMaterials[name] || [soft(name, { alphaTest: 0.5 }), soft(name, { alphaTest: 0.02, transparent: true, depthWrite: false })];
-    for (const m of materials) m.color.copy(hair.color).multiplyScalar(light);
-    if (strands) {
-      const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0, worn.top && worn.top.userData.back), { roots } = strandParts(name);
-      const still = new THREE.Matrix4(), rest = [still, still, still];
-      tails.forEach((t, i) => {
-        const r = roots[i] || [0, 14, 6];
-        t.root.set(r[0], r[1] - NECK, r[2]);
-        t.links.forEach((l) => { l.ready = false; });
-        t.links.forEach((l, k) => rest.push(new THREE.Matrix4().makeTranslation(-r[0] * SIZE, -r[1] * SIZE + k * LINK, -r[2] * SIZE)));
-      });
-      if (strandHair.geometry) strandHair.geometry.dispose();
-      if (strandHair.skeleton) strandHair.skeleton.dispose();
-      strandHair.geometry = g;
-      [strandHair.material] = materials;
-      strandHair.bind(new THREE.Skeleton(hairBones, rest), still);
-    } else {
-      hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
-      [hairMesh.material, wisps.material] = materials;
-    }
+    const kind = (sculpted ? "locks" : "strands") + (style.dull ? "Dull" : "");
+    const material = hairMaterials[kind] = hairMaterials[kind] || ownCopy(sculpted ? (style.dull ? dullMaterial : sculptedMaterial) : strandMaterial(Boolean(style.dull)));
+    material.color.copy(hair.color).multiplyScalar(light);
+    const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, (worn.top && worn.top.userData.bulk) || 0, worn.top && worn.top.userData.back), { roots } = strandParts(name);
+    const still = new THREE.Matrix4(), rest = [still, still, still];
+    tails.forEach((t, i) => {
+      const r = roots[i] || [0, 14, 6];
+      t.root.set(r[0], r[1] - NECK, r[2]);
+      t.links.forEach((l) => { l.ready = false; });
+      t.links.forEach((l, k) => rest.push(new THREE.Matrix4().makeTranslation(-r[0] * SIZE, -r[1] * SIZE + k * LINK, -r[2] * SIZE)));
+    });
+    if (strandHair.geometry) strandHair.geometry.dispose();
+    if (strandHair.skeleton) strandHair.skeleton.dispose();
+    strandHair.geometry = g;
+    strandHair.material = material;
+    strandHair.bind(new THREE.Skeleton(hairBones, rest), still);
   }
   // Puts the flower behind the ear, on top of the hair
   const FLOWER_WAY = V(-0.96, 0.24, -0.12).normalize(), FLOWER_FACE = V(-0.74, 0.12, -0.66).normalize(), FLOWER_FROM = V(0, 32, 1);
   function placeFlower() {
     const { flower } = (worn.hat && worn.hat.userData) || {};
-    if (!flower || !shape || !(hairMesh.geometry || strandHair.geometry)) return;
-    const { scale, move } = measureHead(shape).hat, { position } = (strandHair.visible ? strandHair : hairMesh).geometry.attributes, spot = V(), skinFar = headReach(shape)(...FLOWER_WAY.toArray());
+    if (!flower || !shape) return;
+    const { scale, move } = measureHead(shape).hat, { position } = strandHair.geometry.attributes, spot = V(), skinFar = headReach(shape)(...FLOWER_WAY.toArray());
     const far = [];
-    for (let i = 0; i < position.count; i++) {
-      spot.fromBufferAttribute(position, i);
-      if (strandHair.visible) spot.divideScalar(SIZE);
+    for (let i = 0; strandHair.visible && i < position.count; i++) {
+      spot.fromBufferAttribute(position, i).divideScalar(SIZE);
       spot.set(...spot.toArray().map((v, k) => (v - move[k]) / scale[k])).sub(FLOWER_FROM);
       const along = spot.dot(FLOWER_WAY);
       if (along > 0 && spot.lengthSq() - along * along < 9) far.push(along);
@@ -287,6 +284,7 @@ function makeModel() {
     const { round } = style;
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     if (style.round !== round) hideCovered();
+    showScalp();
     fitHair();
     placeFlower();
     tails.forEach((t) => {
