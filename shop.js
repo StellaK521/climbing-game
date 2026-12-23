@@ -7,7 +7,7 @@ const UPGRADES = [
   { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. There are six tiers, and every two open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
 ];
 // The shelves of the clothes shop
-const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Glasses"], ["bag", "Chalk bags"]];
+const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Glasses"], ["boots", "Snow boots"], ["bag", "Chalk bags"]];
 let shelf = "pants";
 
 // Turns her around in the shop, to show the chalk bag on her back
@@ -19,7 +19,7 @@ let shopTab = "clothes";
 let upgradeInView = "chalk";
 function closeUp() {
   if (!touch.on) return null;
-  if (shopTab === "clothes") return shelf === "pants" || shelf === "bag" ? shelf : null;
+  if (shopTab === "clothes") return shelf === "boots" ? "shoes" : shelf === "pants" || shelf === "bag" ? shelf : null;
   return shopTab === "upgrades" ? { chalk: "bag", shoes: "shoes" }[upgradeInView] || null : null;
 }
 function viewUpgrade(id) {
@@ -89,6 +89,7 @@ const thumbSize = 192;
 let thumbStage = null;
 function makeThumb(item) {
   if (item.slot === "bag") return takePicture(chalkBag.make(item), new THREE.Vector3(-200, 300, 900));
+  if (item.slot === "boots") return takePicture(wholeBoot(item), new THREE.Vector3(900, 260, -260));
   if (item.shoes) return takePicture(model.makeShoe(item.shoes), new THREE.Vector3(900, 260, -260));
   return takePicture(model.make(item.id), new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
 }
@@ -106,7 +107,7 @@ function takePicture(source, from) {
   const m = long ? model.armsDown(source) : group ? source.clone() : new THREE.Mesh(source.geometry, source.material);
   if (group) { m.position.set(0, 0, 0); m.visible = true; }
   const box = group ? new THREE.Box3().setFromObject(m) : m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
-  const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * 0.54;
+  const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * (group && from.x > 0 ? 0.62 : 0.54);
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
   eye.updateProjectionMatrix();
   eye.position.copy(middle).add(from);
@@ -190,8 +191,8 @@ function openShop(tab) {
   drawShop();
 }
 
-// The snowy mountain is too cold without a jacket or fleece, snow pants and goggles
-const WARM = { top: { makes: ["jacket", "puffer", "fleece"], one: "a jacket or fleece", name: "jacket or fleece", are: "costs" }, pants: { makes: ["snow"], one: "snow pants", name: "snow pants", are: "cost" }, eyes: { makes: ["goggles"], one: "goggles", name: "goggles", are: "cost" } };
+// The snowy mountain is too cold without a jacket or fleece, snow pants, goggles and snow boots
+const WARM = { top: { makes: ["jacket", "puffer", "fleece"], one: "a jacket or fleece", name: "jacket or fleece", are: "costs" }, pants: { makes: ["snow"], one: "snow pants", name: "snow pants", are: "cost" }, eyes: { makes: ["goggles"], one: "goggles", name: "goggles", are: "cost" }, boots: { makes: ["boots"], one: "snow boots", name: "snow boots", are: "cost" } };
 const isWarm = (item) => Boolean(WARM[item.slot]) && WARM[item.slot].makes.includes(item.make);
 const missingWarm = () => Object.keys(WARM).filter((slot) => !isWarm(clothesById(save.wearing[slot])));
 // So Climb first asks for them, one after the other. Once she has both on, the climb starts at once
@@ -390,6 +391,7 @@ function drawShop() {
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
+      if (m.coins) { const worth = make("p", "worth", undefined, b); make("i", "coin ice", undefined, worth); worth.append(` Every coin here is worth ${m.coins}!`); }
       const best = save.bests[m.id === "gym" ? GYM_LEVELS[save.gymLevel].best : m.id];
       if (best) make("p", "", `Best climb: ${best}m`, b);
       if (map === m) make("em", "", "You climb this one", b);
