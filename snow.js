@@ -101,7 +101,7 @@ function getSnowParts() {
   };
   // Flat sides, like something that broke
   const chipped = (x, y, z) => Math.abs(wobble(x * 0.42, y * 0.42, z * 0.42)) * 2 - 0.8 + wobble(x * 1.2, y * 1.1, z) * 0.25;
-  const make = (parts, more) => makeShape(parts, { step: 1.5, blend: 2, ripple: chipped, paint, ...more });
+  const make = (parts, more) => makeShape(parts, { step: 2.1, blend: 2, ripple: chipped, paint, ...more });
   const small = [
     make([{ box: [0, 0, 3], size: [12, 7, 9] }, { box: [-6, 6, 5], size: [7, 4, 7] }]),
     make([{ a: [0, 3, 3], ra: 13, squash: [1.15, 0.8, 0.85] }, { a: [-7, -2, 6], b: [-8, -17, 5], ra: 4.5, rb: 0.8 }, { a: [3, -3, 8], b: [3, -22, 7], ra: 5, rb: 0.8 }, { a: [10, -1, 5], b: [11, -13, 4], ra: 3.6, rb: 0.7 }]),
@@ -112,7 +112,14 @@ function getSnowParts() {
     make([{ box: [0, 2, 4], size: [22, 8, 13] }, { box: [-10, 9, 6], size: [10, 5, 9] }, { a: [11, -4, 6], b: [12, -28, 5], ra: 7, rb: 1 }, { a: [-3, -4, 9], b: [-3, -20, 8], ra: 6, rb: 1 }, { a: [-15, -3, 5], b: [-16, -25, 4], ra: 5.5, rb: 0.8 }]),
     make([{ a: [0, 0, 2], ra: 20, squash: [1.15, 0.8, 0.85] }, { box: [9, 7, 7], size: [10, 6, 9] }, { box: [-13, -4, 4], size: [9, 9, 8] }]),
   ];
-  const icicle = makeShape([{ a: [0, 0, 0], b: [0, -30, 0], ra: 3.6, rb: 0.5 }], { step: 0.9, blend: 1, ripple: (x, y, z) => Math.sin(y * 0.7) * 0.35, paint: (x, y, z) => LIGHT.clone().lerp(WHITE, clamp(1 + y / 14, 0, 0.8)) });
+  // There are hundreds of icicles, so each one is only a few triangles
+  const icicle = new THREE.CylinderGeometry(3.8, 0.4, 30, 6, 4, true).translate(0, -15, 0), ip = icicle.attributes.position, tones = [];
+  for (let i = 0; i < ip.count; i++) {
+    const y = ip.getY(i), wide = 1 + Math.sin(y * 0.7) * 0.12;
+    ip.setXYZ(i, ip.getX(i) * wide, y, ip.getZ(i) * wide);
+    tones.push(...LIGHT.clone().lerp(WHITE, clamp(1 + y / 14, 0, 0.8)).toArray());
+  }
+  icicle.setAttribute("color", new THREE.Float32BufferAttribute(tones, 3));
   snowParts = { rock, ice, small, big: large, icicle, holds: ice };
   return snowParts;
 }
@@ -180,7 +187,7 @@ function getSnowLand() {
       const p = (i / 6) * 6.2832, q = ((i + 1) / 6) * 6.2832, r = 0.035;
       tri([Math.sin(p) * r, 0, Math.cos(p) * r, BARK], [Math.sin(q) * r, 0, Math.cos(q) * r, BARK], [0, 0.5, 0, BARK]);
     }
-    const LAYERS = 8, POINTS = 9;
+    const LAYERS = 6, POINTS = 8;
     for (let l = 0; l < LAYERS; l++) {
       const t = l / (LAYERS - 1), y = 0.14 + t * 0.7, r = 0.27 * (1 - t * 0.82), turn = l * 0.9;
       for (let i = 0; i < POINTS * 2; i++) {
@@ -199,7 +206,8 @@ function getSnowLand() {
     shape.computeVertexNormals();
     return shape;
   })();
-  const TREES = 560, pines = new THREE.InstancedMesh(pine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), TREES);
+  // In groups by side, so that only the ones in the picture are drawn
+  const TREES = 440, GROUPS = 10, woods = Array.from({ length: GROUPS }, () => []), pineMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   for (let i = 0, tries = 0; i < TREES; tries++) {
     // In small woods, on the parts that are not steep
     const a = tries * 2.39996, d = R + 1150 + Math.pow(rnd(), 1.3) * 4300, x = Math.sin(a) * d, z = Math.cos(a) * d, y = snowHeight(x, z);
@@ -209,21 +217,24 @@ function getSnowLand() {
     o.rotation.set((rnd() - 0.5) * 0.08, rnd() * 6, (rnd() - 0.5) * 0.08);
     o.scale.set(tall, tall, tall);
     o.updateMatrix();
-    pines.setMatrixAt(i, o.matrix);
-    pines.setColorAt(i++, colour.setHSL(0.55, 0.12, 0.82 + rnd() * 0.18));
+    woods[Math.floor((((a / 6.2832) % 1) * GROUPS))].push([o.matrix.clone(), colour.setHSL(0.55, 0.12, 0.82 + rnd() * 0.18).clone()]);
+    i++;
   }
-  pines.frustumCulled = false;
-  snowLand.add(pines);
+  for (const wood of woods) {
+    const pines = new THREE.InstancedMesh(pine, pineMaterial, wood.length);
+    wood.forEach(([matrix, tone], i) => { pines.setMatrixAt(i, matrix); pines.setColorAt(i, tone); });
+    snowLand.add(pines);
+  }
 
   // Boulders that fell down, with snow on top
   const STONE = new THREE.Color("#767c86"), DARKER = new THREE.Color("#4a4f59"), WHITE = new THREE.Color("#f6faff");
   const boulder = makeShape([{ a: [0, 0, 0], ra: 20, squash: [1.2, 0.8, 1] }, { box: [9, 4, 5], size: [10, 9, 8] }, { a: [-10, -2, 6], ra: 12 }], {
-    step: 2, blend: 3, ripple: (x, y, z) => Math.abs(wobble(x * 0.28, y * 0.28, z * 0.28)) * 3 + wobble(x, y, z) * 0.4,
+    step: 4.4, blend: 3, ripple: (x, y, z) => Math.abs(wobble(x * 0.28, y * 0.28, z * 0.28)) * 3 + wobble(x, y, z) * 0.4,
     paint: (x, y, z, up) => STONE.clone().lerp(DARKER, clamp(0.5 + wobble(x * 0.5, y * 0.5, z * 0.5) * 0.5, 0, 1)).lerp(WHITE, smooth((up - 0.42) * 4)),
   });
-  const STONES = 90, stones = new THREE.InstancedMesh(boulder, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), STONES);
+  const STONES = 70, stones = new THREE.InstancedMesh(boulder, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), STONES);
   for (let i = 0; i < STONES; i++) {
-    const a = 0.55 + rnd() * 5.2, near = i < 45, d = near ? R + 110 + rnd() * 70 : R + LANDING + 120 + rnd() * 1500, x = Math.sin(a) * d, z = Math.cos(a) * d, size = (near ? 0.5 : 0.9) + Math.pow(rnd(), 2) * (near ? 0.9 : 3);
+    const a = 0.55 + rnd() * 5.2, near = i < 40, d = near ? R + 110 + rnd() * 70 : R + LANDING + 120 + rnd() * 1500, x = Math.sin(a) * d, z = Math.cos(a) * d, size = (near ? 0.5 : 0.9) + Math.pow(rnd(), 2) * (near ? 0.9 : 3);
     o.position.set(x, snowHeight(x, z), z);
     o.rotation.set(0, rnd() * 6, 0);
     o.scale.setScalar(size);

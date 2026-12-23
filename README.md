@@ -77,6 +77,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `campfire.js` | The campfires, and how warm you are |
 | `ice-picks.js` | The ice picks on the snowy mountain |
 | `leopard.js` | The snow leopard |
+| `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |
 | `boosts.js` | Opening chests, and the boosts inside them |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |
