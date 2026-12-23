@@ -107,8 +107,8 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
-// In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const BEST_UPGRADES = { shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
+// In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
 const powers = () => (race.on ? RACE_UPGRADES : save.upgrades);
 // What the upgrades do

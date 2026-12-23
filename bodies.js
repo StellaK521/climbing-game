@@ -138,18 +138,26 @@ const bodyShape = (() => {
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
     }
-    // The same skin with open hands
-    let open;
-    const openHands = () => {
-      if (open) return open;
-      const spots = unpack(Uint16Array, OPEN_HANDS.spots), move = unpack(Int16Array, OPEN_HANDS[sex]), to = at.slice();
-      spots.forEach((s, i) => { for (let k = 0; k < 3; k++) to[s * 3 + k] += move[i * 3 + k] * OPEN_HANDS.scale; });
-      return (open = {
-        position: new THREE.BufferAttribute(spread(to, 3, Float32Array).map((v) => v * SIZE), 3),
-        normal: new THREE.BufferAttribute(spread(normalsOf(to), 3, Float32Array), 3),
+    // How the skin moves when the hands relax or open: for each corner in "list", which hand it is on and the way it goes
+    let hands;
+    const handShapes = () => {
+      if (hands) return hands;
+      const spots = unpack(Uint16Array, OPEN_HANDS.spots), touched = new Uint8Array(SPOTS);
+      for (const s of spots) touched[s] = 1;
+      const list = [];
+      for (let i = 0; i < n; i++) if (touched[from[i]]) list.push(i);
+      const ways = [RELAXED_HANDS, OPEN_HANDS].map((all) => {
+        const move = unpack(Int16Array, all[sex]), to = at.slice();
+        spots.forEach((s, i) => { for (let k = 0; k < 3; k++) to[s * 3 + k] += move[i * 3 + k] * OPEN_HANDS.scale; });
+        const turned = normalsOf(to), pick = (now, was, size) => Float32Array.from({ length: list.length * 3 }, (_, j) => {
+          const s = from[list[(j / 3) | 0]] * 3 + (j % 3);
+          return (now[s] - was[s]) * size;
+        });
+        return { position: pick(to, at, SIZE), normal: pick(turned, normal, 1) };
       });
+      return (hands = { list, side: list.map((i) => (at[from[i] * 3] > 0 ? 1 : 0)), relaxed: ways[0], open: ways[1] });
     };
-    return (made[key] = { key, who, build, at, normal, geometry, openHands, lifted: made[key + "lifted"] });
+    return (made[key] = { key, who, build, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
   };
 })();
 
