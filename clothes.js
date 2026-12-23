@@ -664,7 +664,7 @@ const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26", "#3a2117"];
 const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
 
-// The styles are made of strands (hair-data.js), except the last three (body-data.js).
+// The styles are made of strands (hair-data.js), except the last two (body-data.js).
 // "tails" are the parts that swing: "one" down the middle of the back, "two" beside each other, or "high" on the sides.
 // "room" is how far their middle stays from the back. "knot" is hair that is tied at the back. "round" hair is wide all around the head.
 const HAIRS = [
@@ -677,7 +677,7 @@ const HAIRS = [
   { id: "curls", name: "Short curly" },
   { id: "cornrows", name: "Cornrows" },
   { id: "afro", name: "Afro", round: true },
-  { id: "bun", name: "Bun", shape: "tied", knot: true },
+  { id: "bun", name: "Bun", knot: true },
   { id: "short", name: "Short" },
   { id: "buzz", name: "Buzz cut" },
 ];

@@ -224,17 +224,11 @@ function makeModel() {
   strandHair.frustumCulled = false;
   strandHair.castShadow = strandHair.receiveShadow = true;
   root.add(strandHair);
-  // Long strands, for a bun
-  const streaks = makeTexture(makeCanvas(128, 32, (g, size) => {
-    for (let x = 0; x < size; x++) { g.fillStyle = `hsl(20 6% ${62 + 22 * Math.sin(x * 0.7) * Math.sin(x * 0.23) + 16 * Math.sin(x * 2.9 + 1)}%)`; g.fillRect(x, 0, 1, 32); }
-  }));
-  // A bun, tied where the hair comes together
-  const bun = solid(face, new THREE.SphereGeometry(3.9, 28, 20), new THREE.MeshStandardMaterial({ map: streaks, roughness: 0.55 }));
-  const knot = V();
   function fitHair() {
     const name = style.shape || style.id, strands = isStrands(name), sculpted = isSculpted(name), light = sculpted ? 1.35 : strands ? 2.2 : 1.5, fit = measureHead(shape).hat;
     const press = coversHair(hat) && underHat(hat, style.knot, style.round);
     const squeeze = press && ((q, tail) => {
+      if (tail && style.id === "bun") return ["frog", "bucket", "fur"].includes(hat);   // no room for a bun under these
       if (tail && (style.knot || style.tails === "high")) return false;   // tied high, these come out of the hat
       const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]), out = Math.max(0, press(...p) + (strands && hat !== "cap" ? 0.3 : 0));
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
@@ -265,14 +259,6 @@ function makeModel() {
       hairMesh.geometry = wisps.geometry = headThing(name, shape, squeeze, hat);
       [hairMesh.material, wisps.material] = materials;
     }
-    bun.visible = style.id === "bun" && !["frog", "bucket", "fur"].includes(hat);
-    if (bun.visible) {
-      // Where the hair is tied: the spot furthest back
-      const { index, attributes: { position } } = headThing(name, shape);
-      knot.set(0, 0, 0);
-      for (const i of index.array) if (position.getZ(i) > knot.z) knot.set(0, position.getY(i), position.getZ(i));
-      bun.position.copy(knot).multiplyScalar(SIZE);
-    }
   }
   // Puts the flower behind the ear, on top of the hair
   const FLOWER_WAY = V(-0.96, 0.24, -0.12).normalize(), FLOWER_FACE = V(-0.74, 0.12, -0.66).normalize(), FLOWER_FROM = V(0, 32, 1);
@@ -298,7 +284,6 @@ function makeModel() {
     skin.material.color.set(skinColour).multiplyScalar(1.42);
     hair.color.set(look.colour);
     brows.material.color.copy(hair.color).multiplyScalar(0.8);
-    bun.material.color.copy(hair.color).multiplyScalar(1.5);
     const { round } = style;
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     if (style.round !== round) hideCovered();
