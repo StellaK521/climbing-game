@@ -396,7 +396,7 @@ function updateLobby(dt) {
   podium.racers.forEach((r, i) => asRacer(r, () => {
     // Hands on the hips, and now and then a wave
     const { chest, hands } = body, spot = party.on ? LOBBY_SPOTS[i] : { x: 15 }, x = podium.spot.x + spot.x, { z } = podium.spot, t = view.time + i * 2.3;
-    spring(chest, _cheer.set(x, STAND - 3 + Math.sin(t * 2.2) * 1.2, z), 90, 12, dt);
+    spring(chest, _cheer.set(x, STAND - 2 + Math.sin(t * 2.2) * 1.2, z), 90, 12, dt);
     hipsFollow(dt);
     standFeet(x, 0, z, dt);
     follow(hands[0], handOnHip(-1, z, _cheer), 9, dt);

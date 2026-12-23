@@ -806,8 +806,9 @@ function dynoFeet(dt, move) {
   });
 }
 
+const FEET_APART = 13;   // how far each foot is from the middle when she stands: almost right under the hip
 function standFeet(x, y, z, dt, speed = 12) {
-  body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? 15 : -15), y + 8, z + (i ? 2 : -2)), speed, dt); });
+  body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? FEET_APART : -FEET_APART), y + 8, z + (i ? 2 : -2)), speed, dt); });
 }
 
 function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
@@ -870,7 +871,7 @@ function updateClimber(dt) {
     } else if (aim) hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 52, chest.p.z + 32), 9, dt));
   } else if (mode === "title" || mode === "won") {
     const s = flat(at), breathe = Math.sin(view.time * 2.2) * 1.2;
-    _hang.set(s.x, at.h + STAND - 3 + breathe, s.z);
+    _hang.set(s.x, at.h + STAND - 2 + breathe, s.z);
     spring(chest, _hang, 90, 12, dt);
     hipsFollow(dt);
     standFeet(s.x, at.h, s.z, dt);
@@ -1261,11 +1262,12 @@ function drawClimberModel() {
     const rungs = onWall && f.place && f.place.ladder;
     if (onWall && !rungs) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
+    if (front || mode === "won" || mode === "platform") _w.x = s * 0.1;   // standing: the knees go forward, not out
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
     if (onLip() && !f.place || onWall && f.place && f.place.top) _w.set(s * 0.45, 0, -1);
     if (mode === "press") { const k = f.up || 0, wide = k * (1 - smooth(((game.move ? game.move.t : 1) - 0.8) / 0.18)); _w.set(s * mix(0.4, 0.85, wide), 0.6 * wide, mix(-1, -0.25, wide)); _b.z += 6 * k; }   // knees forward, and out beside her as a foot comes up
     if (rungs) _w.set(s * 0.3, 0.3, -1);   // on a ladder the knees go forward, and hardly to the side
-    if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
+    if (walking) _w.set(s * 0.1, 0, -1).applyAxisAngle(UP, yaw);
     if (mode === "rest") superPower.knee(side, _w);
     poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
