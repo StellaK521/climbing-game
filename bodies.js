@@ -52,14 +52,53 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
   });
 }
 
-// One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped)
+// Faces that are not the ordinary one, for characters. Each line moves the skin around a spot, on both sides of the face:
+// [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
+const FACES = {
+  jan: [
+    [[2.5, 18.1, -11.6], 1.3, [-0.02, 0.42, 0.08]],   // a small smile
+    [[5.2, 21.6, -9.6], 2.2, [0.1, 0.2, -0.3]],      // high, round cheeks
+    [[5.8, 18, -8.6], 2.8, [-0.4, 0, 0]],             // which go in below
+    [[0, 24.4, -12.8], 1.8, [0, 0, -0.95]],           // a straight nose with a high bridge
+    [[0, 21.2, -14.5], 1.2, [0, -0.2, -0.4]],         // a long, round tip
+    [[0.6, 21.1, -14.1], 0.75, [0.24, 0.05, -0.1]],
+    [[1.35, 21.1, -12.8], 0.85, [0.32, 0.1, -0.15]],  // and round nostrils
+    [[5.4, 15.4, -6.5], 3.2, [-0.75, 0.3, 0]],        // a soft, narrow jaw
+    [[2.6, 14.6, -10.6], 1.6, [-0.5, 0.1, 0]],        // and a small, round chin
+    [[0, 14, -11.2], 1.6, [0, 0.1, -0.25]],
+    [[3.6, 27, -11.4], 0.8, [0, -0.22, -0.04]],       // calmer eyes
+    [[3.7, 27.6, -11.5], 1.5, [0.1, 0.3, 0.1]],       // the eyebrows a little higher
+  ],
+};
+function shapeFace(at, face) {
+  for (let i = 0; i < at.length; i += 3) {
+    const [x, y, z] = [at[i], at[i + 1], at[i + 2]], s = x < 0 ? -1 : 1;
+    if (y < 11 || Math.abs(x) > 12) continue;
+    for (const [[mx, my, mz], wide, move] of FACES[face]) {
+      // Both sides pull in the middle, so that nothing jumps there
+      for (const side of mx ? [1, -1] : [1]) {
+        const w = Math.exp(-((x * s - mx * side) ** 2 + (y - my) ** 2 + (z - mz) ** 2) / (wide * wide));
+        if (w < 0.002) continue;
+        at[i] += s * side * move[0] * w; at[i + 1] += move[1] * w; at[i + 2] += move[2] * w;
+      }
+    }
+  }
+}
+
+// One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped). It can also be between two builds.
+// face is one of FACES, or nothing for the ordinary face.
 const bodyShape = (() => {
   const made = {};
-  return (who, build) => {
-    const key = who + build;
+  return (who, build, face = "") => {
+    const key = who + build + face;
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
-    const at = Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale);
+    const between = (kind, list) => {
+      const low = unpack(kind, list[Math.floor(build)]), high = build % 1 && unpack(kind, list[Math.ceil(build)]);
+      return high ? Float32Array.from(low, (v, i) => mix(v, high[i], build % 1)) : low;
+    };
+    const at = Float32Array.from(between(Int16Array, BODY_DATA.at[sex]), (v) => v * BODY_DATA.scale);
+    if (face) shapeFace(at, face);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -76,7 +115,7 @@ const bodyShape = (() => {
     };
     const normal = normalsOf(at);
 
-    const shade = unpack(Uint8Array, BODY_DATA.shade[sex][build]), n = from.length;
+    const shade = between(Uint8Array, BODY_DATA.shade[sex]), n = from.length;
     const spread = (list, size, kind) => {
       const out = new kind(n * size);
       for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) out[i * size + k] = list[from[i] * size + k];

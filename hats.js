@@ -336,3 +336,95 @@ Object.assign(GARMENTS, {
     return { object: group, flower: all };
   },
 });
+
+// ---------- The peak cap ----------
+
+// A cap with a long peak, and an opening at the back for a ponytail. Its picture goes all the way around, with the front in the middle.
+// It is drawn in the measurements of hats: across from the middle of the front, and up from the edge.
+const CAP = { wide: 12.2, top: 46.2, flat: 0.35, high: 11.2, opening: { wide: 4.6, from: 2.4, to: 10.8 } };
+const GOAT = "M-3.7 -3.6Q-2.6 -4.9-.4 -4.6Q1 -4.9 2 -5.7L3 -5.3L4.4 -4.1L4.2 -3.5L3.3 -3.6L3 -2.5L2.5 -3.4Q2.2 -2.6 1.6 -2.3L2.7 -1.2L2.3 0H1.5L1.6 -1L.6 -2Q-.8 -1.6-2 -2L-2.6 -1.1L-1.9 0H-2.8L-3.7 -1.1L-3.4 -2.2Q-4 -2.8-3.7 -3.6Z" +
+  "M2.9 -5.2Q2.3 -9.1-1.5 -7Q.7 -7.3 1.3 -5ZM-3.5 -3.3L-4.7 -4.6L-3 -4.3Z";
+// The sign of Gurth Boss: two mountain goats on their rocks, with the sun between them
+function drawGurthBoss(g, { ink, sun }) {
+  g.fillStyle = sun;
+  g.beginPath(); g.arc(0, -7.5, 2.25, 0, 7); g.fill();
+  g.fillStyle = ink;
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(s * 4.1, -5.9);
+    g.scale(-s * 0.66, 0.66);
+    g.rotate(-0.12);
+    g.fill(new Path2D(GOAT));
+    g.restore();
+    g.beginPath(); g.moveTo(s * 7.3, -5.2); g.lineTo(s * 6.6, -5.7); g.lineTo(s * 2.6, -6.2); g.lineTo(s * 1.5, -5.4); g.lineTo(s * 3.4, -5.1); g.fill();
+  }
+  g.font = "3.9px 'Lilita One', 'Arial Black', sans-serif";
+  g.textAlign = "center";
+  g.fillText("Gurth Boss", 0, -1.3, 16.5);
+}
+function drawPeakCap(g, w, h, item) {
+  const X = w / (CAP.wide * Math.PI * 2), Y = (h * (1 - CAP.flat)) / CAP.high, { wide, from, to } = CAP.opening;
+  g.fillStyle = item.color;
+  g.fillRect(0, 0, w, h);
+  const stitches = (path) => {
+    g.lineWidth = 4; g.strokeStyle = item.dark; path(0);
+    g.lineWidth = 2; g.strokeStyle = "#ffffffa0"; g.setLineDash([9, 6]); path(-8); path(8); g.setLineDash([]);
+  };
+  // Six panels, with an eyelet in each one but the front ones
+  for (const u of [1 / 6, 2 / 6, 4 / 6, 5 / 6]) stitches((d) => { g.beginPath(); g.moveTo(u * w + d, 0); g.lineTo(u * w + d, h); g.stroke(); });
+  for (const u of [0.25, 0.75]) for (const [r, c] of [[11, item.dark], [5, "#4a2436"]]) { g.fillStyle = c; g.beginPath(); g.ellipse(u * w, h * 0.5, r * 0.7, r, 0, 0, 7); g.fill(); }
+  g.strokeStyle = item.dark; g.lineWidth = 2; g.setLineDash([9, 6]); g.strokeRect(-9, h - 1.1 * Y, w + 18, h); g.setLineDash([]);
+  g.save();
+  g.translate(w / 2, h);
+  g.scale(X * 0.92, Y * 0.9);
+  drawGurthBoss(g, item);
+  g.restore();
+  // The opening
+  for (const x of [0, w]) { g.save(); g.translate(x, h); g.scale(X, Y); g.beginPath(); g.ellipse(0, -from, wide, to - from, 0, Math.PI, 0); g.closePath(); g.globalCompositeOperation = "destination-out"; g.fill(); g.restore(); }
+}
+GARMENTS.peakCap = (item) => {
+  const object = new THREE.Group(), { wide, top, flat, high, opening } = CAP, cloth = (more) => new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, ...more });
+  // a: the direction, 0 is the front. up: how far from the edge, along the side of the cap.
+  const spot = (a, v) => {
+    const x = -Math.sin(a), z = -Math.cos(a), edge = hatEdge(1.2 + z * wide * 1.03), front = smooth((-z + 0.1) / 0.9), p = mix(2.4, 2.8, front), tall = top - edge, side = high / tall;
+    const round = (s) => Math.max(0, 1 - s ** p) ** (1 / p);
+    const up = v < flat ? round((v / flat) * round(side)) : side * (1 - (v - flat) / (1 - flat)), r = wide * (v < flat ? (v / flat) * round(side) : round(up));
+    return [x * r, edge + tall * up, 1.2 + z * r * 1.03];
+  };
+  const picture = makeCanvas(2048, 1024, (g, w, h) => drawPeakCap(g, w, h, item)), map = makeTexture(picture);
+  // Its letters can still be on their way
+  if (document.fonts) document.fonts.load("40px 'Lilita One'").then(() => { drawPeakCap(picture.getContext("2d"), 2048, 1024, item); map.needsUpdate = true; }).catch(() => {});
+  hatPiece(object, sheetShape(120, 60, (u, v) => spot((u - 0.5) * Math.PI * 2, v), { round: true }), cloth({ map, alphaTest: 0.5 }));
+  const button = hatPiece(object, new THREE.SphereGeometry(1, 16, 10), cloth({ color: item.color }));
+  button.position.set(0, top, 1.2);
+  button.scale.set(1.1, 0.5, 1.1);
+  const hem = cloth({ color: item.dark });
+  hatPiece(object, ropeAlong(Array.from({ length: 33 }, (_, i) => {
+    const t = (i / 32) * Math.PI, up = opening.from + Math.sin(t) * (opening.to - opening.from);
+    return spot(Math.PI + (Math.cos(t) * opening.wide) / wide, 1 - (up / high) * (1 - flat));
+  }), 0.3, 64), hem);
+  // The peak curves down to both sides
+  const REACH = 1.12, peak = (u, v, low = 0) => {
+    const s = u * 2 - 1, [x, y, z] = spot(s * REACH, 0.995), long = 9.6 * (1 - Math.abs(s) ** 2.6) ** 0.6;
+    return [x * (1 + 0.05 * v), y - low - v * (1.5 + 1.6 * s * s) * (long / 9.6) - 0.5 * v * v, z - v * long];
+  };
+  const above = makeTexture(makeCanvas(1024, 512, (g, w, h) => {
+    g.fillStyle = item.color; g.fillRect(0, 0, w, h);
+    g.strokeStyle = item.dark; g.lineWidth = 3; g.setLineDash([12, 7]);
+    for (let y = 60; y < h; y += 62) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  }));
+  // Small flowers on the dark side below
+  const below = makeTexture(makeCanvas(1024, 512, (g, w, h) => {
+    const rnd = makeRandom(12);
+    g.fillStyle = item.under; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 60; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 9 + rnd() * 9;
+      g.fillStyle = [item.color, "#5f86a8", "#f3e3da"][i % 3];
+      for (let k = 0; k < 5; k++) { g.beginPath(); g.arc(x + Math.cos(k * 1.257) * r * 0.7, y + Math.sin(k * 1.257) * r * 0.7, r * 0.5, 0, 7); g.fill(); }
+    }
+  }));
+  hatPiece(object, sheetShape(48, 14, (u, v) => peak(u, v)), cloth({ map: above }));
+  hatPiece(object, sheetShape(48, 14, (u, v) => peak(u, v, 0.45)), cloth({ map: below }));
+  hatPiece(object, ropeAlong(Array.from({ length: 41 }, (_, i) => peak(i / 40, 1, 0.22)), 0.36, 80), cloth({ color: item.under }));
+  return { object };
+};

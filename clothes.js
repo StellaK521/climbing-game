@@ -675,7 +675,7 @@ const CLOTHES = [
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
-const clothesById = (id) => CLOTHES.find((c) => c.id === id);
+const clothesById = (id) => CLOTHES.find((c) => c.id === id) || KITS.find((c) => c.id === id);   // KITS are in characters.js
 
 // ---------- Hair and skin ----------
 // These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
@@ -699,12 +699,13 @@ const HAIRS = [
   { id: "bun", name: "Bun", knot: true },
   { id: "buzz", name: "Buzz cut", dull: true },
   { id: "bald", name: "Bald" },
+  { id: "highpony", name: "High ponytail", tails: "one", room: -2, knot: true, character: true },   // only for characters
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
 // A "round" style bulges out right under the edge, and keeps some of its bumps.
 // The frog hood covers the ears and the back of the head too. The flower covers nothing.
-const coversHair = (hat) => hat !== "none" && hat !== "flower";
+const coversHair = (hat) => !["none", "flower"].includes(hat);
 const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
 const underHat = (hat, knot, round) => (x, y, z) => {
   const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + 0.4) - y, back = knot ? smooth((z - 8) / 3) : 0;
@@ -714,7 +715,7 @@ const underHat = (hat, knot, round) => (x, y, z) => {
 };
 
 // Climbing shoes. Pair 0 is barefoot, and the first upgrade in the shop gets pair 1 (see shoePair in save.js). To add a better
-// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js.
+// pair, add a picture to SHOE_PICTURES (before the last one, which a character wears) and a price to stepPrices in settings.js.
 //
 // Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
 // sides of the shoe. The heel is at 15 across, the toe at 850, the sole at 410 down and the ankle at 100.
@@ -813,11 +814,28 @@ const SHOE_PICTURES = [
     stroke("#77787c", 6, 30, 20, 200, 20);
     name(222, 250, 0.86, 44, dark, 285);
   },
+  // Red and blue, with laces and a strap. This pair is not for sale: a character wears it, see characters.js
+  (g) => {
+    const { area, stroke } = shoeKit(g), red = "#b8323a", blue = "#4d6d9c", navy = "#232f52", grey = "#8f97a6", black = "#26262a";
+    area(blue, -60, -160, 920, -160, 920, 510, -60, 510);
+    area(red, 170, 510, 250, 250, 330, 130, 470, 190, 560, 330, 540, 510);
+    area(red, 60, 60, 150, 90, 250, 230, 230, 330, 120, 260, 70, 170);
+    area(blue, 640, 150, 760, 200, 800, 330, 640, 330, 560, 250);
+    area(navy, -60, -160, 340, -160, 330, 110, 200, 112, 80, 78, -60, 60);   // the edge you put your foot in
+    area(navy, 400, -160, 720, -160, 660, 150, 560, 190, 430, 130);
+    for (const [x, y] of [[470, 84], [520, 108], [572, 132], [622, 158]]) { stroke("#11131a", 15, x - 34, y + 34, x + 34, y - 30); stroke(grey, 8, x - 34, y + 32, x + 34, y - 32); }
+    stroke("#7f1f28", 4, 250, 262, 330, 144, 462, 200, 548, 336);
+    stroke("#34507c", 4, 650, 164, 566, 254, 636, 336);
+    for (const [x1, y1, x2, y2] of SHOE_STRAPS[4]) { stroke(navy, 66, x1, y1, x2, y2); stroke(blue, 54, x1, y1, x2, y2); stroke(grey, 5, x1 + 6, y1 - 20, x2 + 6, y2 - 20); }
+    area(black, -60, 120, 66, 130, 104, 230, 150, 300, 250, 350, 420, 356, 590, 330, 700, 280, 770, 214, 920, 190, 920, 510, -60, 510);   // rubber
+    stroke("#46464b", 4, 66, 138, 106, 236, 152, 306, 250, 356, 420, 362, 592, 336);
+    for (let x = 640; x < 800; x += 34) stroke("#3c3c41", 5, x, 330 - (x - 640) * 0.35, x + 22, 372 - (x - 640) * 0.35);
+  },
 ];
 // Where a spot on a shoe is in its picture
 const onShoePicture = (y, z) => [15 + (6.8 - z) * 34, 410 - (y + 6.8) * 37];
 // Straps that lie on top of the shoe, for each pair: lines in its picture
-const SHOE_STRAPS = [[[80, 135, 270, 196], [282, 214, 446, 60], [495, 214, 470, 60]]];
+const SHOE_STRAPS = [[[80, 135, 270, 196], [282, 214, 446, 60], [495, 214, 470, 60]], [], [], [], [[262, 214, 440, 34]]];
 const SHOE_WIDE = 960, SHOE_TALL = 670;
 function shoeMaterial(draw) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.72 });
