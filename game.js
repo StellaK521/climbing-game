@@ -8,7 +8,7 @@ const H = 854;
 let W = 480;
 
 const game = {
-  // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, swept, won
+  // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
   over: false, overTime: 0,
@@ -395,6 +395,7 @@ function fall(reason, move, speed) {
   const c = body.chest;
   if (!move || !move.dyno) c.v.set(-40 * game.fallTurn, move ? 50 : -20, 120);
   else { c.v.z = 90; c.v.y = Math.min(c.v.y, 30); }
+  if (openParachute(reason)) return;   // see parachute.js
   for (const w of [body.hips, ...body.hands, ...body.feet]) w.v.copy(c.v);
   if (speed) c.v.copy(speed);
   startRagdoll(c.v);
@@ -541,7 +542,7 @@ function update(realDt) {
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.at;
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));

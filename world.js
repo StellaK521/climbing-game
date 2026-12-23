@@ -519,6 +519,11 @@ function updateCamera(dt) {
         _look.set(spot.x - aside * 0.5, SEA + 62, spot.z);
         quick = 5;
       }
+    } else if (mode === "chute") {
+      // Step back, to see the whole parachute and what is below
+      _eye.set(c.x * 0.6, c.y + 135, front + 730 * narrow);
+      _look.set(c.x * 0.8, c.y + 88, front);
+      quick = 8;
     } else if (mode === "swept") {
       // Step back, so the whole dragon fits
       _eye.set(c.x * 0.6, view.h + 40, front + 800 * narrow);

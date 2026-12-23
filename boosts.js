@@ -1,7 +1,7 @@
 // Boosts: what is inside the chests. She opens a chest with E, and the boost in it starts by itself.
 // SETTINGS says how long boosts last and how strong they are.
 
-const whileClimbing = () => game.mode !== "platform" && game.mode !== "mantle";   // no time is lost while she rests
+const whileClimbing = () => !["platform", "mantle", "chute"].includes(game.mode);   // no time is lost while she rests, or hangs from her parachute
 
 // How far a boost is upgraded: every two upgrades are one level. In a race everyone has the same boosts.
 const boostLevel = (id) => (race.on ? 0 : Math.floor(save.boostUpgrades[id] / SETTINGS.upgradesPerBoostLevel));
@@ -30,13 +30,25 @@ const BOOSTS = [
     inPlace: true,
     icon: '<path d="M7 17l-2 11M25 17l2 11M16 19v10" stroke="#dfe6ee" stroke-width="2.600" stroke-linecap="round"/><ellipse cx="16" cy="16" rx="14" ry="5.500" fill="#2f86e0"/><ellipse cx="16" cy="15.500" rx="10.500" ry="3.500" fill="#33302f"/><path d="M16 11V3M12.500 6L16 2.500 19.500 6" fill="none" stroke="#ffc93c" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/>',
   },
+  // A backpack on her back: see parachute.js. The ones with a price have to be bought first
+  {
+    id: "parachute", name: "Parachute", price: SETTINGS.parachutePrice, text: "A parachute! It opens if you fall",
+    about: "A backpack for your climber. If you fall while it is on, the parachute opens and you land on the platform below. The time only runs while you climb. When it is over, the backpack slips off.",
+    levels: SETTINGS.parachuteSeconds, now: "Stays on for", says: (n) => `${n} seconds`,
+    runs: whileClimbing,
+    icon: '<path d="M4 14a12 11 0 0 1 24 0z" fill="#e2412f"/><path d="M11 14c0-6 2.500-11 5-11s5 5 5 11z" fill="#fff4dc"/><path d="M4.500 14.500L14 25M27.500 14.500L18 25M11 14.500l4 9M21 14.500l-4 9" stroke="#dfe6ee" stroke-width="1.300" fill="none"/><rect x="11.500" y="22" width="9" height="8" rx="2.500" fill="#ffc93c"/>',
+    start() {},
+    end: () => dropPack(),
+  },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
 const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
 
+const ownsBoost = (b) => !b.price || save.boostsBought.includes(b.id);
+
 // The equipped boosts are the ones that can be in a chest. There is always at least one.
 function tidyBoosts() {
-  save.boosts = [...new Set(save.boosts)].filter(boostById).slice(0, SETTINGS.boostSlots);
+  save.boosts = [...new Set(save.boosts)].filter((id) => boostById(id) && ownsBoost(boostById(id))).slice(0, SETTINGS.boostSlots);
   if (!save.boosts.length) save.boosts = BOOSTS.slice(0, SETTINGS.boostSlots).map((b) => b.id);
 }
 tidyBoosts();
@@ -46,6 +58,15 @@ function equipBoost(id) {
   if (on ? save.boosts.length === 1 : save.boosts.length >= SETTINGS.boostSlots) { sound.no(); return; }
   save.boosts = on ? save.boosts.filter((b) => b !== id) : [...save.boosts, id];
   sound.tick();
+  storeSave();
+  drawShop();
+}
+
+// A new boost is equipped at once if there is room for it
+function buyBoost(id) {
+  if (!pay(boostById(id).price)) return;
+  save.boostsBought.push(id);
+  if (save.boosts.length < SETTINGS.boostSlots) save.boosts.push(id);
   storeSave();
   drawShop();
 }
@@ -65,6 +86,7 @@ function clearBoosts() {
   boosts = {};
   game.opening = null;   // { chest, t } while she opens a chest
   game.bounce = null;    // { chest, t, to, step } while she jumps off a trampoline
+  clearParachute();
 }
 
 function startBoost(id) {
@@ -127,7 +149,9 @@ function updateBoosts(dt) {
   for (const id in boosts) {
     if (boosts[id] <= 0 || game.over || !boostById(id).runs()) continue;
     boosts[id] -= dt;
-    if (boosts[id] <= 0) sound.boostEnd();
+    if (boosts[id] > 0) continue;
+    sound.boostEnd();
+    boostById(id).end?.();
   }
   pullCoins(dt);
   // Chalk dust falls from the hand that holds on

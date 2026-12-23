@@ -909,6 +909,8 @@ function updateClimber(dt) {
   } else if (mode === "getup") {
     updateRising(dt);   // see race.js
     return;
+  } else if (mode === "chute") {
+    updateChute(dt);   // see parachute.js
   } else if (mode === "swept") {
     // Hanging from the claws of the dragon
     const e = game.dragon, low = DRAGON_HANG;
@@ -1220,8 +1222,8 @@ function updateHair(step) {
       _spine.x = lie ? lie * clamp(_spine.x * lie, 4.4 * SIZE, mix(7, 10, smooth((8 - y) / 40)) * SIZE) : clamp(_spine.x * 0.985, -5 * SIZE, 5 * SIZE);
       // Out over a collar or a hood little by little: when a link has to go further than it can reach, the braid folds
       const reach = (_tied.z + i * LINK * 0.72) / SIZE - room;
-      const under = back ? Math.max(backAt(model.shape, y), Math.min(backAt(back, y) - 0.4, reach)) : backAt(model.shape, y);
-      _spine.z = Math.max(_spine.z, (under + room) * SIZE + bentDown() * 9);
+      const under = back ? Math.max(backAt(model.shape, y), Math.min(backAt(back, y) - 0.4, reach)) : backAt(model.shape, y), bag = Math.min(packBack(y), reach);   // see parachute.js
+      _spine.z = Math.max(_spine.z, (Math.max(under, bag) + room) * SIZE + bentDown() * 9);
       for (const arm of hairArms) liftOff(_spine, arm);
     }
     at.copy(_spine).applyQuaternion(quaternion).add(position);

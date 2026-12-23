@@ -45,7 +45,7 @@ const saveCode = (() => {
       most(save.upgrades, mine.upgrades);
       most(save.boostUpgrades, mine.boostUpgrades);
       for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);
-      for (const k of ["maps", "owned"]) save[k] = [...new Set([...save[k], ...mine[k]])];
+      for (const k of ["maps", "owned", "boostsBought"]) save[k] = [...new Set([...save[k], ...mine[k]])];
       tidy();
     } catch (e) {
       Object.assign(save, mine);
