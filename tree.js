@@ -73,6 +73,7 @@ function buildTree(seed) {
   view.h = 0;
   tree = { points: [], sections: [], coins: [], platforms: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
+  if (onSnow()) ground.deck.fire = START_FIRE;   // see campfire.js
   tree.points.push(ground);
   tree.last = ground;
   tree.next = planNext();
@@ -112,8 +113,8 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
 const coveredBy = (deck, a, extra = 0) => (deck.ledge ? Math.abs(turnBetween((deck.lo + deck.hi) / 2, a)) < (deck.hi - deck.lo) / 2 + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
 const chestNear = (deck, a) => (deck.chest && !deck.chest.trampoline ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
-// How far out you walk: near the trunk, but around the outside of the gaps and of a chest. You walk over a trampoline.
-const walkRad = (deck, a) => (deck.ground ? R + 70 : mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
+// How far out you walk: near the trunk, but around the outside of the gaps, of a chest and of a campfire. You walk over a trampoline.
+const walkRad = (deck, a) => (deck.ground ? R + 70 : mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a), fireNear(deck, a))) / 0.27)));
 
 // Some platforms and ledges have a chest at the back, in one of these spots. Chests have their own random
 // numbers, so they do not change the rest of the tree.

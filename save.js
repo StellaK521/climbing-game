@@ -17,7 +17,7 @@ const newSave = () => ({
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
   sounds: { effects: true, background: true },   // the two switches under the sound button
-  bests: { tree: 0, cliff: 0, sea: 0 },   // the best climb on each map, in metres
+  bests: { tree: 0, cliff: 0, sea: 0, snow: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
@@ -42,7 +42,7 @@ function readSave(old) {
   Object.assign(save, newSave());
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
-  for (const id of ["cliff", "sea"]) {
+  for (const id of ["cliff", "sea", "snow"]) {
     save.bests[id] = whole(old.bests?.[id], 1e6);
     if (Array.isArray(old.maps) && old.maps.includes(id)) save.maps.push(id);
   }
@@ -90,7 +90,7 @@ try { readSave(JSON.parse(localStorage.getItem(SAVE_KEY)) || {}); } catch (e) { 
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
-  return save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea"].includes(id));
+  return save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow"].includes(id));
 }
 
 // How the climber looks. Every two strength tiers open a build, and the player can pick any that are open.
