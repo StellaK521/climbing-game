@@ -153,6 +153,34 @@ function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c69
 
 // ---------- The hibiscus ----------
 
+// Worn leather: light, because the material gives it its colour
+function drawLeather(g, w, h) {
+  const rnd = makeRandom(21);
+  g.fillStyle = "#cfc6bd"; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    const x = rnd() * w, y = rnd() * h, far = 6 + rnd() * 26, spot = g.createRadialGradient(x, y, 0, x, y, far), c = rnd() < 0.5 ? "255,240,220" : "70,45,30";
+    spot.addColorStop(0, `rgba(${c},.2)`); spot.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = spot; g.fillRect(x - far, y - far, far * 2, far * 2);
+  }
+  g.lineWidth = 0.8;
+  for (let i = 0; i < 700; i++) {
+    const x = rnd() * w, y = rnd() * h, a = rnd() * 6.28;
+    g.strokeStyle = `rgba(50,30,20,${0.1 + rnd() * 0.22})`;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); g.stroke();
+  }
+}
+// Amber glass: darker at the edge, with cloudy light spots
+function drawAmber(g, w, h) {
+  const rnd = makeRandom(8), base = g.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.52);
+  for (const [t, c] of [[0, "#dd8238"], [0.55, "#c9662a"], [0.85, "#9c431b"], [1, "#6d2a10"]]) base.addColorStop(t, c);
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 46; i++) {
+    const x = w * (0.15 + rnd() * 0.7), y = h * (0.15 + rnd() * 0.7), far = 18 + rnd() * 62, spot = g.createRadialGradient(x, y, 0, x, y, far), c = rnd() < 0.62 ? "247,176,96" : "120,48,18";
+    spot.addColorStop(0, `rgba(${c},.26)`); spot.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = spot; g.fillRect(0, 0, w, h);
+  }
+}
+
 function drawPetal(g, w, h) {
   const rnd = makeRandom(4), fade = g.createLinearGradient(0, h, 0, 0);
   for (const [t, c] of [[0, "#8c0a22"], [0.1, "#b81335"], [0.24, "#df3f66"], [0.4, "#f07f7c"], [0.55, "#f8b45a"], [0.72, "#fbc83f"], [1, "#fdd350"]]) fade.addColorStop(t, c);
@@ -290,6 +318,100 @@ Object.assign(GARMENTS, {
       p.needsUpdate = true;
     }
     return { object: group };
+  },
+
+  // Old leather goggles, pushed up onto the hair. They count as glasses, so nobody wears both.
+  // Everything is drawn on a band around the head: "along" goes to the side from the middle of the front, "up" goes up and
+  // "out" goes away from the hair. settle() lays the band on whatever is there: skin, hair or a hat.
+  headGoggles: (item, body) => {
+    const group = new THREE.Group(), M = [0, 33, 1.2], TURNS = 72, leather = makeTexture(makeCanvas(256, 256, (g, w, h) => drawLeather(g, w, h)), true);
+    const frame = new THREE.MeshStandardMaterial({ color: item.color, map: leather, bumpMap: leather, bumpScale: 1.1, roughness: 0.58, side: THREE.DoubleSide });
+    const strap = new THREE.MeshStandardMaterial({ color: item.strap, map: leather, bumpMap: leather, bumpScale: 0.9, roughness: 0.75, side: THREE.DoubleSide });
+    const view = makeTexture(makeCanvas(512, 320, (g, w, h) => drawAmber(g, w, h)));
+    const glass = new THREE.MeshStandardMaterial({ map: view, emissive: "#ffffff", emissiveMap: view, emissiveIntensity: 0.16, roughness: 0.16, metalness: 0.1, side: THREE.DoubleSide });
+    const pieces = {}, add = (name, material) => { pieces[name] = hatPiece(group, new THREE.BufferGeometry(), material); };
+    ["left", "right", "bridge", "knob"].forEach((name) => add(name, frame));
+    add("strap", strap);
+    ["glassLeft", "glassRight"].forEach((name) => add(name, glass));
+
+    // How high above the middle of the head the band is: over the forehead in front, just above the ears, low at the back
+    const lift = (turn) => mix(-0.24, item.high, ((Math.cos(turn) + 1) / 2) ** 1.25);
+    const way = (turn, up) => [Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)];
+    const BRIDGE = 1.15, WIDE = 4.75;   // half of the bridge, and half of a glass
+    // The edge of a glass, seen from the front: high beside the nose, and lower and rounder on the outside
+    const edge = (t) => {
+      const c = Math.cos(t), s = Math.sin(t), x = Math.sign(c) * Math.abs(c) ** 0.86 * WIDE;
+      return [BRIDGE + 1.2 + WIDE + x, Math.sign(s) * Math.abs(s) ** 0.86 * mix(2.35, 2.95, (x / WIDE + 1) / 2) - 0.32 * x - 0.45];
+    };
+
+    // spots: everything on the head that the goggles lie on, in the measurements of hats
+    function settle(spots, body) {
+      const reach = headReach(body), far = Array.from({ length: TURNS }, () => []);
+      for (let i = 0; i < spots.length; i += 3) {
+        const x = spots[i] - M[0], y = spots[i + 1] - M[1], z = spots[i + 2] - M[2], long = Math.hypot(x, y, z), turn = Math.atan2(x, -z);
+        const high = (Math.asin(y / long) - lift(turn)) * long, front = Math.abs(turn) < 1.1;
+        if (high < (front ? -3.4 : -1.3) || high > (front ? 3.4 : 1.3)) continue;
+        far[(Math.round((turn / (Math.PI * 2)) * TURNS) + TURNS) % TURNS].push(long);
+      }
+      let r = far.map((list, i) => {
+        const turn = (i / TURNS) * Math.PI * 2, d = way(turn, lift(turn));
+        // The same spot, seen from the middle that headReach() uses
+        const skin = [0, 1, 2].map((k) => M[k] + d[k] * 11.5 - HOOD_MIDDLE[k]), size = Math.hypot(...skin), bare = 11.5 + reach(...skin.map((v) => v / size)) - size;
+        list.sort((a, b) => a - b);
+        const top = list.length > 3 ? list[Math.floor(list.length * 0.93)] : 0;
+        return clamp(top, bare + 0.15, bare + mix(2.2, 9, smooth((Math.cos(turn) + 0.35) / 0.6)));   // at the back, long hair hangs over the strap
+      });
+      const at = (list, i) => list[(i + TURNS) % TURNS];
+      r = r.map((v, i) => Math.max(v, at(r, i - 1), at(r, i + 1)));
+      for (let pass = 0; pass < 4; pass++) r = r.map((v, i) => (at(r, i - 1) + v * 2 + at(r, i + 1)) / 4);
+      // How far around the head a distance along the band is
+      const turns = [0], step = 0.25;
+      const radius = (turn) => { const t = ((turn / (Math.PI * 2)) * TURNS + TURNS * 4) % TURNS, i = Math.floor(t); return mix(at(r, i), at(r, i + 1), t - i); };
+      while (turns[turns.length - 1] < Math.PI) { const t = turns[turns.length - 1]; turns.push(t + step / (radius(t) * Math.cos(lift(t)))); }
+      const turnAt = (along) => { const t = Math.min(Math.abs(along) / step, turns.length - 1.001), i = Math.floor(t); return Math.sign(along) * mix(turns[i], turns[i + 1], t - i); };
+      const place = (along, up, out) => {
+        // The glasses lean forward, so that you see them from the front
+        const lean = 0.42 * Math.max(0, up + 3) * (1 - smooth((Math.abs(along) - 9) / 5));
+        const turn = turnAt(along), far = radius(turn) + out + lean;
+        return way(turn, lift(turn) + up / far).map((v, k) => M[k] + v * far);
+      };
+
+      const PROFILE = [[-0.35, 0.75], [-0.15, 1.55], [0.2, 1.95], [0.65, 1.95], [1.05, 1.5], [1.3, 0.7], [1.45, -3.2]];   // from the glass outwards: how wide, how high
+      const rim = (side) => sheetShape(56, PROFILE.length - 1, (u, v) => {
+        const t = u * Math.PI * 2, [x, y] = edge(t), [x1, y1] = edge(t - 0.02), [x2, y2] = edge(t + 0.02), long = Math.hypot(x2 - x1, y2 - y1) || 1;
+        const [wide, out] = PROFILE[Math.round(v * (PROFILE.length - 1))];
+        return place(side * (x + ((y2 - y1) / long) * wide), y - ((x2 - x1) / long) * wide, out);
+      }, { round: true, flip: side < 0 });
+      const lens = (side) => {
+        const g = sheetShape(40, 10, (u, v) => {
+          const [x, y] = edge(u * Math.PI * 2), [cx, cy] = [BRIDGE + 1.2 + WIDE, -0.35];
+          return place(side * mix(cx, x, v), mix(cy, y, v), 0.8 + 0.95 * (1 - v * v));   // it bulges out a little
+        }, { round: true, flip: side < 0 });
+        const { uv } = g.attributes;
+        for (let i = 0; i < uv.count; i++) { const [x, y] = edge(uv.getX(i) * Math.PI * 2), v = 1 - uv.getY(i); uv.setXY(i, 0.5 + (side * v * (x - BRIDGE - 1.2 - WIDE)) / 10, 0.5 + (v * (y + 0.35)) / 8); }
+        return g;
+      };
+      const start = BRIDGE + 1.2 + WIDE * 2 + 0.6, total = turns.length * step;
+      const shapes = {
+        right: rim(1), left: rim(-1), glassRight: lens(1), glassLeft: lens(-1),
+        // Leather between the glasses, with a round knob on it
+        bridge: sheetShape(10, 12, (u, v) => {
+          const x = (u * 2 - 1) * (BRIDGE + 0.6), a = v * Math.PI;
+          return place(x, 0.55 + Math.cos(a) * (1.05 + 0.25 * (x / BRIDGE) ** 2), Math.sin(a) * 1.7 - 0.3);
+        }),
+        knob: new THREE.SphereGeometry(0.72, 16, 12).scale(1, 1, 0.8).translate(...place(0, 0.6, 1.5)),
+        // The strap, wide where it is sewn to the frame
+        strap: sheetShape(120, 8, (u, v) => {
+          const long = start + u * 2 * (total - start), side = long < total ? 1 : -1, along = long < total ? long : 2 * total - long;
+          const sewn = 1 - smooth((along - start) / 4), a = v * Math.PI;
+          return place(side * along, mix(0, -1.35, sewn) + Math.cos(a) * mix(0.95, 1.5, sewn), Math.sin(a) ** 0.5 * mix(0.55, 1, sewn) - 0.15);
+        }),
+      };
+      shapes.strap.attributes.uv.array.forEach((v, i, all) => { all[i] = i % 2 ? v * 0.5 : v * 9; });
+      for (const name in pieces) { pieces[name].geometry.dispose(); pieces[name].geometry = shapes[name]; }
+    }
+    settle([], body);
+    return { object: group, settle };
   },
 
   // A hibiscus behind the ear. climber.js puts it on top of the hair.

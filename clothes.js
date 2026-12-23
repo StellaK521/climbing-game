@@ -677,6 +677,7 @@ const CLOTHES = [
   { id: "eyes-goggles-pink", slot: "eyes", name: "Pink Gurthley goggles", price: 40, make: "goggles", pattern: "goggles", color: "#202327", A: "#e9ecf0", B: "#aab0ba", C: "#d3d7de", print: goggleView({ high: "#9fb0a8", sun: "#f6dfa6", low: "#dc8fc4", snow: "#c873b4", rock: "#6d4a45", word: "GURTHLEY" }) },
   { id: "eyes-goggles-blue", slot: "eyes", name: "Blue mirror goggles", price: 40, make: "goggles", pattern: "goggles", color: "#35b6c4", A: "#f3f6f8", B: "#3b2f86", C: "#35b6c4", print: goggleView({ high: "#0a5fc4", sun: "#e6fbff", low: "#2fb4f2", snow: "#1690dd", rock: "#07447f" }) },
   { id: "eyes-goggles-silver", slot: "eyes", name: "Silver mirror goggles", price: 40, make: "goggles", pattern: "goggles", color: "#17181a", A: "#2c2e31", B: "#0f1011", C: "#1c1d20", print: goggleView({ high: "#23435f", sun: "#ffffff", low: "#a9bccb", snow: "#c9ced4", rock: "#33475a" }) },
+  { id: "eyes-leather", slot: "eyes", name: "Leather head goggles", price: 65, make: "headGoggles", color: "#5a3a26", strap: "#3a261a", high: 0.64 },
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
