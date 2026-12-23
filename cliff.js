@@ -22,6 +22,7 @@ const around = (a, count, y) => bumps((a / (Math.PI * 2)) * count, y, count, tru
 // How far the rock comes out at each spot: big blocks, cracks between them, and layers
 function cliffRadius(a, h) {
   if (onSea()) return seaRadius(a, h);
+  if (onGym()) return gym.radius(a, h);
   if (onSnow()) return snowRadius(a, h);
   const big = around(a, 17, h / 300), tilt = h + around(a, 11, h / 500 + 40) * 90;
   const crack = 1 - Math.abs(Math.sin(a * 7 + around(a, 22, h / 230 + 80) * 1.9));
@@ -50,14 +51,15 @@ function planCliff() {
   const bringCloser = (p, before, most) => { while (moveDistance(before, p) > most - 4 && p.h > before.h + 20) p.h -= 4; };
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
-  const next = Math.min(from.h + mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard) * PX, finish);
+  const learning = tutorial.on && from.ground;   // the first ledge is lower then, and nothing on the way needs a dyno
+  const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(SETTINGS.platformGapStart, SETTINGS.platformGapEnd, hard)) * PX, finish);
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
   while (cur.h < next - 55) {
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
     const across = between(-50, 50) + clamp((goal - cur.a) * R * 0.3, -24, 24);
-    const jump = m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36);
+    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36);
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
     else cur = addHold(rnd() < 0.26 ? "big" : "small", cur.a + across / R, cur.h + between(46, 74));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
@@ -96,12 +98,12 @@ function planCliff() {
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(onSnow() ? 320 : 270, 430)), { deck } = platform, LEDGES = 7, apart = (Math.PI * 2) / LEDGES;
+  const platform = addLedge(cur, between(onSnow() ? 320 : 270, 430)), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
   for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), onSnow() ? between(300, 340) : between(180, 260));
 
   // Is there room on the rock for a hold here?
   const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 500);
-  const boxes = new Map(), COLUMNS = 35;   // the holds in every box of about 100 by 100, so only the close ones have to be looked at
+  const boxes = new Map(), COLUMNS = Math.floor((R * Math.PI * 2) / 100);   // the holds in every box of about 100 by 100, so only the close ones have to be looked at
   const box = (a, h, i = 0, j = 0) => {
     const column = Math.floor((a / (Math.PI * 2)) * COLUMNS) + i;
     return (Math.floor(h / 100) + j) * COLUMNS + ((column % COLUMNS) + COLUMNS) % COLUMNS;
@@ -146,6 +148,11 @@ function planCliff() {
     if (!free(a, h, thin ? 74 : 60)) continue;
     note(addHold(rnd() < 0.2 ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
+  }
+
+  if (onGym()) {
+    // Its walls go in and out more, so the holds and the coins on them do too
+    for (const p of [...points, ...coins]) if (p.kind !== "platform" && !p.near) p.rad += gym.radius(p.a, p.h) - R;
   }
 
   points.sort((p, q) => p.h - q.h);

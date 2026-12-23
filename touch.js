@@ -86,14 +86,15 @@ $("game").addEventListener("pointerdown", (e) => {
   const box = canvas.getBoundingClientRect(), x = ((e.clientX - box.left) / box.width) * W, y = ((e.clientY - box.top) / box.height) * H;
   const finger = (26 / box.height) * H;   // a fingertip is less exact than a mouse
   let best = null, least = Infinity;
-  for (const p of reachable(game.at)) {
+  for (const p of tutorial.easy(reachable(game.at))) {
     const s = spotOf(p), off = Math.hypot(s.x - x, s.y - y) - p.r * unitSize();
     if (off < finger && off < least) { least = off; best = p; }
   }
-  if (!best) return;
+  if (!best) { tutorial.nothing(); return; }
   game.target = best;
   game.lastDirection = "";
   sound.choose();
+  tutorial.chose();
 });
 
 // ---------- How the buttons look, every frame ----------

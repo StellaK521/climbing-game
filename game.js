@@ -29,6 +29,7 @@ function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
+  $("open-tutorial").hidden = !onGym();
   drawSign(onSnow() && !wearsJacket() ? "Freezing! Put on a jacket first." : map.words);
 }
 
@@ -46,6 +47,7 @@ function drawSign(words) {
 function newGame(seed = Math.floor(Math.random() * 1e9)) {
   quake.stop();
   shark.stop();
+  tutorial.prepare();
   leopard.stop();
   buildTree(seed);
   growTree(SETTINGS.startMetres * PX + 2000);
@@ -82,7 +84,7 @@ function readyToClimb() {
   game.shopping = false;
   game.strength = maxStrength();
   view.h = game.at.h + STAND - 20;
-  for (const id of ["help", "touch-help"]) $(id).classList.remove("gone");
+  for (const id of ["help", "touch-help"]) $(id).classList.toggle("gone", tutorial.on);
   $("shade").className = "";
   $("cloud").classList.remove("show");
   ragdoll.on = false;
@@ -92,6 +94,7 @@ function readyToClimb() {
 
 let toastTimer = 0;
 function say(words) {
+  if (tutorial.on) return;   // its card says enough
   $("toast").textContent = words;
   $("toast").classList.add("show");
   toastTimer = 1.3;
@@ -162,7 +165,7 @@ const canMove = () => !game.over && !(race.wait > 0) && (game.mode === "platform
 function holdsTowards(dx, dy, widest) {
   const wanted = Math.atan2(dy, dx);
   const from = flat(moveOrigin(game.at), game.at.camA, game.at.h);
-  return reachable(game.at).map((p) => {
+  return tutorial.easy(reachable(game.at)).map((p) => {
     const s = flat(p, game.at.camA, game.at.h);
     let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
     if (turn > Math.PI) turn = Math.PI * 2 - turn;
@@ -190,7 +193,7 @@ function pickTarget(pressed) {
   const again = pressed && direction === game.lastDirection && now >= 0;
   game.target = options[again ? (now + 1) % options.length : 0].p;
   game.lastDirection = direction;
-  if (pressed) sound.choose();
+  if (pressed) { sound.choose(); tutorial.chose(); }
 }
 
 // After each move, the next hold up is picked for you. W A S D changes it.
@@ -206,6 +209,7 @@ function suggestTarget() {
   const jump = up.find((o) => !isSmall(o.p)) || up[0];   // with no easy step, rather a big hold or a branch
   game.target = (easy || jump || { p: null }).p;
   game.lastDirection = "0,-1";
+  tutorial.suggest();
   if (held.size) pickTarget(false);
 }
 
@@ -221,6 +225,7 @@ function pressSpace() {
   if (chest && chest.trampoline) { stepOn(chest); return; }   // beside a trampoline, Space jumps on it
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
   if (game.walk.aimNext || !game.target) return;
+  tutorial.chose();
   const dyno = isDyno(game.at, game.target);
   const s = flat(game.at), e = flat(game.target);
   game.aim = {
@@ -239,7 +244,7 @@ function updateAim(dt) {
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
   const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
-  const speed = SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit;
+  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower();
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   const turn = Math.PI / 2 + Math.max(0, aim.t - SETTINGS.aimExtendSeconds) * speed;
@@ -264,9 +269,10 @@ function releaseSpace() {
   if (!aim) return;
   game.aim = null;
   if (!canMove()) return;
-  if (aim.t < SETTINGS.aimExtendSeconds) return;   // let go before the line got there: no move
+  if (aim.t < SETTINGS.aimExtendSeconds) { tutorial.early(); return; }   // let go before the line got there: no move
 
   const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive && aim.lastOn > 0;
+  if (!caught && tutorial.on) { tutorial.missed(aim); return; }   // she stays where she is and can try again
   const to = game.target, from = game.at;
   const high = 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
   const cost = (aim.dyno ? SETTINGS.dynoCost : SETTINGS.reachCost) * (moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle());
@@ -402,6 +408,7 @@ function land() {
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }
   }
+  tutorial.landed(move.dyno);
   suggestTarget();
 }
 
@@ -555,6 +562,7 @@ function update(realDt) {
   climbLadder();
   updateBoosts(dt);
   walk(dt);
+  tutorial.update(dt);
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
@@ -602,9 +610,10 @@ function drawTargets() {
   const chest = chestHere();
   if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
-  for (const p of reachable(game.at)) {
+  for (const p of tutorial.easy(reachable(game.at))) {
     if (p === game.target || (p.h < game.at.h - 60 && moveDistance(game.at, p) > SETTINGS.smallDynoDistance)) continue;   // far below: no ring
     const s = spotOf(p);
+    if (onGym()) ring(s.x, s.y, p.r * size + 4, "rgba(40,20,8,.5)", 5, [3, 6]);   // so they show on the pale wood
     ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
   if (!game.target) return;
@@ -700,6 +709,7 @@ function draw(dt = 1 / 60) {
   drawAimLine();
   drawBoosts();
   drawHud();
+  tutorial.draw();
 }
 
 // On slower computers the 3D picture is made less sharp until the game runs smoothly
@@ -731,7 +741,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-useMap(save.map);
+useMap(GYM_TRIAL ? "gym" : save.map);
 newGame();
 game.mode = "title";
 drawMute();
