@@ -380,14 +380,14 @@ function drawShop() {
     const row = make("div", "goods");
     for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who))) {
       const owned = ownsItem(item), locked = item.slot === "bag" && !owned && (item.level || !hasBag()), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
-      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || save.coins < item.price) ? " poor" : ""), undefined, row);
+      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || (trying === item && save.coins < item.price)) ? " poor" : ""), undefined, row);
       showThumb(item, make("div", "swatch", undefined, b));
       make("span", "", item.name, b);
       if (on) make("em", "", "Wearing", b);
       else if (owned) make("em", "", "Wear", b);
       else if (locked) make("em", "", `Chalk level ${item.level || 1}`, b);
       else if (trying === item) price(b, save.coins < item.price ? "Need" : "Click to buy", item.price);
-      else price(b, "Try on", item.price);
+      else make("em", "", "Try on", b);   // the price shows once she has it on
       b.onclick = () => pickClothes(item);
     }
     // On a narrow phone the row of shelves scrolls sideways: keep the chosen one in view.
