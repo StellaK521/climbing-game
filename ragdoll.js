@@ -14,7 +14,7 @@ const ragdoll = { on: false, joints: null, sticks: [], landed: false, hits: 0, t
   const J = ragdoll.joints;
   // A stick keeps two joints at a distance. "least" and "most" let it give, as a share of its length.
   const stick = (a, b, long, least = 1, most = 1) => ragdoll.sticks.push({ a: J[a], b: J[b], least: long * SIZE * least, most: long * SIZE * most });
-  const arm = (a, b, long, least = 1) => { stick(a, b, long, least); Object.assign(ragdoll.sticks.at(-1), { long, arm: least }); };
+  const arm = 31 * ARM_RELAXED;
   stick("shoulderLeft", "shoulderRight", 31);
   stick("hipLeft", "hipRight", 16);
   const back = 46;
@@ -22,14 +22,14 @@ const ragdoll = { on: false, joints: null, sticks: [], landed: false, hits: 0, t
     const o = s === "Left" ? "Right" : "Left";
     stick("shoulder" + s, "hip" + s, Math.hypot(back, 7.5), 0.94);
     stick("shoulder" + s, "hip" + o, Math.hypot(back, 23.5), 0.94);
-    arm("shoulder" + s, "elbow" + s, 31);
-    arm("elbow" + s, "hand" + s, 31);
+    stick("shoulder" + s, "elbow" + s, arm);
+    stick("elbow" + s, "hand" + s, arm);
     stick("hip" + s, "knee" + s, 33);
     stick("knee" + s, "foot" + s, 33);
     stick("shoulder" + s, "head", Math.hypot(15.5, 27), 0.9, 1.04);
     stick("hip" + s, "head", Math.hypot(8, 74), 0.82, 1.03);
     // Arms and legs cannot fold flat, and stay out of her body
-    arm("shoulder" + s, "hand" + s, 62, 0.4);
+    stick("shoulder" + s, "hand" + s, 2 * arm, 0.4);
     stick("hip" + s, "foot" + s, 66, 0.5);
     stick("shoulder" + s, "knee" + s, 60, 0.6, 9);
     stick("hand" + s, "hip" + o, 26, 1, 9);
@@ -54,12 +54,6 @@ function startRagdoll(velocity) {
     J["knee" + s].p.copy(bones["shin" + s].position);
     J["foot" + s].p.copy(shoes[i].position);
   });
-  // Arms are not equally long for every climber
-  for (const s of ragdoll.sticks) {
-    if (!s.arm) continue;
-    s.most = s.long * SIZE * naturalArm();
-    s.least = s.most * s.arm;
-  }
   J.head.p.copy(head.position).add(new THREE.Vector3(0, 9 * SIZE, 0).applyQuaternion(head.quaternion));
 
   const turn = new THREE.Vector3(1.6 + Math.random() * 1.6, Math.random() * 1.6 - 0.8, game.fallTurn * (1.2 + Math.random() * 1.4));
