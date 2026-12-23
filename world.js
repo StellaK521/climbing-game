@@ -45,9 +45,12 @@ const CLIFF_SKY = [[0, "#2f86d6", "#d3e9f5", "#e6f1fb"], [60, "#2a7cd6", "#d8ecf
 const SEA_SKY = [[0, "#6f9fc0", "#dfe7ea", "#e4ecf1"], [60, "#4d8fc6", "#dce8ef", "#e8f1f8"]]
   .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]).concat(TREE_SKY.slice(2));
 
+// Inside the gym there is no sky, but the haze in the hall has a colour
+const GYM_SKY = [[0, "#3a2f27", "#a89b89", "#fff0dc"], [1, "#3a2f27", "#a89b89", "#fff0dc"]].map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]);
+
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
 function setSky(metres) {
-  const SKY = onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
+  const SKY = onGym() ? GYM_SKY : onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
   let i = 0;
   while (i < SKY.length - 2 && metres > SKY[i + 1][0]) i++;
   const t = clamp((metres - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
@@ -574,7 +577,8 @@ function updateWorld(dt) {
   scene.fog.far = mix(5200, 9500, clamp(metres / 60, 0, 1));
   if (onCliff()) { scene.fog.near = 1800; scene.fog.far = 15000; }   // clear mountain air
   if (onSea()) { scene.fog.near = 1500; scene.fog.far = 11000; }
-  const night = clamp((metres - 310) / 90, 0, 1);
+  if (onGym()) { scene.fog.near = 900; scene.fog.far = 7500; }
+  const night = onGym() ? 0 : clamp((metres - 310) / 90, 0, 1);
 
   rig.position.set(axisX(view.h), 0, axisZ(view.h));
   rig.rotation.y = view.cam;
@@ -582,7 +586,7 @@ function updateWorld(dt) {
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set(onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.groundColor.set(onGym() ? "#8f7d69" : onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
   skyLight.intensity = mix(1.75, 1.2, night);
   sun.color.set("#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
   sun.intensity = 3.1;
@@ -593,6 +597,7 @@ function updateWorld(dt) {
     sun.target.position.set(0, view.h + 60, R - 40);
     sun.position.set(-560, view.h + 940, R + 760);
   }
+  if (onGym()) { sun.color.set("#fff1da"); sun.intensity = 2.5; }
   backLight.position.set(700, view.h + 380, -500);
   backLight.target.position.set(0, view.h, 100);
   skyMaterial.uniforms.day.value = 1 - night;
@@ -606,6 +611,9 @@ function updateWorld(dt) {
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
   if (onSea()) updateSea();
   if (onRock()) hideBack();
+  gym.show(onGym());
+  if (onGym()) gym.update(cam.eye.distanceTo(body.chest.p));
+  far.visible = !onGym();
   waterTime.value = view.time;
   beams.visible = metres < 60 && !onRock();
   if (beams.visible) {
@@ -618,13 +626,13 @@ function updateWorld(dt) {
     c.s.position.x = Math.sin(a) * c.d;
     c.s.position.z = Math.cos(a) * c.d;
     const apart = Math.abs(c.s.position.y - view.h - 60);
-    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0) && metres < 520;
+    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0) && metres < 520 && !onGym();
     // Close clouds are thin so they never hide the holds
     c.s.material.opacity = c.near ? 0.26 * clamp(1.6 - apart / 420, 0, 1) : 0.95 * (1 - clamp((metres - 420) / 90, 0, 1));
     c.s.material.color.set("#ffffff").lerp(skyNow.bottom, night * 0.62 + 0.08 + clamp((metres - 200) / 200, 0, 0.3));
   }
 
-  space.visible = metres > 325;
+  space.visible = metres > 325 && !onGym();
   if (space.visible) {
     // The Earth rises into view as you leave the clouds, then slowly drops away
     const away = 6430 + (1 - clamp((metres - 340) / 110, 0, 1)) * 2300 + Math.max(0, metres - 520) * 9;
@@ -640,7 +648,7 @@ function updateWorld(dt) {
       p.scale.setScalar(clamp((metres - 350) / 50, 0.01, 1));
     }
   }
-  rocks.visible = metres > 385;
+  rocks.visible = metres > 385 && !onGym();
   if (rocks.visible) {
     for (let i = 0; i < rocks.count; i++) {
       const a = i * 2.4 + view.time * 0.012, d = 1150 + ((i * 397) % 2400);
@@ -655,7 +663,7 @@ function updateWorld(dt) {
   }
 
   // Leaves drift down in the forest, sparks float in space
-  const leafy = metres < 120 && !onRock(), sparks = metres > 330;
+  const leafy = metres < 120 && !onRock(), sparks = metres > 330 && !onGym();
   motes.visible = leafy || sparks;
   if (motes.visible) {
     for (let i = 0; i < motes.count; i++) {

@@ -587,6 +587,7 @@ function drawTargets() {
   for (const p of reachable(game.at)) {
     if (p === game.target || (p.h < game.at.h - 60 && moveDistance(game.at, p) > SETTINGS.smallDynoDistance)) continue;   // far below: no ring
     const s = spotOf(p);
+    if (onGym()) ring(s.x, s.y, p.r * size + 4, "rgba(40,20,8,.5)", 5, [3, 6]);   // so they show on the pale wood
     ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
   if (!game.target) return;
@@ -710,7 +711,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-useMap(save.map);
+useMap(GYM_TRIAL ? "gym" : save.map);
 newGame();
 game.mode = "title";
 drawMute();

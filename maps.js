@@ -7,15 +7,18 @@ const MAPS = [
   { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Rock holds and ledges all the way around. Goats knock you off their rocks, unless you stop the arrow on the red." },
   { id: "sea", name: "Shark cliff", price: 300, radius: 560, wander: 0.6, words: "One giant cliff in the sea. Mind the shark.", text: "Layers and pillars of rock all the way around, with the sea below. Fall, and a great white shark eats you." },
 ];
+// The climbing gym is still being made. Adding ?gym to the address of the game is for trying it.
+const GYM_TRIAL = new URLSearchParams(location.search).has("gym");
+if (GYM_TRIAL) MAPS.splice(1, 0, { id: "gym", name: "Climbing gym", price: 0, radius: 260, wander: 0, words: "One giant gym. Every floor has another one on top.", text: "Plywood walls with colourful holds all the way around, and padded ledges to rest on." });
 let map = MAPS[0];
-const onCliff = () => map.id === "cliff", onSea = () => map.id === "sea";
-const onRock = () => map.id !== "tree";   // both cliffs are planned and climbed in the same way
+const onCliff = () => map.id === "cliff", onSea = () => map.id === "sea", onGym = () => map.id === "gym";
+const onRock = () => map.id !== "tree";   // the cliffs and the gym are planned and climbed in the same way
 
 let R = map.radius;            // how far the tree or the cliff comes out from its middle
 let PLATFORM_RAD = R + 92;     // and how far its platforms or ledges do
 
 function useMap(id) {
-  map = MAPS.find((m) => m.id === id && canClimb(id)) || MAPS[0];
+  map = MAPS.find((m) => m.id === id && (id === "gym" || canClimb(id))) || MAPS[0];
   R = map.radius;
   PLATFORM_RAD = R + 92;
 }
