@@ -124,6 +124,9 @@ body:not(.on-play) #frost { display: none; }
 #purse, #mute { z-index: 2; }
 #purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 10px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
+#gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
+.on-title #gift { display: block; }
+@keyframes gift { 0% { opacity: 0; transform: scale(.7); } 4% { transform: scale(1.08); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #purse.bump { animation: bump .22s; }
 @keyframes bump { 50% { transform: scale(1.16); } }
 #mute { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; padding: 0 0 2px; border-image: var(--wood); background: var(--wood-face); color: var(--cream); display: grid; place-items: center; }
