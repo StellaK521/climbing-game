@@ -1,4 +1,4 @@
-// How hard the wall in the climbing gym is. The player picks a level on the start screen, or after a fall.
+// How hard the wall in the climbing gym is. The player picks a level in the shop, on the start screen, or after a fall.
 // planCliff() in cliff.js uses these numbers when it plans the gym. A tutorial is always on the easy wall.
 
 const GYM_LEVELS = {
@@ -14,17 +14,21 @@ const GYM_LEVELS = {
 
 const gymLevels = (() => {
   let climbing = "easy";   // the level of the wall that is there now
-  const boxes = [...document.querySelectorAll(".levels")];
+  const boxes = [...document.querySelectorAll(".levels")];   // on the start screen and after a fall
 
+  // The chosen level is gold
+  function mark(box) {
+    for (const b of box.querySelectorAll("button")) {
+      const on = b.dataset.level === save.gymLevel;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+    }
+  }
   function draw() {
     for (const box of boxes) {
       // After the tutorial she goes back to her own map, so there is nothing to pick
       box.hidden = !onGym() || tutorial.visiting();
-      for (const b of box.querySelectorAll("button")) {
-        const on = b.dataset.level === save.gymLevel;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", on);
-      }
+      mark(box);
     }
   }
   function pick(id) {
@@ -37,19 +41,22 @@ const gymLevels = (() => {
     game.mode = "title";
     showScreen("title");
   }
-  for (const box of boxes) {
+  // Puts a button for every level in the box
+  function fill(box, picked) {
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "How hard the wall is");
     for (const [id, { name }] of Object.entries(GYM_LEVELS)) {
       const b = document.createElement("button");
       b.dataset.level = id;
       b.textContent = name;
-      b.onclick = () => { b.blur(); pick(id); };
+      b.onclick = () => { b.blur(); picked(id); };
       box.append(b);
     }
+    mark(box);
   }
+  boxes.forEach((box) => fill(box, pick));
   return {
-    draw,
+    draw, fill,
     // Called for every new climb, before the wall is planned
     prepare() { climbing = tutorial.on ? "easy" : save.gymLevel; },
     now: () => GYM_LEVELS[climbing],

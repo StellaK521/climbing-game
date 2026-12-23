@@ -804,7 +804,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-useMap(GYM_TRIAL ? "gym" : save.map);
+useMap(save.map);
 newGame();
 game.mode = "title";
 drawMute();

@@ -111,7 +111,7 @@ if (newGift) storeSave();
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
-  return save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow"].includes(id)) || (id === "gym" && typeof GYM_TRIAL !== "undefined" && GYM_TRIAL);
+  return id === "gym" || save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow"].includes(id));
 }
 
 // How the climber looks. Every two strength tiers open a build, and the player can pick any that are open.
