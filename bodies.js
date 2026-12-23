@@ -263,6 +263,7 @@ function clothBack(spots) {
 }
 
 // Cloth moves with the skin closest to it. Trouser legs only follow their own leg.
+const LEG_SIDE = { thighLeft: -1, shinLeft: -1, thighRight: 1, shinRight: 1 };
 function skinWeights(body) {
   if (body.weigh) return body.weigh;
   const { at } = body, cell = 5, boxes = new Map(), boxOf = (x, y, z) => Math.round(x / cell) + 100 * (Math.round(y / cell) + 100 * Math.round(z / cell));
@@ -272,18 +273,24 @@ function skinWeights(body) {
     if (!boxes.has(b)) boxes.set(b, []);
     boxes.get(b).push(i);
   }
+  // Which leg a spot is on: below 0 is the left one. Its place does not tell, because thighs that touch go a little past the middle.
+  const legOf = Float32Array.from({ length: SPOTS }, (_, i) => {
+    let side = 0;
+    for (let k = 0; k < 4; k++) side += bodyParts.weight[i * 4 + k] * (LEG_SIDE[LIMBS[bodyParts.bone[i * 4 + k]]] || 0);
+    return side;
+  });
   // The spots around a place, and how much each of them counts
   body.around = (x, y, z) => {
-    const ownSide = y < -50;
+    const other = smooth((y + 46) / 5);   // how much the other leg counts: nothing below the crotch, or the cloth would stretch from leg to leg
     let found = [];
     for (let r = 1; r < 6 && found.length < 8; r++) {
       found = [];
       for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let k = -r; k <= r; k++) {
-        for (const s of boxes.get(boxOf(x + i * cell, y + j * cell, z + k * cell)) || []) if (!ownSide || at[s * 3] * x >= 0) found.push(s);
+        for (const s of boxes.get(boxOf(x + i * cell, y + j * cell, z + k * cell)) || []) if (other || legOf[s] * x >= 0) found.push(s);
       }
     }
     const far = found.map((s) => (at[s * 3] - x) ** 2 + (at[s * 3 + 1] - y) ** 2 + (at[s * 3 + 2] - z) ** 2), near = Math.min(...far);
-    return found.map((s, i) => [s, Math.exp((near - far[i]) / (1.5 + near * 0.45))]).filter((p) => p[1] > 0.01);
+    return found.map((s, i) => [s, Math.exp((near - far[i]) / (1.5 + near * 0.45)) * (legOf[s] * x < 0 ? other : 1)]).filter((p) => p[1] > 0.01);
   };
   body.weigh = (x, y, z) => {
     const sums = new Float32Array(LIMBS.length);
