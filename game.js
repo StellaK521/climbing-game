@@ -649,10 +649,10 @@ function drawHud() {
   const s = game.strength / maxStrength();
   strengthBar.style.width = (s < SETTINGS.emptyBar ? 0 : Math.round(s * 100)) + "%";
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
-  const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0), dive = game.dragon && game.dragon.state === "dive";
-  const weak = game.mode === "hold" && s < SETTINGS.weakWarning;
-  $("warning").textContent = weak ? "Almost out of strength! Find a place to rest" : dive ? "Dragon! Climb!" : "Dragon coming! Keep climbing!";
-  $("warning").classList.toggle("show", weak || game.mode === "platform" && !game.at.ground && left < 6);
+  const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
+  // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
+  const weak = ["hold", "reach", "dyno"].includes(game.mode) && s < SETTINGS.weakWarning;
+  $("danger").classList.toggle("show", weak || game.mode === "platform" && !game.at.ground && left < 6);
   touch.draw();
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }

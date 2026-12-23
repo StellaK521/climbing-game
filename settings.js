@@ -24,7 +24,7 @@ const SETTINGS = {
   // after chubby and is complete at ripped, so fat and chubby climbers do not feel it.
   tiredPerMetre: 0.03,     // every metre since the last rest makes moves cost this much more (0.03 = 3%)
   tiredRestSeconds: 4,     // seconds on a platform until that is gone
-  weakWarning: 0.2,        // the warning shows when this much of the bar is left (0.2 = a fifth)
+  weakWarning: 0.2,        // the sides glow red when this much of the bar is left (0.2 = a fifth)
   emptyBar: 0.03,          // the bar counts as empty when this much of it is left
 
   // Energy bars lie on some holds. Grab the hold to eat the bar.
