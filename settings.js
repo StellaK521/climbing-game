@@ -4,7 +4,7 @@
 const SETTINGS = {
   finishMetres: 0,         // 0 = the tree never ends; a number puts a finish platform there
   raceMetres: 100,         // races: how high the finish line is
-  raceLastSeconds: 60,     // races: seconds the others get once the first is through the finish line
+  raceLastSeconds: 30,     // races: seconds the others get once the first is through the finish line
   partyRelay: "wss://dyno-dash.dynodash-game.workers.dev",   // our own relay (see relay/README.md), for when browsers cannot connect directly: null is no relay
   partyServer: null,       // the PeerJS server that introduces players to each other: null is the free public one, or { host, port, path }
   raceLieSeconds: 1,          // races: seconds she lies on the platform after a fall, before she gets up
