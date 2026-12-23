@@ -225,6 +225,9 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .equip .name, .equip p { grid-column: 2; }
 .equip .name:has(+ [hidden]) { grid-row: 1 / span 2; }
 .equip button { grid-column: 3; grid-row: 1 / span 2; }
+.equip .dots { grid-column: 2; margin-top: 8px; }
+.equip .next span { display: block; color: var(--cream); }
+.equip .buy { grid-row: 3 / span 2; }
 .equip button:disabled { opacity: .5; cursor: default; }
 #shop .note { margin: 0 0 12px; font-size: 15px; }
 .soon { padding: 20px; border: 3px dashed rgba(255, 246, 223, .3); border-radius: 17px; text-align: center; font: 400 25px "Lilita One", sans-serif; color: var(--sun); }
@@ -354,6 +357,14 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch #turn { left: 21vw; top: auto; bottom: 14px; transform: translateX(-50%); }
   .touch .tab { font-size: 17px; padding: 8px 7px; }
 }
+/* The boosts in the shop, where there is little width */
+@media (max-width: 430px), (max-height: 340px) and (orientation: landscape) {
+  .touch .equip { grid-template-columns: 36px 1fr auto; gap: 4px 9px; padding: 10px; }
+  .touch .equip svg { width: 36px; height: 36px; }
+  .touch .equip b { font-size: 20px; }
+  .touch .equip .name { gap: 7px; }
+  .touch .equip > button { min-width: 0; padding: 10px; font-size: 15px; }
+}
 /* Small phones */
 @media (max-width: 360px), (max-height: 340px) and (orientation: landscape) {
   .touch { --press: .95; --grab: 1.04; }
@@ -361,11 +372,6 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch .on-play #touch-help { font-size: 13px; padding: 8px 10px; }
   .touch .tab { font-size: 14px; padding: 8px 5px; }
   .touch .map { grid-template-columns: 105px 1fr; gap: 3px 12px; }
-  .touch .equip { grid-template-columns: 36px 1fr auto; gap: 4px 9px; padding: 10px; }
-  .touch .equip svg { width: 36px; height: 36px; }
-  .touch .equip b { font-size: 20px; }
-  .touch .equip .name { gap: 7px; }
-  .touch .equip > button { min-width: 0; padding: 10px; font-size: 15px; }
   .touch .map .view { height: 105px; }
   .touch #over .big { font-size: 26px; }
 }

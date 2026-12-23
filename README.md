@@ -11,10 +11,10 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - If your time on a hold runs out, you fall
 - On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
 - Some platforms have a treasure chest. Stand next to it and press **E** to open it and get a boost
-  - **Chalk**: for 5 seconds of climbing, moves cost no strength and you can stay on holds twice as long
-  - **Magnet**: for 5 seconds of climbing, coins near you fly to you
-  - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you up about five holds
-- Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. More boosts to buy are coming later
+  - **Chalk**: for 5 to 40 seconds of climbing, moves cost no strength and you can stay on holds twice as long
+  - **Magnet**: for 5 to 40 seconds of climbing, coins near you fly to you
+  - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
+- Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, and the trampoline throws you higher. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too

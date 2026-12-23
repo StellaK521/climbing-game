@@ -43,6 +43,7 @@ const saveCode = (() => {
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
       most(save.bests, mine.bests);
       most(save.upgrades, mine.upgrades);
+      most(save.boostUpgrades, mine.boostUpgrades);
       for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);
       for (const k of ["maps", "owned"]) save[k] = [...new Set([...save[k], ...mine[k]])];
       tidy();
