@@ -634,9 +634,10 @@ function updateWorld(dt) {
   updateFires();   // see campfire.js
   if (onSea()) updateSea();
   if (onRock()) hideBack();
-  gym.show(onGym());
+  const inGym = onGym() && treeGroup.visible;   // not in the shop
+  gym.show(inGym);
   if (onGym()) gym.update(cam.eye.distanceTo(body.chest.p));
-  far.visible = !onGym();
+  far.visible = !inGym;
   waterTime.value = view.time;
   beams.visible = metres < 60 && !onRock();
   if (beams.visible) {

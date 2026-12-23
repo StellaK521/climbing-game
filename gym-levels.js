@@ -1,4 +1,4 @@
-// How hard the wall in the climbing gym is. The player picks a level in the shop or on the start screen.
+// How hard the wall in the climbing gym is. The player picks a level on the start screen.
 // planCliff() in cliff.js uses these numbers when it plans the gym. A tutorial is always on the easy wall.
 
 const GYM_LEVELS = {
@@ -18,8 +18,8 @@ const gymLevels = (() => {
   const startBox = document.querySelector("#title .levels");
 
   // The chosen level is gold
-  function mark(box) {
-    for (const b of box.querySelectorAll("button")) {
+  function mark() {
+    for (const b of startBox.querySelectorAll("button")) {
       const on = b.dataset.level === save.gymLevel;
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", on);
@@ -27,7 +27,7 @@ const gymLevels = (() => {
   }
   function draw() {
     startBox.hidden = $("exit-gym").hidden = !onGym();
-    mark(startBox);
+    mark();
   }
   function pick(id) {
     sound.tick();
@@ -38,20 +38,16 @@ const gymLevels = (() => {
     game.mode = "title";
     showScreen("title");
   }
-  // Puts a button for every level in the box
-  function fill(box, picked) {
-    box.setAttribute("role", "group");
-    box.setAttribute("aria-label", "How hard the wall is");
-    for (const [id, { name }] of Object.entries(GYM_LEVELS)) {
-      const b = document.createElement("button");
-      b.dataset.level = id;
-      b.textContent = name;
-      b.onclick = () => { b.blur(); picked(id); };
-      box.append(b);
-    }
-    mark(box);
+  // A button for every level
+  startBox.setAttribute("role", "group");
+  startBox.setAttribute("aria-label", "How hard the wall is");
+  for (const [id, { name }] of Object.entries(GYM_LEVELS)) {
+    const b = document.createElement("button");
+    b.dataset.level = id;
+    b.textContent = name;
+    b.onclick = () => { b.blur(); pick(id); };
+    startBox.append(b);
   }
-  fill(startBox, pick);
 
   // A climb in the gym only ends when she leaves, so the best height is saved on the way
   function noteBest() {
@@ -67,7 +63,7 @@ const gymLevels = (() => {
   }
   $("exit-gym").onclick = (e) => { e.currentTarget.blur(); exit(); };
   return {
-    draw, fill, noteBest, exit,
+    draw, noteBest, exit,
     // Called for every new climb, before the wall is planned
     prepare() { climbing = tutorial.on ? "easy" : save.gymLevel; },
     // The numbers of this wall, or null on the other maps
