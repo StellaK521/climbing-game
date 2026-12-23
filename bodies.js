@@ -58,8 +58,8 @@ const FACES = {
   jan: [
     [[2.3, 18.1, -11.6], 1.2, [0.24, 0.42, 0.1]],     // the corners of the mouth: a small smile
     [[4.9, 20.6, -10.2], 1.9, [0.3, 0.3, -0.22]],     // high, round cheeks
-    [[0, 24.1, -12.8], 1.7, [0, 0, -0.95]],           // a straight nose with a high bridge
-    [[0, 21.2, -14.5], 1.2, [0, -0.15, -0.65]],       // a long, round tip
+    [[0, 24.4, -12.8], 1.8, [0, 0, -0.95]],           // a straight nose with a high bridge
+    [[0, 21.2, -14.5], 1.2, [0, -0.2, -0.4]],         // a long, round tip
     [[0.6, 21.1, -14.1], 0.75, [0.24, 0.05, -0.1]],
     [[1.35, 21.1, -12.8], 0.85, [0.32, 0.1, -0.15]],  // and round nostrils
     [[5.4, 15.6, -6.5], 2.6, [-0.5, 0.2, 0]],         // a narrow jaw
