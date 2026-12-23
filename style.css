@@ -255,11 +255,11 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .touch #game, .touch #pad, .touch #grab, .touch #open-chest { touch-action: none; }
 .touch kbd, .touch .big small, .touch #help { display: none; }
 .touch .on-play #pad { display: block; position: fixed; left: var(--left); bottom: var(--low); width: 156px; height: 156px; border-radius: 50%; background: rgba(38, 22, 14, .55); }
-#pad i { position: absolute; left: 53px; top: 5px; width: 50px; height: 50px; border-radius: 15px; background: rgba(255, 246, 223, .2); pointer-events: none; }
-#pad i::after { content: ""; position: absolute; inset: 15px 13px 17px; background: var(--cream); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-#pad [data-key="KeyA"] { left: 5px; top: 53px; transform: rotate(-90deg); }
-#pad [data-key="KeyD"] { left: 101px; top: 53px; transform: rotate(90deg); }
-#pad [data-key="KeyS"] { top: 101px; transform: rotate(180deg); }
+#pad i { position: absolute; left: 7px; top: 7px; width: 64px; height: 64px; border-radius: 32px; background: rgba(255, 246, 223, .2); pointer-events: none; }
+#pad i::after { content: ""; position: absolute; inset: 19px 17px 22px; background: var(--cream); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+#pad [data-key="KeyA"] { transform: rotate(-90deg); }
+#pad [data-key="KeyD"] { left: 85px; transform: rotate(90deg); }
+#pad [data-key="KeyS"] { top: 85px; transform: rotate(180deg); }
 #pad .down { background: var(--sun); }
 .touch .on-play #grab { display: block; position: fixed; right: var(--right); bottom: var(--low); width: 156px; height: 156px; padding: 0; border-radius: 50%; background: rgba(38, 22, 14, .55); box-shadow: none; }
 #grab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 9px rgba(255, 246, 223, .2); }
@@ -272,7 +272,12 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .touch .on-play #pad { left: var(--side); transform: scale(var(--press)); transform-origin: 0 100%; }
 .touch .on-play #pad.away { opacity: 0; pointer-events: none; }
 #pad { transition: opacity .2s; }
-#pad.ladder [data-key="KeyA"], #pad.ladder [data-key="KeyD"] { display: none; }
+/* Side by side on a platform, one above the other on a ladder */
+.touch .on-play #pad:not(.ladder) { height: 78px; bottom: calc(var(--low) + 39px * var(--press)); border-radius: 39px; }
+.touch .on-play #pad.ladder { width: 78px; border-radius: 39px; margin-left: calc(39px * var(--press)); }
+/* A thumb just beside them counts too */
+#pad::before { content: ""; position: absolute; inset: -22px -10px; }
+#pad:not(.ladder) [data-key="KeyW"], #pad:not(.ladder) [data-key="KeyS"], .ladder [data-key="KeyA"], .ladder [data-key="KeyD"] { display: none; }
 /* The round button is larger than the arrows, and further from the edge and the corner */
 .touch { --grab: 1.2; --in: min(10vw, 60px); --up: 12px; }
 .touch .on-play #grab { right: max(var(--in), env(safe-area-inset-right)); bottom: calc(var(--low) + var(--up)); transform: scale(var(--grab)); transform-origin: 100% 100%; }
