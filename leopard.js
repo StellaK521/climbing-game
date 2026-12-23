@@ -24,6 +24,19 @@ for (const l of LEOPARD_LEGS) l.joints.forEach((p, i) => { LEOPARD_BONES[l.name 
 
 const COAT = { pale: new THREE.Color("#d9d3c7"), warm: new THREE.Color("#c3b8a6"), white: new THREE.Color("#f7f5f0"), dark: new THREE.Color("#2a2624"), pink: new THREE.Color("#c98a86"), lip: new THREE.Color("#2b1f1f"), flesh: new THREE.Color("#a2474a") };
 
+// In the green part of every spot is what the red part is one layer higher
+let hairNoise = null;
+function getHairNoise() {
+  if (hairNoise) return hairNoise;
+  const rnd = makeRandom(77), WIDE = 256, one = Array.from({ length: WIDE * WIDE }, () => rnd() * 255), data = new Uint8Array(WIDE * WIDE * 4);
+  for (let y = 0; y < WIDE; y++) for (let x = 0; x < WIDE; x++) data.set([one[y * WIDE + x], one[((y + 17) % WIDE) * WIDE + ((x + 37) % WIDE)], 0, 255], (y * WIDE + x) * 4);
+  hairNoise = new THREE.DataTexture(data, WIDE, WIDE);
+  hairNoise.wrapS = hairNoise.wrapT = THREE.RepeatWrapping;
+  hairNoise.magFilter = hairNoise.minFilter = THREE.LinearFilter;
+  hairNoise.needsUpdate = true;
+  return hairNoise;
+}
+
 // Fur: the shape is drawn a few times, each a bit bigger, with only the hairs left. "tall" is how long the hairs are,
 // and the spots are drawn around their middles, which every triangle knows. That way their edges are sharp.
 function leopardFur(shell, shells) {
@@ -31,17 +44,18 @@ function leopardFur(shell, shells) {
   const high = { value: shell / shells };
   m.onBeforeCompile = (s) => {
     s.uniforms.high = high;
+    s.uniforms.hairNoise = { value: getHairNoise() };
     s.vertexShader = `attribute vec3 rest; attribute float tall; attribute vec4 spotA, spotB, spotC;
       uniform float high; varying vec3 vRest; varying vec4 vA, vB, vC; varying float vTall;
       ` + s.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
         transformed += (normal + vec3(0.0, -0.22, -0.3) * high) * high * tall;
         vRest = rest; vA = spotA; vB = spotB; vC = spotC; vTall = tall;`);
     s.fragmentShader = `uniform float high; varying vec3 vRest; varying vec4 vA, vB, vC; varying float vTall;
-      float dot3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-      float soft3(vec3 p) {
+      uniform sampler2D hairNoise;
+      float soft3(vec3 p) {   // soft noise from a small picture. Working it out here would be too much for many computers
         vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(mix(dot3(i), dot3(i + vec3(1,0,0)), f.x), mix(dot3(i + vec3(0,1,0)), dot3(i + vec3(1,1,0)), f.x), f.y),
-                   mix(mix(dot3(i + vec3(0,0,1)), dot3(i + vec3(1,0,1)), f.x), mix(dot3(i + vec3(0,1,1)), dot3(i + vec3(1,1,1)), f.x), f.y), f.z);
+        vec2 two = texture2D(hairNoise, (i.xy + f.xy + vec2(37.0, 17.0) * i.z + 0.5) / 256.0).rg;
+        return mix(two.r, two.g, f.z);
       }
       // A spot: a rosette is a broken ring, and a small one is filled. Below 0 in w means filled
       vec2 spotOf(vec4 c, vec3 p) {
@@ -105,7 +119,7 @@ function spreadSpots(shape, rnd, tries, gap, sizeAt) {
 }
 
 function makeLeopardModel() {
-  const root = new THREE.Group(), rnd = makeRandom(41), bones = {}, names = Object.keys(LEOPARD_BONES), shells = touch.on ? 4 : 8;
+  const root = new THREE.Group(), rnd = makeRandom(41), bones = {}, names = Object.keys(LEOPARD_BONES), shells = touch.on || steady.light ? 3 : 5;
   for (const name of names) {
     const [parent, at] = LEOPARD_BONES[name], b = (bones[name] = new THREE.Bone()), from = parent ? LEOPARD_BONES[parent][1] : [0, 0, 0];
     b.position.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]);
@@ -138,7 +152,7 @@ function makeLeopardModel() {
     ...legParts,
     ...T.slice(0, 5).map((a, i) => ({ a, b: T[i + 1], ra: [5.4, 5.6, 6, 6.2, 6][i], rb: [5.6, 6, 6.2, 6, 4.6][i] })),
   ], {
-    step: 1.35, blend: 4.5, weigh,
+    step: 1.9, blend: 4.5, weigh,
     ripple: (x, y, z) => bumps(x * 0.16 + 5, y * 0.1 + z * 0.07) * 0.8,
     paint: (x, y, z, up) => {
       const tail = smooth((-z - 48) / 8) * (Math.abs(x) < 8 ? 1 : 0), leg = smooth((34 - y) / 8) * (1 - tail);
@@ -203,7 +217,7 @@ function makeLeopardModel() {
       { a: [s * 8.4, 12, 0.5], b: [s * 9.8, 15, 0], ra: 4.2, rb: 3, squash: [1, 1, 0.55] },
     ]),
   ], {
-    step: 0.72, blend: 2.6,
+    step: 0.95, blend: 2.6,
     carve: [{ a: [0, -7, 6], b: [0, -6.6, 24], ra: 4.4, rb: 3.4, squash: [1.12, 1, 1] },
       ...both((s) => [{ a: [s * EYE[0], EYE[1], EYE[2] + 1.6], ra: 2.5, squash: [1.12, 0.78, 1] }, { a: [s * 8.9, 13, 3.6], b: [s * 9.9, 15, 3], ra: 2.6, rb: 1.6 }])],
     paint: (x, y, z, up) => {
@@ -224,7 +238,7 @@ function makeLeopardModel() {
     { a: [0, -2.6, 4], b: [0, -2.2, 13.2], ra: 4.2, rb: 3.1, squash: [1.12, 0.72, 1] },
     ...both((s) => [{ a: [s * 6.4, 0.5, 0], b: [s * 3, -2.2, 10], ra: 3, rb: 2.4 }]), { a: [0, -4, 2], b: [0, -3, -6], ra: 5.5, rb: 7 },
   ], {
-    step: 0.72, blend: 1.8,
+    step: 0.95, blend: 1.8,
     carve: [{ a: [0, 0.4, 0], b: [0, 0.6, 12.6], ra: 3, rb: 2.3, squash: [1.1, 0.75, 1] }],
     paint: (x, y, z, up) => (up > 0.25 && Math.abs(x) < 4 && z > -1 ? tone.copy(flesh).lerp(lip, smooth((4 - z) / 5)) : tone.copy(white).lerp(lip, smooth((y + 0.9) / 0.6) * smooth((z - 2) / 2))),
   });
