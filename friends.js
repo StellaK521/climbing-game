@@ -131,6 +131,7 @@ function drawFriends(dt) {
     const step = clamp(view.time - modelTime, 0, 0.05);
     modelTime = view.time;
     if (!model.root.visible) return;
+    moveFingers(step, (i) => (model.hands[i].position.y > body.chest.p.y ? HOLDS : LOOSE));   // a raised hand is almost always on a hold
     model.twistForearms();
     model.liftArms();
     updateHair(step);
