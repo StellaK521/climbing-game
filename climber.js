@@ -313,6 +313,28 @@ function makeModel() {
     flower.quaternion.setFromUnitVectors(V(0, 0, -1), FLOWER_FACE);
     flower.rotateZ(0.35);
   }
+  // Lays goggles that are pushed up on top of the hair, or on a hat
+  let settled = [];
+  function settleGoggles() {
+    const { settle } = (worn.eyes && worn.eyes.userData) || {}, now = [worn.eyes, worn.hat, shape, strandHair.visible && strandHair.geometry];
+    if (!settle || now.every((v, i) => v === settled[i])) return;
+    settled = now;
+    const { scale, move } = measureHead(shape).hat, spots = [], spot = V(), toHat = new THREE.Matrix4();
+    if (strandHair.visible) {
+      const { position } = strandHair.geometry.attributes;
+      for (let i = 0; i < position.count; i++) spots.push(...spot.fromBufferAttribute(position, i).divideScalar(SIZE).toArray().map((v, k) => (v - move[k]) / scale[k]));
+    }
+    if (coversHair(hat)) {
+      hatPlace.updateWorldMatrix(true, true);
+      worn.hat.traverse((m) => {
+        if (!m.geometry) return;
+        toHat.copy(hatPlace.matrixWorld).invert().multiply(m.matrixWorld);
+        const { position } = m.geometry.attributes;
+        for (let i = 0; i < position.count; i++) spots.push(...spot.fromBufferAttribute(position, i).applyMatrix4(toHat).divideScalar(SIZE).toArray());
+      });
+    }
+    settle(spots, shape);
+  }
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
@@ -352,6 +374,7 @@ function makeModel() {
         m = g.object;
         m.scale.setScalar(SIZE);
         if (g.flower) m.userData.flower = g.flower;
+        if (g.settle) m.userData.settle = g.settle;
         hatPlace.add(m);
       } else if (fitted) {
         if (g.close && slot === "top" && shape.build === 3) { const { ripple = () => 0 } = g; g.ripple = (x, y, z) => ripple(x, y, z) + 0.45 * abs(x, y, z); }
@@ -468,7 +491,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -482,6 +505,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing }) {
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
+  model.settleGoggles();
 }
 function dressClimber(wearing = save.wearing) {
   const who = save.who || "girl", { skin, colour, hair } = save.look;

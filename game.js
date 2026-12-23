@@ -344,7 +344,7 @@ function takeCoin(c, n = 0) {
   const s = flat(c);
   puff(new THREE.Vector3(s.x, s.h, s.z), 4, { colour: onSnow() ? "#8fe6ff" : "#ffd75e", size: 9, speed: 90 });
   const purse = $("purse");
-  purse.lastElementChild.textContent = save.coins;
+  purse.lastElementChild.textContent = save.coins - coinBurst.flying.length;
   purse.classList.remove("bump");
   void purse.offsetWidth;   // lets the bump play again
   purse.classList.add("bump");
