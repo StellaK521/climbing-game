@@ -147,7 +147,8 @@ const CLIMBING_TIME_WORDS = "M59 519Q50 519 43 516Q37 512 37 505Q37 501 39 499Q4
 
 // A long dragon in dark red ink with clouds behind it, and white words below it. Everything between the lines is left open, so the cloth shows.
 function drawClimbingTime(g, w) {
-  g.scale(w / 1024, w / 1024);
+  g.scale(w / 1152, w / 1152);
+  g.translate(64, 0);   // the words are wider than the dragon
   g.lineJoin = g.lineCap = "round";
   const ink = "#780812";
   const cut = (draw) => { g.save(); g.globalCompositeOperation = "destination-out"; g.fillStyle = g.strokeStyle = "#000"; draw(); g.restore(); };
@@ -270,7 +271,8 @@ function drawClimbingTime(g, w) {
   cut(() => line("M28 262 C28 252 40 250 44 258 C46 266 36 270 35 263", 3.5));
 
   // The words, with a thin open line around them where they touch the dragon
-  const words = new Path2D(CLIMBING_TIME_WORDS);
+  const words = new Path2D(CLIMBING_TIME_WORDS), bigger = 1.1;
+  g.translate(512, 385); g.scale(bigger, bigger); g.translate(-512, -385);
   cut(() => { g.lineWidth = 7; g.stroke(words); });
   g.fillStyle = "#fbeee6";
   g.strokeStyle = g.fillStyle;

@@ -617,6 +617,23 @@ function trimMaterial(material) {
   return material;
 }
 
+// With the arms down, the tops of the arms make corners that look like shoulder pads. This lowers the cloth there, so that it
+// slopes down from the neck. It may go a little inside the body, because the skin under it is not drawn.
+const SHOULDER = [[8, 0], [10, 1], [12, 2], [14, 2.6], [17, 2.7], [22, 1.9], [28, 0.6], [34, 0]];   // [how far from the middle, how much lower]
+function softenShoulders(garment, body) {
+  if (body.key === "boy3") return;   // his slope down from the neck already
+  const { position } = garment.attributes, p = position.array, tops = new Float32Array(40).fill(-99), last = SHOULDER.length - 1;
+  for (let i = 0; i < p.length; i += 3) { const k = Math.round(Math.abs(p[i]) / SIZE); if (k < 40) tops[k] = Math.max(tops[k], p[i + 1] / SIZE); }
+  for (let i = 0; i < p.length; i += 3) {
+    const x = Math.abs(p[i]) / SIZE, k = Math.floor(x);
+    if (x <= SHOULDER[0][0] || x >= SHOULDER[last][0]) continue;
+    const j = SHOULDER.findIndex((row) => row[0] > x), [x1, d1] = SHOULDER[j - 1], [x2, d2] = SHOULDER[j];
+    p[i + 1] -= SIZE * mix(d1, d2, (x - x1) / (x2 - x1)) * smooth((p[i + 1] / SIZE - mix(tops[k], tops[k + 1], x - k) + 8) / 8);   // most at the top, nothing under the arm
+  }
+  position.needsUpdate = true;
+  garment.computeVertexNormals();
+}
+
 // Which spots of the body are under a garment. They are not drawn, so skin can never poke through.
 function coveredSpots(body, garment, trim) {
   const deep = trim ? 0.5 : -0.45, inside = garment.userData.field, { at } = body;
