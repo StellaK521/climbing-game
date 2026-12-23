@@ -61,7 +61,7 @@ function readSave(old) {
   for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);
   if (old.look) {
     save.look.skin = whole(old.look.skin, 6);
-    save.look.colour = whole(old.look.colour, 8);
+    save.look.colour = whole(old.look.colour, 18);   // the last of HAIR_COLOURS, which come after this file
     Object.assign(save.look.hair, old.look.hair);
     // Styles that are gone became the new one that is most like them
     const now = { long: "waves", curly: "afro", short: "buzz" }, { hair } = save.look;

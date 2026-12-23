@@ -210,6 +210,29 @@ function sculptedShape(name, body, press, bulk, back) {
   g.computeVertexNormals();
   return g;
 }
+// Rainbow hair: every lock has its own colour, from one side of the head to the other, and the colours go on down a braid.
+// "amount" is a uniform: 1 is a rainbow, and 0 is the one colour of the material.
+function addRainbow(material, amount) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey() + "rainbow", colours = RAINBOW.map((c) => new THREE.Color(c));
+  material.customProgramCacheKey = () => key;
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, { rainbow: amount, rainbowColours: { value: colours } });
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vHairAt;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvHairAt = position / ${SIZE.toFixed(4)};`);
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vHairAt;
+      uniform float rainbow;
+      uniform vec3 rainbowColours[${colours.length}];`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      if (rainbow > 0.5) {
+        float along = mod((vHairAt.x / 21.0 + 0.5 + max(0.0, 24.0 - vHairAt.y) / 40.0) * ${colours.length}.0, ${colours.length}.0);
+        int one = int(along), two = one == ${colours.length - 1} ? 0 : one + 1;
+        diffuseColor.rgb *= mix(rainbowColours[one], rainbowColours[two], smoothstep(0.25, 0.75, fract(along)));
+      }`);
+  };
+  return material;
+}
 const [sculptedMaterial, dullMaterial] = [0.55, 0.95].map((roughness) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness }));
 
 // The soft edges come from the smoothing of the screen (alphaToCoverage), so that the hair is only drawn once

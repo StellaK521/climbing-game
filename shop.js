@@ -51,6 +51,7 @@ for (const b of document.querySelectorAll("[data-who]")) b.onclick = () => { b.b
 
 // Skin, hair style and hair colour. They are free, on the first screen and in the shop.
 function drawLook(place) {
+  const far = [...place.querySelectorAll(".choices")].map((line) => line.scrollLeft);   // on a phone the rows can be moved sideways
   place.replaceChildren();
   const row = (title, options) => {
     const h = document.createElement("h3"), line = document.createElement("div");
@@ -65,11 +66,12 @@ function drawLook(place) {
       line.append(b);
     }
     place.append(h, line);
+    line.scrollLeft = far.shift() || 0;
   };
   const { look } = save, who = save.who || "girl";
   row("Skin colour", SKINS.map((colour, i) => ({ name: "Skin colour " + (i + 1), colour, on: look.skin === i, pick: () => { look.skin = i; } })));
   row("Hair style", HAIRS.map(({ id, name }) => ({ name, on: look.hair[who] === id, pick: () => { look.hair[who] = id; } })));
-  row("Hair colour", HAIR_COLOURS.map((colour, i) => ({ name: "Hair colour " + (i + 1), colour, on: look.colour === i, pick: () => { look.colour = i; } })));
+  row("Hair colour", HAIR_COLOURS.map((colour, i) => ({ name: HAIR_COLOUR_NAMES[i], colour: colour === "rainbow" ? `conic-gradient(${[...RAINBOW, RAINBOW[0]]})` : colour, on: look.colour === i, pick: () => { look.colour = i; } })));
 }
 
 function doneChoosing() {

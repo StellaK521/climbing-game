@@ -693,7 +693,12 @@ const clothesById = (id) => CLOTHES.find((c) => c.id === id);
 // These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
 
 const SKINS = ["#f4d3ba", "#e8b993", "#d8a07c", "#b67c55", "#8a5838", "#5d3a26", "#3a2117"];
-const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9"];
+// Saves and friends know a colour by its number, so a new one goes at the end.
+const HAIR_COLOURS = ["#241c1b", "#43291b", "#6a4327", "#a8713c", "#dcb469", "#b4502a", "#bfc0c6", "#e0699d", "#3f72c9",
+  "#c4161c", "#f0640f", "#f8cf12", "#f4f1ea", "#8fce1c", "#23893c", "#14b3b0", "#7a35c2", "#f0218f", "rainbow"];
+const HAIR_COLOUR_NAMES = ["Black", "Dark brown", "Brown", "Light brown", "Blonde", "Ginger", "Silver", "Pink", "Blue",
+  "Red", "Orange", "Yellow", "White", "Lime", "Green", "Turquoise", "Purple", "Hot pink", "Rainbow"];
+const RAINBOW = ["#f01f26", "#ff7a12", "#ffdb1f", "#2fbf45", "#1f86ff", "#8a35e8"];
 
 // The styles are made of strands (hair-data.js), except "bald", which is no hair at all.
 // "tails" are the parts that swing: "one" down the middle of the back, "two" beside each other, or "high" on the sides.

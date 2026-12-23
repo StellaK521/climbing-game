@@ -240,7 +240,7 @@ function makeModel() {
 
   // Hair. Under a hat it is pressed flat.
   let style = HAIRS[0], hat = "none";   // which kind of hat is on
-  const hairMaterials = {};
+  const hairMaterials = {}, rainbow = { value: 0 };
   // Styles made of strands (see strands.js) bend with the head, the back and the links of two tails
   const sway = new THREE.Group(), tails = [-1, 1].map((side) => ({
     side, lie: side, room: 2.6, root: V(),
@@ -276,7 +276,7 @@ function makeModel() {
       return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round || style.dull ? 2.2 : 1);   // out of sight
     });
     const kind = (sculpted ? "locks" : "strands") + (style.dull ? "Dull" : "");
-    const material = hairMaterials[kind] = hairMaterials[kind] || ownCopy(sculpted ? (style.dull ? dullMaterial : sculptedMaterial) : strandMaterial(Boolean(style.dull)));
+    const material = hairMaterials[kind] = hairMaterials[kind] || addRainbow(ownCopy(sculpted ? (style.dull ? dullMaterial : sculptedMaterial) : strandMaterial(Boolean(style.dull))), rainbow);
     material.color.copy(hair.color).multiplyScalar(light);
     strandHair.material = material;
     const { bulk = 0, back = null } = worn.top ? worn.top.userData : {}, now = [name, shape, hat, bulk, back];
@@ -338,8 +338,9 @@ function makeModel() {
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
-    hair.color.set(look.colour);
-    brows.material.color.copy(hair.color).multiplyScalar(0.8);
+    rainbow.value = look.colour === "rainbow" ? 1 : 0;
+    hair.color.set(rainbow.value ? "#ffffff" : look.colour);
+    brows.material.color.set(rainbow.value ? HAIR_COLOURS[1] : look.colour).multiplyScalar(0.8);
     style = HAIRS.find((h) => h.id === look.hair) || HAIRS[0];
     showScalp();
     tails.forEach((t) => {
@@ -635,6 +636,7 @@ function footPoint(place, out) {
   const s = flat(place), hold = place.hold;
   const up = !hold ? 0 : hold.kind === "big" ? 17 : hold.kind === "rung" ? 9 : 11;
   const outward = !hold ? 9 : hold.kind === "rung" ? 19 : 14;
+  if (place.ladder) return out.set(s.x + place.side, s.h + 10, barkZ(s.x, s.h) + 32);   // the front of the foot is on the rung, so the ankle is behind it
   if (place.crack) return out.set(s.x, s.h, barkZ(s.x, s.h) + 3);   // the toes are inside
   return out.set(s.x + place.side, s.h + up, barkZ(s.x, s.h) + outward);
 }
@@ -657,7 +659,13 @@ function findFoothold(i, x, y, floor, crouch) {
 
 // On a ladder the feet climb the rungs too. While one hand goes up, the opposite foot steps up two rungs,
 // and the other leg pushes her up. Each foot has its own rungs, so it works the same way going down.
-const LADDER_HANG = 76;
+const LADDER_HANG = 72;
+// She hangs back a little from a ladder, so that there is room for her knees in front of her
+const ladderPoint = (ladder, h, out) => {
+  hangPoint({ kind: "rung", a: ladder.a, rad: R, h }, LADDER_HANG, out);
+  out.z += 21;
+  return out;
+};
 const onLadder = () => game.at.kind === "rung" && (!game.move || game.move.to.ladder === game.at.ladder);
 function ladderFeet(dt) {
   const grip = game.move ? game.move.to : game.at, { ladder } = grip, n = ladder.rungs.indexOf(grip), floor = floorUnder(ladder.rungs[0]);
@@ -665,7 +673,7 @@ function ladderFeet(dt) {
     const s = i ? 1 : -1, r = n - (grip.hand === i ? 5 : 4), hold = ladder.rungs[r] || null;
     const h = Math.max(ladder.from + r * 40, floor + 8);   // under the lowest rung her feet are on the bark
     if (!f.place || f.place.ladder !== ladder || f.place.h !== h) {
-      f.place = { a: ladder.a, h, rad: R, hold, side: s * 12, ladder };
+      f.place = { a: ladder.a, h, rad: R, hold, side: s * 9, ladder };
       f.step = { t: 0, from: f.p.clone() };
     }
     footPoint(f.place, _foot);
@@ -848,12 +856,12 @@ function updateClimber(dt) {
     hangPoint(at, Math.max(38, Math.min(HANG, at.h - pickLow(at) - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
-    if (at.kind === "rung" && !aim) hangPoint({ ...at, a: at.ladder.a }, LADDER_HANG, _hang);   // in the middle of the ladder
+    if (at.kind === "rung" && !aim) ladderPoint(at.ladder, at.h, _hang);   // in the middle of the ladder
     else _hang.x += freeSide * body.offset * (1 - swingLeft);
     const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
     _hang.x += tired + shiver() + Math.sin(view.time * 1.1) * 1.5;
     _hang.y += Math.sin(view.time * 2.1) * 1.1;
-    let stiff = 70, damp = 13, tuck = 4;
+    let stiff = 70, damp = 13, tuck = onLadder() && !aim ? 11 : 4;
     if (aim) {
       const load = smooth(aim.t / 0.3);
       if (aim.dyno) {
@@ -941,11 +949,11 @@ function updateClimber(dt) {
     if (onLadder()) {
       // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
       const { ladder } = move.to, h = mix(move.from.h, move.to.h, t + 0.25);
-      hangPoint({ kind: "rung", a: ladder.a, rad: R, h }, LADDER_HANG, _reach);
+      ladderPoint(ladder, h, _reach);
       _reach.x += (move.hand ? -4 : 4) * Math.sin(t * Math.PI);   // her weight goes over the leg that pushes
       spring(chest, _reach, 260, 26, dt);
     } else spring(chest, _reach, 95, 15, dt);
-    hipsFollow(dt, 3);
+    hipsFollow(dt, onLadder() ? 11 : 3);
     if (move.from.kind === "platform") dangleFeet(dt, false);
     else if (onLadder()) ladderFeet(dt);
     else climbFeet(dt);
@@ -1199,15 +1207,18 @@ function drawClimberModel() {
     _a.copy(starts["thigh" + bone]).sub(starts.hips).applyQuaternion(bones.hips.quaternion).add(bones.hips.position);
     _b.copy(f.p);
     const pushing = mode === "dyno" && game.move && f.place, onWall = mode === "hold" || mode === "reach" || pushing;
-    if (onWall) _b.z += 6;
+    const rungs = onWall && f.place && f.place.ladder;
+    if (onWall && !rungs) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
+    if (rungs) _w.set(s * 0.3, 0.3, -1);   // on a ladder the knees go forward, and hardly to the side
     if (walking) _w.set(s * mix(0.28, 0.1, gait.amount), 0, -1).applyAxisAngle(UP, yaw);
     poseLimb("leg" + bone, bones["thigh" + bone], bones["shin" + bone], restThigh[i], restShin[i], _a, _b, _w, LEG, bones.hips.quaternion, ease);
     const shoe = shoes[i];
     shoe.position.copy(_b);
     _q.setFromUnitVectors(DOWN, _dir.subVectors(_b, bones["shin" + bone].position).normalize());
     if (onWall && f.place && f.place.crack) poseCrackFoot(f, s, _want);
+    else if (rungs) _want.setFromEuler(_e.set(0.05, -s * 0.1, 0));
     else if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
     else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
