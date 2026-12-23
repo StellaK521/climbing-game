@@ -225,6 +225,132 @@ for (const name of ["leopard", "camo"]) PATTERNS[name] = PATTERNS[name].replace(
     }
     c = line(c, C, p.y + 38.4, 0.2);`);
 
+Object.assign(PATTERNS, {
+  // Snow pants with a white belt and buckle, and a blue zip on each hip. The flames on one leg are a picture: drawFlames.
+  snowPlum: `
+    c = line(c, A, abs(turn) - 1.6, 0.03);
+    c = line(c, A, p.y + 38.6, 0.2);
+    if (p.z < 0.0) {
+      c = line(c, A, min(p.x, 60.0 * (p.y + 50.0)), 0.16);
+      c = over(c, B, min(5.6 - abs(p.x + 1.0), 1.2 - abs(p.y + 36.2)));
+      c = over(c, C, min(1.5 - abs(p.x + 1.0), 1.7 - abs(p.y + 36.2)));
+      c = line(c, A, p.y + 76.0 + side * 6.0, 0.18);
+      c = line(c, A, p.y + 83.0 + side * 4.0, 0.18);
+    }
+    float zip = seg(vec2((turn - 0.95) * wide, p.y), vec2(-2.6, -40.6), vec2(2.4, -51.0));
+    c = over(c, A, 0.75 - zip);
+    c = over(c, C, 0.34 - zip);`,
+  // Snow pants with a big pocket and a black zip on each leg, and a dark patch above the shoes
+  snowSage: `
+    c = line(c, A, abs(turn) - 1.62, 0.03);
+    c = line(c, A, p.y + 38.4, 0.2);
+    if (p.z < 0.0) {
+      c = line(c, A, min(p.x, 60.0 * (p.y + 50.0)), 0.16);
+      c = line(c, A, seg(vec2((turn - 0.95) * wide, p.y), vec2(-2.4, -39.5), vec2(2.6, -51.0)), 0.2);
+    }
+    float across = (turn - 1.3) * wide, bag = min(9.4 - abs(across), 15.0 - abs(p.y + 73.0));
+    c = line(c, A, bag, 0.22);
+    c = line(c, A, max(abs(bag - 0.9), 0.0), 0.08);
+    float zip = seg(vec2(across, p.y), vec2(-6.6, -64.0), vec2(6.6, -64.0));
+    c = over(c, A, 0.9 - zip);
+    c = over(c, C, 0.45 - zip);
+    c = line(c, A, p.y + 91.0 + side * 2.0, 0.2);
+    c = over(c, B * (0.85 + 0.3 * step(0.5, fract(p.y * 1.4))), min(min(turn - 0.75, 2.5 - turn), min(-93.5 - p.y, p.y + 105.0)));`,
+  // Snow pants with a long seam that curves from the hip around the side to the shin, and a slanted zip pocket
+  snowTeal: `
+    c = line(c, A, p.y + 38.4, 0.2);
+    if (p.z < 0.0) {
+      c = line(c, A, min(p.x, 60.0 * (p.y + 50.0)), 0.16);
+      c = over(c, C, 0.8 - length(p.xy + vec2(0.0, 36.4)));
+    }
+    float bend = (p.y + 77.0) / 27.0;
+    float curve = turn - mix(2.0, 0.42, sqrt(max(1.0 - bend * bend, 0.0)));
+    if (abs(bend) < 1.0) { c = over(c, c * 0.93, curve); c = line(c, B, curve, 0.035); c = line(c, A, curve - 0.09, 0.012); }
+    c = line(c, A, seg(vec2((turn - 0.9) * wide, p.y), vec2(-2.2, -39.5), vec2(3.0, -51.5)), 0.22);
+    vec2 q = vec2((turn - 1.35) * wide, p.y);
+    float zip = seg(q, vec2(-3.6, -74.0), vec2(2.6, -62.0));
+    c = over(c, A, 0.8 - zip);
+    c = over(c, B * 0.5, 0.4 - zip);
+    c = line(c, A, seg(q, vec2(-7.0, -79.0), vec2(9.0, -84.0)), 0.2);
+    c = line(c, B, p.y + 104.0, 0.25);`,
+});
+
+// The strap of the goggles, with slanted stripes. The glass is a picture: drawGoggleView.
+PATTERNS.goggles = `
+    if (p.z > -5.6) {
+      float slant = fract(atan(p.x, p.z) * 2.2 + p.y * 0.12);
+      c = over(C, A, 0.17 - abs(slant - 0.3));
+      c = over(c, B, 0.14 - abs(slant - 0.72));
+      c = line(c, C * 0.6, 1.75 - abs(p.y - 31.0), 0.1);
+    }`;
+function drawGoggleView(g, w, h, { high, sun, low, snow, rock, word }) {
+  const rnd = makeRandom(9), sky = g.createLinearGradient(0, 0, w * 0.12, h * 0.62);
+  sky.addColorStop(0, high); sky.addColorStop(1, low);
+  g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  // The sun, with rays
+  const x = w * 0.33, y = h * 0.24, glow = g.createRadialGradient(x, y, 0, x, y, h * 0.55);
+  glow.addColorStop(0, sun); glow.addColorStop(0.12, sun); glow.addColorStop(1, sun + "00");
+  g.fillStyle = glow; g.fillRect(0, 0, w, h);
+  g.fillStyle = sun;
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, far = h * (i % 2 ? 0.16 : 0.26); g.beginPath(); g.moveTo(x + Math.cos(a + 0.18) * 14, y + Math.sin(a + 0.18) * 14); g.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far); g.lineTo(x + Math.cos(a - 0.18) * 14, y + Math.sin(a - 0.18) * 14); g.fill(); }
+  // Mountains, with snow on one side of every top
+  const tops = Array.from({ length: 9 }, (_, i) => [(i / 8) * w, h * (0.52 - rnd() * 0.17 - (i > 5 ? 0.06 : 0))]);
+  for (const [tx, ty] of tops) {
+    const wide = w * 0.12;
+    g.fillStyle = rock; g.beginPath(); g.moveTo(tx - wide, h * 0.66); g.lineTo(tx, ty); g.lineTo(tx + wide, h * 0.66); g.fill();
+    g.fillStyle = low; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - wide * 0.8, h * 0.62); g.lineTo(tx - wide * 0.25, h * 0.55); g.lineTo(tx - wide * 0.1, h * 0.6); g.fill();
+  }
+  // Snow in soft hills
+  for (let i = 0; i < 4; i++) {
+    const hill = g.createLinearGradient(0, h * (0.56 + i * 0.1), 0, h * (0.8 + i * 0.1));
+    hill.addColorStop(0, i % 2 ? low : sun); hill.addColorStop(0.35, i % 2 ? snow : low); hill.addColorStop(1, snow);
+    g.fillStyle = hill; g.beginPath(); g.moveTo(0, h);
+    for (let k = 0; k <= 40; k++) g.lineTo((k / 40) * w, h * (0.6 + i * 0.1 + 0.035 * Math.sin(k * 0.21 + i * 2.1) + 0.015 * Math.sin(k * 0.5 + i)));
+    g.lineTo(w, h); g.fill();
+  }
+  if (!word) return;
+  g.fillStyle = "#2f2d33"; g.textAlign = "center";
+  g.font = `900 ${h * 0.11}px 'Arial Black', 'Trebuchet MS', sans-serif`;
+  g.fillText(word, w / 2, h * 0.25, w * 0.33);
+}
+
+// Turquoise flames with curls, that grow up from the bottom of one leg
+function drawFlames(g, w, h) {
+  g.scale(w / 100, h / 100);
+  g.fillStyle = g.strokeStyle = "#2cc3e4";
+  g.lineCap = g.lineJoin = "round";
+  // A lick of flame: from a wide start along a bend to a sharp point
+  const lick = (x, y, bx, by, x2, y2, wide) => {
+    const far = Math.hypot(x2 - x, y2 - y) || 1, nx = (-(y2 - y) / far) * wide / 2, ny = ((x2 - x) / far) * wide / 2;
+    g.beginPath();
+    g.moveTo(x + nx, y + ny);
+    g.quadraticCurveTo(bx + nx * 0.8, by + ny * 0.8, x2, y2);
+    g.quadraticCurveTo(bx - nx * 0.8, by - ny * 0.8, x - nx, y - ny);
+    g.arc(x, y, wide / 2, 0, 7);
+    g.fill();
+  };
+  const curl = (x, y, r, from, to, wide) => { for (let i = 0; i <= 40; i++) { const t = i / 40, a = from + (to - from) * t, d = r * (1 - t * 0.72); g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, (wide * (1 - t * 0.55)) / 2, 0, 7); g.fill(); } };
+  // The foot of it, along the hem
+  g.beginPath(); g.moveTo(8, 97); g.bezierCurveTo(14, 84, 26, 88, 38, 84); g.bezierCurveTo(52, 78, 60, 88, 74, 97); g.closePath(); g.fill();
+  lick(16, 92, 6, 84, 12, 72, 8); lick(24, 90, 18, 82, 24, 76, 7);
+  curl(72, 86, 8, 2.4, -3.2, 6); curl(68, 71, 7, 2.6, -3.4, 5.5);
+  // The stem, up to a big curl with rays
+  lick(48, 90, 62, 74, 50, 62, 15); lick(50, 72, 66, 56, 56, 38, 12);
+  curl(68, 40, 12, 3.3, 9.4, 7);
+  lick(60, 31, 62, 24, 68, 17, 6); lick(72, 28, 78, 24, 82, 23, 5); lick(79, 36, 85, 35, 89, 37, 5); lick(78, 45, 84, 48, 86, 52, 5);
+  // Antlers on the left
+  lick(38, 78, 26, 66, 20, 48, 9); lick(22, 60, 16, 44, 24, 26, 9); lick(20, 58, 10, 54, 5, 44, 6); lick(26, 60, 36, 60, 42, 52, 6); lick(30, 70, 40, 72, 42, 64, 5);
+  // And a tall one above
+  lick(44, 36, 54, 22, 40, 3, 9); lick(46, 32, 36, 38, 34, 47, 7); lick(48, 27, 58, 28, 63, 24, 6); lick(44, 24, 38, 22, 36, 14, 5); lick(42, 36, 34, 36, 30, 29, 5);
+}
+// Words under the pocket
+function drawChillGurth(g, w, h) {
+  g.fillStyle = "#f7f7f2";
+  g.textAlign = "center";
+  g.font = `italic 900 ${h * 0.17}px 'Arial Black', 'Trebuchet MS', sans-serif`;
+  g.fillText("CHILL GURTH", w / 2, h * 0.5, w * 0.94);
+}
+
 // Small words on one thigh
 function drawThighWords(g, w, h) {
   g.fillStyle = "#f4f2ee";
@@ -338,6 +464,13 @@ Object.assign(GARMENTS, {
     ripple: gathers(0.6), material: patternMaterial(item),
   }),
 
+  // Snow pants: warm and very roomy. With the "balloon" cut they are gathered at the ankles
+  snow: (item) => ({
+    parts: [], cut: CUTS[item.cut], hem: item.cut === "balloon" ? -107.5 : -109.5, crotch: -51, gathered: item.cut === "balloon", fabric: "nylon",
+    hang: { slack: [0.045, 0.07], size: 11, most: 2.6 },
+    ripple: gathers(0.8, item.cut === "skate" ? 0 : -107.5), material: patternMaterial(item),
+  }),
+
   // A sweatshirt that follows the arms, with its hood down on the back
   hoodie: (item) => {
     const top = GARMENTS.jacket({ ...item, hood: true });
@@ -368,6 +501,21 @@ Object.assign(GARMENTS, {
   fleece: (item) => {
     const top = GARMENTS.jacket(item);
     return { ...top, ...FITTED, bulk: 2, fabric: "jersey", parts: slimParts(-36, [{ a: 11, b: 45, ra: 5.8, rb: 4.7 }, { a: 45, b: 75, ra: 4.7, rb: 3.4, cut: true }]), material: patternMaterial({ ...item, roughness: 1 }) };
+  },
+
+  // Ski goggles: one big curved glass, with a wide strap around the head
+  goggles: (item) => {
+    const glass = outline([[-10.4, 35], [-6, 36.6], [6, 36.6], [10.4, 35], [12, 31.5], [11.2, 27.4], [7.6, 25], [-7.6, 25], [-11.2, 27.4], [-12, 31.5]], 2.2);
+    return {
+      parts: [
+        ...both((s) => [{ a: [0, 30.6, -11], b: [s * 8.2, 30.6, -7.4], ra: 6.9, squash: [1, 1, 0.42] }]),
+        { a: [0, 30.6, 3.2], ra: 12.9, squash: [1, 1.1, 1.06] },
+      ],
+      // The glass has room for the nose. Behind it only the strap is left.
+      edge: (x, y, z) => Math.max(z < -5.4 ? Math.min(glass(x, y), Math.hypot(x, y - 23.4) - 3.7) : -9, z > -7 ? 2.2 - Math.abs(y - 31) : -9),
+      blend: 0.5, step: 0.42,
+      material: patternMaterial({ ...item, scale: 1, roughness: 0.22 }),
+    };
   },
 
   // Big slanted eyes in a bright frame

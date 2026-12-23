@@ -194,7 +194,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
-  m.customProgramCacheKey = () => pattern + (slot === "pants" ? waist : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide].join()).join("");
+  m.customProgramCacheKey = () => pattern + (slot === "pants" ? waist : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide, q.leg, q.turn, q.rim, q.tall].join()).join("");
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
     pictures.forEach((value, i) => { shader.uniforms["picture" + i] = { value }; });
@@ -300,11 +300,19 @@ function drawUnderwear(g, w, h) {
 }
 const underwear = () => patternMaterial({ pattern: "plain", color: "#26272b", print: { belt: true, draw: drawUnderwear, size: [1024, 192] } });
 // Puts a picture on a top, on the back or the front. "low" is the height of its bottom and "wide" how wide it is.
-const printCode = ({ front, around, belt, low = -30, wide = front ? 26 : 29 }, i) => belt ? beltCode("picture" + i) : around ? aroundCode("picture" + i) : `
+// With "rim" it stays that far away from the edge.
+// With "leg" it goes on one leg of the trousers: 1 is the right one and -1 the left one, and "turn" is the middle of the picture (see PATTERNS).
+const legCode = (picture, { leg, turn, low, wide }) => `
         {
-          vec2 spotOnShirt = vec2(p.x / ${(front ? -wide : wide).toFixed(2)} + 0.5, (p.y - (${low.toFixed(1)})) / ${(front ? wide * 29 / 26 : wide).toFixed(2)});
+          vec2 onLeg = vec2(0.5 - ${leg.toFixed(1)} * (turn - ${turn.toFixed(2)}) * wide / ${wide.toFixed(1)}, (p.y - (${low.toFixed(1)})) / ${wide.toFixed(1)});
+          vec4 ink = textureLod(${picture}, clamp(onLeg, 0.0, 1.0), log2(max(length(fwidth(vRest)) * ${(512 / wide).toFixed(1)}, 1.0)));
+          if (p.x * ${leg.toFixed(1)} > 0.0 && abs(onLeg.x - 0.5) < 0.5 && abs(onLeg.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.97);
+        }`;
+const printCode = ({ front, around, belt, leg, turn, rim, low = -30, wide = front ? 26 : 29, tall = front ? wide * 29 / 26 : wide }, i) => leg ? legCode("picture" + i, { leg, turn, low, wide }) : belt ? beltCode("picture" + i) : around ? aroundCode("picture" + i) : `
+        {
+          vec2 spotOnShirt = vec2(p.x / ${(front ? -wide : wide).toFixed(2)} + 0.5, (p.y - (${low.toFixed(1)})) / ${tall.toFixed(2)});
           vec4 ink = texture2D(picture${i}, clamp(spotOnShirt, 0.0, 1.0));
-          if (${front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.96);
+          if (${rim ? "p.z < -6.0" : front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * ${rim ? `smoothstep(${rim.toFixed(2)}, ${(rim + 0.15).toFixed(2)}, edge)` : "0.96"});
         }`;
 
 // The words on the front of the "Gurth Bosses" tee
@@ -430,6 +438,8 @@ const CUTS = {
   cargo: [[-38, 0.98, 0.9, 0.2], [-46, 1.08, 1, 0.4], [-60, 1.24, 1.02, 0.7], [-78, 1.36, 1.04, 1], [-95, 1.4, 1.08, 1.5], [-102, 1.3, 1, 2.8], [-106, 1.06, 0.68, 6], [-113, 1, 0.6, 6.8]],
   // As wide as it gets, all the way down to the shoes
   skate: [[-38, 0.99, 0.92, 0.2], [-46, 1.16, 1.04, 0.3], [-60, 1.42, 1.12, 0.4], [-78, 1.62, 1.2, 0.5], [-95, 1.72, 1.28, 0.6], [-109, 1.74, 1.32, 0.8], [-113, 1.74, 1.32, 0.8]],
+  // Snow pants: roomy from the hips down, and pulled in a little at the bottom, over the shoes
+  snow: [[-38, 0.99, 0.92, 0.2], [-46, 1.14, 1.04, 0.4], [-60, 1.36, 1.1, 0.5], [-78, 1.52, 1.16, 0.6], [-95, 1.6, 1.22, 0.8], [-104, 1.5, 1.18, 1.4], [-109, 1.36, 1.02, 2.2], [-113, 1.34, 1, 2.4]],
   flare: [[-38, 0.96, 0.86, 0.3], [-46, 1.02, 0.96, 0.6], [-60, 1, 0.92, 1.4], [-76, 1.02, 0.8, 2.4], [-92, 1.2, 0.98, 2.2], [-109, 1.46, 1.24, 1.4], [-113, 1.48, 1.26, 1.4]],
   shorts: [[-38, 0.98, 0.9, 0.2], [-46, 1.12, 1.04, 0.4], [-58, 1.24, 1.08, 0.8], [-72, 1.34, 1.12, 1.2], [-80, 1.36, 1.12, 1.4]],
 };
@@ -598,6 +608,9 @@ const abs = (x, y, z) => {
   return 0.75 * inside * (0.55 - 1.4 * rows * line);
 };
 
+// The snowy mountains that you see in the glass of the goggles
+const goggleView = (colours) => ({ draw: (g, w, h) => drawGoggleView(g, w, h, colours), size: [1024, 512], front: true, low: 24.2, wide: 25.6, tall: 12.8, rim: 0.7 });
+
 const CLOTHES = [
   { id: "pants-jeans", slot: "pants", name: "Skinny jeans", price: 0, make: "skinny", pattern: "denim", color: "#3d5f8f", A: "#7c9fc9", B: "#2b466f", C: "#d9a45c" },
   { id: "pants-mauve", slot: "pants", name: "Mauve cargos", price: 30, make: "cargo", color: "#96797f", dark: "#78606a" },
@@ -610,6 +623,9 @@ const CLOTHES = [
   { id: "pants-stone", slot: "pants", name: "Stone trail pants", price: 50, make: "track", pattern: "trail", color: "#c9c0b2", A: "#8f877b", B: "#b8afa2", C: "#26262a" },
   { id: "pants-leopard", slot: "pants", name: "Leopard skate pants", price: 70, make: "skate", cut: "skate", pattern: "leopard", color: "#935528", A: "#17120f", B: "#4e301b", C: "#0d0a08" },
   { id: "pants-camo", slot: "pants", name: "Camo cargos", price: 70, make: "skate", sag: true, cut: "barrel", pattern: "camo", color: "#938676", A: "#5c5a60", B: "#28262a", C: "#1b1a1c", print: { draw: (g, w, h) => drawThighWords(g, w, h), size: [1024, 1024], front: true, low: -72, wide: 44 } },
+  { id: "pants-snow-plum", slot: "pants", name: "Plum snow pants", price: 50, make: "snow", cut: "skate", pattern: "snowPlum", color: "#7a2459", A: "#4a1236", B: "#eef1f2", C: "#2bb9d8", print: { draw: (g, w, h) => drawFlames(g, w, h), leg: 1, turn: 1.35, low: -109, wide: 34 } },
+  { id: "pants-snow-sage", slot: "pants", name: "Sage snow pants", price: 50, make: "snow", cut: "balloon", pattern: "snowSage", color: "#a3a688", A: "#6f735a", B: "#3d3f3e", C: "#1f2121", print: { draw: (g, w, h) => drawChillGurth(g, w, h), leg: -1, turn: 1.3, low: -92, wide: 20 } },
+  { id: "pants-snow-teal", slot: "pants", name: "Teal snow pants", price: 50, make: "snow", cut: "snow", pattern: "snowTeal", color: "#2f8fa3", A: "#1b5f70", B: "#174f5d", C: "#dfe9ea" },
   { id: "shorts-violet", slot: "pants", name: "Violet shorts", price: 35, make: "shorts", hem: -61, pattern: "zigzagBelt", color: "#41429a", A: "#1d1a20", B: "#2f3078", C: "#a58a63" },
   { id: "shorts-plum", slot: "pants", name: "Plum curve shorts", price: 45, make: "shorts", hem: -72, pattern: "curves", color: "#42262b", A: "#7d86ab", B: "#69696d", C: "#4c2329" },
   { id: "shorts-colour", slot: "pants", name: "Two-colour shorts", price: 45, make: "shorts", hem: -68, pattern: "twoColour", color: "#b03a24", A: "#8ba9c6", B: "#b79f7d", C: "#1c1c20" },
@@ -646,13 +662,16 @@ const CLOTHES = [
   { id: "hat-fur", slot: "hat", name: "Fur hat", price: 80, make: "fur" },
   { id: "hat-frog", slot: "hat", name: "Frog hat", price: 90, make: "frog", fit: true, color: "#43c421", dark: "#2f9c17" },
   { id: "hat-flower", slot: "hat", name: "Hibiscus flower", price: 40, make: "flower" },
-  { id: "eyes-none", slot: "eyes", name: "No sunglasses", price: 0, make: "none" },
+  { id: "eyes-none", slot: "eyes", name: "No glasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
   { id: "eyes-silver", slot: "eyes", name: "Silver shades", price: 55, make: "shades", tall: 3.35, pattern: "wideLens", color: "#c3c9d2", A: "#1c2129", B: "#566070", C: "#c4d2e2" },
   { id: "eyes-sunset", slot: "eyes", name: "Sunset shield", price: 65, make: "shield", pattern: "shield", color: "#a7adb5", A: "#ef9a2e", B: "#ffd27a", C: "#17181b" },
   { id: "eyes-cola", slot: "eyes", name: "Cola wraps", price: 60, make: "wrap", pattern: "wrap", color: "#5f2913", A: "#24130d", B: "#5b3423", C: "#b98a6a" },
   { id: "eyes-alien", slot: "eyes", name: "Alien shades", price: 75, make: "alien", pattern: "alien", color: "#3fe02a", A: "#2b2fb0", B: "#4a2a5c", C: "#39607a" },
   { id: "eyes-purple", slot: "eyes", name: "Purple wraps", price: 60, make: "oval", pattern: "oval", color: "#3b0f63", A: "#8a3fae", B: "#b06acb", C: "#17131b" },
+  { id: "eyes-goggles-pink", slot: "eyes", name: "Pink Gurthley goggles", price: 40, make: "goggles", pattern: "goggles", color: "#202327", A: "#e9ecf0", B: "#aab0ba", C: "#d3d7de", print: goggleView({ high: "#9fb0a8", sun: "#f6dfa6", low: "#dc8fc4", snow: "#c873b4", rock: "#6d4a45", word: "GURTHLEY" }) },
+  { id: "eyes-goggles-blue", slot: "eyes", name: "Blue mirror goggles", price: 40, make: "goggles", pattern: "goggles", color: "#35b6c4", A: "#f3f6f8", B: "#3b2f86", C: "#35b6c4", print: goggleView({ high: "#0a5fc4", sun: "#e6fbff", low: "#2fb4f2", snow: "#1690dd", rock: "#07447f" }) },
+  { id: "eyes-goggles-silver", slot: "eyes", name: "Silver mirror goggles", price: 40, make: "goggles", pattern: "goggles", color: "#17181a", A: "#2c2e31", B: "#0f1011", C: "#1c1d20", print: goggleView({ high: "#23435f", sun: "#ffffff", low: "#a9bccb", snow: "#c9ced4", rock: "#33475a" }) },
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;

@@ -6,7 +6,7 @@ const MAPS = [
   { id: "tree", name: "Giant tree", price: 0, radius: 150, wander: 1, words: "One giant tree. No top.", text: "Holds, vines and ladders all the way around." },
   { id: "cliff", name: "Goat cliff", price: 200, radius: 560, wander: 0.6, words: "One giant cliff. Mind the goats.", text: "Rock holds and ledges all the way around. Goats knock you off their rocks, unless you stop the arrow on the red." },
   { id: "sea", name: "Shark cliff", price: 300, radius: 560, wander: 0.6, words: "One giant cliff in the sea. Mind the shark.", text: "Layers and pillars of rock all the way around, with the sea below. Fall, and a great white shark eats you." },
-  { id: "snow", name: "Snowy mountain", price: 400, radius: 560, wander: 0.6, words: "One giant frozen mountain. Stay warm.", text: "Ice holds, climbed with ice picks. You lose warmth, and get it back beside the campfires. You need a jacket. Fall, and a snow leopard drags you away." },
+  { id: "snow", name: "Snowy mountain", price: 400, radius: 560, wander: 0.6, words: "One giant frozen mountain. Stay warm.", text: "Ice holds, climbed with ice picks. You lose warmth, and get it back at the igloos, which have a campfire inside. You need a jacket, snow pants and goggles. Fall, and a snow leopard drags you away." },
 ];
 // The climbing gym is still being made. Adding ?gym to the address of the game is for trying it.
 const GYM_TRIAL = new URLSearchParams(location.search).has("gym");
