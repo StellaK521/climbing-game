@@ -194,6 +194,12 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .upgrade { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 17px; margin-bottom: 12px; border-radius: 17px; background: rgba(255, 246, 223, .1); }
 .upgrade b { font: 400 25px "Lilita One", sans-serif; }
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
+.upgrade .name { display: flex; align-items: center; gap: 10px; }
+.upgrade .ask { position: relative; flex: none; width: 28px; min-width: 0; height: 28px; padding: 0; border-radius: 50%; background: rgba(255, 246, 223, .2); color: var(--cream); box-shadow: none; font-size: 17px; line-height: 28px; }
+/* A little larger than it looks, for fingers */
+.upgrade .ask::after { content: ""; position: absolute; inset: -9px; }
+.upgrade .ask:hover { background: rgba(255, 246, 223, .34); }
+.upgrade .ask[aria-expanded="true"] { background: var(--cream); color: var(--bark); }
 .upgrade .next { color: var(--sun); }
 .upgrade button { grid-column: 2; grid-row: 1 / span 3; min-width: 98px; background: var(--sun); }
 .upgrade button.poor { background: rgba(255, 246, 223, .2); color: var(--cream); }
@@ -208,7 +214,8 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
 .equip.on { border-color: var(--leaf); }
 .equip .icon { grid-row: 1 / span 2; }
 .equip svg { display: block; width: 56px; height: 56px; }
-.equip p { grid-column: 2; }
+.equip .name, .equip p { grid-column: 2; }
+.equip .name:has(+ [hidden]) { grid-row: 1 / span 2; }
 .equip button { grid-column: 3; grid-row: 1 / span 2; }
 .equip button:disabled { opacity: .5; cursor: default; }
 #shop .note { margin: 0 0 12px; font-size: 15px; }
@@ -342,6 +349,11 @@ kbd { display: inline-grid; place-items: center; min-width: 27px; height: 27px; 
   .touch .on-play #touch-help { font-size: 13px; padding: 8px 10px; }
   .touch .tab { font-size: 14px; padding: 8px 5px; }
   .touch .map { grid-template-columns: 105px 1fr; gap: 3px 12px; }
+  .touch .equip { grid-template-columns: 36px 1fr auto; gap: 4px 9px; padding: 10px; }
+  .touch .equip svg { width: 36px; height: 36px; }
+  .touch .equip b { font-size: 20px; }
+  .touch .equip .name { gap: 7px; }
+  .touch .equip > button { min-width: 0; padding: 10px; font-size: 15px; }
   .touch .map .view { height: 105px; }
   .touch #over .big { font-size: 26px; }
 }
