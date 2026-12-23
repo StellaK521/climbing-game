@@ -312,16 +312,6 @@ function makeModel() {
     band.geometry = bandAround(shape, strandHair.visible && strandHair.geometry);
     old.dispose();
   }
-  // Stands as the body was drawn, for a picture of the face
-  function standStill() {
-    for (const n in bones) {
-      bones[n].position.copy(starts[n]);
-      bones[n].quaternion.copy(n.startsWith("hand") ? handRest[n === "handLeft" ? 0 : 1] : new THREE.Quaternion());
-      bones[n].scale.setScalar(1);
-    }
-    for (const { root: at, links } of tails) links.forEach(({ link }, i) => link.position.set(at.x * SIZE, (at.y + NECK) * SIZE - i * LINK, at.z * SIZE));
-    root.visible = true;
-  }
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
@@ -452,7 +442,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, placeBand, standStill, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, placeBand, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);

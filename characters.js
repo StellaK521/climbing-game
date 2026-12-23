@@ -87,15 +87,3 @@ function dressCharacter({ look }) {
   dressModel(look);
   chalkBag.wear("bag-none");
 }
-
-// The face of a character, for the shop. The pictures in the shop are ready-made: see shopPicturesFile() in shop.js.
-function characterPicture({ look }) {
-  const c = makeClimber(), stage = new THREE.Scene(), lamp = new THREE.DirectionalLight("#fff4e0", 2.4), size = 256;
-  asClimber(c, () => { dressModel(look); model.standStill(); });
-  lamp.position.set(-1, 1.2, -1.6);
-  stage.add(c.model.root, lamp, new THREE.HemisphereLight("#ffffff", "#b9a58c", 1.7));
-  const eye = new THREE.PerspectiveCamera(20, 1, 1, 1000);
-  eye.position.set(-52, 30 * SIZE, -118);
-  eye.lookAt(0, 25.5 * SIZE, 0);
-  return photograph(stage, eye, size);
-}
