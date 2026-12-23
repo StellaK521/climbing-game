@@ -21,6 +21,9 @@ const SETTINGS = {
   crackCost: 3,            // strength used by each hand in a crack, for one metre
   crackSpeed: 0.42,        // seconds for each hand in a crack
   cracksPerSection: 9,     // cracks between two ledges, all around the cliff
+  mantleCost: 5,           // strength used by a mantle: pushing up over a branch, a rock or a block of ice that juts out
+  mantleSeconds: 1.9,      // and how long that takes
+  jutsOnTheWay: 2,         // how many of those are on the way up between two platforms, if there is room
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
   // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts
