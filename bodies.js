@@ -426,9 +426,9 @@ function fitTo(body, garment, slot) { return slot === "pants" ? fitPants(body, g
 // and "strap" is the height of the chalk bag's strap. Bigger numbers are higher. It rises between the depths in "rise".
 const WAIST = {
   normal: { y: -27.5, back: 0, rise: [-6, 14], hips: -37, strap: -37 },   // his: the edge is under the top
-  hers: { y: -37.3, back: 0.6, rise: [-2, 7], hips: -38.3, strap: -38.8 },   // low in front, and high enough at the back to cover her when she climbs
-  low: { y: -38, back: 0.26, rise: [-6, 14], hips: -39, strap: -39.5 },   // his without a shirt
-  sag: { y: -41.9, back: 0.14, rise: [-6, 14], hips: -42.4, strap: -42.6 },   // his with "sag" in the shop list: the underwear shows, see underwear() in clothes.js
+  hers: { y: -34.3, back: 0.4, rise: [-2, 7], hips: -36.3, strap: -36.8 },   // low in front, and high enough at the back to cover her when she climbs
+  low: { y: -35, back: 0.26, rise: [-6, 14], hips: -37, strap: -37.5 },   // his without a shirt
+  sag: { y: -39, back: 0.14, rise: [-6, 14], hips: -40.4, strap: -40.6 },   // his with "sag" in the shop list: the underwear shows, see underwear() in clothes.js
 };
 const waistFor = (who, item, shirtless) => (who !== "boy" ? "hers" : item.sag ? "sag" : shirtless ? "low" : "normal");
 const waistOf = (kind) => { const { y, back, rise } = WAIST[kind]; return (z) => y + back * clamp(z, ...rise); };
