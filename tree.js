@@ -361,7 +361,7 @@ function addSection() {
   }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
   const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance + SETTINGS.dynoNotFat));
-  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || goesUp(p, all);
+  const leadsOn = (p) => p.first ? canGetOn(p) : p.up || (p.crack && !p.over ? all.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, all));   // out of a crack without a dyno
   const remove = (gone) => {
     section.points = section.points.filter((p) => !gone(p));
     all = all.filter((p) => !gone(p));

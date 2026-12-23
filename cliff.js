@@ -350,7 +350,7 @@ function makeCliffModel(section) {
   }
   if (!onSnow()) for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
-    if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48)) continue;
+    if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48) || pushedIn(section.cracks, a, h)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
   }
   for (const { shape, material, list, a } of copies.values()) {
