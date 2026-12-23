@@ -18,6 +18,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - On the goat cliff and the shark cliff there are cracks in the rock, with a blue sign. Aim for a blue ring to get in, then hold **W** to climb up hand over hand and **S** to climb down, like a ladder. There is no aiming inside, but every hand (about a metre) costs a bit more strength than a reach. You fall when your strength or your time on one spot runs out
+- On the tree, thick branches bend across the trunk, on the two cliffs rocks jut out, and on the snowy mountain blocks of ice. When you hang from one, hold **W** to mantle: push up over the edge, get a foot up and stand on top. Let go too early and you sink back. It costs as much strength as two reaches
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
@@ -73,6 +74,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `maps.js` | The maps, their names and prices |
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `cracks.js` | The cracks in the goat cliff and the shark cliff: where they are, their shape, and how hands and feet are jammed in them |
+| `mantle.js` | Mantling: the branches, rocks and blocks of ice that jut out, where they are, and how you get on top of them |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The training gym: its plywood tower, holds, ledges, and the hall around it |
 | `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard, how fast the dotted line moves there, and the Exit button |

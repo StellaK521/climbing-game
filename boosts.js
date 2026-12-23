@@ -199,7 +199,7 @@ function appear(chest) {
 }
 
 // Is there a platform between this trampoline and a hold? She cannot go through the planks.
-const planksBetween = (chest, p) => tree.platforms.some((d) => d.h > chest.h + 1 && d.h < p.h && (coveredBy(d, chest.a, 0.1) || coveredBy(d, p.a, 0.1)));
+const planksBetween = (chest, p) => [...tree.platforms, ...tree.juts].some((d) => d.h > chest.h + 1 && d.h < p.h && (coveredBy(d, chest.a, 0.1) || coveredBy(d, p.a, 0.1)));
 
 // Where it throws her: a hold about as high up as it can throw, and nearly straight above
 function throwTo(chest, wide = 1) {
