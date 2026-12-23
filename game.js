@@ -29,7 +29,6 @@ function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : "");
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
-  $("open-tutorial").hidden = !onGym();
   drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
 }
 
@@ -73,6 +72,8 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
 function startClimb() {
   if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
+  if (tutorial.on) { tutorial.again(); return; }   // R starts it over
+  tutorial.leave();
   if (onSnow() && missingWarm().length) { askForWarm(); return; }   // see shop.js
   const fromTitle = game.mode === "title";
   if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }

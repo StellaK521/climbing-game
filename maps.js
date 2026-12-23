@@ -8,9 +8,11 @@ const MAPS = [
   { id: "sea", name: "Shark cliff", price: 300, radius: 560, wander: 0.6, words: "One giant cliff in the sea. Mind the shark.", text: "Layers and pillars of rock all the way around, with the sea below. Fall, and a great white shark eats you." },
   { id: "snow", name: "Snowy mountain", price: 400, radius: 560, wander: 0.6, words: "One giant frozen mountain. Stay warm.", text: "Ice holds, climbed with ice picks. You lose warmth, and get it back at the igloos, which have a campfire inside. You need a jacket or fleece, snow pants and goggles. Fall, and a snow leopard drags you away." },
 ];
-// The climbing gym is still being made. Adding ?gym to the address of the game is for trying it.
+// The climbing gym is still being made, so it is not among the maps yet, and only the tutorial goes there.
+// Adding ?gym to the address of the game is for trying it.
 const GYM_TRIAL = new URLSearchParams(location.search).has("gym");
-if (GYM_TRIAL) MAPS.splice(1, 0, { id: "gym", name: "Climbing gym", price: 0, radius: 260, wander: 0, words: "One giant gym. Floor above floor.", text: "Plywood walls with colourful holds all the way around, and padded ledges to rest on." });
+const GYM_MAP = { id: "gym", name: "Climbing gym", price: 0, radius: 260, wander: 0, words: "One giant gym. Floor above floor.", text: "Plywood walls with colourful holds all the way around, and padded ledges to rest on." };
+if (GYM_TRIAL) MAPS.splice(1, 0, GYM_MAP);
 let map = MAPS[0];
 const onCliff = () => map.id === "cliff", onSea = () => map.id === "sea", onSnow = () => map.id === "snow", onGym = () => map.id === "gym";
 const onRock = () => map.id !== "tree";   // the cliffs, the mountain and the gym are planned and climbed in the same way
@@ -19,7 +21,7 @@ let R = map.radius;            // how far the tree or the cliff comes out from i
 let PLATFORM_RAD = R + 92;     // and how far its platforms or ledges do
 
 function useMap(id) {
-  map = MAPS.find((m) => m.id === id && (id === "gym" || canClimb(id))) || MAPS[0];
+  map = id === "gym" ? GYM_MAP : MAPS.find((m) => m.id === id && canClimb(id)) || MAPS[0];
   R = map.radius;
   PLATFORM_RAD = R + 92;
 }

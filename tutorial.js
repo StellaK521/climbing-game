@@ -1,5 +1,5 @@
-// The tutorial in the climbing gym. It comes with the first climb there, and again from the Tutorial button on the
-// start screen. A card says what to do, one thing at a time, and the next step comes as soon as it is done.
+// The tutorial in the climbing gym. It comes with the first climb there, and from the Tutorial button on the start
+// screen. From another map the button goes to the gym for one climb, and the next climb is on that map again. A card says what to do, one thing at a time, and the next step comes as soon as it is done.
 // Until it is over she cannot fall: a miss is just another try, and time and strength never run out.
 
 const tutorial = (() => {
@@ -18,12 +18,14 @@ const tutorial = (() => {
   const LEDGE = 16;      // how high the first ledge is, in metres: lower than usual, so it is soon there
   const END_SECONDS = 7;
   let step = 0, grabbed = 0, walked = 0, rested = 0, oops = "", oopsTime = 0, endTime = 0, shown = "", wanted = false;
+  let away = null;   // the map to go back to, while the tutorial has taken her to the gym
   const now = () => STEPS[step].id, left = () => (grabbed ? "one more hold" : "two more holds");
 
   const me = {
     on: false, LEDGE,
     // Called for every new climb, before the wall is planned
     prepare() {
+      if (!wanted) me.leave();
       me.on = onGym() && !race.on && !party.on && (wanted || !save.gymTutorial);
       wanted = false;
       step = grabbed = walked = rested = oopsTime = endTime = 0;
@@ -32,8 +34,17 @@ const tutorial = (() => {
     // From the button on the start screen
     again() {
       wanted = true;
+      if (!onGym()) {
+        away = map.id;
+        useMap("gym");
+      }
       newGame();
       readyToClimb();
+    },
+    // Back to the map she came from. The new climb there is up to who calls this
+    leave() {
+      if (away && onGym()) useMap(away);
+      away = null;
     },
     stop() {
       me.on = false;
@@ -44,7 +55,11 @@ const tutorial = (() => {
     skip() {
       me.stop();
       endTime = 0;
-      suggestTarget();
+      if (!away) { suggestTarget(); return; }
+      newGame();   // on her own map
+      dressClimber();
+      game.mode = "title";
+      showScreen("title");
     },
 
     // ---------- What the player does ----------
