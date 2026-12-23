@@ -1,5 +1,6 @@
 // Racing friends. One player makes a party and gets a code, the others join with it.
 // The browsers are connected directly with PeerJS. Its server only introduces them to each other, with the code.
+// Some networks block that. Then the messages go through a relay of our own, if "partyRelay" in settings.js has its address (relay.js).
 //
 // The player who made the party is the host: the others only talk to the host, who tells everyone what happens.
 // Everyone grows the same tree from the same seed, so only heights and times are sent, and poses to see each other climb (friends.js).
@@ -11,7 +12,8 @@ const PARTY_QUIET = 15;    // seconds without a word before someone counts as go
 const LOBBY_SPOTS = [-50, 57, 164, 271].map((x) => ({ x, high: 0 }));
 
 const party = {
-  on: false, host: false, racing: false, busy: false, code: "", me: "", peer: null,
+  on: false, host: false, racing: false, busy: false, code: "", me: "",
+  peers: [],      // the ways we are connected: with PeerJS, through the relay, or for the host both
   people: [],     // { id, name, look, you, climber, metres, seconds, racing }, the host first
   links: {},      // the host's connections by id, or for the others only "host"
   seed: 0, startAt: 0, endAt: 0, try: 0,
@@ -59,6 +61,8 @@ const newPeer = (id) => (SETTINGS.partyServer ? new Peer(id, SETTINGS.partyServe
 
 const PEER_TROUBLE = {
   "peer-unavailable": "There is no party with that code. Check the letters, or ask your friend for a new code.",
+  "host-away": "Your friend's game is not open right now. Ask them to go back to it, then join again.",
+  "party-full": "This party is full.",
   "browser-incompatible": "This browser cannot race friends. Try a newer one.",
 };
 const NO_SERVICE = "The party service cannot be reached. Check your internet, or try again in a minute.";
@@ -77,49 +81,94 @@ function failTry(words) {
 }
 function dropPeer() {
   party.try++;
-  const { peer } = party;
-  Object.assign(party, { peer: null, links: {} });
-  if (peer) peer.destroy();
+  const { peers } = party;
+  Object.assign(party, { peers: [], links: {} });
+  for (const peer of peers) peer.destroy();
 }
 
+// The host can be reached both ways. Everyone who joins tries directly first, and through the relay when that does not work.
 async function makeParty(tries = 0) {
-  const now = beginTry("Making a party…");
-  try { await loadPeer(); } catch (e) { if (now === party.try) failTry(NO_SERVICE); return; }
-  if (now !== party.try) return;
+  const now = beginTry("Making a party…"), trying = new Set();
   const code = Array.from({ length: 5 }, () => PARTY_LETTERS[Math.floor(Math.random() * PARTY_LETTERS.length)]).join("");
-  const peer = party.peer = newPeer(PARTY_ID + code);
-  peer.on("open", () => {
-    if (now !== party.try || party.on) return;
-    Object.assign(party, { on: true, host: true, code, me: "host" });
-    party.people = [newPerson("host", myName(), myLook())];
-    openLobby();
-  });
-  peer.on("connection", (link) => { if (now === party.try) welcome(link); });
-  peer.on("disconnected", () => { setTimeout(() => { if (now === party.try && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000); });   // so that others can still join
-  peer.on("error", (e) => {
-    if (now !== party.try || party.on) return;
-    if (e.type === "unavailable-id" && tries < 5) makeParty(tries + 1);   // someone else has this code
-    else failTry(PEER_TROUBLE[e.type] || NO_SERVICE);
-  });
+  const listen = (peer) => {
+    trying.add(peer);
+    party.peers.push(peer);
+    peer.on("open", () => {
+      if (now !== party.try || party.on) return;
+      Object.assign(party, { on: true, host: true, code, me: "host" });
+      party.people = [newPerson("host", myName(), myLook())];
+      openLobby();
+    });
+    peer.on("connection", (link) => { if (now === party.try) welcome(link); });
+    peer.on("disconnected", () => { setTimeout(() => { if (now === party.try && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 2000); });   // so that others can still join
+    peer.on("error", (e) => {
+      if (now !== party.try || party.on) return;
+      trying.delete(peer);
+      if (e.type === "unavailable-id" && tries < 5) makeParty(tries + 1);   // someone else has this code
+      else if (!trying.size) failTry(PEER_TROUBLE[e.type] || NO_SERVICE);
+    });
+  };
+  trying.add(null);   // PeerJS itself, while it loads
+  if (SETTINGS.partyRelay) listen(new RelayPeer(PARTY_ID + code));
+  let loaded = true;
+  try { await loadPeer(); } catch (e) { loaded = false; }
+  if (now !== party.try) return;
+  if (loaded) listen(newPeer(PARTY_ID + code));
+  trying.delete(null);
+  if (!trying.size && !party.on) failTry(NO_SERVICE);
 }
 
+const RELAY_AFTER = 4000;   // milliseconds a direct connection gets before the relay is tried as well
 async function joinParty(typed) {
   const code = typed.toUpperCase().replace(/[^A-Z]/g, "");
   if (code.length !== 5) { partyWords("A party code has five letters."); sound.no(); return; }
-  const now = beginTry("Looking for the party…");
-  try { await loadPeer(); } catch (e) { if (now === party.try) failTry(NO_SERVICE); return; }
-  if (now !== party.try) return;
-  const peer = party.peer = newPeer();
-  peer.on("open", () => {
-    if (now !== party.try || party.links.host) return;
-    const link = party.links.host = peer.connect(PARTY_ID + code, { reliable: true });
-    link.heard = performance.now();
-    link.on("open", () => link.send({ t: "hi", version: PARTY_VERSION, name: myName(), look: myLook() }));
-    link.on("data", (m) => { if (now === party.try) { link.heard = performance.now(); fromHost(m, code); } });
-    link.on("close", () => { if (now === party.try) failTry(party.on ? "The party has ended." : BLOCKED); });
-    setTimeout(() => { if (now === party.try && !party.on) failTry(BLOCKED); }, 15000);
-  });
-  peer.on("error", (e) => { if (now === party.try && !party.on) failTry(PEER_TROUBLE[e.type] || (e.type === "webrtc" ? BLOCKED : NO_SERVICE)); });
+  const now = beginTry("Looking for the party…"), trying = new Set(), troubles = [];
+  let relayTried = !SETTINGS.partyRelay;
+  // The first way that connects is used, and the other one is dropped
+  const knock = (peer) => {
+    trying.add(peer);
+    party.peers.push(peer);
+    let link = null;
+    peer.on("open", () => {
+      if (now !== party.try || party.links.host || link) return;
+      link = peer.connect(PARTY_ID + code, { reliable: true });
+      link.on("open", () => {
+        if (now !== party.try || party.links.host) return;
+        party.links.host = link;
+        party.me = peer.id;
+        link.heard = performance.now();
+        for (const other of trying) if (other !== peer) other.destroy();
+        link.send({ t: "hi", version: PARTY_VERSION, name: myName(), look: myLook() });
+      });
+      link.on("data", (m) => { if (now === party.try && party.links.host === link) { link.heard = performance.now(); fromHost(m, code); } });
+      link.on("close", () => {
+        if (now !== party.try) return;
+        if (party.links.host === link) failTry(party.on ? "The party has ended." : BLOCKED);
+        else failed(peer, BLOCKED);
+      });
+    });
+    peer.on("error", (e) => failed(peer, PEER_TROUBLE[e.type] || (e.type === "webrtc" ? BLOCKED : NO_SERVICE)));
+  };
+  const useRelay = () => {
+    if (relayTried || now !== party.try || party.links.host) return;
+    relayTried = true;
+    knock(new RelayPeer());
+  };
+  const failed = (peer, words) => {
+    if (now !== party.try || party.links.host || !trying.delete(peer)) return;
+    troubles.push(words);
+    peer?.destroy();
+    useRelay();
+    // When both ways fail, the one that got furthest says what is wrong
+    if (!trying.size) failTry(troubles.find((w) => w === BLOCKED) || troubles.find((w) => w !== NO_SERVICE && w !== PEER_TROUBLE["peer-unavailable"]) || troubles.find((w) => w !== NO_SERVICE) || NO_SERVICE);
+  };
+  setTimeout(useRelay, RELAY_AFTER);
+  setTimeout(() => { if (now === party.try && !party.on) failTry(BLOCKED); }, 18000);
+  trying.add(null);   // PeerJS itself, while it loads
+  try { await loadPeer(); } catch (e) { failed(null, NO_SERVICE); return; }
+  if (now !== party.try || party.links.host) return;
+  knock(newPeer());
+  trying.delete(null);
 }
 
 const newPerson = (id, name, look) => ({ id, name, look, you: id === party.me, climber: null, metres: 0, seconds: null, racing: false });
@@ -145,7 +194,8 @@ function welcome(link) {
     else if (m.t === "pose") {
       if (!party.racing || !person.racing) return;
       gotPose(person, m);
-      for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], { t: "pose", id, at: m.at, pose: m.pose });
+      const passOn = { t: "pose", id, at: m.at, pose: m.pose };
+      for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], passOn);
     } else if (m.t === "done" && party.racing && person.racing && person.seconds === null && Number.isFinite(m.seconds)) someoneFinished(person, clamp(m.seconds, 1, 1e5));
   });
   link.on("close", () => { if (now === party.try) someoneLeft(id, link); });
@@ -201,7 +251,7 @@ function fromHost(m, code) {
   if (m.t === "no") { failTry(String(m.words).slice(0, 120)); return; }
   if (m.t === "party" && Array.isArray(m.people)) {
     const first = !party.on, old = party.people;
-    Object.assign(party, { on: true, host: false, code, me: party.peer.id });
+    Object.assign(party, { on: true, host: false, code });
     party.people = m.people.slice(0, PARTY_MOST).map((p) => {
       const known = old.find((o) => o.id === p?.id);
       return known || newPerson(String(p?.id), cleanName(p?.name), cleanLook(p?.look));
@@ -238,7 +288,7 @@ setInterval(() => {
   }
   if (party.racing) drawRaceBar();
 }, 400);
-window.addEventListener("pagehide", () => { if (party.peer) party.peer.destroy(); });
+window.addEventListener("pagehide", () => { for (const peer of party.peers) peer.destroy(); });
 
 // ---------- The party screen ----------
 
