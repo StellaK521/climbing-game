@@ -1,5 +1,5 @@
-// Characters: climbers with a look of their own, in the Climber part of the shop. They are not open yet. Later they will
-// be unlocked by climbing routes, so for now the shop only shows them.
+// Characters: climbers with a look of their own, in the Climber part of the shop. Later they will be unlocked by climbing
+// routes. Until then "open" lets everyone play one, with "Locking soon" in the shop. Without it the shop only shows them.
 //
 // To add one, add a line to CHARACTERS. Their clothes are in KITS: those work like CLOTHES in clothes.js, but are not for sale.
 // Do not copy the face, the name, the sponsors or the team clothes of a real person who did not agree to it.
@@ -11,7 +11,7 @@
 const CHARACTERS = [
   {
     id: "nishka", name: "Nishka", about: "As strong as can be. Her power: she reaches a foot far out and rests on the wall.",
-    grip: 1, strong: true, power: "rest",
+    open: true, grip: 1, strong: true, power: "rest",
     look: {
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 1,
       wearing: { pants: "kit-nishka-pants", top: "kit-nishka-top", hat: "hat-none", eyes: "eyes-none" },
@@ -214,12 +214,18 @@ const JEWELS = {
   },
 };
 
-// Nobody can play a character yet. Adding ?nishka to the address of the game is for trying Nishka. Not in a race: there everyone is equal.
+// Adding ?nishka to the address of the game starts it as Nishka, also when she is not open
 const CHARACTER_TRIAL = CHARACTERS.find((c) => new URLSearchParams(location.search).has(c.id));
-const playingAs = () => (CHARACTER_TRIAL && !race.on && !party.on ? CHARACTER_TRIAL : null);
+if (CHARACTER_TRIAL) save.character = CHARACTER_TRIAL.id;
+// The character that was picked in the shop, if she can still be played
+const pickedCharacter = () => CHARACTERS.find((c) => c.id === save.character && (c.open || c === CHARACTER_TRIAL)) || null;
+// Not in a race: there everyone is equal, and climbs as their own girl or boy
+const playingAs = () => (race.on || party.on ? null : pickedCharacter());
 
-// Puts a character on the model
+// Puts a character on the model. On the snowy mountain she has the player's warm clothes on
 function dressCharacter({ look }) {
-  dressModel(look);
+  const wearing = { ...look.wearing };
+  if (onSnow() && !game.shopping) for (const slot in WARM) if (isWarm(clothesById(save.wearing[slot]))) wearing[slot] = save.wearing[slot];
+  dressModel({ ...look, wearing });
   chalkBag.wear("bag-none");
 }

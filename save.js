@@ -14,6 +14,7 @@ const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 const SAVE_KEY = "girth-boss-2";
 const newSave = () => ({
   who: null,   // "girl" or "boy", once chosen
+  character: null,   // or the character she climbs as instead, see characters.js
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
@@ -78,6 +79,7 @@ function readSave(old) {
     if (k === "strength") had = old.tiers ? (had / old.tiers) * TIERS : tiersFromSteps(whole(had, 15));
     save.upgrades[k] = whole(had, pricesFor(k).length);
   }
+  if (typeof old.character === "string") save.character = old.character;
   if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;
   if (old.who === "girl" || old.who === "boy") {
     save.who = old.who;

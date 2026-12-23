@@ -547,7 +547,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
   model.settleGoggles();
 }
 function dressClimber(wearing = save.wearing) {
-  if (playingAs() && !game.shopping) { dressCharacter(playingAs()); return; }
+  if (playingAs() && !game.shopping && !document.body.classList.contains("on-choose")) { dressCharacter(playingAs()); return; }
   const who = save.who || "girl", { skin, colour, hair } = save.look;
   dressModel({ who, build: currentBuild(), skin, colour, hair: hair[who], shoes: shoePair(), wearing });
   chalkBag.wear(wearing.bag);   // see chalk-bag.js
@@ -876,11 +876,11 @@ function updateClimber(dt) {
     standFeet(s.x, at.h, s.z, dt);
     if (mode === "won") {
       hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
-    } else if (mode === "title" && (game.shopping || (save.who === "boy" && Math.sin(view.time * 0.9) <= 0.1))) {
+    } else if (mode === "title" && (game.shopping || (!isGirl() && Math.sin(view.time * 0.9) <= 0.1))) {
       // Both arms hang down
       hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
     } else {
-      if (save.who === "boy") follow(hands[0], hangingHand(-1, s), 9, dt);
+      if (!isGirl()) follow(hands[0], hangingHand(-1, s), 9, dt);
       else follow(hands[0], handOnHip(-1, s.z, _w), 9, dt);
       const wave = Math.sin(view.time * 0.9) > 0.1;
       if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
