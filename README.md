@@ -1,6 +1,6 @@
 # Dyno Dash
 
-A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with campfires and a snow leopard.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with igloos and a snow leopard.
 
 **To play:** open `index.html`, or the play link.
 
@@ -14,7 +14,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Chalk**: for 5 to 40 seconds of climbing, moves cost no strength and you can stay on holds twice as long
   - **Magnet**: for 5 to 40 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
-- Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, and the trampoline throws you higher. In races everyone has boosts without upgrades. More boosts to buy are coming later
+  - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
+- Choose which boosts can be in the chests in the **Boosts** part of the shop. You can equip three at a time. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
@@ -28,8 +29,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   (`freeMaps` in `settings.js`)
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
-- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket to start
-- You lose warmth there. Stand beside a campfire on a ledge to get warm again. With no warmth left you freeze, and fall
+- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket, snow pants and goggles to start
+- You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. With no warmth left you freeze, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
@@ -76,11 +77,12 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
-| `campfire.js` | The campfires, and how warm you are |
+| `campfire.js` | The igloos with campfires, and how warm you are |
 | `ice-picks.js` | The ice picks on the snowy mountain |
 | `leopard.js` | The snow leopard |
 | `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |
 | `boosts.js` | Opening chests, and the boosts inside them |
+| `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |
 | `tree.js` | Where holds, branches, platforms, chests, coins and energy bars go |

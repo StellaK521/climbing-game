@@ -72,7 +72,8 @@ function planCliff() {
 
   // A ledge starts beside a hold, and there is a way up at both ends
   const s = rnd() < 0.5 ? -1 : 1, top = cur.h + 55 >= finish;
-  function addLedge(under, long) {
+  const igloos = onSnow() && (from.ground || !from.deck.fire);   // on the mountain every second level has a few of them
+  function addLedge(under, long, igloo) {
     const near = under.a + (s * 26) / R, far = near + (s * long) / R;
     const deck = { ledge: true, h: under.h + 55, lo: Math.min(near, far), hi: Math.max(near, far), gaps: [], time: 0, top, seed: Math.floor(rnd() * 1e6) };
     const wayUp = (edge, side) => {
@@ -88,18 +89,14 @@ function planCliff() {
     hold.extra = true;
     while (moveDistance(hold, other) > SETTINGS.reachDistance - 4 && hold.h < deck.h - 32) hold.h += 4;
     platforms.push(deck);
-    for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
-    if (onSnow()) {
-      // A campfire at one side of the middle, and maybe a chest at the other
-      const left = rnd() < 0.5, spots = (from) => [0, 0.03, 0.06].map((t) => mix(deck.lo, deck.hi, from + t));
-      planFire(deck, spots(left ? 0.27 : 0.67));
-      planChest(deck, spots(left ? 0.67 : 0.27));
-    } else planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
+    if (igloo) planIgloo(deck);   // see campfire.js
+    for (const t of [0.3, 0.5, 0.7]) { const a = mix(deck.lo, deck.hi, t); coins.push({ a, h: deck.h + 112, rad: mix(R + 50, R + IGLOO.walk, besideIgloo(deck, a)), near: true }); }
+    if (!igloo) planChest(deck, [0.36, 0.43, 0.5, 0.57, 0.64].map((t) => mix(deck.lo, deck.hi, t)));
     return platform;
   }
   // One at the end of the route, and more of them around the cliff, so there is a place to rest on every side
-  const platform = addLedge(cur, between(onSnow() ? 320 : 270, 430)), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
-  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), onSnow() ? between(300, 340) : between(180, 260));
+  const platform = addLedge(cur, between(onSnow() ? 330 : 270, 430), igloos), { deck } = platform, LEDGES = onGym() ? GYM.ledges : 7, apart = (Math.PI * 2) / LEDGES;
+  for (let i = 1; i < LEDGES; i++) addLedge(addHold("small", cur.a + i * apart + between(-0.08, 0.08), cur.h - (top ? 0 : between(0, 240))), igloos && i % 2 === 0 && i < 6 ? between(330, 350) : between(180, 260), igloos && i % 2 === 0 && i < 6);
 
   // Is there room on the rock for a hold here?
   const ledges = [...tree.platforms, ...platforms], below = tree.points.filter((p) => p.h > from.h - 500);
@@ -262,8 +259,8 @@ function makeLedge(d, most = PLATFORM_RAD) {
   const rnd = makeRandom(d.seed), steps = Math.max(6, Math.round(((d.hi - d.lo) * R) / 16)), rings = [];
   for (let i = 0; i <= steps; i++) {
     const a = mix(d.lo, d.hi, i / steps), end = i === 0 || i === steps ? 1 : 0, rough = () => rnd() * 2 - 1;
-    const inner = d === START_ROCK.deck ? R - 80 : cliffRadius(a, d.h) - 14, outer = most + rough() * 7 - end * 10;
-    rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [most - 54 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
+    const inner = d === START_ROCK.deck ? R - 80 : cliffRadius(a, d.h) - 14, out = most === PLATFORM_RAD ? ledgeEdge(d, a) : most, outer = out + rough() * 7 - end * 10;
+    rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [out - 54 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
       .map(([rad, y]) => place(a, rad, d.h + y)));
   }
   const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : onSnow() ? [1, 0, 0.3] : [0.62, 0.86, 0.42], stone = onSnow() ? [0.9, 0, 0] : [1, 0.95, 0.88];   // on the mountain these are the numbers of snowTint()
@@ -298,7 +295,7 @@ function makeCliffModel(section) {
   add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to));
   for (const d of section.platforms) add(makeLedge(d));
   for (const d of section.platforms) if (d.chest) addChest(d, group);
-  for (const d of section.platforms) if (d.fire) addFire(d, group);
+  for (const d of section.platforms) if (d.fire) addIgloo(d, group);
 
   // Many copies of one shape are drawn together, which is much faster. The holds are in groups by
   // side and height, so that the ones around the back or out of the picture are not drawn: see hideBack()

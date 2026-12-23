@@ -69,9 +69,9 @@ const SETTINGS = {
   gullCoins: 5,            // what you get for hitting one
 
   // Warmth on the snowy mountain. Without any left you freeze, and fall.
-  warmthSeconds: 90,       // seconds until all the warmth is gone, at the bottom
-  warmthSecondsHigh: 70,   // and at hardMetres
-  warmthPerSecond: 26,     // how much of it (0 to 100) comes back each second beside a campfire
+  warmthSeconds: 170,      // seconds until all the warmth is gone, at the bottom
+  warmthSecondsHigh: 150,  // and at hardMetres
+  warmthPerSecond: 26,     // how much of it (0 to 100) comes back each second beside an igloo
 
   // Metres between resting platforms, at the bottom and at hardMetres
   platformGapStart: 24,
@@ -86,6 +86,8 @@ const SETTINGS = {
   magnetSeconds: [5, 15, 25, 40],   // magnet: how long it lasts. It only runs while she is climbing
   magnetMetres: 5,         // magnet: how far away it pulls coins from
   boostSlots: 3,           // how many boosts can be equipped at a time. Only those turn up in chests
+  parachuteSeconds: [10, 20, 30, 45],   // parachute: how long the backpack stays on her back. It only runs while she is climbing
+  parachutePrice: 100,                  // and what it costs to get this boost in the shop
   trampolineMetres: [10, 14, 18, 22],   // trampoline: how high it throws you (10 is about five holds). The next platform is 24 or more up, and she cannot go through it
   boostPrices: [10, 15, 60, 90, 200, 250],   // what the six upgrades of a boost cost, the same for each boost
   upgradesPerBoostLevel: 2,

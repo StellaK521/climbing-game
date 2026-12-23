@@ -1,7 +1,7 @@
 // The snowy mountain: ribs of grey rock with snow on everything that faces the sky, blue ice in the gullies,
 // and holds of ice. The places on it are planned by planCliff() in cliff.js. This file has the shape and the
 // colours of the mountain, the land around it, and the falling snow. The other parts are in campfire.js
-// (the fires and the warmth), ice-picks.js and leopard.js.
+// (the igloos, the fires in them and the warmth), ice-picks.js and leopard.js.
 
 // ---------- The shape of the rock ----------
 
@@ -127,7 +127,7 @@ function getSnowParts() {
 // Icicles along the outside of a ledge
 function hangIcicles(d, copy, rnd) {
   const { icicle, ice } = getSnowParts();
-  for (let a = d.lo + 14 / R; a < d.hi - 14 / R; a += (8 + rnd() * 20) / R) copy(icicle, ice, place(a, PLATFORM_RAD - 8 - rnd() * 16, d.h - 17), a, 0, 0.45 + Math.pow(rnd(), 2) * 1.05);
+  for (let a = d.lo + 14 / R; a < d.hi - 14 / R; a += (8 + rnd() * 20) / R) copy(icicle, ice, place(a, ledgeEdge(d, a) - 8 - rnd() * 16, d.h - 17), a, 0, 0.45 + Math.pow(rnd(), 2) * 1.05);
 }
 
 // ---------- The land around the mountain ----------
@@ -245,8 +245,9 @@ function getSnowLand() {
   stones.frustumCulled = false;
   snowLand.add(stones);
 
-  const start = makeFire();   // one beside the place where you start
+  const start = makeIgloo();   // one beside the place where you start
   start.position.copy(place(START_FIRE.a, START_FIRE.rad, 0));
+  start.rotation.y = START_FIRE.a - 0.45;
   snowLand.add(start);
   return snowLand;
 }

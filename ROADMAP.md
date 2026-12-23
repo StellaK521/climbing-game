@@ -81,6 +81,7 @@ Add a second map to buy with coins: a cliff, where you climb rock and avoid moun
 - [x] Trampoline boost, which throws you up about five holds when you press Space on it
 - [x] Choosing which three boosts can be in the chests, in the Boosts part of the shop
 - [x] Six upgrades for each boost: every two make chalk and magnet last longer, up to 40 seconds, and the trampoline throw higher
+- [x] A parachute boost to buy: a backpack that opens when you fall and brings you to the platform below
 - [ ] More boosts to buy in the shop
 
 ### New clothes
@@ -101,7 +102,7 @@ Make the climbers look better, and add a third map. The chalk bag, the new map a
 - [x] Better chalk bags as you keep upgrading, with five chalk upgrades to reach each next one
 - [x] New chalk bag designs to buy in the shop, once you have the chalk bag
 - [x] A new map: the Shark cliff, in the sea, with a great white shark and giant seagulls
-- [x] A new map: the Snowy mountain, with ice picks, campfires that keep you warm, and a snow leopard
+- [x] A new map: the Snowy mountain, with ice picks, igloos with campfires that keep you warm, and a snow leopard
 - [ ] add famous climbing routes and unlockable characters when completed
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.

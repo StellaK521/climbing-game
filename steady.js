@@ -7,8 +7,11 @@ const steady = (() => {
   const write = (key, n) => { try { localStorage.setItem(key, n); } catch (e) { /* saving is turned off */ } };
   const failed = read(STARTS);
   let running = 0;
-  write(STARTS, failed + 1);
-  if (failed) write(LIGHT, 1);
+  // Only a tab that is being looked at counts: one in the background stands still, and that is not a crash
+  const count = () => { if (running < 5) write(STARTS, document.hidden ? failed : failed + 1); };
+  count();
+  document.addEventListener("visibilitychange", count);
+  if (failed) write(LIGHT, Math.max(read(LIGHT), failed > 1 ? 2 : 1));   // 1: simpler, 2: it also crashed when simpler
   window.addEventListener("pagehide", () => { if (running < 5) write(STARTS, failed); });   // closed in the normal way
 
   // A map that stopped the game twice in a row is not opened again by itself
@@ -17,13 +20,14 @@ const steady = (() => {
 
   // The graphics card gave up: start again, simpler. Coins are already saved
   document.getElementById("world").addEventListener("webglcontextlost", () => {
-    write(LIGHT, 1);
+    if (!document.hidden) write(LIGHT, read(LIGHT) ? 2 : 1);   // in the background it is only the computer going to sleep
     const again = Date.now() - read("girth-boss-lost") > 20000;   // but not over and over
     write("girth-boss-lost", Date.now());
     if (again) setTimeout(() => location.reload(), 600);
   });
   return {
     light: read(LIGHT) > 0,
+    sharpest: read(LIGHT) > 1 ? 0.7 : 1,   // how sharp the picture may get when the game runs smoothly
     skipped,
     frame(seconds) {
       if (running >= 5) return;

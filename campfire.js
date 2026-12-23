@@ -1,15 +1,20 @@
-// The campfires on the ledges of the snowy mountain, and the warmth she loses while she climbs.
-// Next to a fire she gets warm again. Without any warmth left she freezes, and falls.
+// The igloos on some ledges of the snowy mountain, each with a campfire inside, and the warmth she loses
+// while she climbs. In front of an igloo she gets warm again. Without any warmth left she freezes, and falls.
 
-const FIRE = { wide: 25, near: 105 };                      // how wide a fire is, and how close to it she gets warm
-const START_FIRE = { a: 122 / 560, rad: 560 + 58 };        // the one beside the place where you start
+// How big an igloo is, how close to the middle of it she gets warm, and how far out she walks around it
+const IGLOO = { wide: 88, deep: 82, high: 122, door: 41, straight: 40, porch: 17, near: 92, walk: 141, edge: 170 };
+const START_FIRE = { a: 172 / 560, rad: 560 + 44, near: 125 };   // the one beside the place where you start
 
-// Every ledge gets a fire, in one of these spots: where the rock leaves the most room for it
-function planFire(deck, spots) {
-  const most = (a) => Math.max(...[-22, 0, 22].flatMap((x) => [4, 24].map((y) => trunkRadius(a + x / R, deck.h + y))));
-  const best = spots.map((a) => ({ a, rock: most(a) })).sort((p, q) => p.rock - q.rock)[0];
-  deck.fire = { a: best.a, rad: Math.max(R + 14, best.rock + FIRE.wide - 2) };
+// An igloo in the middle of a ledge, where the rock leaves the most room for it
+function planIgloo(deck) {
+  const most = (a) => Math.max(...[-40, 0, 40].flatMap((x) => [10, 60].map((y) => trunkRadius(a + x / R, deck.h + y))));
+  const best = [0.46, 0.5, 0.54].map((t) => ({ a: mix(deck.lo, deck.hi, t) })).map((p) => ({ ...p, rock: most(p.a) })).sort((p, q) => p.rock - q.rock)[0];
+  deck.fire = { a: best.a, rad: R + 34, near: IGLOO.near };
 }
+// 1 in front of the igloo of a ledge, and 0 away from it
+const besideIgloo = (deck, a) => (deck.fire && !deck.ground ? smooth((132 - Math.abs(turnBetween(deck.fire.a, a)) * R) / 52) : 0);
+// A ledge sticks out further in front of its igloo, so that there is room to walk around it
+const ledgeEdge = (deck, a) => mix(PLATFORM_RAD, R + IGLOO.edge, besideIgloo(deck, a));
 
 // ---------- 3D shapes ----------
 
@@ -101,6 +106,90 @@ function getFireParts() {
   return fireParts;
 }
 
+// The igloo: rows of snow blocks around a smooth dome, and a short arch in front of the door. Every block is
+// only a few triangles. z points to the door, and the back disappears into the rock.
+let iglooParts = null;
+function getIglooParts() {
+  if (iglooParts) return iglooParts;
+  const { wide, deep, high, door, straight, porch } = IGLOO, rnd = makeRandom(31), HALF = Math.PI / 2;
+  const SNOW = new THREE.Color("#eef5fd"), BLUE = new THREE.Color("#b4d0ea"), JOINT = new THREE.Color("#86a9cb"), WARM = new THREE.Color("#ff9a45"), EMBER = new THREE.Color("#8a3a17");
+  const collect = () => ({ pos: [], colour: [] });
+  const tri = (to, corners, colours) => corners.forEach((p, i) => { to.pos.push(...p); const c = colours[i] || colours; to.colour.push(c.r, c.g, c.b); });
+  const quad = (to, p, q, r, s, colour) => { tri(to, [p, q, r], colour); tri(to, [p, r, s], colour); };   // seen from the side where they turn left
+  const done = ({ pos, colour }) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+  // A spot on the dome. around is 0 at the door, up goes from 0 to 1, and out is how far it sticks out
+  const spot = (around, up, out = 0) => {
+    const c = Math.cos(up * HALF), s = Math.sin(up * HALF);
+    return [Math.sin(around) * c * (wide + out), s * (high + out), Math.cos(around) * c * (deep + out)];
+  };
+  const inDoor = ([x, y, z], size) => z > 0 && Math.hypot(x, Math.max(0, y - straight)) < size;
+  // One block: a face, and four slanted sides down into the joints. at(u, v, out) gives its corners
+  const block = (to, at, tall) => {
+    const c = BLUE.clone().lerp(SNOW, 0.45 + rnd() * 0.55), side = c.clone().lerp(JOINT, 0.55), i = 0.055, j = 0.075, out = tall * (0.85 + rnd() * 0.4);
+    const low = [at(0, 0, 0), at(1, 0, 0), at(1, 1, 0), at(0, 1, 0)], face = [at(i, j, out), at(1 - i, j, out), at(1 - i, 1 - j, out), at(i, 1 - j, out)];
+    quad(to, ...face, c);
+    for (let k = 0; k < 4; k++) quad(to, low[k], low[(k + 1) % 4], face[(k + 1) % 4], face[k], k === 2 ? SNOW : side);
+  };
+
+  const outside = collect(), inside = collect(), ROWS = 7;
+  for (let row = 0; row < ROWS; row++) {
+    const lo = row / ROWS, hi = (row + 1) / ROWS, many = row === ROWS - 1 ? 5 : Math.round(21 * Math.cos((lo + 0.03) * HALF)), shift = (row % 2) * 0.5 + rnd() * 0.2;
+    for (let i = 0; i < many; i++) {
+      const at = (u, v, out) => spot(((i + u + shift) / many) * Math.PI * 2, mix(lo, hi, v), out);
+      if ([0, 0.25, 0.5, 0.75, 1].some((u) => [0, 0.5, 1].some((v) => inDoor(at(u, v, 0), door + 4))) || at(0.5, 0.5, 0)[2] < -deep * 0.72) continue;
+      block(outside, at, 5);
+    }
+  }
+  // The smooth dome under the blocks, and the same one seen from the inside, lit by the fire
+  const AROUND = 66, UP = 17;
+  for (let j = 0; j < UP; j++) for (let i = 0; i < AROUND; i++) {
+    const at = (u, v, out) => spot(((i + u) / AROUND) * Math.PI * 2, (j + v) / UP, out), four = (out) => [at(0, 0, out), at(1, 0, out), at(1, 1, out), at(0, 1, out)];
+    if (four(0).some((p) => inDoor(p, door + 1))) continue;
+    quad(outside, ...four(0), JOINT);
+    const [p, q, r, s] = four(-5), glow = ([x, y, z]) => EMBER.clone().lerp(WARM, clamp(1.25 - Math.hypot(x, y - 34, z + 40) / 95, 0, 1));
+    tri(inside, [p, r, q], [p, r, q].map(glow));
+    tri(inside, [p, s, r], [p, s, r].map(glow));
+  }
+  // The arch: straight at the bottom and round at the top
+  const back = deep * 0.55, front = deep + porch, PIECES = 9, length = straight * 2 + Math.PI * door;
+  const arch = (t, size, z) => {
+    const d = t * length;
+    if (d < straight) return [size, d, z];
+    if (d > length - straight) return [-size, length - d, z];
+    const turn = (d - straight) / door;
+    return [Math.cos(turn) * size, straight + Math.sin(turn) * size, z];
+  };
+  for (let i = 0; i < PIECES; i++) {
+    const t = (u) => (i + u) / PIECES;
+    for (let k = 0; k < 2; k++) block(outside, (u, v, out) => arch(t(u), door + 11 + out, mix(front, back, (k + v) / 2)), 3);
+    block(outside, (u, v, out) => arch(t(u), mix(door, door + 11, v), front + out), 3);
+    for (let k = 0; k < 3; k++) {
+      const p = arch(t(k / 3), door, front), q = arch(t((k + 1) / 3), door, front), r = arch(t((k + 1) / 3), door, back), s = arch(t(k / 3), door, back), cold = BLUE.clone().lerp(WARM, 0.35);
+      tri(inside, [p, r, q], [cold, WARM, cold]);
+      tri(inside, [p, s, r], [cold, WARM, WARM]);
+    }
+  }
+  const snow = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  snow.customProgramCacheKey = () => "igloo";
+  snow.onBeforeCompile = seeThrough;
+  catchShadow(snow);
+  iglooParts = { outside: done(outside), inside: done(inside), snow, lit: new THREE.MeshBasicMaterial({ vertexColors: true }) };
+  return iglooParts;
+}
+
+function makeIgloo() {
+  const { outside, inside, snow, lit } = getIglooParts(), root = new THREE.Group(), shell = new THREE.Mesh(outside, snow), fire = makeFire();
+  shell.castShadow = shell.receiveShadow = true;
+  fire.position.z = 12;
+  root.add(shell, new THREE.Mesh(inside, lit), fire);
+  return root;
+}
 function makeFire() {
   const { stones, wood, coals, sheet, flame, glow, painted, hot } = getFireParts(), root = new THREE.Group();
   for (const [shape, material] of [[stones, painted], [wood, painted], [coals, hot], [sheet, flame]]) {
@@ -115,11 +204,11 @@ function makeFire() {
   root.add(s);
   return root;
 }
-function addFire(deck, group) {
-  const fire = makeFire();
-  fire.position.copy(place(deck.fire.a, deck.fire.rad, deck.h));
-  fire.rotation.y = deck.fire.a;
-  group.add(fire);
+function addIgloo(deck, group) {
+  const igloo = makeIgloo();
+  igloo.position.copy(place(deck.fire.a, deck.fire.rad, deck.h));
+  igloo.rotation.y = deck.fire.a;
+  group.add(igloo);
 }
 
 // One lamp for all the fires: it is always at the one closest to her
@@ -140,21 +229,19 @@ function updateFires() {
     if (far < least) { least = far; best = { ...fire, h, s }; }
   }
   const t = view.time, flicker = 0.86 + 0.1 * Math.sin(t * 11) * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 23);
-  fireLight.position.copy(place(best.a, best.rad + 16, best.h + 34));
-  fireLight.intensity = 3600 * flicker;
+  fireLight.position.copy(place(best.a, best.rad + IGLOO.deep + 6, best.h + 40));
+  fireLight.intensity = 2100 * flicker;
   if (least < 900 && t > nextSpark) {
     nextSpark = t + 0.07 + Math.random() * 0.16;
-    _fire.set(best.s.x, best.h + 34, best.s.z);
-    if (Math.random() < 0.72) puff(_fire, 1, { colour: Math.random() < 0.5 ? "#ffb13d" : "#ff7a22", size: 2.6, speed: 46, long: 1.1, opacity: 1, fall: -120 });
-    else puff(_fire.setY(best.h + 62), 1, { colour: "#9aa0a8", size: 17, speed: 14, long: 1.7, opacity: 0.16, fall: -60 });
+    _fire.set(best.s.x, best.h + 34, best.s.z);   // sparks inside, and smoke from the top
+    if (Math.random() < 0.6) puff(_fire, 1, { colour: Math.random() < 0.5 ? "#ffb13d" : "#ff7a22", size: 2.6, speed: 46, long: 1.1, opacity: 1, fall: -120 });
+    else puff(_fire.setY(best.h + IGLOO.high + 6), 1, { colour: "#9aa0a8", size: 17, speed: 14, long: 1.7, opacity: 0.2, fall: -60 });
   }
 }
 
 // ---------- Warmth ----------
 
-// How far around the fire is, in the same measure as chestNear(): she walks around the outside of it
-const fireNear = (deck, a) => (deck.fire ? (Math.abs(turnBetween(deck.fire.a, a)) * R) / 150 : 9);
-const besideFire = () => game.mode === "platform" && Boolean(game.at.deck.fire) && Math.abs(turnBetween(game.at.deck.fire.a, game.at.a)) * R < FIRE.near;
+const besideFire = () => game.mode === "platform" && Boolean(game.at.deck.fire) && Math.abs(turnBetween(game.at.deck.fire.a, game.at.a)) * R < game.at.deck.fire.near;
 
 function updateWarmth(dt) {
   if (!onSnow() || game.over) return;
@@ -164,7 +251,7 @@ function updateWarmth(dt) {
     const seconds = mix(SETTINGS.warmthSeconds, SETTINGS.warmthSecondsHigh, clamp(game.at.h / PX / SETTINGS.hardMetres, 0, 1));
     game.warmth = Math.max(0, before - (100 / seconds) * dt);
   }
-  if (before > 30 && game.warmth <= 30) say("You are getting cold! Find a campfire");
+  if (before > 30 && game.warmth <= 30) say("You are getting cold! Find an igloo");
   if (game.warmth <= 0 && (game.mode === "hold" || game.mode === "platform")) fall("You froze!");
 }
 // How much she shivers: not at all until the warmth is almost gone

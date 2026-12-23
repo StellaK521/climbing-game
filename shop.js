@@ -7,7 +7,7 @@ const UPGRADES = [
   { id: "strength", name: "Strength", text: "A bigger strength bar, longer dynos and faster rests. While you are fat, dynos are short. There are six tiers, and every two open a new build, from fat to ripped. The more muscle you have, the more often you need a rest." },
 ];
 // The shelves of the clothes shop
-const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Sunglasses"], ["bag", "Chalk bags"]];
+const SHELVES = [["pants", "Pants"], ["top", "Tops"], ["hat", "Hats"], ["eyes", "Glasses"], ["bag", "Chalk bags"]];
 let shelf = "pants";
 
 // Turns her around in the shop, to show the chalk bag on her back
@@ -190,49 +190,58 @@ function openShop(tab) {
   drawShop();
 }
 
-// The snowy mountain is too cold without a jacket
-const wearsJacket = () => clothesById(save.wearing.top).make === "jacket";
-// So Climb first asks for one. Buying it or putting it on here starts the climb at once
-function askForJacket() {
+// The snowy mountain is too cold without a jacket, snow pants and goggles
+const WARM = { top: { make: "jacket", one: "a jacket", name: "jacket", are: "costs" }, pants: { make: "snow", one: "snow pants", name: "snow pants", are: "cost" }, eyes: { make: "goggles", one: "goggles", name: "goggles", are: "cost" } };
+const isWarm = (item) => Boolean(WARM[item.slot]) && item.make === WARM[item.slot].make;
+const missingWarm = () => Object.keys(WARM).filter((slot) => !isWarm(clothesById(save.wearing[slot])));
+// So Climb first asks for them, one after the other. Once she has both on, the climb starts at once
+function askForWarm() {
   if (game.mode !== "title") newGame();
   if (game.shopping) closeShop();
   game.mode = "title";
   sound.no();
-  showScreen("jacket");
-  const jackets = CLOTHES.filter((c) => c.make === "jacket"), had = jackets.some(ownsItem), least = Math.min(...jackets.map((c) => c.price));
-  $("jacket-words").textContent = had ? "It is freezing on the snowy mountain. Put on your jacket to start the climb."
-    : save.coins >= least ? "It is freezing on the snowy mountain. Buy a jacket and the climb starts."
-    : `It is freezing on the snowy mountain. A jacket costs ${least} coins and you have ${save.coins}. Collect more on another map.`;
-  $("jackets").replaceChildren(...jackets.map((item) => {
-    const b = document.createElement("button"), swatch = document.createElement("div"), name = document.createElement("span"), todo = document.createElement("em"), owned = ownsItem(item);
+  drawWarm();
+  showScreen("warm");
+}
+function drawWarm() {
+  const missing = missingWarm(), { one, name, are } = WARM[missing[0]];
+  const items = CLOTHES.filter((c) => c.slot === missing[0] && isWarm(c)), had = items.some(ownsItem), least = Math.min(...items.map((c) => c.price));
+  $("warm-title").textContent = `You need ${new Intl.ListFormat("en-GB").format(missing.map((slot) => WARM[slot].one))}!`;
+  $("warm-words").textContent = had ? `It is freezing on the snowy mountain. Put on your ${name}${missing[1] ? " first." : " to start the climb."}`
+    : save.coins >= least ? `It is freezing on the snowy mountain. ${missing[1] ? `First pick ${one}.` : `Pick ${one} and the climb starts.`}`
+    : `It is freezing on the snowy mountain. ${one[0].toUpperCase() + one.slice(1)} ${are} ${least} coins and you have ${save.coins}. Collect more on another map.`;
+  $("warm-items").classList.toggle("three", items.length === 3);
+  $("warm-items").replaceChildren(...items.map((item) => {
+    const b = document.createElement("button"), swatch = document.createElement("div"), label = document.createElement("span"), todo = document.createElement("em"), owned = ownsItem(item);
     b.className = "item" + (!owned && save.coins < item.price ? " poor" : "");
     swatch.className = "swatch";
     showThumb(item, swatch);
-    name.textContent = item.name;
-    todo.textContent = owned ? "Put it on" : save.coins < item.price ? "Need " : "Buy for ";
+    label.textContent = item.name;
+    todo.textContent = owned ? `Put ${item.slot === "top" ? "it" : "them"} on` : save.coins < item.price ? "Need " : "Buy for ";
     if (!owned) {
       const coin = document.createElement("i");
       coin.className = "coin";
       todo.append(coin, " " + item.price);
     }
-    b.append(swatch, name, todo);
-    b.onclick = () => wearJacket(item);
+    b.append(swatch, label, todo);
+    b.onclick = () => wearWarm(item);
     return b;
   }));
 }
-function wearJacket(item) {
+function wearWarm(item) {
   if (!ownsItem(item)) {
     if (!pay(item.price)) return;
     save.owned.push(item.id);
   }
-  save.wearing.top = item.id;
+  save.wearing[item.slot] = item.id;
   trying = null;
   storeSave();
   dressClimber();
-  startClimb();
+  if (missingWarm().length) drawWarm();
+  else startClimb();
 }
-$("jacket-maps").onclick = () => openShop("maps");
-$("jacket-close").onclick = () => showScreen("title");
+$("warm-maps").onclick = () => openShop("maps");
+$("warm-close").onclick = () => showScreen("title");
 
 function closeShop() {
   trying = meeting = null;
@@ -391,12 +400,21 @@ function drawShop() {
   if (shopTab === "boosts") {
     const full = save.boosts.length >= SETTINGS.boostSlots;
     make("h3", "", `Equipped: ${save.boosts.length} of ${SETTINGS.boostSlots}`);
-    make("p", "note", "Chests on platforms hold one of the boosts you have equipped.");
+    make("p", "note", "Chests on platforms hold one of the boosts you have equipped." + (full && BOOSTS.filter(ownsBoost).length > SETTINGS.boostSlots ? " Take one off to equip another." : ""));
     for (const boost of BOOSTS) {
       const on = save.boosts.includes(boost.id), stuck = on ? save.boosts.length === 1 : full;
       const box = make("div", "upgrade equip" + (on ? " on" : ""));
       make("div", "icon", undefined, box).innerHTML = `<svg viewBox="0 0 32 32">${boost.icon}</svg>`;
       nameAndText("boost-" + boost.id, boost.name, boost.about, box);
+      if (!ownsBoost(boost)) {
+        make("p", "next", `${boost.now} ${boost.says(boost.levels[0])}`, box);
+        const get = make("button", boost.price > save.coins ? "poor" : "", "Buy ", box);
+        make("i", "coin", undefined, get);
+        get.append(" " + boost.price);
+        get.setAttribute("aria-label", `Buy ${boost.name} for ${boost.price} coins`);
+        get.onclick = () => buyBoost(boost.id);
+        continue;
+      }
       const b = make("button", on || stuck ? "poor" : "", on ? "Take off" : "Equip", box);
       b.disabled = stuck;
       if (stuck) b.title = on ? "You need at least one boost" : "Take another one off first";
@@ -444,10 +462,10 @@ function drawShop() {
   } else if (shopTab === "clothes") {
     const slot = shelf;
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
-    const cold = slot === "top" && onSnow() && !wearsJacket(), wanted = (c) => cold && c.make === "jacket";
-    if (cold) make("p", "note need", CLOTHES.some((c) => c.make === "jacket" && ownsItem(c)) ? "It is freezing on the snowy mountain! Put on your jacket to climb it." : "It is freezing on the snowy mountain! Buy a jacket and put it on to climb it, or choose another map.");
+    const cold = onSnow() && missingWarm().includes(slot), wanted = (c) => cold && isWarm(c);
+    if (cold) make("p", "note need", `It is freezing on the snowy mountain! ${CLOTHES.some((c) => wanted(c) && ownsItem(c)) ? `Put on your ${WARM[slot].name} to climb it.` : `You need ${WARM[slot].one} to climb it.`}`);
     const row = make("div", "goods");
-    for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who)).sort((a, b) => wanted(b) - wanted(a))) {   // jackets first when she needs one
+    for (const item of CLOTHES.filter((c) => c.slot === slot && canWear(c, save.who)).sort((a, b) => wanted(b) - wanted(a))) {   // the warm ones first when she needs them
       const owned = ownsItem(item), locked = item.slot === "bag" && !owned && (item.level || !hasBag()), on = !(trying && trying.slot === slot) && save.wearing[slot] === item.id;
       const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || (trying === item && save.coins < item.price)) ? " poor" : ""), undefined, row);
       showThumb(item, make("div", "swatch", undefined, b));

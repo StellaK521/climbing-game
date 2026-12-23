@@ -8,7 +8,7 @@ const H = 854;
 let W = 480;
 
 const game = {
-  // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, swept, won
+  // title, platform, hold, reach, mantle (climbing onto a platform), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
   over: false, overTime: 0,
@@ -30,7 +30,7 @@ function showScreen(name) {
   $("purse").lastElementChild.textContent = save.coins;
   $("best").textContent = save.bests[map.id] ? `Best climb: ${save.bests[map.id]}m` : "";
   $("open-tutorial").hidden = !onGym();
-  drawSign(onSnow() && !wearsJacket() ? "Freezing! Put on a jacket first." : map.words);
+  drawSign(onSnow() && missingWarm().length ? "Freezing! Dress warmly first." : map.words);
 }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
@@ -73,7 +73,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
 function startClimb() {
   if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
-  if (onSnow() && !wearsJacket()) { askForJacket(); return; }   // see shop.js
+  if (onSnow() && missingWarm().length) { askForWarm(); return; }   // see shop.js
   const fromTitle = game.mode === "title";
   if (!fromTitle || game.shopping) { if (game.shopping) closeShop(); newGame(); }
   readyToClimb();
@@ -203,7 +203,8 @@ function suggestTarget() {
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
-  const goal = ends.reduce((best, end) => (!best || far(at, end) < far(at, best) ? end : best), null);
+  const cold = (end) => (onSnow() && game.warmth < 65 && !end.deck.fire ? 900 : 0);   // when she gets cold, rather to an igloo
+  const goal = ends.reduce((best, end) => (!best || far(at, end) + cold(end) < far(at, best) + cold(best) ? end : best), null);
   if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
   const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.h > at.h + 12) || steps[0];
   const jump = up.find((o) => !isSmall(o.p)) || up[0];   // with no easy step, rather a big hold or a branch
@@ -218,7 +219,7 @@ function suggestTarget() {
 function pressSpace() {
   if (document.body.classList.contains("on-choose")) { doneChoosing(); return; }
   if (game.mode === "party") return;
-  if (document.body.classList.contains("on-jacket")) return;   // she picks one with a click
+  if (document.body.classList.contains("on-warm")) return;   // she picks clothes with a click
   if (game.mode === "title") { if (!game.shopping) startClimb(); return; }
   if (game.over) { if (game.overTime > 1.1) startClimb(); return; }
   if (!canMove() || game.opening || game.bounce) return;
@@ -422,6 +423,7 @@ function fall(reason, move, speed) {
   const c = body.chest;
   if (!move || !move.dyno) c.v.set(-40 * game.fallTurn, move ? 50 : -20, 120);
   else { c.v.z = 90; c.v.y = Math.min(c.v.y, 30); }
+  if (openParachute(reason)) return;   // see parachute.js
   for (const w of [body.hips, ...body.hands, ...body.feet]) w.v.copy(c.v);
   if (speed) c.v.copy(speed);
   startRagdoll(c.v);
@@ -570,7 +572,7 @@ function update(realDt) {
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.at;
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
@@ -716,18 +718,41 @@ function draw(dt = 1 / 60) {
   tutorial.draw();
 }
 
-// On slower computers the 3D picture is made less sharp until the game runs smoothly
+// On slower computers the 3D picture is made less sharp until the game runs smoothly.
+// Once it does, the picture is made sharper again step by step, so that a short hitch does not leave it blurry.
 let detail = steady.light ? 0.7 : 1;
 if (steady.light) sun.shadow.mapSize.set(1024, 1024);
-let slowTime = 0;
+let slowFrame = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
+let slowTime = 0, smoothTime = 0, sinceSharper = Infinity;
+let sharperAfter = 6;   // smooth seconds before a sharper picture is tried
+let pace = 0, sharpPace = 0;   // seconds a frame takes: now, and when the picture was last at its sharpest
+function setDetail(value) {
+  detail = value;
+  slowTime = smoothTime = 0;
+  resize();
+}
 function checkSpeed(seconds) {
   if (seconds > 1.5 || document.hidden) return;   // the tab was in the background
-  const slow = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
-  slowTime = clamp(slowTime + (seconds > slow ? Math.min(seconds, 0.5) : -seconds), 0, 1.5);
-  if (slowTime < 1.5 || detail < 0.45) return;
-  detail *= 0.78;
-  slowTime = 0;
-  resize();
+  const slow = seconds > slowFrame;
+  pace += (seconds - pace) * 0.1;
+  sinceSharper += seconds;
+  slowTime = clamp(slowTime + (slow ? Math.min(seconds, 0.5) : -seconds), 0, 1.5);
+  smoothTime = Math.max(0, smoothTime + (slow ? -4 * seconds : seconds));
+  if (slowTime >= 1.5 && detail >= 0.45) {
+    if (detail >= steady.sharpest) sharpPace = pace;
+    // A laptop that saves its battery shows 30 pictures a second however simple they are, so blurry does not help
+    if (detail < 0.62 && pace < 0.036 && sharpPace < 0.036) {
+      slowFrame = 0.036;
+      setDetail(steady.sharpest);
+      return;
+    }
+    if (sinceSharper < 10) sharperAfter = Math.min(sharperAfter * 2, 300);   // too sharp for this computer: wait longer before the next try
+    sinceSharper = Infinity;
+    setDetail(detail * 0.78);
+  } else if (detail < steady.sharpest && smoothTime > sharperAfter) {
+    sinceSharper = 0;
+    setDetail(Math.min(detail / 0.78, steady.sharpest));
+  }
 }
 
 function resize() {
