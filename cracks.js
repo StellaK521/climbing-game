@@ -16,19 +16,19 @@ const sameCrack = (p, q) => Boolean(p && q && p.crack && p.crack === q.crack);
 
 // ---------- Planning ----------
 
-// Adds cracks to a section of the cliff: one close to the way up, and more around the cliff.
+// Adds cracks to a section of the cliff: three close to the way up if there is room, and more around the cliff.
 // "free" says if there is room at a spot, and "note" keeps other holds away from it.
 function planCracks({ rnd, from, to, route, free, note, addHold, points }) {
-  const cracks = [], between = (lo, hi) => mix(lo, hi, rnd()), steps = route.filter((p) => p.h > from + 150 && p.h < to - 420);
-  for (let tries = 0; tries < 700 && cracks.length < SETTINGS.cracksPerSection; tries++) {
-    const beside = !cracks.length && tries < 350 && steps.length ? steps[Math.floor(rnd() * steps.length)] : null;
-    const count = tries % 3 ? 3 : 4, a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(66, 125)) / R : rnd() * Math.PI * 2;
-    const first = beside ? beside.h + between(10, 50) : between(from + 230, to - 420), last = first + (count - 1) * CRACK.step;
+  const cracks = [], between = (lo, hi) => mix(lo, hi, rnd()), steps = route.filter((p) => p.h > from + 150 && p.h < to - 260);
+  for (let tries = 0; tries < 1500 && cracks.length < SETTINGS.cracksPerSection; tries++) {
+    const beside = cracks.length < 3 && tries < 900 && steps.length ? steps[Math.floor(rnd() * steps.length)] : null;
+    const count = tries % 3 ? 3 : tries < 300 ? 4 : 2, a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(66, 200)) / R : rnd() * Math.PI * 2;
+    const first = beside ? beside.h + between(-20, 60) : between(from + 230, to - 420), last = first + (count - 1) * CRACK.step;
     if (first < from + 200 || last > to - 75) continue;
     const lean = between(-0.1, 0.1), seed = rnd() * 99;
     const path = (h) => a + ((h - first) * lean + Math.sin(h * 0.019 + seed) * 5 + bumps(h / 26, seed) * 1.8) / R;
     const crack = { path, seed, from: first - CRACK.below, to: last + CRACK.above, jams: [] };
-    let clear = !cracks.some((c) => Math.abs(turnBetween(c.path(first), a)) * R < 330);
+    let clear = !cracks.some((c) => Math.abs(turnBetween(c.path(first), a)) * R < 230);
     for (let h = crack.from - 10; clear && h < crack.to + 20; h += 20) clear = free(path(h), h, 60);
     // A hold beside the lowest jam to get in from, and one over the highest to get out to
     const s = rnd() < 0.5 ? -1 : 1, out = { a: path(last) - (s * 34) / R, h: last + 58 };

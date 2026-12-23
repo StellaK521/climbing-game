@@ -20,7 +20,7 @@ const SETTINGS = {
   dynoCost: 22,            // strength used by a dyno
   crackCost: 8,            // strength used by a move up a crack. It goes 3 metres up, and a reach 2.4 at most
   crackSeconds: 1.25,      // how long that move takes
-  cracksPerSection: 5,     // cracks between two ledges, all around the cliff
+  cracksPerSection: 9,     // cracks between two ledges, all around the cliff
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
   // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts

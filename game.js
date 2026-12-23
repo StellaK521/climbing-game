@@ -200,7 +200,8 @@ function pickTarget(pressed) {
 // After each move, the next hold up is picked for you. W A S D changes it.
 function suggestTarget() {
   if (game.at.up) { game.target = null; return; }   // on a ladder, just keep going
-  const up = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat && !o.p.crack);   // cracks cost more, so she only goes in if you choose one
+  const all = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat), holds = all.filter((o) => !o.p.crack);
+  const up = holds.length ? holds : all;   // cracks cost more, so she only goes in if you choose one, or if there is no other way
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
