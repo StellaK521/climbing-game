@@ -67,6 +67,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
+  superPower.reset();
   newRace();
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
@@ -330,9 +331,12 @@ const wornOut = () => game.strength < maxStrength() * SETTINGS.emptyBar;
 
 // How long she can stay on a hold. Being tired and being high up both make it shorter.
 function secondsToHold() {
-  const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
+  // A character holds on as if everything was bought. grip is in characters.js
+  const who = playingAs(), strength = who ? game.strength / maxStrength() * maxStrength(BEST_UPGRADES.strength) : game.strength;
+  const grip = who ? gripTime(BEST_UPGRADES.shoes) * who.grip : gripTime();
+  const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, strength / 100);
   const high = 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
-  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
+  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * grip * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
 }
 
 // On a ladder or in a crack: hold W or S to go up or down. No aiming needed, but in a crack every hand costs strength.
@@ -600,17 +604,18 @@ function update(realDt) {
   climbLadder();
   startMantle();
   updateBoosts(dt);
+  superPower.update(dt);
   walk(dt);
   tutorial.update(dt);
   if (game.mode === "platform") game.rested = game.at.deck;   // where a fall in the gym takes her
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.at;
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
-    let goal = body.chest.p.y + 38;
+    let goal = body.chest.p.y + (game.mode === "rest" ? 18 : 38);   // a little lower, to see her feet
     if (game.mode === "platform" || game.mode === "getup") goal = game.at.h + STAND - 10;
     view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
   } else if (game.mode === "fall") view.h += ((onSea() && ragdoll.landed ? SEA : body.chest.p.y) + 24 - view.h) * (1 - Math.exp(-9 * dt));
@@ -741,6 +746,7 @@ function drawHud() {
   const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning || onSnow() && game.warmth < 15;
   $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
+  superPower.draw();
   drawWarmth();
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
 }

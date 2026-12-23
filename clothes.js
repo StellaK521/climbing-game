@@ -194,7 +194,7 @@ const patternMaterial = ({ pattern, color, A = color, B = color, C = color, scal
   const m = new THREE.MeshStandardMaterial({ color, roughness });
   const code = PATTERNS[pattern], cloth = scale !== 1, prints = print ? [print].flat() : [];
   const pictures = prints.map((q) => makeTexture(makeCanvas(...(q.size || [512, 512]), (g, w, h) => q.draw(g, w, h)), Boolean(q.around)));
-  m.customProgramCacheKey = () => pattern + (slot === "pants" ? waist : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide, q.leg, q.turn, q.rim, q.tall].join()).join("");
+  m.customProgramCacheKey = () => pattern + (slot === "pants" ? waist : "") + prints.map((q) => ["print", q.front, q.around, q.belt, q.low, q.wide, q.leg, q.turn, q.rim, q.clear, q.tall].join()).join("");
   m.onBeforeCompile = (shader) => {
     [["A", A], ["B", B], ["C", C]].forEach(([k, v]) => { shader.uniforms["colour" + k] = { value: new THREE.Color(v) }; });
     pictures.forEach((value, i) => { shader.uniforms["picture" + i] = { value }; });
@@ -300,7 +300,7 @@ function drawUnderwear(g, w, h) {
 }
 const underwear = () => patternMaterial({ pattern: "plain", color: "#26272b", print: { belt: true, draw: drawUnderwear, size: [1024, 192] } });
 // Puts a picture on a top, on the back or the front. "low" is the height of its bottom and "wide" how wide it is.
-// With "rim" it stays that far away from the edge.
+// With "rim" it stays that far away from the edge. "clear" does the same, for a picture that goes up to the top of the shoulders.
 // With "leg" it goes on one leg of the trousers: 1 is the right one and -1 the left one, and "turn" is the middle of the picture (see PATTERNS).
 const legCode = (picture, { leg, turn, low, wide }) => `
         {
@@ -308,11 +308,11 @@ const legCode = (picture, { leg, turn, low, wide }) => `
           vec4 ink = textureLod(${picture}, clamp(onLeg, 0.0, 1.0), log2(max(length(fwidth(vRest)) * ${(512 / wide).toFixed(1)}, 1.0)));
           if (p.x * ${leg.toFixed(1)} > 0.0 && abs(onLeg.x - 0.5) < 0.5 && abs(onLeg.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * 0.97);
         }`;
-const printCode = ({ front, around, belt, leg, turn, rim, low = -30, wide = front ? 26 : 29, tall = front ? wide * 29 / 26 : wide }, i) => leg ? legCode("picture" + i, { leg, turn, low, wide }) : belt ? beltCode("picture" + i) : around ? aroundCode("picture" + i) : `
+const printCode = ({ front, around, belt, leg, turn, rim, clear, low = -30, wide = front ? 26 : 29, tall = front ? wide * 29 / 26 : wide }, i) => leg ? legCode("picture" + i, { leg, turn, low, wide }) : belt ? beltCode("picture" + i) : around ? aroundCode("picture" + i) : `
         {
           vec2 spotOnShirt = vec2(p.x / ${(front ? -wide : wide).toFixed(2)} + 0.5, (p.y - (${low.toFixed(1)})) / ${tall.toFixed(2)});
           vec4 ink = texture2D(picture${i}, clamp(spotOnShirt, 0.0, 1.0));
-          if (${rim ? "p.z < -6.0" : front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * ${rim ? `smoothstep(${rim.toFixed(2)}, ${(rim + 0.15).toFixed(2)}, edge)` : "0.96"});
+          if (${rim ? "p.z < -6.0" : clear ? "p.z < 0.4" : front ? "p.z < -2.0" : "p.z > 2.0"} && abs(spotOnShirt.x - 0.5) < 0.5 && abs(spotOnShirt.y - 0.5) < 0.5) c = mix(c, ink.rgb / max(ink.a, 0.001), ink.a * ${rim || clear ? `smoothstep(${(rim || clear).toFixed(2)}, ${((rim || clear) + 0.15).toFixed(2)}, edge)` : "0.96"});
         }`;
 
 // The words on the front of the "Gurth Bosses" tee
@@ -687,7 +687,7 @@ const CLOTHES = [
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 65, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
 const canWear = (item, who) => !item.only || item.only === who;
-const clothesById = (id) => CLOTHES.find((c) => c.id === id);
+const clothesById = (id) => CLOTHES.find((c) => c.id === id) || KITS.find((c) => c.id === id);   // KITS are in characters.js
 
 // ---------- Hair and skin ----------
 // These can be chosen for free. Hair is painted in light and dark strands, and the hair colour is laid over that.
@@ -716,6 +716,7 @@ const HAIRS = [
   { id: "bun", name: "Bun", knot: true },
   { id: "buzz", name: "Buzz cut", dull: true },
   { id: "bald", name: "Bald" },
+  { id: "lowpony", name: "Low ponytail", tails: "one", room: 2.6, character: true },   // only for characters
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.

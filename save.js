@@ -125,18 +125,24 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
+const BEST_UPGRADES = { shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
 // In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
-const powers = () => (race.on ? RACE_UPGRADES : save.upgrades);
+// Some characters are fully trained, whatever the player bought ("strong" in characters.js)
+const powers = () => {
+  if (race.on) return RACE_UPGRADES;
+  const who = playingAs();
+  return who && who.strong ? { ...save.upgrades, strength: BEST_UPGRADES.strength } : save.upgrades;
+};
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
-const maxStrength = () => 100 + powers().strength * SETTINGS.strengthPerTier;
+const maxStrength = (tiers = powers().strength) => 100 + tiers * SETTINGS.strengthPerTier;
 const restSpeed = () => SETTINGS.restPerSecond + powers().strength * SETTINGS.restPerTier;
 // How much of a strong climber she is: 0 up to chubby, 1 at ripped. Races are fast, so there nobody gets tired on the way up
 const muscle = () => (race.on ? 0 : clamp((powers().strength - TIERS) / (TIERS * 2), 0, 1));
 const snackEnergy = () => mix(SETTINGS.snackEnergy, SETTINGS.snackEnergyRipped, muscle());
 const moveCost = () => 1 - powers().chalk * SETTINGS.chalkPerStep;
-const gripTime = () => {
-  const pairs = powers().shoes / STEPS;   // 1.4 is the first pair, and 2 of the 5 steps to the second
+const gripTime = (shoes = powers().shoes) => {
+  const pairs = shoes / STEPS;   // 1.4 is the first pair, and 2 of the 5 steps to the second
   return pairs < 1 ? SETTINGS.barefootGrip + (1 - SETTINGS.barefootGrip) * pairs : 1 + (pairs - 1) * SETTINGS.shoesPerPair;
 };
