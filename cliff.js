@@ -79,7 +79,7 @@ function planCliff() {
     }
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
     const across = between(-50, 50) + clamp((goal - cur.a) * R * 0.3, -24, 24);
-    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36) * (level ? level.dynos : 1);
+    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36) * SETTINGS.dynosOnTheWay * (level ? level.dynos : 1);
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
     else cur = addHold(rnd() < (level ? level.good[0] : 0.26) ? "big" : "small", cur.a + across / R, cur.h + between(...(level ? level.step : [46, 74])));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
@@ -181,6 +181,7 @@ function planCliff() {
     note(addHold(rnd() < (level ? level.good[1] : 0.2) ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
+  if (!level) fillGaps({ rnd, points, bare, to: deck.h, free: (a, h) => free(a, h, 42) && !(onSnow() && (onIce(a, h) || inSpikes(spikes, a, h))), add: (a, h) => note(addHold("small", a, h)) });   // see tree.js
 
   if (level) {
     coins.length = 0;   // the gym is for practice: no coins, and no chests either

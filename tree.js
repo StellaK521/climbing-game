@@ -140,6 +140,26 @@ function planChest(deck, spots) {
 const vineAngle = (h) => h * 0.0034 + Math.sin(h * 0.009) * 0.35 + 0.75;
 const vinePlace = (h) => vineAngle(h) + Math.sin(h * 0.024) * 0.1;
 
+// Where the next hold up is too far to reach, one more is put in between, so that dynos are for the gaps on the way ("bare")
+// and for whoever wants to jump. free(a, h) says if there is room, and add(a, h) puts one there.
+function fillGaps({ rnd, points, bare, to, free, add }) {
+  const holds = points.filter((p) => p.kind !== "platform" && p.kind !== "rung" && !p.crack && !p.goat && !p.over);
+  const near = SETTINGS.reachDistance - 4, ways = holds.concat(points.filter((p) => p.kind === "platform"));
+  for (const p of holds) {   // new ones are added at the end, so they get a way up too
+    if (p.h > to - 60 || bare.some((b) => barkDistance(b, p.a, p.h) < 100)) continue;
+    if (ways.some((q) => q.h > p.h + 12 && barkDistance(p, q.a, q.h) < near)) continue;
+    for (let tries = 0; tries < 14; tries++) {
+      const a = p.a + ((rnd() - 0.5) * 90) / R, h = p.h + 42 + rnd() * 30;
+      if (h > to || !free(a, h)) continue;
+      const q = add(a, h);
+      q.extra = true;
+      holds.push(q);
+      ways.push(q);
+      break;
+    }
+  }
+}
+
 // Plans one section of tree, from the last platform up to the next one.
 // First comes a route that can always be climbed. Then holds, vines and ladders all around it.
 function planSection() {
@@ -197,7 +217,7 @@ function planSection() {
     const room = next - 55 - cur.h;
     const roll = rnd();
     const fromTrunk = cur.kind === "small" || cur.kind === "big";
-    const dynoChance = m < 12 ? 0 : clamp(0.07 + m / 1800, 0, 0.22);
+    const dynoChance = m < 12 ? 0 : clamp(0.07 + m / 1800, 0, 0.22) * SETTINGS.dynosOnTheWay;
     const before = cur;
 
     if (cur.kind === "branch") {
@@ -337,6 +357,7 @@ function planSection() {
     addHold(rnd() < 0.2 ? "big" : "small", a, h).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
+  fillGaps({ rnd, points, bare, to: roof, free: (a, h) => !bare.some((b) => barkDistance(b, a, h) < 62) && !nearLadder(a, h) && free(a, h, 42), add: (a, h) => addHold("small", a, h) });
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;

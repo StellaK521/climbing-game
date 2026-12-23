@@ -186,7 +186,7 @@ function holdsTowards(dx, dy, widest) {
     const s = flat(p, game.at.camA, game.at.h);
     let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
     if (turn > Math.PI) turn = Math.PI * 2 - turn;
-    const hard = isSmall(p) && isDyno(game.at, p) ? 1.5 : 1;   // dynos to small holds come after the easier moves
+    const hard = !isDyno(game.at, p) ? 1 : isSmall(p) ? 3 : 2;   // dynos come after the easier moves: press the same key again to get to them
     return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) * hard };
   }).filter((o) => o.turn < widest).sort((a, b) => a.cost - b.cost);
 }
@@ -203,7 +203,10 @@ function pickTarget(pressed) {
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
   if ((game.at.up || game.at.over) && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
   // On a platform A and D walk, so W and S also go through the holds to the sides
-  const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
+  let options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
+  // Straight up, a hold a bit more to the side that she can just reach comes before a dyno
+  const easy = (o) => !isDyno(game.at, o.p);
+  if (dy < 0 && !dx && !options.some(easy)) options = [...holdsTowards(0, -1, 1.45).filter((o) => easy(o) && !o.p.goat && o.p.h > game.at.h + 12), ...options];
   if (!options.length) return;
   const direction = dx + "," + dy;
   const now = options.findIndex((o) => o.p === game.target);

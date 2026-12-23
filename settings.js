@@ -44,6 +44,7 @@ const SETTINGS = {
   smallDynoDistance: 165,  // the farthest dyno to a small hold or a vine: everything this close can be grabbed
   dynoNotFat: 70,          // from chubby on, dynos go this much farther
   fallSpeed: 1500,         // the fastest she can fall
+  dynosOnTheWay: 0.3,      // how often the way up has a gap that needs a dyno: 0 is never, 1 is about every ten metres high up
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
   walkSpeed: 160,          // how fast she walks around a platform
