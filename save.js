@@ -13,7 +13,7 @@ const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 const SAVE_KEY = "girth-boss-2";
 const newSave = () => ({
   who: null,   // "girl" or "boy", once chosen
-  look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "short" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
+  look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
   sounds: { effects: true, background: true },   // the two switches under the sound button
   bests: { tree: 0, cliff: 0, sea: 0 },   // the best climb on each map, in metres
@@ -43,7 +43,7 @@ function readSave(old) {
     save.look.colour = whole(old.look.colour, 8);
     Object.assign(save.look.hair, old.look.hair);
     // Styles that are gone became the new one that is most like them
-    const now = { long: "waves", curly: "afro" }, { hair } = save.look;
+    const now = { long: "waves", curly: "afro", short: "buzz" }, { hair } = save.look;
     for (const who in hair) hair[who] = now[hair[who]] || hair[who];
   }
   for (const k in save.upgrades) {
