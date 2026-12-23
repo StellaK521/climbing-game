@@ -686,9 +686,10 @@ function draw(dt = 1 / 60) {
   drawGoats();
   drawChests();
   updateCloseShadows();
-  // Shadows are more than half of the drawing, so on a phone they are made anew every other frame
-  renderer.shadowMap.autoUpdate = !touch.on;
-  if (touch.on) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
+  // Shadows are more than half of the drawing, so on a phone or a slow computer they are made anew every other frame
+  const easy = touch.on || steady.light || detail < 0.7;
+  renderer.shadowMap.autoUpdate = !easy;
+  if (easy) renderer.shadowMap.needsUpdate = oddFrame = !oddFrame;
   renderer.render(scene, camera);
   ctx.clearRect(0, 0, W, H);
   if (game.mode === "podium" || game.mode === "party") drawNames();
@@ -702,12 +703,13 @@ function draw(dt = 1 / 60) {
 }
 
 // On slower computers the 3D picture is made less sharp until the game runs smoothly
-let detail = 1;
+let detail = steady.light ? 0.7 : 1;
+if (steady.light) sun.shadow.mapSize.set(1024, 1024);
 let slowTime = 0;
 function checkSpeed(seconds) {
-  if (seconds > 0.25) return;   // the tab was in the background
+  if (seconds > 1.5 || document.hidden) return;   // the tab was in the background
   const slow = touch.on ? 0.036 : 0.027;   // phones that save their battery show 30 pictures a second, and that is fine
-  slowTime = clamp(slowTime + (seconds > slow ? seconds : -seconds), 0, 1.5);
+  slowTime = clamp(slowTime + (seconds > slow ? Math.min(seconds, 0.5) : -seconds), 0, 1.5);
   if (slowTime < 1.5 || detail < 0.45) return;
   detail *= 0.78;
   slowTime = 0;
@@ -744,13 +746,14 @@ if (save.who) {
 
 let lastTime = performance.now();
 function loop(now) {
+  requestAnimationFrame(loop);   // first, so that one mistake in a frame never stops the game
+  steady.frame((now - lastTime) / 1000);
   checkSpeed((now - lastTime) / 1000);
   // Long pauses (another tab was open) count as one short frame
   const dt = clamp((now - lastTime) / 1000, 0, 0.05);
   lastTime = now;
   update(dt);
   draw(dt);
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 

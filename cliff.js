@@ -221,7 +221,7 @@ function rockTint(a, h, radius, out, up) {
 
 function makeWall(from, to) {
   // The first and the last corner of each row are the same place, where the wall closes
-  const fine = onSea() || onSnow(), wide = fine ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
+  const fine = onSea() || onSnow(), wide = onSnow() ? 341 : fine ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
   const up = Math.max(2, Math.ceil((to - from) / (fine ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
   // Every spot once, with one extra row below and above, so that each spot knows its neighbours
   const spots = [], out = [];
