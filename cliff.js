@@ -123,6 +123,11 @@ function planCliff() {
     !NEAR.some(([i, j]) => (boxes.get(box(a, h, i, j)) || []).some((p) => barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space))) &&
     !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !withIgloo.some((d) => overIgloo(d, a, h)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
+  // Places to grab on the long sheets of ice, like those on the vines of the tree: see ice-sheets.js
+  if (onSnow()) alongIce(from.h + (from.ground ? 150 : 30), deck.h, (a, h) => {
+    if (free(a, h, 40)) Object.assign(note(addHold("vine", a, h)), { extra: true });
+  });
+
   // Goats, each on its own flat rock
   const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
   const steps = route.filter((p) => p.h > SETTINGS.goatsFromMetres * PX);
@@ -155,7 +160,7 @@ function planCliff() {
   for (let i = 0; i < 7500; i++) {
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
-    if (!free(a, h, thin ? 74 : 60)) continue;
+    if (!free(a, h, thin ? 74 : 60) || (onSnow() && onIce(a, h))) continue;
     note(addHold(rnd() < 0.2 ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
@@ -244,7 +249,8 @@ function makeWall(from, to, cracks) {
   const spots = [], out = [];
   for (let j = -1; j <= up + 1; j++) {
     const h = mix(from, to, j / up);
-    for (const a of angles) { const r = cliffRadius(a, h); out.push(r); spots.push(place(a, r, h)); }
+    // The rock stays behind the sheets of ice
+    for (const a of angles) { const r = cliffRadius(a, h) - (onSnow() ? iceAt(a, h) * 7 : 0); out.push(r); spots.push(place(a, r, h)); }
   }
   const across = new THREE.Vector3(), rise = new THREE.Vector3();
   for (let j = 0; j <= up; j++) {
@@ -328,13 +334,15 @@ function makeCliffModel(section) {
   };
   for (const p of section.points) {
     if (p.kind === "platform" || p.crack) continue;
-    const shapes = p.kind === "big" ? big : small;
+    const shapes = p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
     copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
   // Grass on the ledges and in the cracks, or icicles under the ledges
   const tuft = getTuft();
-  if (onSnow()) for (const d of section.platforms) hangIcicles(d, copy, rnd);
-  else for (const d of section.platforms) {
+  if (onSnow()) {
+    for (const d of section.platforms) hangIcicles(d, copy, rnd);
+    addSheets(section, group, own, sides, copy);
+  } else for (const d of section.platforms) {
     for (let i = 0; i < 26; i++) {
       const a = mix(d.lo, d.hi, rnd());
       copy(tuft, grassMaterial, place(a, R + 8 + (rnd() < 0.5 ? rnd() * 12 : 60 + rnd() * 16), d.h - 1), rnd() * 3, 0, 15 + rnd() * 12);
