@@ -160,6 +160,13 @@ function makeModel() {
     brows.geometry = headThing(who === "boy" ? "thickBrows" : "brows", shape);
     brows.material.map = pictureOf(who === "boy" ? "thickBrows" : "brows");
   }
+  // Hands are half closed to hold on, and open to clap
+  function openHands(open) {
+    const { position, normal } = open ? shape.openHands() : shape.geometry.attributes, g = skin.geometry;
+    if (g.attributes.position === position) return;
+    g.setAttribute("position", position);
+    g.setAttribute("normal", normal);
+  }
   // His underwear, which shows above trousers that sag
   function wearUnder() {
     if (worn.under) worn.under.visible = false;
@@ -411,7 +418,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, openHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -1092,13 +1099,15 @@ function drawClimberModel() {
       _w.set(s * mix(0.35, 1, up), mix(-1, -0.45, up), mix(-0.3, 0.05, up));
     }
     if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
+    const clap = body.clap && body.clap[side];
+    if (clap) _w.set(s * 0.55, -1, -0.5);   // elbows down, beside the ribs
     if (walking) _w.set(s * 0.75, 0.1, w.p.y < c.y ? 1 : 0.2).applyAxisAngle(UP, yaw);
     // The wrist is a little below the fingers
     const grip = climbing && mode !== "swept" && w.p.y > c.y - 30;
     const wrist = climbing && mode !== "swept" ? smooth((w.p.y - c.y + 50) / 40) : 0;
     _b.y -= 11 * wrist;
     _b.z += 6 * wrist;
-    besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
+    if (!clap) besideLegs(_b, i, grip, 1 - Math.exp(-14 * step));
     poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, naturalArm());
     const hand = hands[i];
     hand.position.copy(_b);
@@ -1109,10 +1118,12 @@ function drawClimberModel() {
     if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
     if (walking) _pole.applyAxisAngle(UP, yaw);
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
+    if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
-    turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), ease, 20);
+    turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, 20);
   });
+  model.openHands(!!body.clap);
 
   // Head: looks at the target, or at you
   const t = game.target && !front ? flat(game.target) : null;
@@ -1122,6 +1133,7 @@ function drawClimberModel() {
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
   if (front) { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (body.clap) { lookX += body.clap.nod; lookY += body.clap.look; }
   if (model.worn.top && model.worn.top.userData.collar) lookX = Math.max(lookX, -0.12);   // the chin stays above a high collar
   const k = 1 - Math.exp(-8 * step);
   headTurn.x += (lookX - headTurn.x) * k;

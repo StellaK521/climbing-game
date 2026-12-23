@@ -104,7 +104,18 @@ const bodyShape = (() => {
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
     }
-    return (made[key] = { key, who, build, at, normal, geometry, lifted: made[key + "lifted"] });
+    // The same skin with open hands
+    let open;
+    const openHands = () => {
+      if (open) return open;
+      const spots = unpack(Uint16Array, OPEN_HANDS.spots), move = unpack(Int16Array, OPEN_HANDS[sex]), to = at.slice();
+      spots.forEach((s, i) => { for (let k = 0; k < 3; k++) to[s * 3 + k] += move[i * 3 + k] * OPEN_HANDS.scale; });
+      return (open = {
+        position: new THREE.BufferAttribute(spread(to, 3, Float32Array).map((v) => v * SIZE), 3),
+        normal: new THREE.BufferAttribute(spread(normalsOf(to), 3, Float32Array), 3),
+      });
+    };
+    return (made[key] = { key, who, build, at, normal, geometry, openHands, lifted: made[key + "lifted"] });
   };
 })();
 

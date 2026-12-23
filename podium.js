@@ -147,6 +147,7 @@ function lineUp(people, mode, spots) {
     body.hands.forEach((w, k) => put(w, k ? 31 : -31, STAND - 48, 5));
     body.feet.forEach((f, k) => { f.step = f.place = null; put(f, k ? 15 : -15, 8, k ? 2 : -2); });
     body.turn = Math.PI;
+    body.clap = null;
     body.tilt = 0;
     model.tails.forEach((t) => t.links.forEach((l) => { l.ready = false; }));
   }));
@@ -155,6 +156,7 @@ function lineUp(people, mode, spots) {
 
 function closePodium() {
   for (const r of podium.racers) {
+    asRacer(r, () => { body.clap = null; });
     if (r.climber) r.climber.model.root.visible = false;
     if (r.borrowed) leaveClimber(r.climber);
   }
@@ -170,6 +172,34 @@ const asRacer = (r, act) => (r.you ? act() : asClimber(r.climber, act));
 // ---------- On the podium ----------
 
 const _cheer = new THREE.Vector3();
+
+// Clapping: the elbows stay beside the ribs. One hand is held up, and the other one does most of the work.
+const CLAPS = 3.5;   // in a second
+const HELD = { side: -1, fingers: [0.2, 0.62, 0.78], out: 4, up: 0, wrist: 0.1 };
+const STRIKING = { side: 1, fingers: [-0.12, 0.93, 0.36], out: 13, up: 3, wrist: 0.35 };
+const PALM = { along: 10, deep: 3.2 };   // from the wrist to the middle of the palm, and to the skin there
+const _palm = new THREE.Vector3();
+function clap(t, chest) {
+  const { hands } = body, beats = t * CLAPS + 0.3 * Math.sin(t * 1.3), n = Math.floor(beats), u = Math.max(0, (beats - n) / 0.9 - 0.11);
+  // Together for a moment, slowly apart, and faster and faster back. No two claps are just as wide.
+  const wide = (k) => 0.82 + 0.18 * Math.sin(k * 2.4);
+  const apart = Math.sin(Math.PI * Math.min(1, u) ** 1.35) * wide(n);
+  const now = body.clap || (body.clap = [0, 1].map(() => ({ fingers: new THREE.Vector3(), back: new THREE.Vector3() })));
+  now.nod = 0.05 * (1 - apart);
+  now.look = Math.sin(t * 1.1) > 0.1 ? Math.sign(podium.spot.x - chest.p.x) * 0.5 : 0;   // looks at the winner now and then
+  [HELD, STRIKING].forEach(({ side, fingers, out, up, wrist }, i) => {
+    const { fingers: f, back } = now[i], open = apart * wrist;
+    f.set(...fingers).normalize();
+    // The palm turns up and forward a little while the hands are apart
+    back.set(side, 0, 0).addScaledVector(f, -side * f.x).normalize();
+    f.multiplyScalar(Math.cos(open)).addScaledVector(back, Math.sin(open)).normalize();
+    back.addScaledVector(f, -back.dot(f)).normalize();
+    _palm.set(chest.p.x + side * out * apart, chest.p.y - 3 + up * apart, chest.p.z + 42);
+    hands[i].p.copy(_palm).addScaledVector(f, -PALM.along).addScaledVector(back, PALM.deep);
+    hands[i].v.set(0, 0, 0);
+  });
+}
+
 // The first jumps with both arms up, the second waves, and the others clap
 function cheer(place, dt) {
   const { chest, hands, feet } = body, { x, high } = STUMPS[place], cx = podium.spot.x + x, cz = podium.spot.z, t = view.time + place * 1.7;
@@ -185,8 +215,7 @@ function cheer(place, dt) {
     hand(0, 31, -45, 2);
     hand(1, 47 + Math.sin(t * 8) * 9, 46, 16);
   } else {
-    const apart = 9 + 11 * (0.5 + 0.5 * Math.sin(t * 11));
-    for (const i of [0, 1]) hand(i, apart, -14, 44, 22);
+    clap(t, chest);
   }
 }
 
