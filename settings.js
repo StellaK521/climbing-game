@@ -46,8 +46,8 @@ const SETTINGS = {
   aimExtendSeconds: 0.28,  // time for the line to get to the target
   aimSwing: 9,             // swing width for the closest target
   aimSwingPerUnit: 0.235,  // extra swing width for extra distance
-  aimSpeed: 3.45,          // swing speed for the closest target
-  aimSpeedPerUnit: 0.0147, // extra swing speed for extra distance
+  aimSpeed: 4.1,           // swing speed for the closest target
+  aimSpeedPerUnit: 0.0175, // extra swing speed for extra distance
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
   // The dragon comes if you stay on a platform too long
