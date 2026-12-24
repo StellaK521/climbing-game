@@ -669,10 +669,6 @@ const CLOTHES = [
   { id: "hat-flower", slot: "hat", name: "Hibiscus flower", price: 40, make: "flower" },
   // Snow boots, see boots.js. They are worn over the climbing shoes
   { id: "boots-none", slot: "boots", name: "No boots", price: 0, make: "none" },
-  { id: "boots-gurtha-black", slot: "boots", name: "Black Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#3d3e44", letters: "#f6f7f9", stripes: "#8d9098" },
-  { id: "boots-gurtha-white", slot: "boots", name: "White Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#f1f2f4", letters: "#f6f7f9" },
-  { id: "boots-gurtha-blue", slot: "boots", name: "Light blue Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#8fd0f2", letters: "#f6f7f9" },
-  { id: "boots-gurtha-pink", slot: "boots", name: "Pink Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#ff7dbb", letters: "#f6f7f9" },
   { id: "boots-gurtiva-black", slot: "boots", name: "Black La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#3d3e44", letters: "#eceef1" },
   { id: "boots-gurtiva-white", slot: "boots", name: "White La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#f1f2f4", letters: "#f4f5f7" },
   { id: "boots-gurtiva-blue", slot: "boots", name: "Light blue La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#8fd0f2", letters: "#a5dbf6" },
