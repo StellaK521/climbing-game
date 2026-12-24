@@ -18,6 +18,7 @@ const newSave = () => ({
   winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
+  won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the sound button
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
@@ -64,6 +65,7 @@ function readSave(old) {
   if (["easy", "medium", "hard"].includes(old.gymLevel)) save.gymLevel = old.gymLevel;
   save.gymTutorial = old.gymTutorial === true;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
+  if (Array.isArray(old.won)) save.won = [...new Set(old.won)];
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (Array.isArray(old.boostsBought)) save.boostsBought = [...new Set(old.boostsBought)];
   for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);

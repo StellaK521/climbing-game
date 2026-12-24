@@ -903,15 +903,15 @@ function updateClimber(dt) {
       handToAim(hands[aim.hand], dt);
       follow(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, chest.p.z - 14), 10, dt);
     } else if (aim) hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 52, chest.p.z + 32), 9, dt));
-  } else if (mode === "title" || mode === "won") {
+  } else if (mode === "won") {
+    summit.pose(dt);   // see summit.js
+  } else if (mode === "title") {
     const s = flat(at), breathe = Math.sin(view.time * 2.2) * 1.2;
     _hang.set(s.x, at.h + STAND - 2 + breathe, s.z);
     spring(chest, _hang, 90, 12, dt);
     hipsFollow(dt);
     standFeet(s.x, at.h, s.z, dt);
-    if (mode === "won") {
-      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
-    } else if (mode === "title" && (game.shopping || (!isGirl() && Math.sin(view.time * 0.9) <= 0.1))) {
+    if (game.shopping || (!isGirl() && Math.sin(view.time * 0.9) <= 0.1)) {
       // Both arms hang down
       hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
     } else {

@@ -63,6 +63,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
 | `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
 | `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the goggles on the head |
+| `summit.js` | The chest on the summit of El Capitan: the coins that fly out, and the character you win who jumps out of it |
 | `alex.js`, `alex-data.js` | Alex Gurthold, the character you win at the top of El Capitan: his face, clothes, chalk bag, shoes and hair |
 | `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Nish and Jay can be played by everyone for now ("open"), and Alex Gurthold is won by completing El Capitan ("prize") |
 | `shop.js` | The shops, and choosing a map |

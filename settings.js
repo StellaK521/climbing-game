@@ -117,6 +117,7 @@ const SETTINGS = {
   capHoldLeast: 0.42,      // on the hardest pitch a hold lasts only this part of the time
   capCost: 0.6,            // and moves cost this much more there (0.6 = 60%)
   capCrackCost: 0.6,       // a hand in a crack costs this part of crackCost, because the cracks are long
+  summitCoins: 200,        // the coins in the chest on the summit
   capSnackEvery: 12,       // metres between energy bars
   capRoofSeconds: 1.8,       // how long she hangs under the big roof before she gets over it
   capRest: 15,             // metres between places to rest, more or less

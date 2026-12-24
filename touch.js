@@ -135,5 +135,5 @@ touch.draw = () => {
   grab.classList.toggle("down", touch.pressed);
   grab.classList.toggle("green", Boolean(game.aim && game.aim.on));
   grab.classList.toggle("idle", !goat && !jump && !game.aim && !game.target);
-  $("open-chest").hidden = !chest || Boolean(jump);
+  $("open-chest").hidden = !summit.waiting() && (!chest || Boolean(jump));
 };

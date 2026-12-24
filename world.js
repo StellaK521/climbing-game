@@ -561,6 +561,7 @@ function updateCamera(dt) {
     }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
   }
+  if (summit.on) { fov = summit.camera(_eye, _look); quick = 3; }
   const k = cam.ready ? 1 - Math.exp(-quick * dt) : 1;
   cam.ready = true;
   cam.eye.lerp(_eye, k);
