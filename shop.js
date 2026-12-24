@@ -418,16 +418,18 @@ function drawShop() {
 
   if (shopTab === "maps") {
     for (const m of MAPS) {
-      const owned = canClimb(m.id), level = m.id === "gym" && GYM_LEVELS[save.gymLevel], b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
-      make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
-      make("b", "", m.name, b);
-      make("p", "", m.text, b);
-      if (m.threes) { const worth = make("p", "worth", undefined, b); make("i", "coin rich", undefined, worth); worth.append(" The big glowing coins are worth 3!"); }
+      const owned = canClimb(m.id), level = m.id === "gym" && GYM_LEVELS[save.gymLevel], box = make("div", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
+      make("div", "view", undefined, box).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
+      nameAndText("map-" + m.id, m.name, m.text, box, "What is " + m.name + " like?");
+      if (m.threes) { const worth = make("span", "worth", undefined, box.querySelector(".about")); make("i", "coin rich", undefined, worth); worth.append(" The big glowing coins are worth 3!"); }
       const best = save.bests[level ? level.best : m.id];
-      if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, b);
+      if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, box);
+      // This button reaches over the whole card, all but the question mark and the explanation
+      const b = make("button", "pick", undefined, box);
       if (map === m) make("em", "", "You climb this one", b);
       else if (owned) make("em", "", !m.price || save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
       else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
+      b.setAttribute("aria-label", `${m.name}: ${b.textContent}${owned ? "" : " coins"}`);
       b.onclick = () => pickMap(m);
     }
     return;
