@@ -60,13 +60,13 @@ kbd { min-width: 28px; margin-right: 5px; padding: 1px 6px 4px; }
 .hooked::before { inset: -13px; background: url("buttons/carabiner.webp") 0 0 / 34px no-repeat; }
 .tied::before { background: url("buttons/rope-top.webp") 1px 1px / 28px no-repeat; }
 
-.choices button:not(.dot), .shelves button, .tab, [data-who], button.poor:not(.item, .map) { border-image: var(--wood); background: var(--wood-face); color: var(--cream); text-shadow: 0 1px 2px rgba(20, 8, 0, .8); }
+.choices button:not(.dot), .shelves button, .tab, [data-who], button.poor:not(.item) { border-image: var(--wood); background: var(--wood-face); color: var(--cream); text-shadow: 0 1px 2px rgba(20, 8, 0, .8); }
 .choices button.on:not(.dot), .shelves button.on, .tab.on, [data-who].on { border-image: var(--gold); background: var(--gold-face); color: var(--bark); text-shadow: 0 1px 0 rgba(255, 255, 255, .4); }
 
-.dot, .item, .map, .ask, .flat, .builds button, #grab { border-image: none; background: none; text-shadow: none; }
+.dot, .item, .pick, .ask, .flat, .builds button, #grab { border-image: none; background: none; text-shadow: none; }
 #grab { border: 0; }
 .item, .map { border-radius: 10px; }
-.item, .map, .ask { text-transform: none; font-weight: 700; }
+.item, .map, .pick, .ask { text-transform: none; font-weight: 700; }
 
 /* Fetches the pictures of the other screens at the start, so that no button is empty when it first shows */
 body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("buttons/wood.webp") url("buttons/cream.webp") url("buttons/grey.webp") url("buttons/bolt.webp"); position: fixed; width: 0; height: 0; overflow: hidden; visibility: hidden; }
