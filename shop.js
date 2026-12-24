@@ -396,11 +396,11 @@ function drawShop() {
     const list = make("div", "stats", undefined, parent);
     for (const [id, word] of [["strength", "Strength"], ["endurance", "Endurance"]]) {
       make("b", "", word, list);
-      const bar = make("div", "stat", undefined, list), now = Math.round(stats[id] * 10) / 10;
+      const bar = make("div", "stat", undefined, list), now = Math.round(stats[id]);
       bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", `${now} out of 10` + (stats.most ? `, up to ${stats.most} with upgrades` : ""));
-      if (stats.most) make("i", "most", undefined, bar).style.width = stats.most * 10 + "%";
-      make("i", "now", undefined, bar).style.width = stats[id] * 10 + "%";
+      bar.setAttribute("aria-label", `${now} out of 100` + (stats.most ? `, up to ${stats.most} with upgrades` : ""));
+      if (stats.most) make("i", "most", undefined, bar).style.width = stats.most + "%";
+      make("i", "now", undefined, bar).style.width = now + "%";
     }
     if (stats.most) make("small", "", "The outline shows how far you can upgrade.", list);
   };

@@ -138,24 +138,23 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
-const BEST_UPGRADES = { shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
+const BEST_UPGRADES = { chalk: SETTINGS.stepPrices.chalk.length * STEPS, shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
 // In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
-// Characters have no upgrades: what the player bought does not count for them. Some are fully trained ("strong" in characters.js)
+// Characters have no upgrades: what the player bought does not count for them. How good they are is in characters.js
 const powers = () => {
   if (race.on) return RACE_UPGRADES;
   const who = playingAs();
-  return who ? { chalk: 0, shoes: 0, strength: who.strong ? BEST_UPGRADES.strength : 0 } : save.upgrades;
+  return who ? { chalk: BEST_UPGRADES.chalk * who.endurance, shoes: BEST_UPGRADES.shoes * who.endurance, strength: BEST_UPGRADES.strength * who.strength } : save.upgrades;
 };
-// The two bars behind the question mark of each climber in the shop, from 0 to 10. Strength is the upgrade of that name, and
-// endurance is chalk and shoes together, half each. The girl and boy start at 2 and end at 8 with everything bought, so that
-// there is room for characters that are better at something. A character has no upgrades, so for them there is no most.
-const STATS = { least: 2, most: 8 };
-const BEST_CHALK = SETTINGS.stepPrices.chalk.length * STEPS;
+// The two bars behind the question mark of each climber in the shop, in percent. Strength is the upgrade of that name, and
+// endurance is chalk and shoes together, half each. The girl and boy end at 70 with everything bought, so that there is room
+// for characters that are better. A character has no upgrades, so for them there is no most.
+const STATS = { least: 15, most: 70 };
 function climberStats(who) {
-  const bar = (part) => STATS.least + (STATS.most - STATS.least) * part, up = save.upgrades;
-  if (who) return { strength: bar(who.strong ? 1 : 0), endurance: bar(who.grip / 2) };   // the grip of the best shoes, and no chalk
-  return { strength: bar(up.strength / BEST_UPGRADES.strength), endurance: bar((up.chalk / BEST_CHALK + up.shoes / BEST_UPGRADES.shoes) / 2), most: STATS.most };
+  const bar = (part) => Math.min(100, STATS.least + (STATS.most - STATS.least) * part), up = save.upgrades, best = BEST_UPGRADES;
+  if (who) return { strength: bar(who.strength), endurance: bar(who.endurance) };
+  return { strength: bar(up.strength / best.strength), endurance: bar((up.chalk / best.chalk + up.shoes / best.shoes) / 2), most: STATS.most };
 }
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
