@@ -673,12 +673,10 @@ const CLOTHES = [
   { id: "boots-gurtha-white", slot: "boots", name: "White Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#f1f2f4", letters: "#f6f7f9" },
   { id: "boots-gurtha-blue", slot: "boots", name: "Light blue Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#8fd0f2", letters: "#f6f7f9" },
   { id: "boots-gurtha-pink", slot: "boots", name: "Pink Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#ff7dbb", letters: "#f6f7f9" },
-  { id: "boots-gurtha-green", slot: "boots", name: "Green Gurtha snow boots", price: 50, make: "boots", kind: "gurtha", accent: "#57c26a", letters: "#f6f7f9" },
   { id: "boots-gurtiva-black", slot: "boots", name: "Black La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#3d3e44", letters: "#eceef1" },
   { id: "boots-gurtiva-white", slot: "boots", name: "White La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#f1f2f4", letters: "#f4f5f7" },
   { id: "boots-gurtiva-blue", slot: "boots", name: "Light blue La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#8fd0f2", letters: "#a5dbf6" },
   { id: "boots-gurtiva-pink", slot: "boots", name: "Pink La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#ff7dbb", letters: "#ff8cc3" },
-  { id: "boots-gurtiva-green", slot: "boots", name: "Green La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#57c26a", letters: "#66d07a" },
 
   { id: "eyes-none", slot: "eyes", name: "No glasses", price: 0, make: "none" },
   { id: "eyes-amber", slot: "eyes", name: "Amber shades", price: 55, make: "shades", tall: 2.75, pattern: "slimLens", color: "#2a1a14", A: "#5a2a10", B: "#d98a35", C: "#ffd9a0" },
