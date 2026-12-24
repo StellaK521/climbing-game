@@ -129,7 +129,12 @@ function stepRagdoll() {
     // The trunk and its roots
     const a = flat({ a: 0, rad: 0, h: j.p.y }), x = j.p.x - a.x, z = j.p.z - a.z, out = Math.hypot(x, z) || 1;
     const angle = Math.atan2(x, z) + view.cam;
-    const bark = out < R + 260 ? trunkRadius(angle, Math.max(0, j.p.y)) + j.wide : 0;
+    let bark = out < R + 260 ? barkOut(angle, Math.max(0, j.p.y)) + j.wide : 0;
+    // She falls past the icicles under a ledge, not through them
+    if (onSnow() && deck && !ragdoll.landed && j.p.y < deck.h - 12 && j.p.y > deck.h - 72 && coveredBy(deck, angle)) {
+      const edge = ledgeEdge(deck, angle) - 4 + j.wide;
+      if (out < edge && out > edge - 40) bark = Math.max(bark, mix(out, edge, 0.12));
+    }
     if (out < bark) {
       j.p.x = a.x + (x / out) * bark;
       j.p.z = a.z + (z / out) * bark;

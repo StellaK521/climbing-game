@@ -225,7 +225,7 @@ function suggestTarget() {
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
-  const cold = (end) => (onSnow() && game.warmth < 65 && !end.deck.fire ? 900 : 0);   // when she gets cold, rather to an igloo
+  const cold = (end) => (onSnow() && game.warmth < 75 && !end.deck.fire ? 900 : 0);   // when she gets cold, rather to an igloo
   const rest = ends.reduce((best, end) => (!best || far(at, end) + cold(end) < far(at, best) + cold(best) ? end : best), null);
   // Rather to something close by that she can mantle over, unless she needs a rest first
   const jut = game.strength > maxStrength() * 0.4 && tree.juts.filter((j) => j.h > at.h + 40 && j.h < at.h + 700 && Math.abs(turnBetween(at.a, j.a)) * R < (j.h - at.h) * 0.8 &&
@@ -755,7 +755,7 @@ function drawHud() {
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
   // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
-  const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning || onSnow() && game.warmth < 15;
+  const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning;
   $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
   superPower.draw();

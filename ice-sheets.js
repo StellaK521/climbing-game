@@ -3,7 +3,7 @@
 // to grab every bit of the way up. Where the ice hangs is always the same, like the two big vines.
 
 // "lanes" sheets hang side by side around the mountain, and in every lane a new one starts each "every" units up
-const SHEET = { lanes: 6, every: 2300, long: 1950, half: 62, step: 52, thick: 15 };
+const SHEET = { lanes: 6, every: 2300, long: 1950, half: 62, step: 52, thick: 15, ground: 96 };   // none below "ground", so that no icicle reaches who lies in the snow
 const laneStart = (lane) => 90 - ((lane * 5) % SHEET.lanes) * (SHEET.every / SHEET.lanes);   // how high the first sheet of a lane begins
 const laneMiddle = (lane, h) => -0.27 + (lane / SHEET.lanes) * Math.PI * 2 + Math.sin(h * 0.0023 + lane * 1.7) * 0.07 - Math.sin(lane * 1.7 + 0.2) * 0.07 + Math.sin(h * 0.0071 + lane) * 0.018;
 const laneAt = (a, h) => { const n = Math.round(((a + 0.27) / (Math.PI * 2)) * SHEET.lanes); return ((n % SHEET.lanes) + SHEET.lanes) % SHEET.lanes; };
@@ -21,7 +21,7 @@ function sheetHalf(lane, h, side) {
 }
 // 1 on the ice, 0 on the bare rock, and in between at the edges
 function iceAt(a, h) {
-  if (h < 60) return 0;
+  if (h < SHEET.ground) return 0;
   const lane = laneAt(a, h), x = turnBetween(laneMiddle(lane, h), a) * R;
   if (Math.abs(x) > SHEET.half + 20) return 0;
   const half = sheetHalf(lane, h, x < 0 ? -1 : 1);
@@ -106,6 +106,16 @@ const SHEET_DEEP = new THREE.Color("#4aa3d2"), SHEET_LIGHT = new THREE.Color("#c
 const sheetColour = (c, lane, x, h, a, snowy) => c.copy(SHEET_DEEP).lerp(SHEET_LIGHT, clamp(iceBumps(a, h) / 13 + bumps(x / 40, h / 90 + lane) * 0.25, 0, 1)).lerp(SHEET_SNOW, clamp(snowy, 0, 1));
 
 const END_OUT = 10;   // the lower end of a sheet comes away from the rock, so that no rock or snow pokes through it
+const icicleLong = (from, long) => long * Math.min(1, (from - 58) / 92);   // shorter close to the ground
+// How far out the icicles below a sheet are here, or 0 where there are none
+function icicleFront(a, h) {
+  const lane = laneAt(a, h), up = h - laneStart(lane), low = Math.max(SHEET.ground, laneStart(lane) + Math.ceil(up / SHEET.every) * SHEET.every), down = low - h;
+  if (down <= 0 || down > icicleLong(low, 92) + 60) return 0;
+  const x = turnBetween(laneMiddle(lane, low), a) * R, past = Math.abs(x) - sheetHalf(lane, low + 0.1, x < 0 ? -1 : 1);
+  if (past > 34) return 0;
+  const rock = Math.max(...[-14, 0, 14].map((y) => snowRadius(a, Math.min(low - 1, h + y)))) + 9, front = mix(Math.max(snowRadius(a, low + 0.1) + END_OUT, rock), rock, smooth(clamp(down / 34, 0, 1)));
+  return mix(R - 60, front, smooth((34 - past) / 20) * smooth((icicleLong(low, 92) + 60 - down) / 45));
+}
 // At its lower end the ice splits up, and every part of it gets round and narrow until it is an icicle. This adds
 // them to the shape of the sheet, below its first row of points, so that there is no edge between the two.
 function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
@@ -115,7 +125,7 @@ function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
   const left = sheetHalf(lane, from, -1), right = sheetHalf(lane, from, 1);
   const spot = (i) => { const x = mix(-left, right, i / columns); return { x, r: snowRadius(middle + x / R, from) + (i % columns ? END_OUT : END_OUT * 0.5 - 7) }; };   // the same points as in makeSheet
   for (let n = 0; n * EACH < columns; n++) {
-    const first = n * EACH, long = 40 + 52 * some(n), start = pos.length / 3, l = spot(first), m = spot(first + 1), r = spot(first + 2);
+    const first = n * EACH, long = icicleLong(from, 40 + 52 * some(n)), start = pos.length / 3, l = spot(first), m = spot(first + 1), r = spot(first + 2);
     const cx = m.x, lean = Math.sin(n * 3.1 + lane) * 1.5, shape = new THREE.BufferGeometry(), points = [], tris = [], round01 = [];
     // How far the rock comes out behind every row, and just above and below it
     const clear = Array.from({ length: ROWS + 1 }, (_, j) => Math.max(...[-14, -5, 5, 14].flatMap((up) => [l.x, cx, r.x].map((x) => snowRadius(middle + x / R, Math.min(from - 1, from - (j / ROWS) * long + up))))));
@@ -126,7 +136,7 @@ function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
         const wide = Math.abs(side.x - cx) * (1 - q) ** 1.15 + 0.25 * q, B = smooth(clamp((d - apart) / 20, 0, 1)), turn = u * Math.PI * (0.5 + 0.5 * B);
         const x = cx + lean * q + mix(u * wide, Math.sin(turn) * wide, B), a = middle + x / R;
         const flat = mix(m.r, side.r, Math.abs(u)), rock = clear[j] + 3 + wide * 0.5;   // in front of the rock
-        const push = (deep) => deep + Math.max(0, rock - deep) * smooth(clamp(d / 14, 0, 1));
+        const push = (deep) => mix(deep + Math.max(0, rock - deep) * smooth(clamp(d / 14, 0, 1)), rock, smooth(clamp(d / 34, 0, 1)));   // down along the rock, so that they never go through her legs
         const deep = mix(push(flat), push(m.r) - wide * (1 - Math.cos(turn)), B);
         point.copy(place(a, deep, h));
         points.push(point.x, point.y, point.z);
@@ -201,9 +211,9 @@ function addSheets(section, group, own, sides, copy) {
   for (let lane = 0; lane < SHEET.lanes; lane++) {
     const first = Math.floor((section.from - laneStart(lane)) / SHEET.every);
     for (let n = first; laneStart(lane) + n * SHEET.every < section.to; n++) {
-      const low = laneStart(lane) + n * SHEET.every, from = Math.max(low, section.from, 60), to = Math.min(low + SHEET.long, section.to);
+      const low = laneStart(lane) + n * SHEET.every, from = Math.max(low, section.from, SHEET.ground), to = Math.min(low + SHEET.long, section.to);
       if (to - from < 1) continue;
-      const lowest = from === low || from === 60, shape = makeSheet(lane, from, to, lowest), m = new THREE.Mesh(shape, parts.ice);
+      const lowest = from === low || from === SHEET.ground, shape = makeSheet(lane, from, to, lowest), m = new THREE.Mesh(shape, parts.ice);
       m.receiveShadow = true;
       m.userData.side = laneMiddle(lane, (from + to) / 2);
       own.push(shape);

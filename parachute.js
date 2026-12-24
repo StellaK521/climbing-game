@@ -365,7 +365,7 @@ function updateChute(dt) {
   if (chute.down > LAND_TIME) {
     game.mode = "platform";
     Object.assign(game, { hand: 1, holdLeft: 1, walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false } });
-    game.warmth = Math.max(game.warmth, 55);   // on the snowy mountain: enough to reach an igloo
+    game.warmth = Math.max(game.warmth, 70);   // on the snowy mountain: enough to reach an igloo
     canopy.gone = { t: chute.down };
     packSmoke();
     game.chute = null;

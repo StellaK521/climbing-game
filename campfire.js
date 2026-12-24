@@ -3,7 +3,6 @@
 
 // How big an igloo is, how close to the middle of it she gets warm, and how far out she walks around it
 const IGLOO = { wide: 88, deep: 82, high: 122, door: 41, straight: 40, porch: 17, near: 150, walk: 141, edge: 170 };
-const START_FIRE = { a: 172 / 560, rad: 560 + 44, near: 125 };   // the one beside the place where you start
 
 // An igloo in the middle of a ledge, where the rock leaves the most room for it
 function planIgloo(deck) {
@@ -12,9 +11,9 @@ function planIgloo(deck) {
   deck.fire = { a: best.a, rad: R + 34, near: IGLOO.near };
 }
 // 1 in front of the igloo of a ledge, and 0 away from it
-const besideIgloo = (deck, a) => (deck.fire && !deck.ground ? smooth((132 - Math.abs(turnBetween(deck.fire.a, a)) * R) / 52) : 0);
+const besideIgloo = (deck, a) => (deck.fire ? smooth((132 - Math.abs(turnBetween(deck.fire.a, a)) * R) / 52) : 0);
 // Is an igloo between her and the rock? Then she has to walk to the side of it before she can climb.
-const behindIgloo = (p) => p.kind === "platform" && Boolean(p.deck && p.deck.fire) && !p.deck.ground && Math.abs(turnBetween(p.deck.fire.a, p.a)) * R < 118;
+const behindIgloo = (p) => p.kind === "platform" && Boolean(p.deck && p.deck.fire) && Math.abs(turnBetween(p.deck.fire.a, p.a)) * R < 118;
 // Would she hang inside an igloo from a hold here? Her feet are 200 below it, and her knees 50 to each side.
 function overIgloo({ fire, h: low }, a, h) {
   const feet = clamp((h - low - 200) / IGLOO.high, 0, 1);
@@ -229,10 +228,11 @@ function updateFires() {
   fireTime.value = view.time;
   const { x, y, z } = body.chest.p;
   let best = null, least = 1e9;
-  for (const [fire, h] of [[START_FIRE, 0], ...tree.platforms.filter((d) => d.fire).map((d) => [d.fire, d.h])]) {
+  for (const [fire, h] of tree.platforms.filter((d) => d.fire).map((d) => [d.fire, d.h])) {
     const s = flat({ ...fire, h }), far = Math.hypot(s.x - x, h + 40 - y, s.z - z);
     if (far < least) { least = far; best = { ...fire, h, s }; }
   }
+  if (!best) return;
   const t = view.time, flicker = 0.86 + 0.1 * Math.sin(t * 11) * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 23);
   fireLight.position.copy(place(best.a, best.rad + IGLOO.deep + 6, best.h + 40));
   fireLight.intensity = 2100 * flicker;
@@ -256,7 +256,7 @@ function updateWarmth(dt) {
     const seconds = mix(SETTINGS.warmthSeconds, SETTINGS.warmthSecondsHigh, clamp(game.at.h / PX / SETTINGS.hardMetres, 0, 1));
     game.warmth = Math.max(0, before - (100 / seconds) * dt);
   }
-  if (before > 30 && game.warmth <= 30) say("You are getting cold! Find an igloo");
+  if (before > 45 && game.warmth <= 45) say("You are getting cold! Find an igloo");
   if (game.warmth <= 0 && (game.mode === "hold" || game.mode === "platform")) iceBlock.begin();   // see ice-block.js
 }
 // How much she shivers: not at all until the warmth is almost gone
@@ -268,5 +268,6 @@ function drawWarmth() {
   warmthBar.style.width = Math.round(w * 100) + "%";
   warmthBar.style.background = w > 0.5 ? "" : w > 0.25 ? "#a9dcf2" : "#5cb8ff";
   $("warmth").classList.toggle("warming", besideFire() && w < 1);
+  $("cold").classList.toggle("show", !game.over && game.warmth < SETTINGS.warmthLow && !besideFire());   // the sides pulse blue
   $("frost").style.opacity = game.over ? 0 : smooth((0.6 - w) / 0.55).toFixed(2);   // ice grows in from the edges of the screen
 }

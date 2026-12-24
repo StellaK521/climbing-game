@@ -81,8 +81,9 @@ const SETTINGS = {
   gullCoins: 5,            // what you get for hitting one
 
   // Warmth on the snowy mountain. Without any left you freeze, and fall.
-  warmthSeconds: 145,      // seconds until all the warmth is gone, at the bottom
-  warmthSecondsHigh: 128,  // and at hardMetres
+  warmthSeconds: 70,       // seconds until all the warmth is gone, at the bottom
+  warmthSecondsHigh: 80,   // and at hardMetres, where it is farther to the next igloo
+  warmthLow: 35,           // below this much (0 to 100) the sides of the screen pulse blue
   warmthPerSecond: 26,     // how much of it (0 to 100) comes back each second beside an igloo
 
   // Metres between resting platforms, at the bottom and at hardMetres
