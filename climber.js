@@ -200,7 +200,7 @@ function makeModel() {
     brows.material.opacity = own.browsFull || 1;   // more than 1 makes the thin hairs darker
     brows.material.alphaTest = own.browsFull ? 0.2 : 0;   // without the faint edge that this gives
     brows.material.needsUpdate = true;
-    const browsAt = mix(HEAD_FROM[1], own.browsAt || BROWS, shape.headSize);
+    const browsAt = mix(HEAD_FROM[1], own.browsAt || BROWS, shape.headSize) - shape.headDown;
     const up = own.browsUp || 0;   // higher on the forehead, and a little forward so that they stay on top of the skin
     brows.position.set(0, (browsAt * (1 - high) + up) * SIZE, -0.75 * up * SIZE);
   }

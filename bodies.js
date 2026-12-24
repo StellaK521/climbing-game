@@ -91,6 +91,11 @@ function growHead(at, size) {
     for (let k = 0; k < 3; k++) at[i + k] += (at[i + k] - HEAD_FROM[k]) * (size - 1) * share;
   }
 }
+// Characters with a shorter neck: the head comes down by this much, and the neck is pressed together under it
+const NECK_SHORTER = { nishka: 4 };
+function lowerHead(at, down) {
+  for (let i = 0; i < at.length; i += 3) at[i + 1] -= down * Math.max(smooth((at[i + 1] - 3) / 11), i < SPOTS * 3 ? onHead[i / 3] : 0);
+}
 // Some characters need more than that: a function that moves the spots of the whole body, see alex.js
 const RESHAPED = {};
 // How much the muscles of a lifted arm swell, for characters with thinner arms than the ripped guy. 1 is as much as his
@@ -142,6 +147,8 @@ const bodyShape = (() => {
     if (RESHAPED[face]) RESHAPED[face](at);
     const headSize = HEAD_SIZE[face] || 1;
     if (headSize !== 1) growHead(at, headSize);
+    const headDown = NECK_SHORTER[face] || 0;
+    if (headDown) lowerHead(at, headDown);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -206,7 +213,7 @@ const bodyShape = (() => {
       });
       return (hands = { list, side: list.map((i) => (at[from[i] * 3] > 0 ? 1 : 0)), relaxed: ways[0], open: ways[1] });
     };
-    return (made[key] = { key, who, build, headSize, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
+    return (made[key] = { key, who, build, headSize, headDown, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
   };
 })();
 
