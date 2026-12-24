@@ -670,7 +670,7 @@ const CLOTHES = [
   // Snow boots, see boots.js. They are worn over the climbing shoes
   { id: "boots-none", slot: "boots", name: "No boots", price: 0, make: "none" },
   { id: "boots-gurtiva-black", slot: "boots", name: "Black La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#3d3e44", letters: "#eceef1" },
-  { id: "boots-gurtiva-white", slot: "boots", name: "White La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#f1f2f4", letters: "#f4f5f7" },
+  { id: "boots-gurtiva-grey", slot: "boots", name: "Light grey La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#7f8288", letters: "#0b0b0d", cloth: "#93969b", rubber: "#7f8288", band: "#888b91", seams: "#1a1a1d" },
   { id: "boots-gurtiva-blue", slot: "boots", name: "Light blue La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#8fd0f2", letters: "#a5dbf6" },
   { id: "boots-gurtiva-pink", slot: "boots", name: "Pink La Gurtiva snow boots", price: 50, make: "boots", kind: "gurtiva", accent: "#ff7dbb", letters: "#ff8cc3" },
 
