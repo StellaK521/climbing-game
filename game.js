@@ -29,7 +29,7 @@ const game = {
 function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
   $("purse").lastElementChild.textContent = save.coins;
-  drawSign(onSnow() && missingWarm().length ? "Dress warm! A few coins ×3" : map.words);
+  drawSign(onSnow() && missingWarm().length ? "Dress warm! Glowing coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
   $("best").textContent = most ? `Best climb: ${most}m` : "";
   gymLevels.draw();
@@ -105,7 +105,7 @@ function readyToClimb() {
   ragdoll.on = false;
   showScreen("play");
   suggestTarget();
-  if (map.threes) say("A few coins here are worth 3!");
+  if (map.threes) say("The big glowing coins are worth 3!");
 }
 
 let toastTimer = 0;
