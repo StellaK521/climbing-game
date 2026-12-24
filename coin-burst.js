@@ -1,5 +1,6 @@
 // The coins for a goat or a seagull: they jump out of the spot where it was, with "+5" above them, and then fly
-// one by one to the coins in the corner. You have them at once: this only shows it.
+// one by one to the coins in the corner. You have them at once: this only shows it. The coins from the
+// chest on top of El Capitan come in the same way, but there are more of them.
 // This file adds to game.js, so it has to come after it.
 
 const coinBurst = (() => {

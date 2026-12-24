@@ -537,7 +537,7 @@ function endGame(reason) {
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
-  box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
+  box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
   return prize;
 }

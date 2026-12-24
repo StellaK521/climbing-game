@@ -2,7 +2,7 @@
 // If this climb won a character (see "prize" in characters.js), they jump out of the chest too, the first time.
 //
 // The climb is over and saved as soon as she stands on top, so nothing gets lost when somebody leaves before the chest is open.
-// The coins are "summitCoins" in settings.js.
+// The coins are "capTopCoins" in settings.js.
 
 const summit = (() => {
   // Where everyone is: how far to the right of her. And the seconds after pressing Open at which it all happens
@@ -14,7 +14,7 @@ const summit = (() => {
 
   const waiting = () => me.on && !me.open && me.t > 1.1;
   const busy = () => me.on && !(me.open > (me.who ? DONE : DONE_ALONE));   // the score waits until this is over
-  const coins = () => SETTINGS.summitCoins;
+  const coins = () => SETTINGS.capTopCoins;
 
   // ---------- The chest and the light ----------
 
@@ -63,7 +63,6 @@ const summit = (() => {
     me.paid = true;
     const s = spot(BOX);
     coinBurst.start(V(s.x, s.h + 95, s.z + 30), 24, coins());
-    document.querySelector("#over .earned").textContent = `${game.earned} coins picked up`;
     storeSave();
     sound.dynoGrab();
   }
@@ -99,6 +98,7 @@ const summit = (() => {
   }
 
   function update(dt) {
+    document.documentElement.classList.toggle("on-top", busy());   // only the coins stay on the screen
     if (!me.on) return;
     me.t += dt;
     updateConfetti(dt);
@@ -211,7 +211,7 @@ const summit = (() => {
     ctx.lineJoin = "round";
     // As wide as the picture allows
     ctx.font = "900 100px 'Roboto Condensed', sans-serif";
-    const size = Math.min(104, (W * 0.88 / ctx.measureText(name).width) * 100) * pop, top = H * (camera.aspect < 1 ? 0.2 : 0.17);
+    const size = Math.min(112, (W * 0.88 / ctx.measureText(name).width) * 100) * pop, top = H * 0.77;   // below their feet, so that it hides nobody
     for (const [words, high, y, colour] of [["YOU WON", size * 0.52, top, "#fff6df"], [name, size, top + size * 0.95, "#ffd23c"]]) {
       ctx.font = `900 ${high}px 'Roboto Condensed', sans-serif`;
       ctx.strokeStyle = "#4a2606"; ctx.lineWidth = high * 0.2;
@@ -224,10 +224,10 @@ const summit = (() => {
 
   // Where the camera is: in front of the edge, with all of them in the picture. Beside the score they stand to the right of it
   function view3(eye, look) {
-    const s = spot(me.who ? FRIEND / 2 : BOX / 2), wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1), aside = game.scored ? 135 * wide : 0;
-    const away = (me.who ? 400 : 370) * Math.max(1, 1.25 / camera.aspect) - 45 * between(me.open, RAYS, LANDS);
+    const s = spot(me.who ? FRIEND / 2 : BOX / 2), wide = clamp((camera.aspect - 0.9) / 0.6, 0, 1), aside = game.scored ? 175 * wide : 0;
+    const away = (me.who ? 460 : 390) * Math.max(1, 1.25 / camera.aspect) - 40 * between(me.open, RAYS, LANDS);
     eye.set(s.x - aside, s.h + 112, s.z + away);
-    look.set(s.x - aside, s.h + mix(20, 74, wide), s.z);
+    look.set(s.x - aside, s.h + mix(20, me.who && !game.scored ? 74 - 14 * between(me.open, RAYS, LANDS) : 74, wide), s.z);
     return 48;
   }
 

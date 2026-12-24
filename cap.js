@@ -352,17 +352,11 @@ const cap = (() => {
   // One pitch after the other, for tree.js
   function plan() {
     if (tree.last.ground) { build(); tree.pitch = 0; }
-    const { pitch, n, route, points, cracks, juts, platform, deck, little, from, to } = pitches[tree.pitch++], { rnd } = tree;
+    const { pitch, n, route, points, cracks, juts, platform, deck, little, from, to } = pitches[tree.pitch++];
     if (pitch.ledge && pitch.ledge.name && !deck.top) planChest(deck, [0.4, 0.5, 0.6].map((t) => mix(deck.lo, deck.hi, t)));
-    const coins = [];
-    for (const p of points) {
-      if (p.kind === "jam") { if (p.up && p.down && rnd() < 0.16) coins.push({ a: p.a, h: p.h + 20, rad: R + 34 }); }
-      else if (p.kind !== "platform" && p.kind !== "jut" && rnd() < 0.3) coins.push({ a: p.a, h: p.h + 26, rad: R + 34 });
-    }
-    for (const t of [0.3, 0.5, 0.7]) coins.push({ a: mix(deck.lo, deck.hi, t), h: deck.h + 112, rad: R + 50, near: true });
     tree.last = platform;
     points.sort((p, q) => p.h - q.h);
-    return { from, to, n, route, points, coins, platforms: [deck, ...little], goats: [], cracks, juts, branches: [], vines: [], ladders: [], spikes: [] };
+    return { from, to, n, route, points, coins: [], platforms: [deck, ...little], goats: [], cracks, juts, branches: [], vines: [], ladders: [], spikes: [] };
   }
 
   // Energy bars are on the way up, every capSnackEvery metres, but not close to a ledge. And there is one wherever a new

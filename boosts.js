@@ -148,7 +148,7 @@ function updateBoosts(dt) {
     else if (opening.t > 0 || (!towardsChest() && Math.abs(game.walk.speed) < 30)) opening.t += dt;
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
-      const some = save.boosts.filter((id) => !chest.loose || !boostById(id).inPlace);   // no trampoline on a branch
+      const some = save.boosts.filter((id) => (!chest.loose || !boostById(id).inPlace) && !(onCap() && ["magnet", "double"].includes(id)));   // no trampoline on a branch, and nothing for coins where there are none
       Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(game.at.deck) : some[Math.floor(Math.random() * some.length)] });
       sound.chest();
     }
