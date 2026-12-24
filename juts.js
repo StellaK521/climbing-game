@@ -1,7 +1,8 @@
 // Things that jut out, with nothing to grab above them: a thick branch on the tree, a rock on the cliffs, a block of ice
-// on the mountain. There are only a few of them. She hangs from the edge and mantles over it by herself: she pulls her
-// chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and stands on top with a hand on the
-// next hold. game.mode is "press" while she does this. Getting onto a platform is in mantle.js.
+// on the mountain. There are only a few of them. She hangs from the edge and mantles over it, by herself, or on a phone
+// with a swipe up the first time in a climb: she pulls her chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and
+// stands on top with a hand on the next hold. game.mode is "press" while she does this. Getting onto a platform is in
+// mantle.js.
 //
 // Each of them is a "jut". tree.points has two places for it: the edge, which is of the kind "jut", and "over", the
 // hold above it that she ends up at when she stands on top. She goes from one to the other by herself.
@@ -344,13 +345,44 @@ function jutFeet(dt) {
 
 // ---------- The rules ----------
 
-// It goes by itself: as soon as both hands are on the edge she goes up and over it
+// With keys it goes by itself: as soon as both hands are on the edge she goes up and over it.
+// On a touch screen she hangs at the first one of every climb until you swipe up (see touch.js), and her time on the
+// hold runs as always. After that one it goes by itself there too.
+const waitsForSwipe = () => touch.on && !game.mantled && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
 function startPress() {
   const { at } = game;
-  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0) return;
+  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
   const there = body.hands.every((w, i) => w.p.distanceTo(lipGrip(at.jut, i, _grip)) < 12);
   if (!there && game.holdLeft > 0.88) return;
   game.move = { to: at.over, from: at, t: 0, hand: 1 - game.hand, caught: true, spot: gripPoint(at.over), dyno: false, seconds: SETTINGS.pressSeconds, handFrom: body.hands[1 - game.hand].p.clone() };
   game.target = null;
   game.mode = "press";
+  touch.swiped = null;
+  game.mantled = true;
+}
+
+// Says so above the edge while she waits, with two arrows that move up
+function drawSwipe() {
+  if (!onLip() || game.over || !waitsForSwipe()) return;
+  $("touch-help").classList.add("gone");   // on a small phone it would hide the words, and by now she knows how to climb
+  const s = spotOf(game.at), y = s.y - 62;
+  ctx.font = "900 27px 'Roboto Condensed', sans-serif";
+  ctx.textAlign = "center";
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.strokeStyle = "#3a2317";
+  ctx.lineWidth = 6;
+  ctx.strokeText("SWIPE UP", s.x, y);
+  ctx.fillStyle = "#fffbe6";
+  ctx.fillText("SWIPE UP", s.x, y);
+  for (const n of [0, 0.5]) {
+    const t = (view.time * 0.9 + n) % 1, top = y - 36 - t * 34;
+    ctx.globalAlpha = Math.sin(t * Math.PI);
+    for (const [colour, width] of [["#3a2317", 11], ["#fffbe6", 5.5]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.beginPath(); ctx.moveTo(s.x - 17, top + 13); ctx.lineTo(s.x, top); ctx.lineTo(s.x + 17, top + 13); ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.lineCap = "butt";
 }

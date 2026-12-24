@@ -64,7 +64,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h, rested: null,
-    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
+    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1, mantled: false,
   });
   clearBoosts();
   superPower.reset();
@@ -602,7 +602,7 @@ function update(realDt) {
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) { game.holdLeft = 0; stepDown() || fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
-    game.strength = Math.min(maxStrength(), game.strength + restSpeed() * dt);
+    game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
     game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
   } else if (game.move) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
@@ -787,6 +787,7 @@ function draw(dt = 1 / 60) {
   drawFriendNames();
   drawTargets();
   drawGrip();
+  drawSwipe();   // see juts.js
   drawAimLine();
   drawBoosts();
   drawHud();
