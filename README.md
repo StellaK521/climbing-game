@@ -27,7 +27,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - When your strength runs out, you fall
 - Rest on platforms to get your strength back, faster with every strength tier. But if you stay too long, a dragon takes you and drops you to the ground
 - From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
-- Energy bars lie on some holds. Grab the hold to get strength back
+- Energy bars lie on some holds, but not close to a platform. Grab the hold to get strength back
 - **Maps** in the shop: the goat cliff costs 200 coins the shark cliff 300 and the snowy mountain 400, once, but all are free for now
   (`freeMaps` in `settings.js`)
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
