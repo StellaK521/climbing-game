@@ -149,7 +149,7 @@ function makeModel() {
 
   // The body has a different shape for each build. Parts under clothes are left out.
   let shape, skinColour = SKINS[2], hem = 0;   // hem: where the top ends, and hides what is under it
-  const skins = {}, lipColour = { value: new THREE.Color("#000000") };   // black: the lips of the picture
+  const skins = {}, lipColour = { value: new THREE.Color("#000000") }, freckles = { value: 0 }, softNose = { value: 0 };   // black: the lips of the picture
   const underTheTop = (m) => { m.onBeforeRender = () => { underTop.value = hem; }; return m; };
   const skin = bend(undefined, undefined);
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
@@ -163,7 +163,7 @@ function makeModel() {
       for (const name in shape.geometry.attributes) g.setAttribute(name, name === "position" || name === "normal" ? shape.geometry.attributes[name].clone() : shape.geometry.attributes[name]);   // the hands move, see shapeHands
       Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       const m = ownCopy(skinMaterial(who, build)), compile = m.onBeforeCompile;
-      m.onBeforeCompile = (shader) => { shader.uniforms.lipColour = lipColour; compile(shader); };
+      m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, { lipColour, freckles, softNose }); compile(shader); };
       skins[shape.key] = [g, m];
     }
     [skin.geometry, skin.material] = skins[shape.key];
@@ -174,12 +174,14 @@ function makeModel() {
     const { hat, eyes } = measureHead(shape);
     for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
     eyeballs.geometry = headThing("eyes", shape);
-    lashes.geometry = own.lashes ? longLashes(shape, own.lashes) : headThing("lashes", shape);
-    const kind = who === "boy" || own.thickBrows ? "thickBrows" : "brows";
-    brows.geometry = own.browsStraight ? straightBrows(kind, shape, own.browsStraight) : headThing(kind, shape);
-    brows.material.map = pictureOf(kind);
+    lashes.geometry = own.lashes ? longLashes(shape, own.lashes, own.lashesSide) : headThing("lashes", shape);
+    const kind = who === "boy" || own.thickBrows ? "thickBrows" : "brows", special = ownBrows(own.face);
+    brows.geometry = special ? special.geometry : own.browsStraight ? straightBrows(kind, shape, own.browsStraight) : headThing(kind, shape);
+    brows.material.map = special ? special.map : pictureOf(kind);
     eyeColour.value.set(own.eyes || "#000000");
     lipColour.value.set(own.lips || "#000000");
+    freckles.value = own.freckles || 0;
+    softNose.value = own.softNose || 0;
     browColour = own.brows;
     const high = own.browsHigh || 1;   // bigger eyebrows grow from their middle
     brows.scale.set(SIZE, SIZE * high, SIZE);
@@ -232,7 +234,8 @@ function makeModel() {
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
-    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
+    const inSock = (i) => socked && onHand[i] < 0.5 && at[i * 3 + 1] < SOCK.top - 0.8;
+    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i) || inSock(i);
     const shown = [];
     for (let i = 0; i < index.length; i += 3) {
       if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
@@ -529,17 +532,27 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, get spikes() { return boots ? boots.spikes : 0; }, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  // Football socks, which only some characters have. Snow boots go on without them
+  const socks = {};
+  let socked = false;
+  function wearSocks(on) {
+    socked = !!on && !boots;
+    if (socked && !socks[shape.key]) socks[shape.key] = [-1, 1].map((side) => bend(sockShape(shape, side), sockMaterial(side < 0)));
+    for (const key in socks) for (const m of socks[key]) m.visible = socked && key === String(shape.key);
+  }
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, get spikes() { return boots ? boots.spikes : 0; }, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, wearSocks, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
 
 // look: who, build, skin, colour, hair, shoes and wearing (the clothes). A character also has "own", and can have any hair colour.
 function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
+  model.nod = own && own.nod;   // how far the head is bent down when standing in front of you
   model.setBuild(who, build, own);
   model.setLook({ skin: SKINS[skin] || skin, colour: HAIR_COLOURS[colour] || colour, hair });
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoes, bootsOn() ? wearing.boots : null);
+  model.wearSocks(own && own.socks);
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
@@ -871,7 +884,7 @@ const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
 
 function updateClimber(dt) {
   if (dt <= 0) return;
-  const { mode, at, prev, move, aim } = game;
+  const { at, prev, move, aim } = game, mode = remote.poseMode();
   const { chest, hips, hands, feet } = body;
   const lead = hands[leadHand()], free = hands[1 - leadHand()], freeSide = leadHand() ? -1 : 1;
 
@@ -1065,6 +1078,7 @@ function updateClimber(dt) {
   }
 
   if (onCap() && ["hold", "reach", "dyno", "chute", "swept"].includes(mode) || mode === "mantle" && chest.p.y < move.to.h) besideLedges();
+  remote.pose();   // the hand with the controller
   easeJams(dt);
   easeFlat(dt);
   const pull = mode === "mantle" ? 0 : clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45);
@@ -1176,7 +1190,8 @@ function besideLegs(at, i, holding, ease) {
 
 // Whether a hand holds on to something: 0 is her left hand and 1 is her right hand
 function holdsOn(side) {
-  const { mode, move, aim } = game, lead = side === leadHand();
+  const { move, aim } = game, mode = remote.poseMode(), lead = side === leadHand();
+  if (remote.loose(side) > 0.6) return true;   // the controller
   if (icePicks.shown()) return true;   // an ice pick
   if (mode === "rest") return lead || superPower.freeHolds();
   if (mode === "hold") {
@@ -1205,7 +1220,7 @@ function moveFingers(step, want) {
   model.shapeHands(now);
 }
 function relaxHands(step) {
-  const front = Math.cos(body.turn) < 0 && !(game.mode === "platform" && gait.deck);
+  const front = Math.cos(body.turn) < 0 && !(remote.poseMode() === "platform" && gait.deck);
   moveFingers(step, (i) => {
     const side = front ? 1 - i : i;   // seen from the front, left and right swap places
     const waves = game.mode === "title" && !game.shopping && !icePicks.shown() && side === 1 && body.hands[1].p.y > body.chest.p.y + 10;
@@ -1229,7 +1244,7 @@ function turnInShop(step) {
 }
 
 function drawClimberModel() {
-  const { mode } = game, front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
+  const mode = remote.poseMode(), front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   turnInShop(step);
@@ -1333,10 +1348,12 @@ function drawClimberModel() {
       const pull = smooth((w.p.y - c.y + 10) / 40);
       _w.set(s * mix(0.8, 0.9, pull), mix(0.12, -0.6, pull), mix(0.75, 0.05, pull)).applyAxisAngle(UP, yaw);
     }
-    const loose = mode === "rest" ? superPower.loose(side) : 0;   // shaking a hand out, see power.js
+    const held = remote.loose(side);   // the hand with the controller, see remote.js
+    if (held) remote.elbow(_w);
+    const loose = mode === "rest" ? superPower.loose(side) : held;   // shaking a hand out, see power.js
     const grip = (climbing && mode !== "swept" || mantling && !w.flat) && w.p.y > c.y - 30 && loose < 0.5;
     const wrist = mantling ? smooth((w.p.y - c.y + 50) / 40) : climbing && mode !== "swept" ? (1 - loose) * smooth((w.p.y - c.y + 50) / 40) : 0;
-    const pick = (climbing || mantling) && icePicks.shown();
+    const pick = (climbing || mantling) && icePicks.shown() && held < 0.4;
     if (pick) icePicks.pose(i, _b, _picking.way, _picking.back, mantling ? yaw : 0);
     else {
       const back = mix(6 * wrist, 8, w.flat || 0), turn = mantling ? yaw : 0;
@@ -1355,7 +1372,8 @@ function drawClimberModel() {
     if (walking || mantling) _pole.applyAxisAngle(UP, yaw);
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
-    if (loose) superPower.hand(_dir, _pole);
+    if (held) remote.hand(_dir, _pole);
+    else if (loose) superPower.hand(_dir, _pole);
     if (pick) { _dir.copy(_picking.way); _pole.copy(_picking.back); }
     if (w.jam) turnJam(side, _dir, _pole);
     if (w.flat && !pick) turnFlat(side, _dir, _pole, mantling ? yaw : 0);
@@ -1372,9 +1390,10 @@ function drawClimberModel() {
     lookY = clamp((c.x - t.x) * 0.011, -0.6, 0.6);
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
-  if (front) { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (front) { lookX = -0.02 - (model.nod || 0) + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
   let tilted = 0;
   if (mode === "rest") ({ x: lookX, y: lookY, roll: tilted } = superPower.look());
+  if (remote.on()) { const to = remote.look(); lookX = mix(lookX, to.x, to.on); lookY = mix(lookY, to.y, to.on); }
   if (body.clap) { lookX += body.clap.nod; lookY += body.clap.look; }
   if (model.worn.top && model.worn.top.userData.collar) lookX = Math.max(lookX, -0.12);   // the chin stays above a high collar
   const k = 1 - Math.exp(-8 * step);

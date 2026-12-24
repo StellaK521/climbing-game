@@ -498,7 +498,7 @@ function drawShop() {
         box.querySelector(".ask").before(bolt);
       }
       make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
-      make("p", "", meeting.open ? "Everyone can climb as her for now. Later you will unlock her by climbing routes. She has no upgrades, and only winter clothes go over her own. In races you are your own girl or boy." : "You will unlock this climber by climbing routes.", box);
+      make("p", "", meeting.open ? `Everyone can climb as ${meeting.boy ? "him" : "her"} for now. Later you will unlock ${meeting.boy ? "him" : "her"} by climbing routes. ${meeting.boy ? "He" : "She"} has no upgrades, and only winter clothes go over ${meeting.boy ? "his" : "her"} own. In races you are your own girl or boy.` : "You will unlock this climber by climbing routes.", box);
     } else {
       const name = save.who === "boy" ? "Boy" : "Girl";
       nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?", climberStats());
@@ -506,7 +506,7 @@ function drawShop() {
     }
   } else if (shopTab === "clothes") {
     const slot = shelf;
-    if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has her own clothes. Only winter clothes go over them.`);
+    if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has ${pickedCharacter().boy ? "his" : "her"} own clothes. Only winter clothes go over them.`);
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
     if (slot === "boots") make("p", "note", "Only for the snowy mountain. On the other maps they come off by themselves.");
     const cold = onSnow() && missingWarm().includes(slot), wanted = (c) => cold && isWarm(c);
@@ -530,7 +530,7 @@ function drawShop() {
     const names = goods.querySelector(".shelves"), chosen = names.querySelector(".on");
     names.scrollLeft = chosen.offsetLeft - (names.clientWidth - chosen.offsetWidth) / 2;
   } else if (pickedCharacter()) {
-    make("p", "note", `${pickedCharacter().name} has no upgrades: she always climbs the same. Pick Girl or Boy under Climber to use yours and buy more.`);
+    make("p", "note", `${pickedCharacter().name} has no upgrades: ${pickedCharacter().boy ? "he" : "she"} always climbs the same. Pick Girl or Boy under Climber to use yours and buy more.`);
   } else {
     for (const u of UPGRADES) {
       const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];

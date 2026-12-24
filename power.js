@@ -1,4 +1,4 @@
-// The super powers of the characters. For now there is one, Nish's: she puts one foot high, reaches the other far out
+// The super powers of the characters, and the button for them. Jay's is in remote.js. This one is Nish's: she puts one foot high, reaches the other far out
 // to a hold, hangs there on long arms, brushes her hand on her trousers for chalk, and gets part of her strength back.
 // The game is in the mode "rest" while she does. The numbers are in settings.js.
 //
@@ -11,7 +11,8 @@ const superPower = (() => {
   const CHEST = [34, 86], SHIFTED = [20, 97], HAND = [106, 24], HIGH_FOOT = [16, 160], FAR_FOOT = [96, 180];
   const me = { ready: 0, t: 0, done: 0, state: "", shift: 0, touched: false, from: [], places: [], hand: null, old: null };
 
-  const has = () => Boolean(playingAs() && playingAs().power);
+  const kind = () => playingAs() && playingAs().power;
+  const has = () => Boolean(kind()) && !(kind() === "remote" && onGym());   // no chests in the gym
   const onWall = (p) => !["platform", "branch", "rung", "jut"].includes(p.kind) && !p.goat && !p.crack;
   // Not where something that juts out is in the way of her legs or her free hand (see juts.js)
   const roomAt = (at) => {
@@ -21,7 +22,8 @@ const superPower = (() => {
     };
     return onWall(at) && !tree.juts.some(inTheWay);
   };
-  const canUse = () => has() && me.ready >= 1 && game.mode === "hold" && !game.over && !game.aim && roomAt(game.at);
+  const canUse = () => has() && me.ready >= 1 && (kind() === "remote" ? remote.canUse() : restsHere());
+  const restsHere = () => game.mode === "hold" && !game.over && !game.aim && roomAt(game.at);
   const between = (t, from, to) => smooth((t - from) / (to - from));
 
   // ---------- Starting and stopping ----------
@@ -29,6 +31,7 @@ const superPower = (() => {
   function use() {
     if (game.mode === "rest") { if (me.state === "resting") climbOn(); return; }   // pressed again: climb on
     if (!has() || me.ready < 1 || game.over) return;
+    if (kind() === "remote") { if (remote.use()) me.ready = 0; return; }
     if (game.mode === "hold" && !roomAt(game.at)) { say(onWall(game.at) ? "No room to rest here. Climb on a little!" : "Get to a hold on the wall first!"); return; }
     if (!canUse()) return;
     const lead = leadHand(), away = lead ? -1 : 1;
@@ -105,7 +108,7 @@ const superPower = (() => {
 
   function update(dt) {
     if (game.mode !== "rest") {
-      if (me.ready < 1 && !game.over) me.ready = Math.min(1, me.ready + dt / SETTINGS.powerEvery);
+      if (me.ready < 1 && !game.over && !remote.on()) me.ready = Math.min(1, me.ready + dt / SETTINGS.powerEvery);
       return;
     }
     me.t += dt;
@@ -295,9 +298,9 @@ const superPower = (() => {
     if (me.hand) showGrown();
     button.hidden = !has();
     if (button.hidden) return;
-    const resting = game.mode === "rest", left = Math.ceil((1 - me.ready) * SETTINGS.powerEvery);
+    const resting = game.mode === "rest" || remote.on(), left = Math.ceil((1 - me.ready) * SETTINGS.powerEvery);
     // Full and gold when she can use it. It empties while she rests, and then fills up again.
-    const full = !resting ? me.ready : me.state === "resting" ? 1 - me.t / SETTINGS.powerSeconds : me.state === "reaching" ? 1 : 0;
+    const full = !resting ? me.ready : remote.on() ? remote.left() : me.state === "resting" ? 1 - me.t / SETTINGS.powerSeconds : me.state === "reaching" ? 1 : 0;
     button.style.setProperty("--full", (full * 360).toFixed(1) + "deg");
     button.classList.toggle("ready", canUse());
     button.classList.toggle("active", resting);

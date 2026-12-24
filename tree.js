@@ -117,7 +117,9 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // Is this side of the tree covered by the planks?
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
 const coveredBy = (deck, a, extra = 0) => (deck.ledge ? Math.abs(turnBetween((deck.lo + deck.hi) / 2, a)) < (deck.hi - deck.lo) / 2 + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
-const chestNear = (deck, a) => (deck.chest && !deck.chest.trampoline ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
+// All the chests on a platform, a ledge or something that juts out: "more" are the ones that Jay's ship made, see remote.js
+const chestsOn = (deck) => (deck.more ? (deck.chest ? [deck.chest, ...deck.more] : deck.more) : deck.chest ? [deck.chest] : []);
+const chestNear = (deck, a) => chestsOn(deck).reduce((least, c) => (c.trampoline ? least : Math.min(least, (Math.abs(turnBetween(c.a, a)) * R) / 150)), 9);
 // How far out you walk: near the trunk, but around the outside of the gaps, of a chest and of an igloo (campfire.js). You walk over a trampoline.
 const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.fire ? mix(R + 46, R + IGLOO.walk, besideIgloo(deck, a)) :
   mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
@@ -125,12 +127,14 @@ const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.fire ? mix(R + 46, R +
 // Some platforms and ledges have a chest at the back, in one of these spots. Chests have their own random
 // numbers, so they do not change the rest of the tree.
 const CHEST = { wide: 50, deep: 32, high: 21 };
+// How far out a chest is: against the bark or the rock
+const chestRad = (a, h) => CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, h + y))));
 function planChest(deck, spots) {
   const luck = makeRandom(deck.seed + 7), last = tree.chests;
   let chest = luck() < SETTINGS.chestChance;
   if (last.length === 3 && last.every((c) => c === last[0])) chest = !last[0];   // at most three the same in a row
   // Not where the bark or the rock sticks out, because you walk past in front of it
-  const places = spots.map((a) => ({ a, rad: CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, deck.h + y)))) }))
+  const places = spots.map((a) => ({ a, rad: chestRad(a, deck.h) }))
     .filter((p) => p.rad < R + 30);
   chest = chest && !deck.top && places.length > 0;
   tree.chests = [...last, chest].slice(-3);

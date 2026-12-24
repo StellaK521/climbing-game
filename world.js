@@ -451,8 +451,9 @@ const CLOSE_UPS = {
   whole: { upright: [-4, 184] },
 };
 
+const _overThere = new THREE.Vector3();
 function updateCamera(dt) {
-  const { mode } = game, c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
+  const mode = remote.poseMode(), c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
   const narrow = clamp(1.05 / camera.aspect, 1, 1.75);   // step back in a narrow window
   let fov = 48, quick = 5;
   if (mode === "title") {
@@ -510,6 +511,13 @@ function updateCamera(dt) {
          ? 65 : 52 * (1 - clamp(((t ? t.h : 0) - view.h - 100) / 120, 0, 1));
       _eye.y -= up;
       _look.y -= up;
+    }
+    if (remote.on()) {
+      // Up to the chest with the ship: see remote.js
+      const { away } = remote.focus(0, 0);
+      _eye.lerp(_overThere.set(0, view.h + 40, front + 600 * narrow), away);
+      _look.lerp(_overThere.set(0, view.h + 30, front), away);
+      quick = 8;
     }
     if (mode === "dyno") { fov = 54; quick = 7; }
     if (mode === "fall" || mode === "getup") {

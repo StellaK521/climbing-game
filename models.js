@@ -632,7 +632,7 @@ const chestParts = (() => {
   };
 })();
 
-function addChest(deck, group) {
+function addChest(deck, group, box = deck.chest) {
   const chest = new THREE.Group(), lid = new THREE.Group();
   const part = (into) => ([shape, material]) => {
     const m = new THREE.Mesh(shape, material);
@@ -644,11 +644,10 @@ function addChest(deck, group) {
   lid.children.forEach((m) => { m.position.z = CHEST.deep / 2; });
   lid.position.set(0, CHEST.high + 2, -CHEST.deep / 2);
   chest.add(lid);
-  chest.position.copy(place(deck.chest.a, deck.chest.rad, deck.h));
-  chest.rotation.y = deck.chest.a;
+  chest.position.copy(place(box.a, box.rad, box.h = box.h || deck.h));
+  chest.rotation.y = box.a;
   group.add(chest);
-  deck.chest.h = deck.h;
-  deck.chest.model = { root: chest, lid };   // boosts.js opens it
+  box.model = { root: chest, lid };   // boosts.js opens it
 }
 
 function makePlatform(p, add, group) {

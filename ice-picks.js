@@ -92,7 +92,7 @@ const icePicks = (() => {
   function update(step) {
     const on = shown();
     if (on && !picks) make();
-    if (picks) for (const p of picks) p.visible = on;
+    if (picks) picks.forEach((p, i) => { p.visible = on && remote.loose(i) < 0.4; });   // a hand with the controller has none
     if (!on) return;
     const { mode, move, aim } = game;
     lifted.forEach((now, i) => {
