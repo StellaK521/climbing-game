@@ -10,9 +10,11 @@ const coinBurst = (() => {
   const toPicture = (p, out) => out.copy(p).applyMatrix4(rig.matrixWorld).project(camera);
   const fromPicture = (p, out) => rig.worldToLocal(out.copy(p).unproject(camera));
 
+  const onTheWay = () => flying.reduce((sum, c) => sum + c.worth, 0);   // the coins that are not in the corner yet
+
   function countUp() {
     const purse = $("purse");
-    purse.lastElementChild.textContent = save.coins - flying.length;
+    purse.lastElementChild.textContent = save.coins - onTheWay();
     purse.classList.remove("bump");
     void purse.offsetWidth;   // lets the bump play again
     purse.classList.add("bump");
@@ -20,8 +22,9 @@ const coinBurst = (() => {
 
   // Gives the coins, and lets them jump out of a spot
   function start(spot, count) {
-    save.coins += count;
-    game.earned += count;
+    const worth = coinTimes();   // see double-coins.js
+    save.coins += count * worth;
+    game.earned += count * worth;
     // Never outside the picture, or behind the buttons
     toPicture(spot, _p);
     _p.x = clamp(_p.x, -1 + 230 / W, 1 - 230 / W);
@@ -31,9 +34,9 @@ const coinBurst = (() => {
       const model = spare.pop() || makeCoin(), side = i - (count - 1) / 2;
       rig.add(model);
       model.visible = true;
-      flying.push({ model, i, t: 0, middle, x: side * 31, y: 34 - side * side * 9, leave: STAY + i * APART, from: null });
+      flying.push({ model, worth, i, t: 0, middle, x: side * 31, y: 34 - side * side * 9, leave: STAY + i * APART, from: null });
     }
-    labels.push({ t: 0, middle, words: `+${count}` });
+    labels.push({ t: 0, middle, words: `+${count * worth}` });
     puff(middle, 14, { colour: "#ffd75e", size: 13, speed: 170 });
     countUp();
   }
@@ -96,7 +99,7 @@ const coinBurst = (() => {
     while (flying.length) remove(flying[0]);
     labels.length = 0;
   }
-  return { start, update, drawLabels, clear, flying };
+  return { start, update, drawLabels, clear, onTheWay };
 })();
 
 {

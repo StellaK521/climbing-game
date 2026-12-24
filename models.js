@@ -711,6 +711,7 @@ function removeSectionModel(section) {
 function updateTreeModel() {
   leafTime.value = view.time;
   updateSnacks();
+  const big = coinTimes() > 1 ? 1.25 + Math.sin(view.time * 6) * 0.06 : 1;   // coins that count for two are larger
   for (const c of tree.coins) {
     if (!c.model) continue;
     if (c.taken) {
@@ -724,6 +725,7 @@ function updateTreeModel() {
       c.model.rotation.y = c.a + view.time * 2.2 + c.h * 0.02;
       if (c.pulled) c.model.position.copy(place(c.a, c.rad, c.h));
       c.model.position.y = c.h + Math.sin(view.time * 2.4 + c.h) * 2.5;
+      c.model.scale.setScalar(big);
     }
   }
 }
