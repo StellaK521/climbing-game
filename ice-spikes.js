@@ -1,5 +1,6 @@
-// Clusters of sharp ice crystals on the snowy mountain: on the ground, along the ledges, and out of the rock.
-// They are only for looks. planSpikes() keeps the holds away from the ones on the rock, so nobody climbs through them.
+// Clusters of sharp ice crystals on the snowy mountain: flat against the rock, and on the ground farther away.
+// They are only for looks, and must never go through the climber. So there are none on the ground where she falls and is
+// dragged away, and none on the ledges. planSpikes() keeps the holds away from the ones on the rock, and iceFront() her body.
 
 // ---------- Two shapes ----------
 
@@ -93,23 +94,42 @@ function getSpikeParts() {
 // The ones that grow out of the rock. "taken" says if something is in the way at a spot
 function planSpikes(rnd, from, to, taken) {
   const spikes = [];
-  for (let tries = 0; tries < 160 && spikes.length < 7; tries++) {
+  for (let tries = 0; tries < 500 && spikes.length < 7; tries++) {
     const a = rnd() * Math.PI * 2, h = from + 120 + rnd() * (to - from - 240);
     if (taken(a, h) || spikes.some((s) => barkDistance(s, a, h) < 380)) continue;
-    spikes.push({ a, h, size: 74 + rnd() * 34, look: Math.floor(rnd() * 2), turn: rnd() * 0.5 - 0.25 });
+    const size = 74 + rnd() * 34, look = Math.floor(rnd() * 2), turn = rnd() * 0.5 - 0.25;
+    // Where the rock is smooth: elsewhere the tips would stick out into the air
+    const rock = [0.1, 0.35, 0.6, 0.85].flatMap((up) => [-0.3, 0, 0.3].map((x) => cliffRadius(a + (x * size) / R, h + up * size))), rad = rock.reduce((sum, r) => sum + r, 0) / rock.length;
+    if (rad - Math.min(...rock) > 9 || Math.max(...rock) - rad > 8) continue;
+    spikes.push({ a, h, rad: rad - 2, size, look, turn });
   }
   return spikes;
 }
+const SPIKE_FLAT = 0.4;   // the ones on the rock are flat and lie against it, so that they do not go through her legs
 // She hangs below her holds, so there are none above a cluster either
 const inSpikes = (spikes, a, h) => spikes.some((s) => Math.abs(turnBetween(s.a, a)) * R < 92 && h > s.h - 50 && h < s.h + 250);
 
 const _spike = new THREE.Object3D();
-function spikeAt(position, a, lean, turn, size) {
+function spikeAt(position, a, lean, turn, size, flat = 1) {
   _spike.position.copy(position);
   _spike.rotation.set(lean, a, turn, "YXZ");
-  _spike.scale.setScalar(size);
+  _spike.scale.set(size, size, size * flat);
   _spike.updateMatrix();
   return _spike.matrix.clone();
+}
+// How far out the front of the ice is here, or 0 where nothing sticks out of the rock. Hands, feet and a falling body stay in front of it: see barkOut() in tree.js
+function iceFront(a, h) {
+  let front = icicleFront(a, h);   // see ice-sheets.js
+  for (const section of tree.sections) {
+    if (h < section.from - 100 || h > section.to + 160) continue;
+    for (const s of section.spikes || []) {
+      const x = Math.abs(turnBetween(s.a, a)) * R, up = h - s.h;
+      if (up < -50 || up > s.size + 50 || x > s.size * 0.75 + 30) continue;
+      const near = smooth((s.size * 0.75 + 30 - x) / 24) * smooth((up + 50) / 40) * smooth((s.size + 50 - up) / 40);
+      front = Math.max(front, mix(R - 60, s.rad + s.size * 0.3 * SPIKE_FLAT, near));
+    }
+  }
+  return front;
 }
 function drawSpikes(lots, group, each) {
   const { ice, shapes } = getSpikeParts();
@@ -129,28 +149,17 @@ function addSpikes(section, group, sides) {
     if (!lots.has(id)) lots.set(id, { look, list: [], side: (sideOf(a) + 0.5) * SIDE });
     lots.get(id).list.push(matrix);
   };
-  for (const s of section.spikes) put(s.look, s.a, spikeAt(place(s.a, cliffRadius(s.a, s.h) - 9, s.h), s.a, 0.85, s.turn, s.size));
-  for (const d of section.platforms) {
-    // Low ones along the outside of a ledge, clear of where she walks
-    const luck = makeRandom(d.seed + 31);
-    for (const t of [0.24, 0.5, 0.76]) {
-      const a = mix(d.lo, d.hi, t + luck() * 0.12 - 0.06), look = Math.floor(luck() * 2), size = 30 + luck() * 20;
-      if (luck() < 0.7 && !(d.fire && Math.abs(turnBetween(d.fire.a, a)) * R < 60)) put(look, a, spikeAt(place(a, ledgeEdge(d, a) - 13, d.h - 2), a, 0.22, 0, size));
-    }
-  }
+  for (const s of section.spikes) put(s.look, s.a, spikeAt(place(s.a, s.rad, s.h), s.a, 0, s.turn, s.size, SPIKE_FLAT));
   drawSpikes(lots, group, (m, side) => { m.userData.side = side; sides.push(m); });
 }
 
-// Big ones on the ground around the mountain, and two beside the place where you start
+// Big ones on the ground, farther out than she can fall or be dragged by the leopard
 function addGroundSpikes(land) {
   const rnd = makeRandom(63), lots = new Map([0, 1].map((look) => [look, { look, list: [] }]));
   const put = (look, a, d, size) => {
     const x = Math.sin(a) * d, z = Math.cos(a) * d;
     lots.get(look).list.push(spikeAt(new THREE.Vector3(x, snowHeight(x, z) - size * 0.03, z), a + rnd() * 0.8 - 0.4, 0, 0, size));
   };
-  put(0, -0.47, R + 82, 150);
-  put(1, 0.56, R + 96, 135);
-  for (let i = 0; i < 18; i++) put(i % 2, 0.8 + (i + rnd() * 0.7) * 0.262, R + 125 + rnd() * 60, 90 + rnd() * 110);
-  for (let i = 0; i < 26; i++) put(i % 2, i * 2.39996, R + LANDING + 130 + rnd() * 900, 180 + rnd() * 260);
+  for (let i = 0; i < 40; i++) put(i % 2, i * 2.39996, R + LANDING + 480 + rnd() * 900, 180 + rnd() * 260);
   drawSpikes(lots, land, (m) => { m.frustumCulled = false; });
 }

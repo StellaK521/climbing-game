@@ -58,7 +58,7 @@ function planCliff() {
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   // No holds where she would hang inside an igloo. The way up goes past the side of it.
-  const igloosBelow = onSnow() ? [...tree.platforms.filter((d) => d.fire && d.h > from.h - 500), ...(from.ground ? [{ fire: START_FIRE, h: 0 }] : [])] : [];
+  const igloosBelow = onSnow() ? tree.platforms.filter((d) => d.fire && d.h > from.h - 500) : [];
   const pastIgloo = (p) => {
     for (const d of igloosBelow) {
       const side = turnBetween(d.fire.a, from.a) < 0 ? -1 : 1;
