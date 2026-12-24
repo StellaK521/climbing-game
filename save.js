@@ -43,6 +43,9 @@ function tiersFromSteps(steps) {
   return tiers;
 }
 
+// The first snow boots are not sold any more. Who had them gets new ones of the same or the nearest colour
+const NEW_BOOTS = { "boots-red": "boots-gurtha-pink", "boots-black": "boots-gurtha-black", "boots-blue": "boots-gurtha-blue" };
+
 // Fills in what was remembered. It also understands saves from older versions of the game.
 function readSave(old) {
   Object.assign(save, newSave());
@@ -79,6 +82,9 @@ function readSave(old) {
     if (k === "strength") had = old.tiers ? (had / old.tiers) * TIERS : tiersFromSteps(whole(had, 15));
     save.upgrades[k] = whole(had, pricesFor(k).length);
   }
+  const swap = (id) => NEW_BOOTS[id] || id;
+  if (Array.isArray(old.owned)) old.owned = old.owned.map(swap);
+  for (const on of [old.wearing, old.winter]) if (on) on.boots = swap(on.boots);
   if (typeof old.character === "string") save.character = old.character;
   for (const slot in save.winter) save.winter[slot] = old.winter?.[slot] || null;
   if (Number.isInteger(old.build) && buildOpen(old.build)) save.build = old.build;

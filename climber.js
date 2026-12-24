@@ -515,7 +515,7 @@ function makeModel() {
       });
       const wide = [1.24, 1.12, 1, 1.06][shape.build];   // thicker legs need a wider shaft
       for (const b of pair) { b.low.visible = b.upper.visible = true; b.upper.scale.set(wide, 1, wide); }
-      boots = { id, pair, high: pair[0].high, wide };
+      boots = { id, pair, wide, spikes: BOOT_KINDS[item.kind].spikes * SIZE };
     }
     const covered = worn.pants && worn.pants.geometry && hangOverBoots(worn.pants.geometry, starts, boots, boots ? boots.wide : 1);
     if (boots) for (const b of boots.pair) b.upper.visible = !covered;
@@ -529,7 +529,7 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, get spikes() { return boots ? boots.spikes : 0; }, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
@@ -1197,7 +1197,7 @@ function turnInShop(step) {
   shopTurn = on ? shopTurn + (game.turn - shopTurn) * (1 - Math.exp(-14 * step)) : 0;
   const { x, z } = flat(game.at), c = Math.cos(shopTurn), s = Math.sin(shopTurn);
   root.rotation.set(0, shopTurn, 0);
-  root.position.set(on ? x - x * c - z * s : 0, 0, on ? z + x * s - z * c : 0);
+  root.position.set(on ? x - x * c - z * s : 0, on ? model.spikes : 0, on ? z + x * s - z * c : 0);
 }
 
 function drawClimberModel() {
