@@ -143,7 +143,7 @@ function planCliff() {
   });
 
   // Goats, each on its own flat rock
-  const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(3, 6, hard);
+  const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(SETTINGS.goatsLow, SETTINGS.goatsHigh, hard);
   const steps = route.filter((p) => p.h > SETTINGS.goatsFromMetres * PX);
   for (let tries = 0; tries < 400 && goats.length < herd * 4 && steps.length; tries++) {
     // The first ones stand close to the route, and the others anywhere
