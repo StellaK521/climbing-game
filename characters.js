@@ -13,7 +13,7 @@ const CHARACTERS = [
     id: "nishka", name: "Nishka", about: "As strong as can be. Her power: she reaches a foot far out and rests on the wall.",
     open: true, grip: 1, strong: true, power: "rest",
     look: {
-      who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 1,
+      who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
       wearing: { pants: "kit-nishka-pants", top: "kit-nishka-top", hat: "hat-none", eyes: "eyes-none" },
       own: { face: "nishka", eyes: "#3b2116", lips: "#bd5367", brows: "#0b0706", thickBrows: true, browsHigh: 1.22, browsFull: 1.45, browsStraight: 0.95, lashes: 1.32, jewels: ["earrings", "necklaces"] },
     },
@@ -107,7 +107,7 @@ Object.assign(PATTERNS, {
     float across = (turn - 1.57) * wide;
     c = over(c, A, 0.75 - abs(abs(across) - 1.5));
     c = line(c, B, p.y + 38.4, 0.16);
-    c = line(c, B, p.y + 107.4, 0.14);
+    c = line(c, B, p.y + 99.4, 0.14);
     if (p.z < 0.0) c = line(c, B, max(abs(p.x) - 0.1, -50.0 - p.y), 0.14);`,
 });
 
@@ -117,7 +117,7 @@ Object.assign(GARMENTS, {
 
 const KITS = [
   { id: "kit-nishka-top", slot: "top", make: "splashTop", pattern: "splashTop", color: "#1c49c4", A: "#f1f3f8", B: "#0e1d56", print: { draw: drawSplash, size: [1024, 1536], front: true, clear: 1.85, ...SPLASH } },
-  { id: "kit-nishka-pants", slot: "pants", make: "track", cut: "barrel", pattern: "whiteStripes", color: "#17181b", A: "#f2f2ef", B: "#08090a" },
+  { id: "kit-nishka-pants", slot: "pants", make: "track", cut: "barrel", hem: -101, pattern: "whiteStripes", color: "#17181b", A: "#f2f2ef", B: "#08090a" },
 ];
 
 // ---------- Jewels ----------
