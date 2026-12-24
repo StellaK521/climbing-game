@@ -113,6 +113,17 @@ const SETTINGS = {
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
 
+  // El Capitan. Here the grade of each pitch says how hard it is, and not the height: see cap.js
+  capHoldLeast: 0.42,      // on the hardest pitch a hold lasts only this part of the time
+  capCost: 0.6,            // and moves cost this much more there (0.6 = 60%)
+  capCrackCost: 0.6,       // a hand in a crack costs this part of crackCost, because the cracks are long
+  capSnackEvery: 12,       // metres between energy bars
+  capRoofSeconds: 1.8,       // how long she hangs under the big roof before she gets over it
+  capRest: 15,             // metres between places to rest, more or less
+  capDynos: 0.9,           // how many stretches need a dyno (0 = none)
+  capLine: 2,           // how much faster the aim line swings than on the other maps, on the easiest pitch
+  capLineHard: 2.7,       // and on the hardest
+
   // Upgrades. Chalk and shoes take 5 small steps to get to the next big level. Strength has six tiers, and every two open a new build.
   stepsPerLevel: 5,
   tiersPerBuild: 2,

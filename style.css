@@ -94,6 +94,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 #height { position: fixed; top: 10px; left: 24px; font-size: 27px; text-shadow: 0 3px 0 var(--bark), 0 6px 18px rgba(0, 0, 0, .45); pointer-events: none; }
 #height b { font-size: 60px; font-weight: inherit; line-height: 1; }
 .on-over #height, .on-over #help, .on-over #strength, .on-over.snowy #warmth { display: none; }
+#pitch { position: fixed; top: 80px; left: 26px; font-size: 18px; font-weight: 800; color: var(--sun); text-shadow: 0 2px 0 var(--bark), 0 4px 14px rgba(0, 0, 0, .5); pointer-events: none; }
+#pitch[hidden] { display: none; }
+.touch #pitch { top: calc(var(--high) + 116px); left: var(--left); font-size: 15px; }
+.touch .on-play:has(#touch-help:not(.gone)) #pitch { visibility: hidden; }   /* the words on how to play are in the same place */
 #toast { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); white-space: nowrap; opacity: 0; transition: opacity .2s; font-size: 22px; pointer-events: none; }
 #toast { color: var(--sun); text-shadow: 0 2px 0 var(--bark), 0 4px 14px rgba(0, 0, 0, .5); }
 #toast.show { opacity: 1; }
