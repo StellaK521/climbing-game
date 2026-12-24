@@ -3,7 +3,7 @@
 
 // Where the point of a pick is, seen from the middle of the hand: this far up, and this far towards the mountain.
 const PICK = { up: 27, out: 17, deep: 6 };   // "deep" is how far the point goes into the ice
-const usesPick = (p) => onSnow() && (isSmall(p) || p.kind === "big" || p.kind === "jut");
+const usesPick = (p) => onSnow() && (isSmall(p) || p.kind === "big");
 const pickLow = (p) => (usesPick(p) ? PICK.up : 0);   // how much lower her hand is than the hold
 
 let pickParts = null;
@@ -99,16 +99,16 @@ const icePicks = (() => {
       let want = 0;
       if (move && move.hand === i && (mode === "reach" || mode === "dyno")) want = 0.95 * (1 - smooth((move.t - 0.55) / 0.4));
       else if (aim && aim.hand === i) want = 0.6 * smooth(aim.t / 0.25);
-      if (body.hands[i].flat) want = mix(want, -1.45, body.hands[i].flat);   // it lies on top while she pushes: see mantle.js
+      if (body.hands[i].flat) want = mix(want, -1.45, body.hands[i].flat);   // it lies on the platform while she pushes: see mantle.js
       lifted[i] += (want - now) * (1 - Math.exp(-(want < now ? 42 : 16) * step));
     });
   }
 
-  // Turns a hand on the wall: "at" is the middle of the fist, and becomes the wrist
-  function pose(i, at, way, back) {
+  // Turns a hand on the wall, or on the edge of a platform, where she is turned by "yaw": "at" is the middle of the fist, and becomes the wrist
+  function pose(i, at, way, back, yaw = 0) {
     const h = hold(i ? 1 : -1);
-    way.copy(h.way).applyAxisAngle(right, lifted[i]);
-    back.copy(h.back);
+    way.copy(h.way).applyAxisAngle(right, lifted[i]).applyAxisAngle(UP, yaw);
+    back.copy(h.back).applyAxisAngle(UP, yaw);
     at.addScaledVector(way, -FINGERS);
   }
 
@@ -116,7 +116,7 @@ const icePicks = (() => {
   const point = V();
   function strike(p, hard) {
     const s = flat(p);
-    point.set(s.x, s.h + 3, p.kind === "jut" ? s.z : barkZ(s.x, s.h) + (p.kind === "big" ? 19 : 15));
+    point.set(s.x, s.h + 3, barkZ(s.x, s.h) + (p.kind === "big" ? 19 : 15));
     puff(point, hard ? 16 : 8, { colour: "#d9f3ff", size: 4.6, speed: hard ? 190 : 140, long: 0.7, opacity: 1, fall: 420 });
     puff(point, hard ? 5 : 3, { colour: "#f4fbff", size: hard ? 20 : 14, speed: 60, opacity: 0.5 });
   }

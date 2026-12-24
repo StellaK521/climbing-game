@@ -22,9 +22,9 @@ window.addEventListener("touchend", () => sound.start());   // iPhones only allo
 window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault(); });   // no menu after a long press
 
 // ---------- The arrows ----------
-// Left and right are there to walk on a platform, up and down to climb a ladder or a crack, or up and over something. Everywhere else you tap the holds.
+// Left and right are there to walk on a platform, up and down to climb a ladder or a crack. Everywhere else you tap the holds.
 // A thumb can slide from one arrow to the next without coming up.
-touch.onLadder = () => game.mode !== "platform" && (game.at.kind === "rung" && (!game.move || game.move.to.kind === "rung") || onCrack() || game.at.over) && Boolean(game.at.up || game.at.down || game.at.over);
+touch.onLadder = () => game.mode !== "platform" && (game.at.kind === "rung" && (!game.move || game.move.to.kind === "rung") || onCrack()) && Boolean(game.at.up || game.at.down);
 touch.arrows = () => game.mode === "platform" || touch.onLadder();
 {
   const pad = $("pad");

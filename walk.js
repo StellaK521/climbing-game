@@ -82,6 +82,8 @@ function startWalking(at) {
   body.feet.forEach((f) => {
     f.step = f.place = f.swing = null;
     f.now = f.flat = placeOf(f.p, gait.yaw);
+    f.yaw = f.now.a - view.cam + gait.yaw;
+    f.roll = 0;
     // Still in the air: put it down
     if (f.p.y > at.h + GAIT.ankle + 2) f.swing = { t: 0, from: f.now, to: null, push: 0, lift: 0, free: true };
     f.flat = { ...f.flat, h: at.h + GAIT.ankle };

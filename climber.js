@@ -623,7 +623,6 @@ function gripPoint(p, out = V()) {
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.crack) return crackSpot(p.crack, p.h, out);   // see cracks.js
-  if (p.kind === "jut") return lipGrip(p.jut, game.move ? game.move.hand : leadHand(), out);   // see mantle.js
   if (p.kind === "rung") return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 24);
   if (p.goat) return out.set(s.x, s.h + 5, barkZ(s.x, s.h) + 27);
   out.set(s.x, s.h + (p.kind === "big" ? 7 : 4), barkZ(s.x, s.h) + (p.kind === "big" ? 17 : 13));
@@ -634,13 +633,12 @@ function gripPoint(p, out = V()) {
 const HANG = 71;
 function hangPoint(p, drop = HANG, out = V()) {
   const s = flat(p), y = s.h - drop - pickLow(p);
-  return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : p.kind === "jut" ? s.z + 21 : barkZ(s.x, y) + (usesPick(p) ? 37 : 31));
+  return out.set(s.x, y, p.kind === "branch" ? s.z + 3 : barkZ(s.x, y) + (usesPick(p) ? 37 : 31));
 }
 // The planks or the ground just under a hold, if there are any
 function floorUnder(p) {
   let floor = p.h < 230 ? 0 : -Infinity;
   for (const d of tree.platforms) if (d.h > floor && d.h < p.h && p.h - d.h < 230 && coveredBy(d, p.a, 0.1)) floor = d.h;
-  for (const d of tree.juts) if (d.h > floor && d.h < p.h && p.h - d.h < 230 && coveredBy(d, p.a, 0.1)) floor = d.h;
   return floor;
 }
 // Moves the chest from where it rests only as far as it must for this hand to touch a spot
@@ -678,7 +676,6 @@ function footPoint(place, out) {
   const outward = !hold ? 9 : hold.kind === "rung" ? 19 : 14;
   if (place.ladder) return out.set(s.x + place.side, s.h + 10, barkZ(s.x, s.h) + 32);   // the front of the foot is on the rung, so the ankle is behind it
   if (place.crack) return out.set(s.x, s.h, barkZ(s.x, s.h) + 3);   // the toes are inside
-  if (place.top) return out.set(s.x, s.h, s.z);   // on top of something that juts out: see mantle.js
   return out.set(s.x + place.side, s.h + up, barkZ(s.x, s.h) + outward);
 }
 
@@ -687,7 +684,7 @@ function findFoothold(i, x, y, floor, crouch) {
   const s = i ? 1 : -1, hips = body.hips.p, other = body.feet[1 - i].place;
   let best = null, least = 36;
   for (const p of tree.points) {
-    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || p.kind === "jut" || p.goat || p.crack || Math.cos(p.a - view.cam) < 0.3) continue;
+    if (Math.abs(p.h - y) > 50 || p.kind === "platform" || p.kind === "branch" || p.goat || p.crack || Math.cos(p.a - view.cam) < 0.3) continue;
     const f = flat(p), across = (f.x - hips.x) * s, down = hips.y - f.h;
     if (across < (p.kind === "rung" ? -9 : 2) || across > 40 || down < 60 - crouch * 32 || Math.hypot(across - 9, down) > LEG * 1.95) continue;
     if (other && other.hold === p && p.kind !== "rung") continue;
@@ -836,7 +833,7 @@ function handToAim(hand, dt) {
 // Does the free hand still hold the one before? Once it lets go, it does not go back.
 function keepsOld() {
   const { at, prev, aim } = game, s = leadHand() ? -1 : 1, c = body.chest.p;
-  if (body.oldHold !== prev) { body.oldHold = prev; body.letGo = !prev || prev.kind === "platform" || prev.kind === "branch" || prev.kind === "jut" || at.kind === "branch"; }
+  if (body.oldHold !== prev) { body.oldHold = prev; body.letGo = !prev || prev.kind === "platform" || prev.kind === "branch" || at.kind === "branch"; }
   if (aim || game.swing > 0) body.letGo = true;
   if (body.letGo) return false;
   const p = flat(prev);
@@ -860,7 +857,6 @@ function updateClimber(dt) {
   const { mode, at, prev, move, aim } = game;
   const { chest, hips, hands, feet } = body;
   const lead = hands[leadHand()], free = hands[1 - leadHand()], freeSide = leadHand() ? -1 : 1;
-  let lean = 0;
 
   if (mode !== "platform") gait.deck = null;
   if (mode === "platform") {
@@ -889,15 +885,13 @@ function updateClimber(dt) {
     }
   } else if (inCrack()) {
     mode === "hold" ? crackHang(dt) : crackClimb(dt);   // see cracks.js
-  } else if (onLip()) jutHang(dt);   // see mantle.js
-  else if (mode === "press") mantleUp(dt);
-  else if (mode === "hold") {
+  } else if (mode === "hold") {
     gripPoint(at, _grip);
     const crouch = aim && aim.dyno ? smooth(aim.t / 0.3) : 0;
     if (crouch) game.swing = Math.max(0, Math.min(0.45, game.swing) - dt);   // no more swinging: get the feet on the tree
     const swingLeft = smooth(game.swing / 0.45);
     // With planks or the ground right below, she keeps her feet on them
-    hangPoint(at, Math.max(38, Math.min(HANG, at.h - pickLow(at) - floorUnder(at) - (at.under ? JUT.stand : 112))), _hang);
+    hangPoint(at, Math.max(38, Math.min(HANG, at.h - pickLow(at) - floorUnder(at) - 112)), _hang);
     // One shoulder is under the hand, or her head is between her arms if both hands share the hold
     body.offset += ((keepsOld() ? 17 : 4) - body.offset) * (1 - Math.exp(-8 * dt));
     if (at.kind === "rung" && !aim) ladderPoint(at.ladder, at.h, _hang);   // in the middle of the ladder
@@ -978,7 +972,6 @@ function updateClimber(dt) {
     }
     if (swinging) dangleFeet(dt, true, lineX, at.kind === "branch" ? crouch : 0);
     else if (onLadder() && !crouch) ladderFeet(dt);
-    else if (standsOnJut() && !crouch) jutFeet(dt);   // see mantle.js
     else climbFeet(dt, crouch);
   } else if (mode === "reach") {
     // The hand is already near the target, so this is quick. The body follows after.
@@ -1003,19 +996,7 @@ function updateClimber(dt) {
     else if (onLadder()) ladderFeet(dt);
     else climbFeet(dt);
   } else if (mode === "mantle") {
-    // Up through the gap in the planks, push down, and stand
-    const t = move.t, s = flat(move.to), hole = flat({ a: move.to.hole, h: move.to.h, rad: R + 34 });
-    const up = smooth(t / 0.62), over = smooth((t - 0.45) / 0.5);
-    _hang.set(mix(mix(move.x0, hole.x, up), s.x, over), mix(move.y0, move.to.h + STAND - 6, up) - Math.sin(over * Math.PI) * 12, mix(mix(move.z0, hole.z, up), s.z, over));
-    chest.v.subVectors(_hang, chest.p).divideScalar(dt).clampLength(0, 260);
-    chest.p.copy(_hang);
-    hipsFollow(dt, 6, 200, 14);
-    hands.forEach((w, i) => {
-      if (t < 0.72) follow(w, _w.set(mix(hole.x, s.x, i === (s.x > hole.x ? 1 : 0) ? 0.75 : 0.1) + (i ? 14 : -14) * 0.6, move.to.h + 5, s.z + (i ? 4 : -4)), 20, dt);
-      else follow(w, _w.set(chest.p.x + (i ? 30 : -30), chest.p.y - 55, s.z + 6), 9, dt);
-    });
-    if (t < 0.42) dangleFeet(dt, false); else standFeet(s.x, move.to.h, s.z, dt, 15);
-    lean = Math.sin(over * Math.PI) * 0.25 * Math.sign(s.x - hole.x);
+    mantlePose(dt);   // see mantle.js
   } else if (mode === "dyno") {
     // A real jump: a straight line plus the rise and fall that gravity gives
     const t = move.t;
@@ -1063,7 +1044,7 @@ function updateClimber(dt) {
 
   easeJams(dt);
   easeFlat(dt);
-  const pull = clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45) + lean;
+  const pull = mode === "mantle" ? 0 : clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45);
   body.tilt += (pull - body.tilt) * (1 - Math.exp(-12 * dt));
 }
 
@@ -1172,8 +1153,7 @@ function holdsOn(side) {
   }
   if (move && mode === "reach") return side === move.hand ? move.t > 0.7 : move.from.kind !== "platform";
   if (move && mode === "dyno") return side === move.hand && move.t > 0.85 ? move.caught : move.t < 0.2 && move.from.kind !== "platform";
-  if (move && mode === "mantle") return move.t < 0.5;
-  if (move && mode === "press") return side === move.hand ? move.t < 0.2 || move.t > 0.88 : move.t < 0.24;
+  if (move && mode === "mantle") return move.t < (side === move.hand ? 0.2 : 0.24);
   return mode === "swept";
 }
 const HOLDS = [0, 0], LOOSE = [1, 0], OPEN = [0, 1];   // see shapeHands()
@@ -1219,13 +1199,13 @@ function drawClimberModel() {
   modelTime = view.time;
   turnInShop(step);
   icePicks.update(step);
-  const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept" || mode === "press" || mode === "rest";
-  const facing = front ? Math.PI + game.spinView : mode === "rest" ? superPower.turn() : 0;   // she faces you on the title screen and the podium
+  const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept" || mode === "rest", mantling = mode === "mantle" && Boolean(game.move);
+  const facing = front ? Math.PI + game.spinView : mode === "rest" ? superPower.turn() : mantling ? mantleTurn() : 0;   // she faces you on the title screen and the podium
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
   if (front) body.turn = facing;
   const walking = mode === "platform" && gait.deck;
   if (walking) body.turn = game.at.a - view.cam + gait.yaw;   // see walk.js
-  const yaw = body.turn, turned = !walking && Math.cos(yaw) < 0 ? -1 : 1;
+  const yaw = body.turn, turned = !walking && !mantling && mode !== "won" && Math.cos(yaw) < 0 ? -1 : 1;
 
   if ((mode === "fall" || mode === "getup") && ragdoll.on) {
     drawRagdoll();
@@ -1246,7 +1226,7 @@ function drawClimberModel() {
   _want.setFromUnitVectors(UP, _a);
   _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw + (walking ? gait.chestYaw : 0), twist * 0.55)));
   turnTo(bones.chest, _want, ease, 20);
-  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
+  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : mantling ? 0 : body.tilt * -0.4));
   if (walking) _want.setFromEuler(_e.set(0, yaw + gait.pelvisYaw, gait.pelvisRoll, "YXZ"));
   _e.order = "XYZ";
   turnTo(bones.hips, _want, ease, walking ? 30 : 16);
@@ -1264,8 +1244,7 @@ function drawClimberModel() {
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
     if (front || mode === "won" || mode === "platform") _w.x = s * 0.1;   // standing: the knees go forward, not out
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
-    if (onLip() && !f.place || onWall && f.place && f.place.top) _w.set(s * 0.45, 0, -1);
-    if (mode === "press") { const k = f.up || 0, wide = k * (1 - smooth(((game.move ? game.move.t : 1) - 0.8) / 0.18)); _w.set(s * mix(0.4, 0.85, wide), 0.6 * wide, mix(-1, -0.25, wide)); _b.z += 6 * k; }   // knees forward, and out beside her as a foot comes up
+    if (mantling) mantleKnee(f, s, _w).applyAxisAngle(UP, yaw);   // see mantle.js
     if (rungs) _w.set(s * 0.3, 0.3, -1);   // on a ladder the knees go forward, and hardly to the side
     if (walking) _w.set(s * 0.1, 0, -1).applyAxisAngle(UP, yaw);
     if (mode === "rest") superPower.knee(side, _w);
@@ -1276,9 +1255,9 @@ function drawClimberModel() {
     if (onWall && f.place && f.place.crack) poseCrackFoot(f, s, _want);
     else if (rungs) _want.setFromEuler(_e.set(0.05, -s * 0.1, 0));
     else if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
-    else if (mode === "press" && f.up > 0.3) _want.setFromEuler(_e.set(0.2, -s * 0.5, 0));
+    else if (mantling) _want.setFromEuler(_e.set(mix(-0.75, 0, f.up || 0), yaw - s * 0.22, 0, "YXZ"));   // the toes point down while she hangs
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
-    else if (mode === "platform" || front || mode === "won" || mode === "mantle") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
+    else if (mode === "platform" || front || mode === "won") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
     _e.order = "XYZ";
     if (mode === "rest") superPower.shoe(side, _want);
@@ -1310,15 +1289,19 @@ function drawClimberModel() {
     if (clap) _w.set(s * 0.55, -1, -0.5);   // elbows down, beside the ribs
     if (walking) _w.set(s * 0.75, 0.1, w.p.y < c.y ? 1 : 0.2).applyAxisAngle(UP, yaw);
     // The wrist is a little below the fingers
-    if (w.flat) _w.lerp(_t.set(s * 0.8, 0.15, 0.75), w.flat);   // see mantle.js
+    if (mantling) {
+      // Elbows out while she pulls, back while she pushes, and behind her when she stands
+      const pull = smooth((w.p.y - c.y + 10) / 40);
+      _w.set(s * mix(0.8, 0.9, pull), mix(0.12, -0.6, pull), mix(0.75, 0.05, pull)).applyAxisAngle(UP, yaw);
+    }
     const loose = mode === "rest" ? superPower.loose(side) : 0;   // shaking a hand out, see power.js
-    const grip = climbing && mode !== "swept" && w.p.y > c.y - 30 && loose < 0.5;
-    const wrist = climbing && mode !== "swept" ? (1 - loose) * smooth((w.p.y - c.y + 50) / 40) : 0;
-    const pick = climbing && icePicks.shown();
-    if (pick) icePicks.pose(i, _b, _picking.way, _picking.back);
+    const grip = (climbing && mode !== "swept" || mantling && !w.flat) && w.p.y > c.y - 30 && loose < 0.5;
+    const wrist = mantling ? smooth((w.p.y - c.y + 50) / 40) : climbing && mode !== "swept" ? (1 - loose) * smooth((w.p.y - c.y + 50) / 40) : 0;
+    const pick = (climbing || mantling) && icePicks.shown();
+    if (pick) icePicks.pose(i, _b, _picking.way, _picking.back, mantling ? yaw : 0);
     else {
-      _b.y += mix(-11 * wrist, 3, w.flat || 0);
-      _b.z += mix(6 * wrist, 8, w.flat || 0);
+      const back = mix(6 * wrist, 8, w.flat || 0), turn = mantling ? yaw : 0;
+      _b.add(_t.set(Math.sin(turn) * back, mix(-11 * wrist, 3, w.flat || 0), Math.cos(turn) * back));
     }
     if (w.jam) placeJam(side, _b);   // see cracks.js
     if (!clap) besideLegs(_b, i, grip || w.jam > 0 || w.flat > 0, 1 - Math.exp(-14 * step));
@@ -1326,17 +1309,17 @@ function drawClimberModel() {
     const hand = hands[i];
     hand.position.copy(_b);
     _dir.subVectors(_b, bones["fore" + bone].position).normalize();
-    if (grip) _dir.multiplyScalar(0.5).add(_t.set(-s * 0.1, 0.8, -0.12)).normalize();
+    if (grip) _dir.multiplyScalar(0.5).add(_t.set(-s * 0.1, 0.8, -0.12).applyAxisAngle(UP, mantling ? yaw : 0)).normalize();
     // Palms face the tree, or her legs when she stands
     _pole.set(0, 0, 1);
     if (!grip && !climbing) _pole.set(s, 0, 0.15 * turned);
-    if (walking) _pole.applyAxisAngle(UP, yaw);
+    if (walking || mantling) _pole.applyAxisAngle(UP, yaw);
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
     if (loose) superPower.hand(_dir, _pole);
     if (pick) { _dir.copy(_picking.way); _pole.copy(_picking.back); }
     if (w.jam) turnJam(side, _dir, _pole);
-    if (w.flat && !pick) turnFlat(side, _dir, _pole);
+    if (w.flat && !pick) turnFlat(side, _dir, _pole, yaw);
     _pole.addScaledVector(_dir, -_pole.dot(_dir)).normalize();
     _t.crossVectors(_dir, _pole);
     turnTo(hand, _want.setFromRotationMatrix(_m.makeBasis(_t, _dir, _pole)), clap ? 0 : ease, pick ? 45 : 20);

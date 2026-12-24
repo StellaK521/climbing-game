@@ -40,7 +40,7 @@ function cliffRadius(a, h) {
 function planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
-  const points = [], coins = [], platforms = [], goats = [], bare = [], juts = [];
+  const points = [], coins = [], platforms = [], goats = [], bare = [];
   const learning = tutorial.on && from.ground;   // the wall below the first ledge is easier then, and nothing on the way needs a dyno
   const level = learning ? tutorial.WALL : gymLevels.now();   // see tutorial.js and gym-levels.js
   const finish = SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
@@ -68,18 +68,9 @@ function planCliff() {
 
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
   while (cur.h < next - 55) {
-    // Now and then a rock or a block of ice that she has to mantle over: see mantle.js
-    const jut = juts.length < SETTINGS.jutsOnTheWay && cur.h > from.h + 190 + juts.length * 0.32 * (next - from.h) && jutAbove(cur, { rnd, room: next - 55 - cur.h, addHold, points, taken: (a, h) =>
-      (onSnow() && onIce(a, h)) || igloosBelow.some((d) => overIgloo(d, a, h)) || tree.platforms.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) });
-    if (jut) {
-      juts.push(jut);
-      coins.push({ a: jut.a, h: jut.h + 62, rad: R + 34 });
-      cur = jut.lip.over;
-      continue;
-    }
     const before = cur, m = cur.h / PX, room = next - 55 - cur.h;
     const across = between(-50, 50) + clamp((goal - cur.a) * R * 0.3, -24, 24);
-    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36) * SETTINGS.dynosOnTheWay * (level ? level.dynos : 1);
+    const jump = !learning && m > 10 && cur.kind !== "platform" && room > 200 && rnd() < clamp(0.13 + m / 1100, 0, 0.36) * (level ? level.dynos : 1);
     if (jump) cur = addHold("big", cur.a + across / R, cur.h + between(130, 172));
     else cur = addHold(rnd() < (level ? level.good[0] : 0.26) ? "big" : "small", cur.a + across / R, cur.h + between(...(level ? level.step : [46, 74])));
     bringCloser(cur, before.kind === "platform" ? from : before, jump ? SETTINGS.dynoDistance : SETTINGS.reachDistance);
@@ -132,9 +123,7 @@ function planCliff() {
   const NEAR = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => [i, j]));
   const free = (a, h, space) =>
     !NEAR.some(([i, j]) => (boxes.get(box(a, h, i, j)) || []).some((p) => barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space))) &&
-    !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !withIgloo.some((d) => overIgloo(d, a, h)) && !nearJut(juts, a, h, space) && !nearJut(tree.juts, a, h, space) && !bare.some((b) => barkDistance(b, a, h) < 62);
-
-  jutsAround({ rnd, from: from.h, to: deck.h, count: 8, addHold, points, juts, note, free: (a, h, space) => free(a, h, space) && !(onSnow() && onIce(a, h)) });
+    !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !withIgloo.some((d) => overIgloo(d, a, h)) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
   // Places to grab on the long sheets of ice, like those on the vines of the tree: see ice-sheets.js
   if (onSnow()) alongIce(from.h + (from.ground ? 150 : 30), deck.h, (a, h) => {
@@ -169,7 +158,7 @@ function planCliff() {
   }
 
   // Clusters of ice that grow out of the mountain, and the holds that come after this stay away from them: see ice-spikes.js
-  const spikes = !onSnow() ? [] : planSpikes(rnd, from.h, deck.h, (a, h) => onIce(a, h) || onIce(a - 60 / R, h) || onIce(a + 60 / R, h) || !free(a, h, 62) || juts.some((j) => Math.abs(turnBetween(j.a, a)) * R < 180 && h > j.h - 200 && h < j.h + 260) ||
+  const spikes = !onSnow() ? [] : planSpikes(rnd, from.h, deck.h, (a, h) => onIce(a, h) || onIce(a - 60 / R, h) || onIce(a + 60 / R, h) || !free(a, h, 62) ||
     [...points, ...below].some((p) => p.kind !== "platform" && inSpikes([{ a, h }], p.a, p.h)) || ledges.some((d) => h > d.h - 190 && h < d.h + 480 && coveredBy(d, a, 1.6)));
 
   // Holds all the way around
@@ -181,7 +170,6 @@ function planCliff() {
     note(addHold(rnd() < (level ? level.good[1] : 0.2) ? "big" : "small", a, h)).extra = true;
     if (rnd() < 0.09) coins.push({ a, h: h + 26, rad: R + 34 });
   }
-  if (!level) fillGaps({ rnd, points, bare, to: deck.h, free: (a, h) => free(a, h, 42) && !(onSnow() && (onIce(a, h) || inSpikes(spikes, a, h))), add: (a, h) => note(addHold("small", a, h)) });   // see tree.js
 
   if (level) {
     coins.length = 0;   // the gym is for practice: no coins, and no chests either
@@ -191,7 +179,7 @@ function planCliff() {
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;
-  return { from: from.h, to: platform.h, points, coins, platforms, goats, cracks, juts, branches: [], vines: [], ladders: [], spikes };
+  return { from: from.h, to: platform.h, points, coins, platforms, goats, cracks, branches: [], vines: [], ladders: [], spikes };
 }
 
 // ---------- 3D shapes ----------
@@ -327,8 +315,8 @@ function makeLedge(d, most = PLATFORM_RAD) {
 
 function makeCliffModel(section) {
   const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch, holds = holdMaterial } = onSnow() ? getSnowParts() : onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
-  const add = (shape, material = rock) => {
-    const m = new THREE.Mesh(shape, material);
+  const add = (shape) => {
+    const m = new THREE.Mesh(shape, rock);
     m.castShadow = m.receiveShadow = true;
     own.push(shape);
     group.add(m);
@@ -336,7 +324,6 @@ function makeCliffModel(section) {
   add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
   for (const c of section.cracks || []) add(makeCrack(c));
   for (const d of section.platforms) add(makeLedge(d));
-  if (section.juts.length) add(joinShapes(section.juts.map(onSnow() ? iceJut : rockJut)), onSnow() ? getSheetParts().ice : rock);   // see mantle.js
   for (const d of section.platforms) if (d.chest) addChest(d, group);
   for (const d of section.platforms) if (d.fire) addIgloo(d, group);
 
@@ -353,7 +340,7 @@ function makeCliffModel(section) {
     copies.get(id).list.push(o.matrix.clone());
   };
   for (const p of section.points) {
-    if (p.kind === "platform" || p.kind === "jut" || p.crack) continue;
+    if (p.kind === "platform" || p.crack) continue;
     const shapes = p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
     copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
