@@ -86,7 +86,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |
 | `ice-sheets.js` | The long sheets of ice on the snowy mountain, climbed like the vines |
-| `boots.js` | The Gurth boots, for the snowy mountain |
+| `boots.js` | The snow boots, for the snowy mountain |
 | `ice-spikes.js` | The clusters of sharp ice on the snowy mountain |
 | `ice-block.js` | The ice block around you when you have no warmth left |
 | `campfire.js` | The igloos with campfires, and how warm you are |
