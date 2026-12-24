@@ -108,42 +108,61 @@ function drawBucket(g, w, h, { color, dark, light, band }) {
 // ---------- The fur hat ----------
 
 const furNoise = (x, y, z) => Math.sin(x * 0.55 + Math.sin(y * 0.7 + 1) * 1.6) * Math.sin(y * 0.62 + z * 0.33 + Math.sin(x * 0.4) * 1.3) * 0.6 + Math.sin(z * 0.71 + y * 0.9) * 0.4;
-// Thousands of thin hairs that stand on a shape and hang down a little
-function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c694", brown = "#7a4e2b", longer = 1 } = {}) {
+// Fur as soft, thick tufts that lie over each other on a shape and hang down a little
+function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c694", brown = "#7a4e2b", longer = 1, stand = 0.65 } = {}) {
   const rnd = makeRandom(9), { position: p, normal: n } = shape.attributes, { array: index } = shape.index, total = [], a = V(), b = V(), c = V();
   let sum = 0;
   for (let i = 0; i < index.length; i += 3) {
     a.fromBufferAttribute(p, index[i]); b.fromBufferAttribute(p, index[i + 1]).sub(a); c.fromBufferAttribute(p, index[i + 2]).sub(a);
     total.push((sum += b.cross(c).length()));
   }
-  const pos = [], normals = [], tones = [], list = [], way = V(), side = V(), up = V(), spot = V(), tone = new THREE.Color();
-  const DARK = new THREE.Color(dark), TAN = new THREE.Color(tan), PALE = new THREE.Color(pale), BROWN = new THREE.Color(brown);
-  for (let i = 0; i < count; i++) {
-    const at = rnd() * sum;
+  // A random spot on the shape, and which way is out there
+  const somewhere = () => {
+    const at = rnd() * sum, spot = V(), up = V();
     let lo = 0, hi = total.length - 1;
     while (lo < hi) { const m = (lo + hi) >> 1; if (total[m] < at) lo = m + 1; else hi = m; }
     let u = rnd(), v = rnd();
     if (u + v > 1) { u = 1 - u; v = 1 - v; }
-    const [i0, i1, i2] = [0, 1, 2].map((k) => index[lo * 3 + k]);
-    a.fromBufferAttribute(p, i0).multiplyScalar(1 - u - v).addScaledVector(b.fromBufferAttribute(p, i1), u).addScaledVector(b.fromBufferAttribute(p, i2), v);
-    up.fromBufferAttribute(n, i0).multiplyScalar(1 - u - v).addScaledVector(b.fromBufferAttribute(n, i1), u).addScaledVector(b.fromBufferAttribute(n, i2), v).normalize();
-    // Hairs lie in tufts: close ones lean the same way
-    const tuft = furNoise(a.x * 2.1, a.y * 2.1, a.z * 2.1), long = (2.1 + rnd() * 1.7) * longer, patch = furNoise(a.x + 5, a.y * 1.5, a.z);
-    way.set(tuft * 0.7 + rnd() * 0.5 - 0.25, -0.75 + rnd() * 0.3, furNoise(a.z * 2, a.x * 2, a.y * 2) * 0.7);
-    way.addScaledVector(up, -way.dot(up) + 0.62 + rnd() * 0.3).normalize();
-    side.crossVectors(way, up).normalize();
-    const wide = 0.13 + rnd() * 0.12, first = pos.length / 3;
-    const middle = tone.copy(BROWN).lerp(TAN, clamp(0.62 + patch * 0.7 + rnd() * 0.3 - 0.15, 0, 1)).clone(), tip = patch < -0.22 ? DARK.clone().lerp(BROWN, rnd() * 0.4) : TAN.clone().lerp(PALE, rnd());
-    [[0, 1, DARK.clone().lerp(BROWN, 0.45)], [0.5, 0.9, middle], [1, 0.12, tip]].forEach(([t, w, colour]) => {
-      spot.copy(a).addScaledVector(way, long * t).addScaledVector(up, -t * t * long * 0.22);
-      spot.y -= t * t * long * 0.12;
-      for (const s of [-1, 1]) {
-        pos.push(spot.x + side.x * wide * w * s, spot.y + side.y * wide * w * s, spot.z + side.z * wide * w * s);
-        normals.push(up.x + side.x * s * 0.35, up.y + side.y * s * 0.35, up.z + side.z * s * 0.35);
-        tones.push(colour.r, colour.g, colour.b);
-      }
+    [1 - u - v, u, v].forEach((share, k) => {
+      spot.addScaledVector(b.fromBufferAttribute(p, index[lo * 3 + k]), share);
+      up.addScaledVector(b.fromBufferAttribute(n, index[lo * 3 + k]), share);
     });
-    for (const k of [0, 2]) list.push(first + k, first + k + 1, first + k + 2, first + k + 1, first + k + 3, first + k + 2);
+    return { spot, up: up.normalize() };
+  };
+  const roots = [], pos = [], normals = [], tones = [], list = [], way = V(), side = V(), spot = V(), tone = new THREE.Color();
+  const DARK = new THREE.Color(dark), TAN = new THREE.Color(tan), PALE = new THREE.Color(pale), BROWN = new THREE.Color(brown);
+  // Along a tuft: how far, how wide, and how light
+  const ROWS = [[0, 1, 0], [0.35, 0.8, 0.55], [0.7, 0.42, 0.85], [1, 0.03, 1]];
+  for (let i = 0; i < count; i++) {
+    // Of a few spots, the one furthest from the other tufts, so that they cover the shape evenly
+    let best, most = -1;
+    for (let k = 0; k < 5; k++) {
+      const one = somewhere(), room = roots.reduce((least, r) => Math.min(least, r.distanceToSquared(one.spot)), 1e9);
+      if (room > most) { most = room; best = one; }
+    }
+    const { spot: root, up } = best;
+    roots.push(root);
+    // Tufts close to each other lean the same way
+    const long = (2.7 + rnd() * 1.5) * longer, wide = (0.52 + rnd() * 0.18) * longer, patch = furNoise(root.x + 5, root.y * 1.5, root.z);
+    way.set(furNoise(root.x, root.y, root.z) * 0.9 + rnd() * 0.6 - 0.3, -0.65, furNoise(root.z, root.x, root.y) * 0.9 + rnd() * 0.6 - 0.3);
+    way.addScaledVector(up, -way.dot(up) + stand + rnd() * 0.3).normalize();
+    side.crossVectors(way, up).normalize();
+    const low = DARK.clone().lerp(BROWN, 0.9), high = BROWN.clone().lerp(TAN, clamp(0.6 + patch * 0.85, 0, 1)).lerp(PALE, clamp(patch * 0.6 + rnd() * 0.2, 0, 0.5)), first = pos.length / 3;
+    for (const [t, w, light] of ROWS) {
+      tone.copy(low).lerp(high, light);
+      for (const s of [-1, 0, 1]) {
+        // The middle is higher than the sides, which makes the tuft round
+        spot.copy(root).addScaledVector(way, long * t).addScaledVector(up, -t * t * long * 0.25 + (s ? 0 : wide * w * 0.45)).addScaledVector(side, wide * w * s);
+        spot.y -= t * t * long * 0.12;
+        pos.push(spot.x, spot.y, spot.z);
+        normals.push(up.x + side.x * s * 0.6, up.y + side.y * s * 0.6, up.z + side.z * s * 0.6);
+        tones.push(tone.r, tone.g, tone.b);
+      }
+    }
+    for (let row = 0; row < ROWS.length - 1; row++) for (const s of [0, 1]) {
+      const k = first + row * 3 + s;
+      list.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
+    }
   }
   const g = new THREE.BufferGeometry();
   for (const [name, array] of [["position", pos], ["normal", normals], ["color", tones]]) g.setAttribute(name, new THREE.Float32BufferAttribute(array, 3));
@@ -254,7 +273,7 @@ Object.assign(GARMENTS, {
       ...both((s) => [{ a: [s * 12.6, 31, 1.4], b: [s * 12.2, 20.6, 0.4], ra: 6, rb: 4.4, squash: [0.36, 1, 1] }]),
     ], { step: 0.75, blend: 2.2, limit: (x, y, z) => (Math.abs(x) > 10 && Math.abs(z - 1) < 7.5 ? -9 : hatEdge(z) + 0.5 - y) });
     hatPiece(group, base, new THREE.MeshStandardMaterial({ color: "#4a2f1b", roughness: 1 }));
-    const fur = hatPiece(group, furOn(base, 11000), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
+    const fur = hatPiece(group, furOn(base, 1900, { longer: 0.95 }), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     fur.castShadow = false;
     const leather = new THREE.MeshStandardMaterial({ color: "#2a1a12", roughness: 0.6 });
     for (const s of [-1, 1]) hatPiece(group, new THREE.BoxGeometry(0.4, 3.4, 1.3).translate(s * 12.3, 14.4, 0.4), leather);
