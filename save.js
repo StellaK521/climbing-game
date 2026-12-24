@@ -46,7 +46,7 @@ function tiersFromSteps(steps) {
 // Snow boots that are not sold any more. Who had them gets others, of the same or the nearest colour
 const NEW_BOOTS = {
   "boots-red": "boots-gurtiva-pink", "boots-black": "boots-gurtiva-black", "boots-blue": "boots-gurtiva-blue", "boots-gurtiva-green": "boots-gurtiva-black",
-  "boots-gurtha-black": "boots-gurtiva-black", "boots-gurtha-white": "boots-gurtiva-white", "boots-gurtha-blue": "boots-gurtiva-blue",
+  "boots-gurtha-black": "boots-gurtiva-black", "boots-gurtha-white": "boots-gurtiva-grey", "boots-gurtiva-white": "boots-gurtiva-grey", "boots-gurtha-blue": "boots-gurtiva-blue",
   "boots-gurtha-pink": "boots-gurtiva-pink", "boots-gurtha-green": "boots-gurtiva-black",
 };
 

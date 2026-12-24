@@ -76,12 +76,12 @@ function bootPicture(draw) {
 }
 
 const BOOT_PICTURES = {
-  gurtiva: ({ accent, letters }) => ({ area, line, words, weave }) => {
-    const RUBBER = "#26262a";
-    weave("#101013");
+  // The boot is black, unless the item says otherwise: "cloth", "rubber" around the heel, "band" at the top, and "seams"
+  gurtiva: ({ accent, letters, cloth = "#101013", rubber = "#26262a", band = "#1a1a1e", seams = "#3c3c42" }) => ({ area, line, words, weave }) => {
+    weave(cloth);
     // The rubber around the heel, up to the ankle, and the coloured rubber at the toe
-    area(RUBBER, [[-12, -9], [9, -9], [7.5, -4.6], [2, -2.6, 5, -4.4], [-3.4, 1.4, -1, -0.4], [-7, 4.4, -6, 3.6], [-12, 4.4]]);
-    line("#3c3c42", 0.14, [[9, -5], [7.5, -4.6], [2, -2.6, 5, -4.4], [-3.4, 1.4, -1, -0.4], [-7, 4.4, -6, 3.6], [-9, 4.4]]);
+    area(rubber, [[-12, -9], [9, -9], [7.5, -4.6], [2, -2.6, 5, -4.4], [-3.4, 1.4, -1, -0.4], [-7, 4.4, -6, 3.6], [-12, 4.4]]);
+    line(seams, 0.14, [[9, -5], [7.5, -4.6], [2, -2.6, 5, -4.4], [-3.4, 1.4, -1, -0.4], [-7, 4.4, -6, 3.6], [-9, 4.4]]);
     area(accent, [[2.6, -6.4], [3.4, -4.4], [8, -3.6, 5, -3.6], [14, -2.3, 11, -3.3], [17, -0.8, 15.6, -1.9], [24, -0.4], [24, -6.4]]);
     line("rgba(0,0,0,.4)", 0.16, [[2.6, -6.4], [3.4, -4.4], [8, -3.6, 5, -3.6], [14, -2.3, 11, -3.3], [17, -0.8, 15.6, -1.9], [24, -0.4]]);
     area(accent, [[-7.4, 1.9], [-4.4, -0.9, -5, 1], [-7.2, -0.3, -6, -0.9]]);
@@ -93,11 +93,11 @@ const BOOT_PICTURES = {
     const ridge = [[-3.2, 2.9], [-2.4, 4], [-2, 3.5], [-1.2, 6.4], [-0.7, 4.5], [0.3, 4.9]], over = [[0.3, 4.9], [1, 4], [1.6, 5], [2.1, 4.4], [2.7, 5.4], [3.2, 3], [3.7, 2.4]];
     const down = [[3.7, 2.4], [4.4, 2.5], [4.8, 1.2], [5.4, 2], [6.2, 0.3], [6.8, 1.3], [7.6, 0], [8.2, 0.9], [9.2, -0.9], [9.8, 0], [10.8, -1.3], [11.4, -0.5], [12.4, -1.6], [14, -1.7]];
     line(letters, 0.42, ridge);
-    line("#101013", 0.42, over);
+    line(cloth, 0.42, over);
     line(letters, 0.42, down);
     // The band at the top
-    area("#1a1a1e", [[-20, 8.6], [40, 8.6], [40, 40], [-20, 40]]);
-    line("#34343a", 0.12, [[-20, 8.6], [40, 8.6]]);
+    area(band, [[-20, 8.6], [40, 8.6], [40, 40], [-20, 40]]);
+    line(seams, 0.12, [[-20, 8.6], [40, 8.6]]);
     words("LA GURTIVA", letters, [0, 10.2, 1.7, 10.6]);
   },
   gurtha: ({ accent, letters, stripes = accent }) => ({ g, area, line, words, weave }) => {
