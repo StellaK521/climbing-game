@@ -30,6 +30,7 @@ FACES.alex = [
   [[2.5, 20.8, -11.6], 0.6, [0, 0.06, 0]],
 ];
 
+LIFTED.alex = 0.38;   // lean arms, so his shoulder and sleeve do not puff up when he lifts them
 RESHAPED.alex = (at) => {
   // How far back his outline goes at each height, seen from the side
   const BACK = [[27.5, 0], [26, -0.25], [23.6, -0.25], [22.4, 0.05], [21.4, 0], [20.3, -0.1], [19.9, -0.12], [19.2, 0.15], [18.3, 0.55], [17.8, 0.75], [17.3, 0.9], [16.0, 0.95], [15.2, 0.92], [14.7, 0.75], [14.3, 0.95], [13.9, 1.35], [13.5, 1.3], [13.0, 1.15], [12.6, 0.95], [12.1, 0.5], [9, 0]], TIP = 0.52;
