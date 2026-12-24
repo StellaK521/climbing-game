@@ -8,6 +8,7 @@
 // are how good they are: 1 is as good as the girl or boy with every upgrade, and 1.1 is a tenth better. Endurance is chalk and
 // shoes together. These fill the bars in the shop, and count for real, see powers() in save.js. Characters are hard to unlock, so
 // they should be about as good as that, or a little better. power is a super power, see power.js.
+// id is in the saved games, so it stays the same when the name changes.
 // face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop.
 
 // The same text for the girl and the boy
@@ -15,7 +16,7 @@ const ABOUT_CLIMBER = "Just a simple climber who enjoys some casual dynoing.";
 
 const CHARACTERS = [
   {
-    id: "nishka", name: "Nishka", about: "An up and coming pro climber who is nimble and able to find some small holds to take a quick rest on.",
+    id: "nishka", name: "Nish", about: "An up and coming pro climber who is nimble and able to find some small holds to take a quick rest on.",
     open: true, strength: 0.9, endurance: 0.9, power: "rest",
     look: {
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
@@ -219,7 +220,7 @@ const JEWELS = {
   },
 };
 
-// Adding ?nishka to the address of the game starts it as Nishka, also when she is not open
+// Adding ?nishka to the address of the game starts it as Nish, also when she is not open
 const CHARACTER_TRIAL = CHARACTERS.find((c) => new URLSearchParams(location.search).has(c.id));
 if (CHARACTER_TRIAL) save.character = CHARACTER_TRIAL.id;
 // The character that was picked in the shop, if she can still be played

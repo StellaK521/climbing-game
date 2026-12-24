@@ -75,7 +75,7 @@ const SETTINGS = {
 
   // The giant seagulls on the sea cliff
   gullsFromMetres: 8,      // none below this
-  powerSeconds: 3,         // how long Nishka rests, see power.js
+  powerSeconds: 3,         // how long Nish rests, see power.js
   powerStrength: 0.5,      // how much of a full bar comes back in that time
   powerEvery: 30,          // seconds until she can do it, at the start of a climb and after every time
   gullEvery: 14,           // seconds of hanging on holds between them, more or less

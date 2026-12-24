@@ -489,13 +489,13 @@ function drawShop() {
     if (meeting) {
       const box = make("div", "character");
       nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?", climberStats(meeting));
-      // A lightning bolt, as on the button, in the text of everyone with a super power
+      // A lightning bolt in a circle, as on the button, beside the name of everyone with a super power
       if (meeting.power) {
-        const bolt = document.querySelector("#power svg").cloneNode(true);
-        bolt.removeAttribute("aria-hidden");
+        const bolt = make("i", "bolt", undefined, box);
         bolt.setAttribute("role", "img");
-        bolt.setAttribute("aria-label", "Has a super power.");
-        box.querySelector(".about").prepend(bolt, " ");
+        bolt.setAttribute("aria-label", "Has a super power");
+        bolt.append(document.querySelector("#power svg").cloneNode(true));
+        box.querySelector(".ask").before(bolt);
       }
       make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
       make("p", "", meeting.open ? "Everyone can climb as her for now. Later you will unlock her by climbing routes. She has no upgrades, and only winter clothes go over her own. In races you are your own girl or boy." : "You will unlock this climber by climbing routes.", box);
