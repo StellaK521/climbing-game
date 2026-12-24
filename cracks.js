@@ -6,7 +6,8 @@
 
 const CRACK = {
   step: 42,         // from one jam to the next: a hand goes up past the other one. The lower hand stays one jam below
-  below: 185, above: 28,   // how much of the crack is under the lowest jam, for her feet, and over the highest
+  below: 185, above: 28,   // how much of the crack is under the jam beside the first hold, and over the highest one
+  lower: 4,         // so many more jams under that one, down to the bottom. There her feet stand on the wall
   deep: 50,         // how deep it goes into the rock
   bed: 56,          // the wall is made anew this far to both sides of it
 };
@@ -34,9 +35,12 @@ function planCracks({ rnd, from, to, route, free, note, addHold, points }) {
     const near = points.find((p) => p.kind !== "platform" && !p.goat && barkDistance(p, path(first), first) < 90 && p.h < first + 10);
     const start = near ? null : { a: path(first) + (s * 63) / R, h: first - 34 };
     if (!clear || !free(out.a, out.h, 42) || (start && !free(start.a, start.h, 42))) continue;
-    for (let i = 0; i <= count; i++) {
-      const h = first + i * CRACK.step, p = { kind: "jam", a: path(h), h, rad: R, camA: path(h), r: 17, extra: true, crack, entry: i % 2 === 0 };   // she can get in at every second one
-      if (i) { p.down = crack.jams[i - 1]; p.down.up = p; }
+    // Jams all the way along it: she can get in at every one of them. None so low that she would stand in the ledge
+    for (let i = -CRACK.lower; i <= count; i++) {
+      const h = first + i * CRACK.step;
+      if (h < Math.max(crack.from + 30, from + 145)) continue;
+      const p = { kind: "jam", a: path(h), h, rad: R, camA: path(h), r: 17, extra: true, crack }, under = crack.jams[crack.jams.length - 1];
+      if (under) { p.down = under; under.up = p; }
       crack.jams.push(p);
       points.push(p);
     }

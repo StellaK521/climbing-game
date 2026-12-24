@@ -202,8 +202,12 @@ function pickTarget(pressed) {
   if (!dx && !dy) return;
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
   if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
+  // She can get into a crack anywhere: W and S go along it, as far as she can reach
+  const along = game.target && game.target.crack && !dx && pressed ? game.target[dy < 0 ? "up" : "down"] : null;
+  if (along && canReach(game.at, along)) { game.target = along; sound.choose(); tutorial.chose(); return; }
   // On a platform A and D walk, so W and S also go through the holds to the sides
-  const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
+  const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05)
+    .filter((o, i, all) => !o.p.crack || all.findIndex((q) => q.p.crack === o.p.crack) === i);   // each crack only once
   if (!options.length) return;
   const direction = dx + "," + dy;
   const now = options.findIndex((o) => o.p === game.target);
@@ -398,7 +402,7 @@ function collectCoins() {
 
 function land() {
   const { move } = game, p = move.to;
-  if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : move.to.crack ? "Your hand slipped out of the crack!" : "You missed the hold!", move); return; }
+  if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : move.to.crack ? "Your hand slipped out!" : "You missed the hold!", move); return; }
   if (p.kind === "platform" && game.mode !== "mantle") {
     // A hand is on the edge. Now she mantles up onto it: see mantle.js
     sound.grab();
@@ -442,7 +446,7 @@ function land() {
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
-    if (p.crack && !sameCrack(game.prev, p)) say(hint("Crack! Hold W to climb it", "Crack! Hold the up arrow"));
+    if (p.crack && !sameCrack(game.prev, p)) say(hint("Hold W to climb up", "Hold the up arrow to climb"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }
   }
@@ -652,34 +656,40 @@ function ring(x, y, r, colour, width, dash) {
 }
 
 const CRACK_COLOUR = "#7fdcff";
-// A small sign at every crack on the screen, so that they are easy to find
-function drawCrackSigns() {
-  ctx.font = "900 19px 'Roboto Condensed', sans-serif";
-  ctx.textAlign = "center";
-  ctx.lineWidth = 5;
+// A line around all of a crack that she can reach from here, because she can get in anywhere along it
+function drawCrackLine(jams) {
+  const size = unitSize(), low = jams[0], high = jams[jams.length - 1], path = low.crack.path;
+  const side = (s, from, to) => {
+    for (let i = 0; i <= 12; i++) {
+      const h = mix(from, to, i / 12), at = spotOf({ a: path(h), h, rad: R });
+      ctx.lineTo(at.x + s * 16 * size, at.y);
+    }
+  };
+  ctx.strokeStyle = CRACK_COLOUR;
+  ctx.lineWidth = 2.5;
   ctx.lineJoin = "round";
-  for (const { cracks = [] } of tree.sections) for (const c of cracks) {
-    if (c === game.at.crack || game.target && c === game.target.crack || c.from > view.h + 500 || c.to < view.h - 300) continue;
-    const p = c.jams.reduce((best, j) => (Math.abs(j.h - game.at.h - 20) < Math.abs(best.h - game.at.h - 20) ? j : best));
-    if (Math.cos(p.a - view.cam) < 0.5) continue;
-    const s = spotOf(p);
-    ctx.strokeStyle = "rgba(30,24,20,.85)";
-    ctx.strokeText("CRACK", s.x, s.y - 24);
-    ctx.fillStyle = CRACK_COLOUR;
-    ctx.fillText("CRACK", s.x, s.y - 24);
-  }
+  ctx.setLineDash([3, 6]);
+  ctx.lineDashOffset = -view.time * 14;
+  ctx.beginPath();
+  side(-1, low.h - 16, high.h + 16);
+  side(1, high.h + 16, low.h - 16);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 function drawTargets() {
   const chest = chestHere();
   if (!canMove() || game.bounce || (chest && chest.trampoline)) return;   // Space is for the trampoline there
   const size = unitSize();
-  drawCrackSigns();
+  const cracks = new Map();
   for (const p of tutorial.easy(reachable(game.at))) {
+    if (p.crack) { cracks.set(p.crack, [...(cracks.get(p.crack) || []), p]); continue; }
     if (p === game.target || (p.h < game.at.h - 60 && moveDistance(game.at, p) > SETTINGS.smallDynoDistance)) continue;   // far below: no ring
     const s = spotOf(p);
     if (onGym()) ring(s.x, s.y, p.r * size + 4, "rgba(40,20,8,.5)", 5, [3, 6]);   // so they show on the pale wood
-    ring(s.x, s.y, p.r * size + 4, p.crack ? CRACK_COLOUR : p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
+    ring(s.x, s.y, p.r * size + 4, p.goat ? "rgba(255,75,48,.95)" : isDyno(game.at, p) ? "rgba(255,170,70,.75)" : "rgba(255,250,225,.65)", 2.5, [3, 6]);
   }
+  for (const jams of cracks.values()) drawCrackLine(jams);
   if (!game.target) return;
   const s = spotOf(game.target), dyno = isDyno(game.at, game.target), on = game.aim && game.aim.on;
   const { goat, crack, over } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : crack ? CRACK_COLOUR : "#fffbe6";
@@ -690,13 +700,13 @@ function drawTargets() {
   }
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
-  if ((dyno || goat || crack || over) && !game.aim) {
+  if ((dyno || goat || over) && !game.aim) {
     ctx.font = "900 27px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#3a2317";
-    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : over ? "MANTLE" : "CRACK";
+    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : "MANTLE";
     ctx.strokeText(word, s.x, s.y - r - 11);
     ctx.fillStyle = colour;
     ctx.fillText(word, s.x, s.y - r - 11);
