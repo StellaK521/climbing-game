@@ -38,6 +38,8 @@ const SETTINGS = {
   snackEnergy: 35,         // strength you get back from one
   snackEnergyRipped: 22,   // the same for a ripped climber: big muscles need more than a snack
   snackEvery: 9,           // metres between them, more or less
+  snackAbovePlatform: 8,   // no bars this many metres above a platform or the ground: she has just rested there
+  snackBelowPlatform: 2.5, // and none this many metres below one, because she is about to rest
 
   // Moves (40 = 1 metre)
   reachDistance: 97,       // up to here a move is a reach, past it a dyno

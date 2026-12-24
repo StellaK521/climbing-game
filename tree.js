@@ -344,16 +344,21 @@ function planSection() {
   return { from: from.h, to: platform.h, points, branches, coins, vines, ladders, platforms, juts, finish: line ? tree.finish : null };
 }
 
-// Finishes the planned section and makes its 3D model.
-// Energy bars lie on some of the holds. Like chests, they have their own random numbers.
+// Is this hold one of the first above a platform, or one of the last below it?
+const nearRest = (p) => p.h < SETTINGS.snackAbovePlatform * PX || tree.platforms.some((d) =>
+  p.h > d.h - SETTINGS.snackBelowPlatform * PX && p.h < d.h + SETTINGS.snackAbovePlatform * PX && coveredBy(d, p.a, 1));
+
+// Energy bars lie on some of the holds, but not close to a platform. Like chests, they have their own random numbers.
 function planSnacks(section) {
   const luck = makeRandom(Math.floor(section.from * 7) + tree.seed), snacks = [], every = SETTINGS.snackEvery * PX;
-  const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && !p.finish && p.h > 200);
+  const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && !p.finish && !nearRest(p));
   // On the cliff they go all the way around, so there are more of them
   const rows = Math.round((section.to - section.from) / every), sides = Math.max(1, Math.round(R / 190));
+  // As many as fit in the whole section, but all of them in the part between the platforms
+  const low = section.from + SETTINGS.snackAbovePlatform * PX, high = section.to - SETTINGS.snackBelowPlatform * PX;
   for (let i = 0; i < rows; i++) {
     for (let k = 0; k < sides; k++) {
-      const h = section.from + (i + luck()) * every, a = ((k + luck()) / sides) * Math.PI * 2;
+      const h = mix(low, high, (i + luck()) / rows), a = ((k + luck()) / sides) * Math.PI * 2;
       const at = holds.filter((p) => Math.abs(p.h - h) < 90 && !snacks.some((s) => barkDistance(s.at, p.a, p.h) < 220))
         .sort((p, q) => barkDistance(p, a, h) - barkDistance(q, a, h))[0];
       if (at) snacks.push({ at, eaten: false });
@@ -362,6 +367,7 @@ function planSnacks(section) {
   return snacks;
 }
 
+// Finishes the planned section and makes its 3D model.
 // The one above it is planned first, to know which holds lead on.
 function addSection() {
   const section = tree.next;
