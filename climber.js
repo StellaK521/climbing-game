@@ -620,6 +620,7 @@ function placeClimber(at) {
 // Where a hand goes on a hold
 function gripPoint(p, out = V()) {
   const s = flat(p);
+  if (p.kind === "platform" && onCap() && p.deck.ledge && p.hole !== p.a) s.x = flat({ ...p, a: edgeAngle(p) + (p.side * 5) / R }).x;   // the near end of the ledge, not through it to the middle
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.crack) return crackSpot(p.crack, p.h, out);   // see cracks.js
@@ -809,6 +810,19 @@ function dynoFeet(dt, move) {
 const FEET_APART = 13;   // how far each foot is from the middle when she stands: almost right under the hip
 function standFeet(x, y, z, dt, speed = 12) {
   body.feet.forEach((f, i) => { f.step = f.place = null; follow(f, _w.set(x + (i ? FEET_APART : -FEET_APART), y + 8, z + (i ? 2 : -2)), speed, dt); });
+}
+
+// She hangs and climbs beside the ledges on El Capitan, never in them: see outOfLedges() in cap.js
+function besideLedges() {
+  const { chest, hips, hands, feet } = body;
+  for (const [w, room] of [[chest, 25], [hips, 27], [feet[0], 9], [feet[1], 9], [hands[0], 4], [hands[1], 4]]) {
+    _t.copy(w.p);
+    const way = outOfLedges(w.p, room, w === chest || w === hips ? "side" : null);
+    if (!way) continue;
+    _t.subVectors(w.p, _t).normalize();
+    const into = w.v.dot(_t);
+    if (into < 0) w.v.addScaledVector(_t, -into);
+  }
 }
 
 function hipsFollow(dt, tuck = 0, stiff = 120, damp = 11) {
@@ -1050,6 +1064,7 @@ function updateClimber(dt) {
     dangleFeet(dt, true);
   }
 
+  if (onCap() && ["hold", "reach", "dyno", "chute", "swept"].includes(mode) || mode === "mantle" && chest.p.y < move.to.h) besideLedges();
   easeJams(dt);
   easeFlat(dt);
   const pull = mode === "mantle" ? 0 : clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45);
@@ -1082,6 +1097,7 @@ function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, le
   if (d > length * 1.985) {
     d = length * 1.985;
     end.copy(start).addScaledVector(_dir, d);
+    if (onCap()) outOfLedges(end, 4);
   }
   _pole.copy(pole).normalize();
   _pole.addScaledVector(_dir, -_pole.dot(_dir));
@@ -1096,6 +1112,15 @@ function poseLimb(name, upper, lower, restUpper, restLower, start, end, pole, le
   }
   bend.copy(_pole);
   _mid.copy(start).addScaledVector(_dir, d / 2).addScaledVector(_pole, Math.sqrt(Math.max(0, length * length - (d * d) / 4)));
+  // An elbow or a knee that would be in a ledge turns away from it
+  if (onCap() && outOfLedges(_old.copy(_mid), 6)) {
+    const wide = Math.sqrt(Math.max(0, length * length - (d * d) / 4)), towards = (p) => {
+      p.addScaledVector(_dir, -p.dot(_dir));
+      if (p.lengthSq() > 0.01) _mid.copy(start).addScaledVector(_dir, d / 2).addScaledVector(bend.copy(p).normalize(), wide);
+    };
+    towards(_old.sub(start));
+    if (outOfLedges(_old.copy(_mid), 6, "side")) towards(_old.sub(_mid));
+  }
   upper.position.copy(start);
   upper.quaternion.setFromUnitVectors(_rest.copy(restUpper).applyQuaternion(base), _dir.subVectors(_mid, start).normalize()).multiply(base);
   lower.position.copy(_mid);

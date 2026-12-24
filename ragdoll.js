@@ -49,6 +49,10 @@ for (const s of SIDES) {
   ragdoll.joints["elbow" + s].end = ragdoll.joints["hand" + s];
   ragdoll.joints["knee" + s].end = ragdoll.joints["foot" + s];
 }
+{
+  const J = ragdoll.joints, pairs = SIDES.flatMap((s) => [["shoulder", "elbow"], ["elbow", "hand"], ["hip", "knee"], ["knee", "foot"], ["shoulder", "hip"]].map(([a, b]) => ({ a: J[a + s], b: J[b + s] })));
+  ragdoll.limbs = pairs;   // what is solid between two joints
+}
 const allJoints = Object.values(ragdoll.joints);
 
 // Lets go of everything. velocity is how she is moving at that moment.
@@ -79,12 +83,40 @@ function startRagdoll(velocity) {
     const v = turn.clone().cross(j.p.clone().sub(centre)).add(velocity);
     j.was.copy(j.p).addScaledVector(v, -RAG_STEP);
   }
-  Object.assign(ragdoll, { slide: false, deck: null, on: true, landed: false, hits: 0, time: 0, spare: 0, floor: null });
+  Object.assign(ragdoll, { slide: false, shove: 0, deck: null, on: true, landed: false, hits: 0, time: 0, spare: 0, floor: null });
   muscles.begin();
 }
 
 const RAG_STEP = 1 / 240;
 const _move = new THREE.Vector3(), _axis = new THREE.Vector3();
+
+// Out of the rock, without the speed that took her in. From the top she slides outwards, and then falls on
+const _bump = new THREE.Vector3();
+function bumpLedge(j) {
+  _bump.copy(j.p);
+  const way = outOfLedges(_bump, j.wide);
+  if (!way) return;
+  if (way === "top") {
+    if (!ragdoll.slide) sound.brush();
+    ragdoll.slide = true;
+    ragdoll.shove = 0.35;
+  }
+  _bump.sub(j.p);
+  const deep = _bump.length() || 1;
+  j.p.add(_bump);
+  j.was.add(_bump);
+  _bump.divideScalar(deep);
+  const into = _move.subVectors(j.p, j.was).dot(_bump);
+  if (into < 0) j.was.addScaledVector(_bump, into);
+}
+// The middle of an arm, a leg or her back can touch an edge too
+function bumpLimb(s) {
+  _bump.addVectors(s.a.p, s.b.p).multiplyScalar(0.5);
+  const wide = Math.min(s.a.wide, s.b.wide) * 0.9, x = _bump.x, y = _bump.y, z = _bump.z;
+  if (!outOfLedges(_bump, wide)) return;
+  _bump.x -= x; _bump.y -= y; _bump.z -= z;
+  for (const j of [s.a, s.b]) { j.p.add(_bump); j.was.addScaledVector(_bump, 0.9); }
+}
 
 function stepRagdoll() {
   const dt = RAG_STEP;
@@ -123,6 +155,10 @@ function stepRagdoll() {
     if (round === 2) muscles.knees();
   }
 
+  if (onCap() && !planks && !ragdoll.landed) {
+    for (const s of ragdoll.limbs) bumpLimb(s);
+    if (ragdoll.shove > 0 && (ragdoll.shove -= dt) <= 0) ragdoll.slide = false;
+  }
   leopard.hold();   // on the snowy mountain: see leopard.js
 
   const { deck } = ragdoll;
@@ -150,8 +186,10 @@ function stepRagdoll() {
       j.p.x -= (x / out) * pull * 0.35;
       j.p.z -= (z / out) * pull * 0.35;
     }
+    // On El Capitan the ledges are solid from every side: she bumps into them and slides off
+    if (onCap() && !planks && !ragdoll.landed) bumpLedge(j);
     // Planks are solid too: she lands on them, and slides off the edge
-    if (deck && deck !== iceBlock.from && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
+    if (deck && !deck.small && deck !== iceBlock.from && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
       if (!ragdoll.slide) { ragdoll.slide = true; sound.brush(); }
       j.p.y = j.was.y = deck.h + j.wide;
     }

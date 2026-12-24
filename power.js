@@ -90,7 +90,7 @@ const superPower = (() => {
         m.castShadow = m.receiveShadow = true;
         rig.add(m);
       }
-      const { small, holds = holdMaterial } = onGym() || !onRock() ? { small: HOLD_SHAPES.small } : onSnow() ? getSnowParts() : onSea() ? getSeaParts() : getCliffParts();
+      const { small, holds = holdMaterial } = onGym() || !onRock() ? { small: HOLD_SHAPES.small } : onSnow() ? getSnowParts() : onSea() ? getSeaParts() : onCap() ? getCapParts() : getCliffParts();
       const s = flat(p);
       m.geometry = small[0];
       m.material = holds;
