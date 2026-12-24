@@ -149,7 +149,7 @@ function makeModel() {
 
   // The body has a different shape for each build. Parts under clothes are left out.
   let shape, skinColour = SKINS[2], hem = 0;   // hem: where the top ends, and hides what is under it
-  const skins = {}, lipColour = { value: new THREE.Color("#000000") };   // black: the lips of the picture
+  const skins = {}, lipColour = { value: new THREE.Color("#000000") }, freckles = { value: 0 }, softNose = { value: 0 };   // black: the lips of the picture
   const underTheTop = (m) => { m.onBeforeRender = () => { underTop.value = hem; }; return m; };
   const skin = bend(undefined, undefined);
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
@@ -163,7 +163,7 @@ function makeModel() {
       for (const name in shape.geometry.attributes) g.setAttribute(name, name === "position" || name === "normal" ? shape.geometry.attributes[name].clone() : shape.geometry.attributes[name]);   // the hands move, see shapeHands
       Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       const m = ownCopy(skinMaterial(who, build)), compile = m.onBeforeCompile;
-      m.onBeforeCompile = (shader) => { shader.uniforms.lipColour = lipColour; compile(shader); };
+      m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, { lipColour, freckles, softNose }); compile(shader); };
       skins[shape.key] = [g, m];
     }
     [skin.geometry, skin.material] = skins[shape.key];
@@ -174,12 +174,14 @@ function makeModel() {
     const { hat, eyes } = measureHead(shape);
     for (const [group, fit] of [[hatPlace, hat], [eyesPlace, eyes]]) { group.scale.set(...fit.scale); group.position.set(...fit.move).multiplyScalar(SIZE); }
     eyeballs.geometry = headThing("eyes", shape);
-    lashes.geometry = own.lashes ? longLashes(shape, own.lashes) : headThing("lashes", shape);
-    const kind = who === "boy" || own.thickBrows ? "thickBrows" : "brows";
-    brows.geometry = own.browsStraight ? straightBrows(kind, shape, own.browsStraight) : headThing(kind, shape);
-    brows.material.map = pictureOf(kind);
+    lashes.geometry = own.lashes ? longLashes(shape, own.lashes, own.lashesSide) : headThing("lashes", shape);
+    const kind = who === "boy" || own.thickBrows ? "thickBrows" : "brows", special = ownBrows(own.face);
+    brows.geometry = special ? special.geometry : own.browsStraight ? straightBrows(kind, shape, own.browsStraight) : headThing(kind, shape);
+    brows.material.map = special ? special.map : pictureOf(kind);
     eyeColour.value.set(own.eyes || "#000000");
     lipColour.value.set(own.lips || "#000000");
+    freckles.value = own.freckles || 0;
+    softNose.value = own.softNose || 0;
     browColour = own.brows;
     const high = own.browsHigh || 1;   // bigger eyebrows grow from their middle
     brows.scale.set(SIZE, SIZE * high, SIZE);
@@ -232,7 +234,8 @@ function makeModel() {
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
-    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i);
+    const inSock = (i) => socked && onHand[i] < 0.5 && at[i * 3 + 1] < SOCK.top - 0.8;
+    const hidden = (i) => (coversHair(hat) && onHead[i] > 0.9 && inHat(i)) || covers.some((c) => c[i]) || inShoe(i) || inSock(i);
     const shown = [];
     for (let i = 0; i < index.length; i += 3) {
       if (!hidden(from[index[i]]) || !hidden(from[index[i + 1]]) || !hidden(from[index[i + 2]])) shown.push(index[i], index[i + 1], index[i + 2]);
@@ -529,17 +532,27 @@ function makeModel() {
       if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
     });
   }
-  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, get spikes() { return boots ? boots.spikes : 0; }, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, makeShoe };
+  // Football socks, which only some characters have. Snow boots go on without them
+  const socks = {};
+  let socked = false;
+  function wearSocks(on) {
+    socked = !!on && !boots;
+    if (socked && !socks[shape.key]) socks[shape.key] = [-1, 1].map((side) => bend(sockShape(shape, side), sockMaterial(side < 0)));
+    for (const key in socks) for (const m of socks[key]) m.visible = socked && key === String(shape.key);
+  }
+  return { get shape() { return shape; }, make, worn, armsDown, setBuild, shapeHands, hideCovered, twistForearms, liftArms, setLook, fitHair, placeFlower, settleGoggles, wearJewels, get spikes() { return boots ? boots.spikes : 0; }, root, bones, starts, head, hands, shoes, tails, sway, wear, thickness, setShoes, wearSocks, makeShoe };
 }
 let model = makeModel();
 rig.add(model.root);
 
 // look: who, build, skin, colour, hair, shoes and wearing (the clothes). A character also has "own", and can have any hair colour.
 function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
+  model.nod = own && own.nod;   // how far the head is bent down when standing in front of you
   model.setBuild(who, build, own);
   model.setLook({ skin: SKINS[skin] || skin, colour: HAIR_COLOURS[colour] || colour, hair });
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
   model.setShoes(shoes, bootsOn() ? wearing.boots : null);
+  model.wearSocks(own && own.socks);
   model.hideCovered();
   model.fitHair();
   model.placeFlower();
@@ -1347,7 +1360,7 @@ function drawClimberModel() {
     lookY = clamp((c.x - t.x) * 0.011, -0.6, 0.6);
     lookX = clamp((t.h - c.y - 35) * 0.006, -0.45, 0.65);
   }
-  if (front) { lookX = -0.02 + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
+  if (front) { lookX = -0.02 - (model.nod || 0) + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
   let tilted = 0;
   if (mode === "rest") ({ x: lookX, y: lookY, roll: tilted } = superPower.look());
   if (body.clap) { lookX += body.clap.nod; lookY += body.clap.look; }

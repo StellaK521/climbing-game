@@ -6,7 +6,8 @@
 //
 // colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). grip is the time on a hold: 1 is as long as the
 // girl or boy with every upgrade, and 1.1 is 10% longer, see secondsToHold() in game.js. strong gives every strength upgrade, and power is a super power, see power.js.
-// face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop.
+// socks in own gives football socks.
+// face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop, and boy writes "he" instead of "she" there.
 
 // The same text for the girl and the boy
 const ABOUT_CLIMBER = "Just a simple climber who enjoys some casual dynoing.";
@@ -19,6 +20,14 @@ const CHARACTERS = [
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
       wearing: { pants: "kit-nishka-pants", top: "kit-nishka-top", hat: "hat-none", eyes: "eyes-none" },
       own: { face: "nishka", eyes: "#3b2116", lips: "#bd5367", brows: "#0b0706", thickBrows: true, browsHigh: 1.22, browsFull: 1.45, browsStraight: 0.95, lashes: 1.32, jewels: ["earrings", "necklaces"] },
+    },
+  },
+  {
+    id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true, grip: 1, strong: true,
+    look: {
+      who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
+      wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },
+      own: { face: "jay", eyes: "#66776c", lips: "#d07c78", brows: "#6e4e32", lashes: 0.9, lashesSide: 0.45, freckles: 1, softNose: 1, nod: 0.2, socks: true },
     },
   },
 ];
@@ -118,10 +127,205 @@ Object.assign(GARMENTS, {
   splashTop: (item) => ({ ...GARMENTS.tank(item), material: patternMaterial(item) }),
 });
 
+// ---------- Jay's football kit ----------
+
+// The goats and the lightning are our own: no badge, name or mark of a real team or brand goes on it.
+// A goat that jumps to the left, in a box of 100 by 70
+function drawGoat(g, x, y, size) {
+  g.save();
+  g.translate(x, y);
+  g.scale(size / 100, size / 100);
+  g.lineCap = g.lineJoin = "round";
+  const limb = (wide, ...d) => { g.lineWidth = wide; g.beginPath(); g.moveTo(d[0], d[1]); for (let i = 2; i < d.length; i += 2) g.lineTo(d[i], d[i + 1]); g.stroke(); };
+  // Body, neck and head
+  g.beginPath();
+  g.moveTo(30, 27); g.quadraticCurveTo(52, 22, 74, 27); g.quadraticCurveTo(88, 30, 86, 43); g.quadraticCurveTo(76, 47, 66, 44); g.quadraticCurveTo(50, 51, 36, 47);
+  g.quadraticCurveTo(25, 43, 22, 30); g.lineTo(8, 29); g.quadraticCurveTo(3, 26, 8, 22); g.lineTo(20, 13); g.quadraticCurveTo(29, 12, 30, 27);
+  g.fill();
+  limb(5, 84, 31, 92, 20, 96, 21);                       // tail
+  limb(5, 33, 42, 20, 50, 9, 46);                      // front legs
+  limb(5, 40, 44, 32, 58, 20, 62);
+  limb(6, 78, 41, 86, 52, 80, 64);                     // back legs
+  limb(6, 71, 42, 73, 55, 62, 65);
+  limb(4, 10, 29, 8, 37);                                // beard
+  g.lineWidth = 5;                                       // horns
+  for (const d of [0, 6]) { g.beginPath(); g.moveTo(21 + d, 14); g.quadraticCurveTo(27 + d, -1, 43 + d, 5); g.stroke(); }
+  g.restore();
+}
+const KIT_GOLD = "#ecd3a8";
+function drawBolt(g, x, y, size) {
+  g.fillStyle = KIT_GOLD;
+  g.beginPath();
+  [[0.62, 0], [0.08, 0.58], [0.44, 0.56], [0.3, 1], [0.92, 0.36], [0.54, 0.39]].forEach(([a, b], i) => g[i ? "lineTo" : "moveTo"](x + (a - 0.5) * size, y + (b - 0.5) * size));
+  g.fill();
+}
+// A shield with three goats
+function drawCrest(g, x, y, size) {
+  const w = size * 0.4, h = size * 0.5, shield = (k) => { g.beginPath(); g.moveTo(x - w * k, y - h * k); g.lineTo(x + w * k, y - h * k); g.lineTo(x + w * k, y + h * 0.3); g.quadraticCurveTo(x + w * k * 0.96, y + h * 0.78, x, y + h * k); g.quadraticCurveTo(x - w * k * 0.96, y + h * 0.78, x - w * k, y + h * 0.3); g.closePath(); g.fill(); };
+  g.fillStyle = "#1a1530"; shield(1);
+  g.fillStyle = "#5b4d73"; shield(0.94);
+  g.fillStyle = "#2a2342"; shield(0.9);
+  g.fillStyle = "#c23a6e";
+  for (const [a, b] of [[-0.72, -0.76], [0.72, -0.44], [-0.72, -0.2], [0.72, 0.12], [-0.68, 0.34], [0.42, 0.62], [-0.3, 0.7]]) { g.beginPath(); g.arc(x + a * w, y + b * h, size * 0.017, 0, 7); g.fill(); }
+  g.fillStyle = g.strokeStyle = KIT_GOLD;
+  for (const [k, big] of [[-0.8, 0.43], [-0.19, 0.43], [0.4, 0.37]]) drawGoat(g, x - size * big / 2, y + k * h, size * big);
+}
+
+// The striped panel on the sides of the shirt and the shorts. "at" is -1 at its back edge and 1 at its front edge, "down" is how far down it is, and "panel" is more than 0 inside it.
+const SIDE_PANEL = `
+    if (panel > -0.5) {
+      const vec3 SKY = vec3(0.012, 0.482, 0.828), WINE = vec3(0.259, 0.012, 0.092), SAND = vec3(0.843, 0.659, 0.399), NIGHT = vec3(0.008, 0.007, 0.045), LILAC = vec3(0.259, 0.133, 0.399), OLIVE = vec3(0.170, 0.145, 0.064);
+      vec3 art = NIGHT;
+      // At the bottom upright stripes, and slanted ones over them
+      float low = down - bottom, stripes = 0.0;
+      art = over(art, OLIVE, min(low, 0.3 - abs(at + 0.72)));
+      art = over(art, SAND, min(low, 0.21 - abs(at + 0.2)));
+      art = over(art, LILAC, min(low, 0.17 - abs(at - 0.2)));
+      art = over(art, OLIVE, min(low, 0.16 - abs(at - 0.55)));
+      art = over(art, SAND, min(low, 0.2 - abs(at - 0.9)));
+      float along = down + at * slant, m = mod(along, 9.0);
+      vec3 slanted = NIGHT;
+      slanted = over(slanted, diffuseColor.rgb * 1.15, 0.45 - abs(m - 7.3));
+      slanted = over(slanted, SKY, 0.75 - abs(m - 1.55));
+      slanted = over(slanted, WINE, 0.6 - abs(m - 2.9));
+      slanted = over(slanted, SAND, 0.65 - abs(m - 4.15));
+      art = over(art, slanted, max(-low, min(1.9 - abs(along - bottom - 5.2), 9.0)));
+      c = over(c, art, panel);
+      c = line(c, c * 0.6, panel, 0.09);
+    }`;
+
+Object.assign(PATTERNS, {
+  // A ribbed collar, seams at the shoulders, bands around the sleeves, and the striped panel under the arms
+  kitTop: `
+    float ax = abs(p.x), neck = length(vec2(p.x, (p.y - 14.6) / 1.15)) - 7.4;
+    c *= 0.985 + 0.03 * sin(p.y * 7.0) * sin((p.x + p.z) * 7.0);
+    float at = clamp(-(p.z + 0.9) / 4.6, -1.3, 1.3), down = -8.0 - p.y, bottom = 18.0, slant = 2.6;
+    float panel = min(min(4.6 - abs(p.z + 0.9), down), min(19.0 - ax, ax - 6.0));` + SIDE_PANEL + `
+    c = over(c, A * (0.95 + 0.05 * sin(atan(p.x, p.z) * 90.0)), 1.7 - neck);
+    c = line(c, A * 0.7, neck - 1.8, 0.1);
+    if (p.y > -6.0) c = line(c, A * 0.7, ax - 15.6 - (4.0 - p.y) * 0.1, 0.12);
+    if (ax < 15.6) c = line(c, B, seg(vec2(ax, p.y), vec2(8.5, 8.4), vec2(15.4, 5.4)), 0.13);
+    c = line(c, A * 0.7, ax - 31.4, 0.13);
+    c = line(c, A * 0.7, p.y + 35.2, 0.12);`,
+  // The same panel down the outside of each leg
+  kitShorts: `
+    c *= 0.985 + 0.03 * sin(p.y * 7.0) * sin((p.x + p.z) * 7.0);
+    float across = (turn - 1.5) * wide, at = clamp(-across / 2.7, -1.3, 1.3), down = -37.0 - p.y, bottom = 27.0, slant = 1.6;
+    float panel = min(2.7 - abs(across), down);` + SIDE_PANEL + `
+    c = line(c, A * 0.7, p.y + 69.6, 0.13);
+    if (p.z < 0.0) c = line(c, A * 0.7, max(abs(p.x) - 0.1, -50.0 - p.y), 0.12);
+    c = over(c, A, p.y + 37.0);`,
+});
+
 const KITS = [
   { id: "kit-nishka-top", slot: "top", make: "splashTop", pattern: "splashTop", color: "#1c49c4", A: "#f1f3f8", B: "#0e1d56", print: { draw: drawSplash, size: [1024, 1536], front: true, clear: 1.85, ...SPLASH } },
   { id: "kit-nishka-pants", slot: "pants", make: "track", cut: "barrel", hem: -101, pattern: "whiteStripes", color: "#17181b", A: "#f2f2ef", B: "#08090a" },
+  { id: "kit-jay-top", slot: "top", make: "panelTee", pattern: "kitTop", color: "#564a6b", A: "#483d5a", B: "#8d7fa6", print: { draw: (g, w, h) => { drawBolt(g, w * 0.2, h * 0.36, h * 0.2); drawCrest(g, w * 0.775, h * 0.46, h * 0.46); }, size: [1200, 900], front: true, low: -12, wide: 20, tall: 15 } },
+  { id: "kit-jay-shorts", slot: "pants", make: "shorts", hem: -71, pattern: "kitShorts", color: "#564a6b", A: "#483d5a",
+    print: [{ draw: (g, w, h) => drawBolt(g, w / 2, h / 2, w * 0.8), size: [512, 512], leg: -1, turn: 0.45, low: -67.5, wide: 5 }, { draw: (g, w, h) => drawCrest(g, w / 2, h / 2, w * 0.98), size: [512, 512], leg: 1, turn: 0.45, low: -67.5, wide: 6 }] },
 ];
+
+// ---------- Socks ----------
+
+// White football socks with ribs, black bars at the back and letters on the outside. The picture goes around the leg from
+// the inside, over the front, the outside and the back.
+const SOCK = { top: -91.5, low: -110.5, thick: 0.42, around: 72, rows: 40, wide: 1024, tall: 768 };
+const sockPicture = (left) => makeCanvas(SOCK.wide, SOCK.tall, (g, w, h) => {
+  const black = "#15151a";
+  g.fillStyle = "#f4f4f2";
+  g.fillRect(0, 0, w, h);
+  // The bars get shorter and thinner further down
+  g.fillStyle = black;
+  for (let i = 0, y = h * 0.4; i < 8; i++) {
+    const tall = i < 2 ? 30 : 15 - i, half = w * (0.115 - i * 0.009);
+    g.fillRect(w * 0.75 - half, y, half * 2, tall);
+    y += tall + 9;
+  }
+  // A band from the edge, with letters under it that read upwards
+  g.fillRect(w * 0.4, 0, w * 0.055, h * 0.17);
+  g.save();
+  g.translate(w * 0.4275, h * 0.36);
+  if (!left) g.scale(-1, 1);
+  g.rotate(-Math.PI / 2);
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = `italic 900 58px "Arial Black", "Arial Rounded MT Bold", sans-serif`;
+  g.fillText("GURTH", 0, 3, h * 0.34);
+  g.restore();
+  // Ribs, and a smooth band around the top
+  for (let x = 0; x < w; x += w / 64) {
+    const shade = g.createLinearGradient(x, 0, x + w / 64, 0);
+    shade.addColorStop(0, "rgba(70, 74, 90, 0.34)"); shade.addColorStop(0.3, "rgba(70, 74, 90, 0)"); shade.addColorStop(0.75, "rgba(70, 74, 90, 0)"); shade.addColorStop(1, "rgba(70, 74, 90, 0.34)");
+    g.fillStyle = shade;
+    g.fillRect(x, h * 0.05, w / 64, h);
+  }
+  g.fillStyle = "rgba(70, 74, 90, 0.22)";
+  g.fillRect(0, h * 0.05, w, 4);
+});
+const sockMaterials = [];
+const sockMaterial = (left) => sockMaterials[+left] = sockMaterials[+left] || new THREE.MeshStandardMaterial({ map: makeTexture(sockPicture(left)), roughness: 0.95, side: THREE.DoubleSide });
+// A sock for one leg of a body: side is -1 for the left leg and 1 for the right one
+function sockShape(body, side) {
+  const { top, low, thick, around, rows } = SOCK, weigh = skinWeights(body), { at } = body, { from, index: skin } = bodyParts;
+  // The outline of the leg at a height: where the triangles of the skin cross it, as lines [x, z, x, z]
+  const outline = (y) => {
+    const lines = [];
+    for (let i = 0; i < skin.length; i += 3) {
+      const spots = [0, 1, 2].map((k) => from[skin[i + k]] * 3), cross = [];
+      if (spots.some((s) => at[s] * side < 1 || Math.abs(at[s + 1] - y) > 12 || onHand[s / 3] > 0.5)) continue;
+      for (let k = 0; k < 3; k++) {
+        const p = spots[k], q = spots[(k + 1) % 3];
+        if (at[p + 1] > y === at[q + 1] > y) continue;
+        const t = (y - at[p + 1]) / (at[q + 1] - at[p + 1]);
+        cross.push(mix(at[p], at[q], t), mix(at[p + 2], at[q + 2], t));
+      }
+      if (cross.length === 4) lines.push(cross);
+    }
+    return lines;
+  };
+  // How far it is from a spot inside to the outline
+  const reach = (lines, cx, cz, dx, dz) => {
+    let far = 0;
+    for (const [x1, z1, x2, z2] of lines) {
+      const bx = x2 - x1, bz = z2 - z1, d = dx * bz - dz * bx;
+      if (Math.abs(d) < 1e-9) continue;
+      const r = ((x1 - cx) * bz - (z1 - cz) * bx) / d, t = ((x1 - cx) * dz - (z1 - cz) * dx) / d;
+      if (r > far && t > -0.001 && t < 1.001) far = r;
+    }
+    return far;
+  };
+  const middle = (y) => {
+    const lines = outline(y), across = lines.flatMap((l) => [l[0], l[2]]), deep = lines.flatMap((l) => [l[1], l[3]]);
+    return [(Math.min(...across) + Math.max(...across)) / 2, (Math.min(...deep) + Math.max(...deep)) / 2];
+  };
+  const ankle = middle(-106), calf = middle(top), before = [], position = [], uv = [], bone = [], weight = [], index = [];
+  for (let j = 0; j <= rows; j++) {
+    // The first row is the inside of the edge, close to the skin
+    const y = j ? mix(top, low, (j - 1) / (rows - 1)) : top - 0.5, t = clamp((y - top) / (-106 - top), 0, 1), cx = mix(calf[0], ankle[0], t), cz = mix(calf[1], ankle[1], t);
+    const lines = outline(y), crease = 0.16 * Math.sin((y + 104) * 1.9) * smooth((-99 - y) / 3), above = j ? thick + crease + 0.12 * smooth((y - top + 1.1) / 0.5) : -0.15;
+    for (let i = 0; i <= around; i++) {
+      const a = (i / around) * Math.PI * 2, dx = -side * Math.cos(a), dz = -Math.sin(a);
+      // In the boot it does not follow the foot
+      const leg = before[i] = y < -104 ? Math.min(reach(lines, cx, cz, dx, dz) || 9, before[i]) : reach(lines, cx, cz, dx, dz), r = leg + above - 0.3 * smooth((-107 - y) / 1.5);
+      const p = [cx + dx * r, y, cz + dz * r], pull = weigh(...p), sum = pull.reduce((s, q) => s + q[1], 0);
+      position.push(...p.map((v) => v * SIZE));
+      uv.push(i / around, 1 - (top - y) / (top - low));
+      for (let k = 0; k < 4; k++) { bone.push(pull[k] ? pull[k][0] : 0); weight.push(pull[k] ? pull[k][1] / sum : 0); }
+      if (j < rows && i < around) {
+        const q = j * (around + 1) + i, down = q + around + 1;
+        index.push(...(side > 0 ? [q, q + 1, down, q + 1, down + 1, down] : [q, down, q + 1, q + 1, down, down + 1]));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(bone, 4));
+  g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weight, 4));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
 
 // ---------- Jewels ----------
 

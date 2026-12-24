@@ -182,11 +182,13 @@ function sculptedShape(name, body, press, bulk, back) {
     const root = roots[tail[i] - 1], shift = shifts[tail[i] - 1];
     for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500 + (shift ? shift[k] : 0);
     // Very short hair is tied to the four spots of the skin next to it. All bodies have the same spots.
-    if (tied) for (let n = i * 4; n < i * 4 + 4; n++) for (let k = 0; k < 3; k++) q[k] += skin[spots[n] * 3 + k] * shares[n] / 255;
+    // A style with short sides and long hair on top has the short part first.
+    const short = tied && i * 4 < spots.length;
+    if (short) for (let n = i * 4; n < i * 4 + 4; n++) for (let k = 0; k < 3; k++) q[k] += skin[spots[n] * 3 + k] * shares[n] / 255;
     else if (!root) move(q);
     const hold = tail[i] === 3 ? onBack(q[1]) : root ? onTail(q[1], root, tail[i] - 1) : onFace;
     // Very short hair is thin enough to keep its place under a hat
-    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(tied ? [...q] : q, Boolean(root)));
+    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(short ? [...q] : q, Boolean(root)));
     if (tail[i] === 3 && q[1] < 23) {
       // Loose locks lie on the shoulders, and over the collar and the back of a jacket
       const down = smooth((17 - q[1]) / 6), far = distance(...q), behind = back ? smooth((q[2] + 1) / 5) : 0, on = mix(far, lieOn(far, 0.4 + bulk * (1 - behind)), down);
