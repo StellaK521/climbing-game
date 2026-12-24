@@ -70,6 +70,9 @@
     <button data-sound="background" role="switch">Background noise <i></i></button>
   </div>
 
+  <!-- Puts the game on the home screen of a phone: see install.js -->
+  <button id="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 17v3.5h15V17"/></svg>Install</button>
+
   <!-- Start screen -->
   <div id="title">
     <h1><img src="title.webp" alt="Dyno Dash" width="880" height="659" fetchpriority="high" draggable="false">
@@ -114,6 +117,16 @@
     <textarea id="code-paste" rows="4" aria-label="Paste a save code" autocomplete="off" spellcheck="false"></textarea>
     <p id="code-words" role="status"></p>
     <div class="row"><button id="code-use">Use this code</button><button id="code-close">Close</button></div>
+  </div>
+
+  <!-- How to put the game on the home screen, for browsers that do not let a button do it: see install.js -->
+  <div id="install-help" role="dialog" aria-label="Install Dyno Dash">
+    <h2>Install Dyno Dash</h2>
+    <p>Play in full screen, from an icon on your home screen. It's free.</p>
+    <div id="install-code" hidden><p>Your coins and clothes stay in this browser. Copy your save code first, then paste it in the app.</p><button class="tied">Save code</button></div>
+    <button id="install-now" class="big" hidden>Install</button>
+    <ol></ol>
+    <div class="row"><button id="install-link" class="bolted" hidden>Copy the link</button><button id="install-close">Close</button></div>
   </div>
 
   <!-- Racing friends: see party.js -->
@@ -234,5 +247,6 @@
   <script src="gulls.js"></script>
   <script src="save-code.js"></script>
   <script src="share.js"></script>
+  <script src="install.js"></script>
 </body>
 </html>
