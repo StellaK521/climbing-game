@@ -69,7 +69,7 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 [data-who] { font-size: 25px; padding: 9px 30px 12px; }
 .shelves { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding: 2px 2px 8px; background: #2b1a11; }
 .shelves button { min-width: 0; padding: 4px 9px 6px; font-size: 16px; }
-#shop .who { display: flex; gap: 8px; }
+#shop .who { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The climber you are on: the name, a question mark and what it tells */
 .character { margin-top: 16px; }
 .character .name { margin-bottom: 10px; }
@@ -182,6 +182,14 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #over p { margin: 4px 0; }
 #over .earned { margin-bottom: 20px; }
 #over .row { justify-content: center; }
+#prize { margin: 0 0 20px; padding: 12px; border: 3px dashed var(--sun); border-radius: 10px; }
+#prize[hidden], .race-over #prize { display: none; }
+#prize b { display: block; font-size: 23px; line-height: 1.2; color: var(--sun); }
+#prize button { margin-top: 10px; }
+#prize button[hidden] { display: none; }
+@media (max-height: 460px) { #prize { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; padding: 5px; } #prize b { font-size: 17px; } #prize button { margin: 0; font-size: 15px; } }
+/* The chest on the summit: see summit.js */
+.on-top #height, .on-top #strength, .on-top #help, .on-top #touch-help, .on-top #pad, .on-top #grab, .on-top #power, .on-top #boosts, .on-top #danger { visibility: hidden; }
 /* The snowy mountain asks for a jacket or fleece, snow pants and goggles */
 #warm { display: none; position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 92vw); max-height: 94vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--panel); text-align: center; animation: drop .35s; }
 .on-warm #warm { display: block; }

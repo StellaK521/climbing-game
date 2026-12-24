@@ -441,11 +441,7 @@ function land() {
   if (p.kind === "platform") {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
-    if (p.top) {
-      if (onCap()) coinBurst.start(body.chest.p, 10, SETTINGS.capTopCoins / 10);
-      endGame("You reached the top!");
-      return;
-    }
+    if (p.top) { summit.arrive(endGame("You reached the top!")); return; }
     startWalking(game.at);
     if (onGym()) gymLevels.noteBest();
     if (p.deck.name) say(p.deck.name + "!");   // the famous ledges of El Capitan
@@ -531,14 +527,39 @@ function endGame(reason) {
   const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
   if (best) save.bests[id] = metres;
   save.runs++;
+  // The character that is won by getting here. Who was up here before there were prizes gets to see it too
+  const prize = (!race.on && CHARACTERS.find((c) => c.prize && c.prize.map === id && metres >= c.prize.metres && !save.won.includes(c.id))) || null;
+  if (prize) save.won.push(prize.id);
   storeSave();
   const box = $("over");
+  showPrize(prize);
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
+  return prize;
+}
+
+// The character that was just won, on the screen after the climb, with a button to climb as them
+function showPrize(who) {
+  const box = $("prize"), button = box.querySelector("button");
+  box.hidden = !who;
+  if (!who) return;
+  box.querySelector("b").textContent = `You unlocked ${who.name}!`;
+  button.hidden = false;
+  button.textContent = `Climb as ${who.name.split(" ")[0]}`;
+  button.onclick = () => {
+    button.blur();
+    save.character = who.id;
+    storeSave();
+    dressClimber();
+    summit.become();
+    button.hidden = true;
+    box.querySelector("b").textContent = `You are ${who.name} now!`;
+    sound.buy();
+  };
 }
 
 // A and D walk around the tree while she stands on a platform
@@ -611,7 +632,7 @@ function update(realDt) {
     if (game.landed) game.landTime += realDt;
     if (game.mode === "fall") skipLongFall();
     // The score comes up once she lies on the ground, or the shark or the snow leopard is gone
-    if (!game.scored && (game.mode === "fall" ? (onSea() ? shark.done : leopard.on ? leopard.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && !podium.coming && game.overTime > 1.05)) {
+    if (!game.scored && !summit.busy() && (game.mode === "fall" ? (onSea() ? shark.done : leopard.on ? leopard.done : game.landTime > 1.3) || game.overTime > 12 : !race.won && !podium.coming && game.overTime > 1.05)) {
       game.scored = true;
       showScreen("over");
       game.newBest ? sound.best() : sound.over();
@@ -666,6 +687,7 @@ function update(realDt) {
   if (game.aim) updateAim(dt);
   if (!iceBlock.on || game.over) updateClimber(dt);   // frozen: she keeps still
   iceBlock.update(dt);
+  summit.update(dt);
   shark.update(dt);
   leopard.update(dt);
   collectCoins();
@@ -807,6 +829,7 @@ function draw(dt = 1 / 60) {
   drawDragonModel();
   drawGoats();
   drawChests();
+  summit.draw();
   remote.draw(dt);
   updateCloseShadows();
   // Shadows are more than half of the drawing, so on a phone or a slow computer they are made anew every other frame
@@ -823,6 +846,7 @@ function draw(dt = 1 / 60) {
   drawSwipe();   // see juts.js
   drawAimLine();
   drawBoosts();
+  summit.drawWords();
   drawHud();
   tutorial.draw();
 }

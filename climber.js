@@ -164,6 +164,7 @@ function makeModel() {
       Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       const m = ownCopy(skinMaterial(who, build)), compile = m.onBeforeCompile;
       m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, { lipColour, freckles, softNose }); compile(shader); };
+      if (own.paint) PAINTED[own.face](m, own.paint);
       skins[shape.key] = [g, m];
     }
     [skin.geometry, skin.material] = skins[shape.key];
@@ -188,7 +189,8 @@ function makeModel() {
     brows.material.opacity = own.browsFull || 1;   // more than 1 makes the thin hairs darker
     brows.material.alphaTest = own.browsFull ? 0.2 : 0;   // without the faint edge that this gives
     brows.material.needsUpdate = true;
-    brows.position.y = BROWS * (1 - high) * SIZE;
+    const up = own.browsUp || 0;   // higher on the forehead, and a little forward so that they stay on top of the skin
+    brows.position.set(0, ((own.browsAt || BROWS) * (1 - high) + up) * SIZE, -0.75 * up * SIZE);
   }
   // Hands are half closed to hold on, hang loosely when they hold nothing, and open to clap and wave.
   // "now" has the left and the right hand, each as [how relaxed, how open], from 0 to 1.
@@ -489,6 +491,7 @@ function makeModel() {
   let shoeLevel = 0, boots = null;
   // The right shoe of a pair, or the left one, which is its mirror image
   function makeShoe(level, left = false) {
+    if (OWN_SHOES[level]) return OWN_SHOES[level]()[left ? 0 : 1];
     if (!shoesMade[level]) {
       const s = shoeShape(level);
       shoesMade[level] = { geometry: makeShape(s.parts, s), material: s.material };
@@ -529,7 +532,12 @@ function makeModel() {
     shoeLevel = boots ? 1 : level;   // the bare foot is left out inside
     shoes.forEach((g, i) => {
       g.children[0].visible = level > 0;   // or barefoot
-      if (level) { const { geometry, material } = makeShoe(level, !i); Object.assign(g.children[0], { geometry, material }); }
+      if (!level) return;
+      const { geometry, material, laces = [], laceMaterial } = makeShoe(level, !i), shoe = g.children[0];
+      if (shoe.geometry === geometry) return;
+      Object.assign(shoe, { geometry, material });
+      shoe.clear();
+      if (laces.length) shoe.add(...laces.map((lace) => new THREE.Mesh(lace, laceMaterial)));
     });
   }
   // Football socks, which only some characters have. Snow boots go on without them
@@ -895,15 +903,15 @@ function updateClimber(dt) {
       handToAim(hands[aim.hand], dt);
       follow(hands[1 - aim.hand], _w.set(chest.p.x + (aim.hand ? -34 : 34), chest.p.y - 30, chest.p.z - 14), 10, dt);
     } else if (aim) hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 29 : -29), chest.p.y - 52, chest.p.z + 32), 9, dt));
-  } else if (mode === "title" || mode === "won") {
+  } else if (mode === "won") {
+    summit.pose(dt);   // see summit.js
+  } else if (mode === "title") {
     const s = flat(at), breathe = Math.sin(view.time * 2.2) * 1.2;
     _hang.set(s.x, at.h + STAND - 2 + breathe, s.z);
     spring(chest, _hang, 90, 12, dt);
     hipsFollow(dt);
     standFeet(s.x, at.h, s.z, dt);
-    if (mode === "won") {
-      hands.forEach((w, i) => follow(w, _w.set(chest.p.x + (i ? 38 : -38), chest.p.y + 58 + Math.sin(view.time * 8 + i) * 5, s.z), 10, dt));
-    } else if (mode === "title" && (game.shopping || (!isGirl() && Math.sin(view.time * 0.9) <= 0.1))) {
+    if (game.shopping || (!isGirl() && Math.sin(view.time * 0.9) <= 0.1)) {
       // Both arms hang down
       hands.forEach((w, i) => follow(w, hangingHand(i ? 1 : -1, s), 9, dt));
     } else {

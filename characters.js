@@ -1,5 +1,5 @@
-// Characters: climbers with a look of their own, in the Climber part of the shop. Later they will be unlocked by climbing
-// routes. They have no upgrades, and of the clothes in the shop only the winter ones. Until then "open" lets everyone play one, with "Locking soon" in the shop. Without it the shop only shows them.
+// Characters: climbers with a look of their own, in the Climber part of the shop. One with a "prize" has to be won: by climbing
+// to that many metres on that map. The others will be unlocked by climbing routes later. They have no upgrades, and of the clothes in the shop only the winter ones. Until then "open" lets everyone play one, with "Locking soon" in the shop. Without it the shop only shows them.
 //
 // To add one, add a line to CHARACTERS. Their clothes are in KITS: those work like CLOTHES in clothes.js, but are not for sale.
 // Do not copy the face, the name, the sponsors or the team clothes of a real person who did not agree to it.
@@ -32,6 +32,17 @@ const CHARACTERS = [
       who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
       wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },
       own: { face: "jay", eyes: "#66776c", lips: "#d07c78", brows: "#6e4e32", lashes: 0.9, lashesSide: 0.45, freckles: 1, softNose: 1, nod: 0.2, socks: true },
+    },
+  },
+  {
+    // His face, clothes, bag and shoes are in alex.js. Endurance 17 / 11 fills the whole bar in the shop, and strength 1 is the ripped climber
+    id: "alex", name: "Alex Gurthold", about: "A calm climber who feels at home on the biggest walls in the world, and hardly ever gets tired.", boy: true,
+    prize: { map: "cap", metres: 900, how: "Complete El Capitan to unlock Alex Gurthold. Climb all the way to the summit, 900 metres up, and he is yours to keep." },
+    strength: 1, endurance: 17 / 11,
+    look: {
+      who: "boy", build: 3, skin: "#e0a78a", colour: "#2a1b14", hair: "alexchop", shoes: 7,
+      wearing: { pants: "kit-alex-black", top: "kit-alex-tee", hat: "hat-none", eyes: "eyes-none", bag: "bag-alex" },
+      own: { face: "alex", eyes: "#6b4526", lips: "#bb7f6c", brows: "#2b1a12", browsFull: 1.35, browsHigh: 1.55, browsAt: 22.9, browsUp: 0.38, lashes: 0.3, paint: { stubble: 0.65, lines: 1, warm: 0.6 } },
     },
   },
 ];
@@ -428,8 +439,10 @@ const JEWELS = {
 // Adding ?nishka to the address of the game starts it as Nish, also when she is not open
 const CHARACTER_TRIAL = CHARACTERS.find((c) => new URLSearchParams(location.search).has(c.id));
 if (CHARACTER_TRIAL) save.character = CHARACTER_TRIAL.id;
+// Can you climb as this character? The best climb on the map tells if a prize was won, so nothing more has to be saved
+const hasCharacter = (c) => c.open || Boolean(c.prize && save.bests[c.prize.map] >= c.prize.metres);
 // The character that was picked in the shop, if she can still be played
-const pickedCharacter = () => CHARACTERS.find((c) => c.id === save.character && (c.open || c === CHARACTER_TRIAL)) || null;
+const pickedCharacter = () => CHARACTERS.find((c) => c.id === save.character && (hasCharacter(c) || c === CHARACTER_TRIAL)) || null;
 // Not in a race: there everyone is equal, and climbs as their own girl or boy
 const playingAs = () => (race.on || party.on ? null : pickedCharacter());
 
@@ -440,5 +453,5 @@ function dressCharacter(character, tries) {
   const { look } = character, wearing = { ...look.wearing, ...(character === pickedCharacter() ? winterClothes() : {}) };
   if (tries) wearing[tries.slot] = tries.id;
   dressModel({ ...look, wearing });
-  chalkBag.wear("bag-none");
+  chalkBag.wear(wearing.bag || "bag-none");
 }

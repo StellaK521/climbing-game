@@ -771,6 +771,7 @@ const HAIRS = [
   { id: "bald", name: "Bald" },
   { id: "lowpony", name: "Low ponytail", tails: "one", room: 2.6, character: true },   // only for characters
   { id: "mop", name: "Mop", dull: true, character: true },
+  { id: "alexchop", name: "Choppy", character: true },
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
@@ -795,6 +796,8 @@ function shoeKit(g) {
   const stroke = (colour, wide, ...p) => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
   return { area, stroke };
 }
+// Pairs with a shape and material of their own, by number: they give [left, right], each with laces. See alex.js
+const OWN_SHOES = {};
 const SHOE_PICTURES = [
   // Blue, white and sand: knitted, with straps that cross and rubber around the toe
   (g, name) => {

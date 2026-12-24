@@ -386,26 +386,29 @@ const _boost = new THREE.Vector3();
 
 // ---------- On the screen ----------
 
+// The key to press, above a spot
+function drawPrompt(spot, key, words) {
+  const p = toScreen(spot), y = p.y + Math.sin(view.time * 4) * 3;
+  ctx.font = "900 24px 'Roboto Condensed', sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const cap = key === "E" ? 34 : ctx.measureText(key).width + 20, wide = cap + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
+  ctx.fillStyle = "rgba(38,22,14,.84)";
+  ctx.beginPath(); ctx.roundRect(x - 13, y - 25, wide + 26, 50, 15); ctx.fill();
+  ctx.fillStyle = "#fff6df";
+  ctx.beginPath(); ctx.roundRect(x, y - 17, cap, 34, 8); ctx.fill();
+  ctx.fillText(words, x + cap + 10, y + 1);
+  ctx.fillStyle = "#3a2317";
+  ctx.textAlign = "center";
+  ctx.fillText(key, x + cap / 2, y + 1);
+  ctx.textBaseline = "alphabetic";
+}
 function drawBoosts() {
   drawDoubleCoins();
   const chest = chestHere();
   if (chest && !touch.on) {   // on a touch screen there is a button for it
-    // The key to press, above the chest
-    const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 62 }), p = toScreen({ x: s.x, y: s.h, z: s.z }), y = p.y + Math.sin(view.time * 4) * 3;
-    ctx.font = "900 24px 'Roboto Condensed', sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    const [key, words] = chest.trampoline ? ["Space", "Jump"] : ["E", "Open"], cap = key === "E" ? 34 : ctx.measureText(key).width + 20;
-    const wide = cap + 10 + ctx.measureText(words).width, x = p.x - wide / 2;
-    ctx.fillStyle = "rgba(38,22,14,.84)";
-    ctx.beginPath(); ctx.roundRect(x - 13, y - 25, wide + 26, 50, 15); ctx.fill();
-    ctx.fillStyle = "#fff6df";
-    ctx.beginPath(); ctx.roundRect(x, y - 17, cap, 34, 8); ctx.fill();
-    ctx.fillText(words, x + cap + 10, y + 1);
-    ctx.fillStyle = "#3a2317";
-    ctx.textAlign = "center";
-    ctx.fillText(key, x + cap / 2, y + 1);
-    ctx.textBaseline = "alphabetic";
+    const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 62 });
+    drawPrompt({ x: s.x, y: s.h, z: s.z }, ...(chest.trampoline ? ["Space", "Jump"] : ["E", "Open"]));
   }
   if (boosted("magnet") && !game.over) {
     // Rings that close in on her
