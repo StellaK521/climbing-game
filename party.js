@@ -27,7 +27,7 @@ function cleanLook(look) {
   const l = look && typeof look === "object" ? look : {}, who = l.who === "boy" ? "boy" : "girl", wearing = {};
   const first = { pants: "pants-jeans", top: "top-tank", hat: "hat-none", eyes: "eyes-none", boots: "boots-none" };
   for (const slot in first) {
-    const item = clothesById(l.wearing?.[slot]);
+    const id = l.wearing?.[slot], item = clothesById(NEW_BOOTS[id] || id);
     wearing[slot] = item && item.slot === slot && canWear(item, who) ? item.id : first[slot];
   }
   return {

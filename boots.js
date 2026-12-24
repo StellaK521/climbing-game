@@ -1,5 +1,5 @@
 // The snow boots, in two kinds. "gurtiva" is a low, soft one with a zip, a mountain on its side and spikes under
-// the sole. "gurtha" is a higher one with a strap, a dial that pulls the laces tight, and two loops at the top.
+// the sole, and the only kind in the shop now. "gurtha" is a higher one with a strap, a dial that pulls the laces tight, and two loops at the top.
 // The lower part moves with the foot and the shaft with the shin. They go over the climbing shoes, which keep their grip.
 
 const BOOT_WIDE = 7.4;   // room for the ankle, from the middle of the shin

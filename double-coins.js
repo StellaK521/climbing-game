@@ -1,6 +1,6 @@
 // The double coins boost: a glowing star with X2 in it. While it is on, every coin counts for two.
 // The coins themselves are given in takeCoin (game.js) and coinBurst (coin-burst.js).
-
+// The coins themselves are given in takeCoin (game.js) and coinBurst (coin-burst.js).
 const coinTimes = () => (boosted("double") ? 2 : 1);
 const coinLabels = [];   // the "+2" that goes up from each coin: { since, spot, words }
 
@@ -8,11 +8,9 @@ function coinLabel(spot, worth) {
   if (coinTimes() > 1) coinLabels.push({ since: view.time, spot, words: `+${worth}` });
 }
 
-// The corner says how much a coin is worth, when that is more than one. On the snowy mountain it always does
+// The corner says "Coins ×2" while it is on, and a "+2" goes up from each coin
 function drawDoubleCoins() {
-  const on = coinTimes() > 1 && !game.over, purse = $("purse"), words = `Coins ×${coinWorth() * coinTimes()}`, sign = purse.querySelector("em");
-  purse.classList.toggle("double", on);
-  if (sign.textContent !== words) sign.textContent = words;
+  $("purse").classList.toggle("double", coinTimes() > 1 && !game.over);
   while (coinLabels.length && view.time - coinLabels[0].since > 0.8) coinLabels.shift();
   for (const { since, spot, words: plus } of coinLabels) {
     const t = view.time - since, p = toScreen(spot), size = 30 * Math.min(1, t / 0.1);
