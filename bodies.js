@@ -84,6 +84,8 @@ const FACES = {
 };
 // Some characters need more than that: a function that moves the spots of the whole body, see alex.js
 const RESHAPED = {};
+// How much the muscles of a lifted arm swell, for characters with thinner arms than the ripped guy. 1 is as much as his
+const LIFTED = {};
 // And marks on the skin, such as stubble: a function that adds them to the material. "paint" in own says how strong they are
 const PAINTED = {};
 function shapeFace(at, face) {
@@ -169,7 +171,7 @@ const bodyShape = (() => {
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
       const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale)));
-      if (ordinary) for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] += at[i] - ordinary[i];   // the same change for the lifted arms
+      if (ordinary) for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] = at[i] + (to[i] - ordinary[i]) * (LIFTED[face] ?? 1);   // the same change for the lifted arms
       geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
