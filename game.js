@@ -441,7 +441,11 @@ function land() {
   if (p.kind === "platform") {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
-    if (p.top) { endGame("You reached the top!"); return; }
+    if (p.top) {
+      if (onCap()) coinBurst.start(body.chest.p, 10, SETTINGS.capTopCoins / 10);
+      endGame("You reached the top!");
+      return;
+    }
     startWalking(game.at);
     if (onGym()) gymLevels.noteBest();
     if (p.deck.name) say(p.deck.name + "!");   // the famous ledges of El Capitan
@@ -533,7 +537,7 @@ function endGame(reason) {
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
-  box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
+  box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
 }
 

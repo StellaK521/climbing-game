@@ -1,5 +1,6 @@
 // The coins for a goat or a seagull: they jump out of the spot where it was, with "+5" above them, and then fly
-// one by one to the coins in the corner. You have them at once: this only shows it.
+// one by one to the coins in the corner. You have them at once: this only shows it. The prize for the top of
+// El Capitan comes in the same way.
 // This file adds to game.js, so it has to come after it.
 
 const coinBurst = (() => {
@@ -21,8 +22,7 @@ const coinBurst = (() => {
   }
 
   // Gives the coins, and lets them jump out of a spot
-  function start(spot, count) {
-    const worth = coinTimes();   // see double-coins.js
+  function start(spot, count, worth = coinTimes()) {   // see double-coins.js
     save.coins += count * worth;
     game.earned += count * worth;
     // Never outside the picture, or behind the buttons
