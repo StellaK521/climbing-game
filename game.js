@@ -358,12 +358,9 @@ const wornOut = () => game.strength < maxStrength() * SETTINGS.emptyBar;
 
 // How long she can stay on a hold. Being tired and being high up both make it shorter.
 function secondsToHold() {
-  // A character holds on as if everything was bought. grip is in characters.js
-  const who = playingAs(), strength = who ? game.strength / maxStrength() * maxStrength(BEST_UPGRADES.strength) : game.strength;
-  const grip = who ? gripTime(BEST_UPGRADES.shoes) * who.grip : gripTime();
-  const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, strength / 100);
+  const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, game.strength / 100);
   const high = onCap() ? mix(1, SETTINGS.capHoldLeast, cap.hard(game.at.h)) : 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
-  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * grip * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
+  return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * gripTime() * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
 }
 
 // On a ladder or in a crack: hold W or S to go up or down. No aiming needed, but in a crack every hand costs strength.

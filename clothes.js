@@ -733,7 +733,7 @@ const underHat = (hat, knot, round) => (x, y, z) => {
 };
 
 // Climbing shoes. Pair 0 is barefoot, and the first upgrade in the shop gets pair 1 (see shoePair in save.js). To add a better
-// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js. The last one is not for sale: Nishka wears it.
+// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js. The last one is not for sale: Nish wears it.
 //
 // Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
 // sides of the shoe. The heel is at 15 across, the toe at 850, the sole at 410 down and the ankle at 100.
@@ -832,7 +832,7 @@ const SHOE_PICTURES = [
     stroke("#77787c", 6, 30, 20, 200, 20);
     name(222, 250, 0.86, 44, dark, 285);
   },
-  // Nishka's: black with a grey heel, a purple strap, and loops in green and purple. "inner" is the side of the other foot
+  // Nish's: black with a grey heel, a purple strap, and loops in green and purple. "inner" is the side of the other foot
   (g, name, inner) => {
     const { area, stroke } = shoeKit(g), black = "#1b1b1d", rubber = "#262629", line = "#0b0b0c", grey = "#a6a7aa", purple = "#8a5cd0", green = "#2b9482";
     const bolt = (x, y, size, colour) => area(colour, ...[[2, -10], [-6, 2], [-1, 2], [-3, 10], [6, -3], [1, -3]].flatMap(([a, b]) => [x + a * size, y + b * size]));
@@ -878,7 +878,7 @@ const SHOE_PICTURES = [
   },
 ];
 // Loops to pull a shoe on: how far across, how wide, how high and how far back the middle is, and how high and deep it is.
-// A shoe has one at the heel, but Nishka's have two there, and one on the tongue
+// A shoe has one at the heel, but Nish's have two there, and one on the tongue
 const SHOE_LOOPS = { 5: [[1.75, 1, 3.8, 6.4, 2.8, 0.85], [-1.25, 1, 3.8, 6.4, 2.8, 0.85], [0.2, 0.9, 4.7, -3.1, 1.8, 0.75]] };
 // Where a spot on a shoe is in its picture
 const onShoePicture = (y, z) => [15 + (6.8 - z) * 34, 410 - (y + 6.8) * 37];

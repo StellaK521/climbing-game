@@ -1,4 +1,4 @@
-// The super powers of the characters. For now there is one, Nishka's: she puts one foot high, reaches the other far out
+// The super powers of the characters. For now there is one, Nish's: she puts one foot high, reaches the other far out
 // to a hold, hangs there on long arms, brushes her hand on her trousers for chalk, and gets part of her strength back.
 // The game is in the mode "rest" while she does. The numbers are in settings.js.
 //
