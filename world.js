@@ -52,9 +52,13 @@ const SEA_SKY = [[0, "#6f9fc0", "#dfe7ea", "#e4ecf1"], [60, "#4d8fc6", "#dce8ef"
 // Inside the gym there is no sky, but the haze in the hall has a colour
 const GYM_SKY = [[0, "#3a2f27", "#a89b89", "#fff0dc"], [1, "#3a2f27", "#a89b89", "#fff0dc"]].map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]);
 
+// On El Capitan it is early in the morning at the bottom, and a clear day at the top
+const CAP_SKY = [[0, "#5b8fc4", "#f6d9b8", "#f3e6da"], [200, "#4c93d6", "#eee3d2", "#eef0ee"], [450, "#3583d8", "#d9ebf7", "#e9f3fc"], [900, "#2470d0", "#cfe6f8", "#e9f3fc"]]
+  .map(([m, ...colours]) => [m, ...colours.map((c) => new THREE.Color(c))]);
+
 const skyNow = { top: new THREE.Color(), bottom: new THREE.Color(), light: new THREE.Color() };
 function setSky(metres) {
-  const SKY = onGym() ? GYM_SKY : onSnow() ? SNOW_SKY : onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
+  const SKY = onGym() ? GYM_SKY : onCap() ? CAP_SKY : onSnow() ? SNOW_SKY : onSea() ? SEA_SKY : onCliff() ? CLIFF_SKY : TREE_SKY;
   let i = 0;
   while (i < SKY.length - 2 && metres > SKY[i + 1][0]) i++;
   const t = clamp((metres - SKY[i][0]) / (SKY[i + 1][0] - SKY[i][0]), 0, 1);
@@ -447,8 +451,9 @@ const CLOSE_UPS = {
   whole: { upright: [-4, 184] },
 };
 
+const _overThere = new THREE.Vector3();
 function updateCamera(dt) {
-  const { mode } = game, c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
+  const mode = remote.poseMode(), c = body.chest.p, front = flat({ a: view.cam, rad: R, h: view.h }).z;
   const narrow = clamp(1.05 / camera.aspect, 1, 1.75);   // step back in a narrow window
   let fov = 48, quick = 5;
   if (mode === "title") {
@@ -498,6 +503,7 @@ function updateCamera(dt) {
     const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "stepdown" || mode === "getup";
     _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
     _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
+    if (onCap() && mode !== "fall") _eye.x -= (rest ? 400 : 230) * clamp((camera.aspect - 0.9) / 0.6, 0, 1);   // a little from the left, to see along the wall into the valley
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }
     if (touch.on && camera.aspect < 1 && mode !== "fall" && mode !== "swept") {
       // On a phone held upright the buttons are at the bottom, so she is a bit higher in the picture, unless she looks far up
@@ -505,6 +511,13 @@ function updateCamera(dt) {
          ? 65 : 52 * (1 - clamp(((t ? t.h : 0) - view.h - 100) / 120, 0, 1));
       _eye.y -= up;
       _look.y -= up;
+    }
+    if (remote.on()) {
+      // Up to the chest with the ship: see remote.js
+      const { away } = remote.focus(0, 0);
+      _eye.lerp(_overThere.set(0, view.h + 40, front + 600 * narrow), away);
+      _look.lerp(_overThere.set(0, view.h + 30, front), away);
+      quick = 8;
     }
     if (mode === "dyno") { fov = 54; quick = 7; }
     if (mode === "fall" || mode === "getup") {
@@ -548,6 +561,7 @@ function updateCamera(dt) {
     }
     if (game.mode === "hold" && game.holdLeft < 0.35) _eye.z -= (0.35 - game.holdLeft) * 190;
   }
+  if (summit.on) { fov = summit.camera(_eye, _look); quick = 3; }
   const k = cam.ready ? 1 - Math.exp(-quick * dt) : 1;
   cam.ready = true;
   cam.eye.lerp(_eye, k);
@@ -597,7 +611,9 @@ function updateWorld(dt) {
   if (onSea()) { scene.fog.near = 1500; scene.fog.far = 11000; }
   if (onGym()) { scene.fog.near = 900; scene.fog.far = 7500; }
   if (onSnow()) { scene.fog.near = 1500; scene.fog.far = 14000; }
-  const night = onGym() ? 0 : clamp((metres - 310) / 90, 0, 1);
+  if (onCap()) { scene.fog.near = 2600; scene.fog.far = 17000; }
+  const down = onGym() || onCap();   // no clouds and no space above these
+  const night = down ? 0 : clamp((metres - 310) / 90, 0, 1);
 
   rig.position.set(axisX(view.h), 0, axisZ(view.h));
   rig.rotation.y = view.cam;
@@ -605,9 +621,9 @@ function updateWorld(dt) {
   far.position.setFromMatrixPosition(camera.matrixWorld);
 
   skyLight.color.copy(skyNow.light);
-  skyLight.groundColor.set(onGym() ? "#8f7d69" : onSnow() ? "#a9bdd3" : onSea() ? "#5f7f8c" : onCliff() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
+  skyLight.groundColor.set(onGym() ? "#8f7d69" : onSnow() ? "#a9bdd3" : onSea() ? "#5f7f8c" : onCliff() || onCap() ? "#8d8a80" : "#7d7a4a").lerp(moteColour.set("#4a3f86"), night);
   skyLight.intensity = mix(1.75, 1.2, night);
-  sun.color.set(onSnow() ? "#fff2df" : "#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
+  sun.color.set(onSnow() ? "#fff2df" : onCap() ? "#fff3df" : "#ffe9c0").lerp(moteColour.set("#e9ecff"), night);
   sun.intensity = 3.1;
   sun.position.set(-620, view.h + 860, 760);
   sun.target.position.set(0, view.h + 60, 40);
@@ -629,6 +645,8 @@ function updateWorld(dt) {
   if (onCliff() || cliffLand) getCliffLand().visible = metres < 320 && onCliff();
   if (onSea() || seaLand) getSeaLand().visible = metres < 320 && onSea();
   if (onSnow() || snowLand) getSnowLand().visible = metres < 320 && onSnow() && treeGroup.visible;   // not in the shop
+  if (onCap() || capLand) getCapLand().visible = onCap() && treeGroup.visible;   // not in the shop
+  if (onCap()) updateCap();
   flakes.visible = onSnow() && metres < 300 && treeGroup.visible;
   if (flakes.visible) updateSnow();
   updateFires();   // see campfire.js
@@ -650,13 +668,13 @@ function updateWorld(dt) {
     c.s.position.x = Math.sin(a) * c.d;
     c.s.position.z = Math.cos(a) * c.d;
     const apart = Math.abs(c.s.position.y - view.h - 60);
-    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0) && metres < 520 && !onGym();
+    c.s.visible = apart < 6500 && metres > (c.near ? 100 : 0) && metres < 520 && !down;
     // Close clouds are thin so they never hide the holds
     c.s.material.opacity = c.near ? 0.26 * clamp(1.6 - apart / 420, 0, 1) : 0.95 * (1 - clamp((metres - 420) / 90, 0, 1));
     c.s.material.color.set("#ffffff").lerp(skyNow.bottom, night * 0.62 + 0.08 + clamp((metres - 200) / 200, 0, 0.3));
   }
 
-  space.visible = metres > 325 && !onGym();
+  space.visible = metres > 325 && !down;
   if (space.visible) {
     // The Earth rises into view as you leave the clouds, then slowly drops away
     const away = 6430 + (1 - clamp((metres - 340) / 110, 0, 1)) * 2300 + Math.max(0, metres - 520) * 9;
@@ -672,7 +690,7 @@ function updateWorld(dt) {
       p.scale.setScalar(clamp((metres - 350) / 50, 0.01, 1));
     }
   }
-  rocks.visible = metres > 385 && !onGym();
+  rocks.visible = metres > 385 && !down;
   if (rocks.visible) {
     for (let i = 0; i < rocks.count; i++) {
       const a = i * 2.4 + view.time * 0.012, d = 1150 + ((i * 397) % 2400);
@@ -687,7 +705,7 @@ function updateWorld(dt) {
   }
 
   // Leaves drift down in the forest, sparks float in space
-  const leafy = metres < 120 && !onRock(), sparks = metres > 330 && !onGym();
+  const leafy = metres < 120 && !onRock(), sparks = metres > 330 && !down;
   motes.visible = leafy || sparks;
   if (motes.visible) {
     for (let i = 0; i < motes.count; i++) {

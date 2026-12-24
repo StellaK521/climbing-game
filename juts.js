@@ -211,7 +211,19 @@ function jutHang(dt) {
     if (w.p.y < jut.h - 12 && !usesPick(game.at)) _grip.z += Math.min(16, (jut.h - w.p.y) * 0.4);
     i === leadHand() ? glide(w, _grip, 34, dt) : follow(w, _grip, 13, dt);
   });
-  lipFeet(dt);
+  if (jut.big) roofFeet(dt); else lipFeet(dt);
+}
+// Under the big roof there is nothing for her feet. They swing, and then one of them goes up and hooks onto the edge
+function roofFeet(dt) {
+  const hips = body.hips.p, up = smooth((game.hung - 0.75) / 0.6);
+  body.feet.forEach((f, i) => {
+    const s = i ? 1 : -1;
+    f.place = f.step = null;
+    f.up = 0;
+    _w.set(hips.x + s * 9, hips.y - LEG * (i ? 1.85 : 1.72), hips.z + Math.sin(view.time * 4.2 + i * 0.7) * 16 * (1 - up * 0.5));
+    if (!i) _w.lerp(_foot.set(_lip.x - 44, _lip.y + 4, _lip.z + 4), up);
+    spring(f, _w, 90, 11, dt);
+  });
 }
 
 function lipFeet(dt) {
@@ -349,8 +361,10 @@ function jutFeet(dt) {
 // On a touch screen she hangs at the first one of every climb until you swipe up (see touch.js), and her time on the
 // hold runs as always. After that one it goes by itself there too.
 const waitsForSwipe = () => touch.on && !game.mantled && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
-function startPress() {
+function startPress(dt) {
   const { at } = game;
+  game.hung = at.over && game.mode === "hold" && game.swing <= 0 ? (game.hung || 0) + dt : 0;
+  if (at.over && at.jut.big && game.hung < SETTINGS.capRoofSeconds) return;   // she hangs under the big roof for a moment
   if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
   const there = body.hands.every((w, i) => w.p.distanceTo(lipGrip(at.jut, i, _grip)) < 12);
   if (!there && game.holdLeft > 0.88) return;

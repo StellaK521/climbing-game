@@ -1,5 +1,6 @@
 // The coins for a goat or a seagull: they jump out of the spot where it was, with "+5" above them, and then fly
-// one by one to the coins in the corner. You have them at once: this only shows it.
+// one by one to the coins in the corner. You have them at once: this only shows it. The coins from the
+// chest on top of El Capitan come in the same way, but there are more of them.
 // This file adds to game.js, so it has to come after it.
 
 const coinBurst = (() => {
@@ -20,11 +21,11 @@ const coinBurst = (() => {
     purse.classList.add("bump");
   }
 
-  // Gives the coins, and lets them jump out of a spot
-  function start(spot, count) {
-    const worth = coinTimes();   // see double-coins.js
-    save.coins += count * worth;
-    game.earned += count * worth;
+  // Gives the coins, and lets them jump out of a spot. With "all" they are worth that much together, and there can be many: see summit.js
+  function start(spot, count, all) {
+    const total = all ?? count * coinTimes();   // see double-coins.js
+    save.coins += total;
+    game.earned += total;
     // Never outside the picture, or behind the buttons
     toPicture(spot, _p);
     _p.x = clamp(_p.x, -1 + 230 / W, 1 - 230 / W);
@@ -34,9 +35,12 @@ const coinBurst = (() => {
       const model = spare.pop() || makeCoin(), side = i - (count - 1) / 2;
       rig.add(model);
       model.visible = true;
-      flying.push({ model, worth, i, t: 0, middle, x: side * 31, y: 34 - side * side * 9, leave: STAY + i * APART, from: null });
+      // Many of them make a round cloud, that opens like a flower
+      const a = i * 2.4, far = 24 + 76 * Math.sqrt(i / count), worth = Math.floor((total * (i + 1)) / count) - Math.floor((total * i) / count);
+      const [x, y, leave] = all ? [Math.cos(a) * far, 20 + Math.sin(a) * far * 0.7, STAY + 0.25 + i * 0.04] : [side * 31, 34 - side * side * 9, STAY + i * APART];
+      flying.push({ model, worth, i, t: 0, middle, x, y, leave, from: null });
     }
-    labels.push({ t: 0, middle, words: `+${count * worth}` });
+    labels.push({ t: 0, middle, words: `+${total}` });
     puff(middle, 14, { colour: "#ffd75e", size: 13, speed: 170 });
     countUp();
   }

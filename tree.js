@@ -28,7 +28,7 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // The trunk is not straight: this is how far its middle has wandered at each height
 function axisX(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0019) * 70 + Math.sin(h * 0.0047 + 1) * 20); }
-function axisZ(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
+function axisZ(h) { return onCap() ? cap.lean(h) : map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
 
 // How thick the trunk is at each spot: ridges, bulges, and wide roots at the bottom
 function trunkRadius(a, h) {
@@ -81,7 +81,7 @@ function buildTree(seed) {
   growTree(2000);
 }
 
-const planNext = () => (onRock() ? planCliff() : planSection());
+const planNext = () => (onCap() ? cap.plan() : onRock() ? planCliff() : planSection());
 
 // Adds more tree until it is at least this high, and takes away what is far below.
 // The game calls this all the time, so the tree never runs out.
@@ -89,7 +89,7 @@ function growTree(h) {
   while (tree.top < h && tree.next) addSection();
   // The bottom always stays, because that is where she lands
   // In the gym the platform she falls back to stays too, however far below it is
-  const low = Math.min(view.h, onGym() && game.rested ? game.rested.h : Infinity) - 1800;
+  const low = Math.min(view.h, onGym() && game.rested ? game.rested.h : Infinity) - (onCap() ? 3000 : 1800);   // the pitches of El Capitan are long
   const gone = tree.sections.filter((s) => s.from > 1400 && s.to < low);
   if (gone.length) {
     gone.forEach(removeSectionModel);
@@ -117,7 +117,9 @@ const gapNear = (deck, a) => deck.gaps.reduce((least, g) => Math.min(least, Math
 // Is this side of the tree covered by the planks?
 // A ledge on the cliff has no gaps: it goes from one angle to another, and you climb up past its ends.
 const coveredBy = (deck, a, extra = 0) => (deck.ledge ? Math.abs(turnBetween((deck.lo + deck.hi) / 2, a)) < (deck.hi - deck.lo) / 2 + (extra * 150) / R : gapNear(deck, a) > GAP - extra);
-const chestNear = (deck, a) => (deck.chest && !deck.chest.trampoline ? (Math.abs(turnBetween(deck.chest.a, a)) * R) / 150 : 9);
+// All the chests on a platform, a ledge or something that juts out: "more" are the ones that Jay's ship made, see remote.js
+const chestsOn = (deck) => (deck.more ? (deck.chest ? [deck.chest, ...deck.more] : deck.more) : deck.chest ? [deck.chest] : []);
+const chestNear = (deck, a) => chestsOn(deck).reduce((least, c) => (c.trampoline ? least : Math.min(least, (Math.abs(turnBetween(c.a, a)) * R) / 150)), 9);
 // How far out you walk: near the trunk, but around the outside of the gaps, of a chest and of an igloo (campfire.js). You walk over a trampoline.
 const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.fire ? mix(R + 46, R + IGLOO.walk, besideIgloo(deck, a)) :
   mix(R + (deck.ledge ? 46 : 42), R + 74, smooth((0.46 - Math.min(gapNear(deck, a), chestNear(deck, a))) / 0.27)));
@@ -125,12 +127,14 @@ const walkRad = (deck, a) => (deck.ground ? R + 70 : deck.fire ? mix(R + 46, R +
 // Some platforms and ledges have a chest at the back, in one of these spots. Chests have their own random
 // numbers, so they do not change the rest of the tree.
 const CHEST = { wide: 50, deep: 32, high: 21 };
+// How far out a chest is: against the bark or the rock
+const chestRad = (a, h) => CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, h + y))));
 function planChest(deck, spots) {
   const luck = makeRandom(deck.seed + 7), last = tree.chests;
   let chest = luck() < SETTINGS.chestChance;
   if (last.length === 3 && last.every((c) => c === last[0])) chest = !last[0];   // at most three the same in a row
   // Not where the bark or the rock sticks out, because you walk past in front of it
-  const places = spots.map((a) => ({ a, rad: CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, deck.h + y)))) }))
+  const places = spots.map((a) => ({ a, rad: chestRad(a, deck.h) }))
     .filter((p) => p.rad < R + 30);
   chest = chest && !deck.top && places.length > 0;
   tree.chests = [...last, chest].slice(-3);
@@ -346,11 +350,12 @@ function planSection() {
 }
 
 // Is this hold one of the first above a platform, or one of the last below it?
-const nearRest = (p) => p.h < SETTINGS.snackAbovePlatform * PX || tree.platforms.some((d) =>
+const nearRest = (p) => p.h < SETTINGS.snackAbovePlatform * PX || tree.platforms.some((d) => !d.small &&
   p.h > d.h - SETTINGS.snackBelowPlatform * PX && p.h < d.h + SETTINGS.snackAbovePlatform * PX && coveredBy(d, p.a, 1));
 
 // Energy bars lie on some of the holds, but not close to a platform. Like chests, they have their own random numbers.
 function planSnacks(section) {
+  if (onCap()) return cap.snacks(section);
   const luck = makeRandom(Math.floor(section.from * 7) + tree.seed), snacks = [], every = SETTINGS.snackEvery * PX;
   const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && !p.finish && !nearRest(p));
   // On the cliff they go all the way around, so there are more of them

@@ -75,9 +75,9 @@ const SETTINGS = {
 
   // The giant seagulls on the sea cliff
   gullsFromMetres: 8,      // none below this
-  powerSeconds: 3,         // how long Nishka rests, see power.js
+  powerSeconds: 3,         // how long Nish rests, see power.js
   powerStrength: 0.5,      // how much of a full bar comes back in that time
-  powerEvery: 30,          // seconds until she can do it, at the start of a climb and after every time
+  powerEvery: 30,          // seconds until a character can use a super power, at the start of a climb and after every time
   gullEvery: 14,           // seconds of hanging on holds between them, more or less
   gullSeconds: 2.6,        // seconds until one reaches you, near the water
   gullSecondsLeast: 1.8,   // and at 200 metres
@@ -112,6 +112,18 @@ const SETTINGS = {
 
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung
+
+  // El Capitan. Here the grade of each pitch says how hard it is, and not the height: see cap.js
+  capHoldLeast: 0.42,      // on the hardest pitch a hold lasts only this part of the time
+  capCost: 0.6,            // and moves cost this much more there (0.6 = 60%)
+  capCrackCost: 0.6,       // a hand in a crack costs this part of crackCost, because the cracks are long
+  capTopCoins: 200,        // the coins in the chest on the top, see summit.js. There are none on the way
+  capSnackEvery: 12,       // metres between energy bars
+  capRoofSeconds: 1.8,       // how long she hangs under the big roof before she gets over it
+  capRest: 15,             // metres between places to rest, more or less
+  capDynos: 0.9,           // how many stretches need a dyno (0 = none)
+  capLine: 2,           // how much faster the aim line swings than on the other maps, on the easiest pitch
+  capLineHard: 2.7,       // and on the hardest
 
   // Upgrades. Chalk and shoes take 5 small steps to get to the next big level. Strength has six tiers, and every two open a new build.
   stepsPerLevel: 5,

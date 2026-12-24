@@ -95,7 +95,7 @@ function makeThumb(item) {
   if (item.slot === "bag") return takePicture(chalkBag.make(item), new THREE.Vector3(-200, 300, 900));
   if (item.slot === "boots") return takePicture(wholeBoot(item), new THREE.Vector3(900, 260, -260));
   if (item.shoes) return takePicture(model.makeShoe(item.shoes), new THREE.Vector3(900, 260, -260));
-  return takePicture(model.make(item.id), new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
+  return takePicture(model.make(item.id), new THREE.Vector3(-260, item.above ? 420 : 40, item.back ? 900 : -900));   // the front or the back, a little from the side, and hats with "above" from higher up
 }
 function takePicture(source, from) {
   if (!thumbStage) {
@@ -391,29 +391,45 @@ function drawShop() {
     make("i", "coin", undefined, e);
     e.append(" " + amount);
   };
+  // Two bars, see climberStats() in save.js. The outline is how far you can upgrade
+  const drawStats = (stats, parent) => {
+    const list = make("div", "stats", undefined, parent);
+    for (const [id, word] of [["strength", "Strength"], ["endurance", "Endurance"]]) {
+      make("b", "", word, list);
+      const bar = make("div", "stat", undefined, list), now = Math.round(stats[id]);
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", `${now} out of 100` + (stats.most ? `, up to ${stats.most} with upgrades` : ""));
+      if (stats.most) make("i", "most", undefined, bar).style.width = stats.most + "%";
+      make("i", "now", undefined, bar).style.width = now + "%";
+    }
+    if (stats.most) make("small", "", "The outline shows how far you can upgrade.", list);
+  };
   // A name with a question mark beside it, which shows and hides the explanation
-  const nameAndText = (id, name, text, box, question = "What does " + name + " do?") => {
+  const nameAndText = (id, name, text, box, question = "What does " + name + " do?", stats) => {
     const line = make("div", "name", undefined, box), about = make("p", "about", text, box);
     make("b", "", name, line);
     const ask = make("button", "ask", "?", line);
     ask.setAttribute("aria-label", question);
-    const show = () => { about.hidden = !explained.has(id); ask.setAttribute("aria-expanded", !about.hidden); };
+    if (stats) drawStats(stats, box);
+    const show = () => { about.hidden = !explained.has(id); if (stats) box.querySelector(".stats").hidden = about.hidden; ask.setAttribute("aria-expanded", !about.hidden); };
     ask.onclick = () => { if (!explained.delete(id)) explained.add(id); sound.tick(); show(); };
     show();
   };
 
   if (shopTab === "maps") {
     for (const m of MAPS) {
-      const owned = canClimb(m.id), level = m.id === "gym" && GYM_LEVELS[save.gymLevel], b = make("button", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
-      make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
-      make("b", "", m.name, b);
-      make("p", "", m.text, b);
-      if (m.threes) { const worth = make("p", "worth", undefined, b); make("i", "coin rich", undefined, worth); worth.append(" The big glowing coins are worth 3!"); }
+      const owned = canClimb(m.id), level = m.id === "gym" && GYM_LEVELS[save.gymLevel], box = make("div", "map" + (map === m ? " on" : "") + (!owned && save.coins < m.price ? " poor" : ""));
+      make("div", "view", undefined, box).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
+      nameAndText("map-" + m.id, m.name, m.text, box, "What is " + m.name + " like?");
+      if (m.threes) { const worth = make("span", "worth", undefined, box.querySelector(".about")); make("i", "coin rich", undefined, worth); worth.append(" The big glowing coins are worth 3!"); }
       const best = save.bests[level ? level.best : m.id];
-      if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, b);
+      if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, box);
+      // This button reaches over the whole card, all but the question mark and the explanation
+      const b = make("button", "pick", undefined, box);
       if (map === m) make("em", "", "You climb this one", b);
       else if (owned) make("em", "", !m.price || save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
       else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
+      b.setAttribute("aria-label", `${m.name}: ${b.textContent}${owned ? "" : " coins"}`);
       b.onclick = () => pickMap(m);
     }
     return;
@@ -466,25 +482,37 @@ function drawShop() {
       b.dataset.who = id;
       b.onclick = () => { meeting = save.character = null; chooseWho(id); storeSave(); drawShop(); };
     }
-    // A tap picks a character that is open. The others it only shows
+    // A tap picks a character that is open or won. The others it only shows
     for (const c of CHARACTERS) {
-      const b = make("button", meeting === c ? "on" : "", (c.open ? "" : "🔒 ") + c.name, who);
+      const b = make("button", meeting === c ? "on" : "", (hasCharacter(c) ? "" : "🔒 ") + c.name.split(" ")[0], who);
       b.dataset.who = c.id;
-      b.onclick = () => { meeting = c; if (c.open) { save.character = c.id; storeSave(); } sound.tick(); drawShop(); dressSoon(); };
+      b.onclick = () => { meeting = c; if (hasCharacter(c)) { save.character = c.id; storeSave(); } sound.tick(); drawShop(); dressSoon(); };
     }
     if (meeting) {
       const box = make("div", "character");
-      nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?");
-      make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
-      make("p", "", meeting.open ? "Everyone can climb as her for now. Later you will unlock her by climbing routes. She has no upgrades, and only winter clothes go over her own. In races you are your own girl or boy." : "You will unlock this climber by climbing routes.", box);
+      nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?", climberStats(meeting));
+      // A lightning bolt in a circle, as on the button, beside the name of everyone with a super power
+      if (meeting.power) {
+        const bolt = make("i", "bolt", undefined, box);
+        bolt.setAttribute("role", "img");
+        bolt.setAttribute("aria-label", "Has a super power");
+        bolt.append(document.querySelector("#power svg").cloneNode(true));
+        box.querySelector(".ask").before(bolt);
+      }
+      const { open, prize, boy } = meeting, he = boy ? "He" : "She", him = boy ? "him" : "her", his = boy ? "his" : "her", mine = hasCharacter(meeting);
+      const plays = `${he} has no upgrades, and only winter clothes go over ${his} own. In races you are your own girl or boy.`;
+      make("div", "soon", open ? "Locking soon" : !prize ? "Coming soon" : mine ? "Unlocked" : "Locked", box);
+      make("p", "", open ? `Everyone can climb as ${him} for now. Later you will unlock ${him} by climbing routes. ${plays}`
+        : !prize ? "You will unlock this climber by climbing routes."
+        : mine ? `You won ${him} on ${MAPS.find((m) => m.id === prize.map).name}! ${plays}` : prize.how, box);
     } else {
       const name = save.who === "boy" ? "Boy" : "Girl";
-      nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?");
+      nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?", climberStats());
       drawLook(make("div", "look"));
     }
   } else if (shopTab === "clothes") {
     const slot = shelf;
-    if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has her own clothes. Only winter clothes go over them.`);
+    if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has ${pickedCharacter().boy ? "his" : "her"} own clothes. Only winter clothes go over them.`);
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
     if (slot === "boots") make("p", "note", "Only for the snowy mountain. On the other maps they come off by themselves.");
     const cold = onSnow() && missingWarm().includes(slot), wanted = (c) => cold && isWarm(c);
@@ -508,7 +536,7 @@ function drawShop() {
     const names = goods.querySelector(".shelves"), chosen = names.querySelector(".on");
     names.scrollLeft = chosen.offsetLeft - (names.clientWidth - chosen.offsetWidth) / 2;
   } else if (pickedCharacter()) {
-    make("p", "note", `${pickedCharacter().name} has no upgrades: she always climbs the same. Pick Girl or Boy under Climber to use yours and buy more.`);
+    make("p", "note", `${pickedCharacter().name} has no upgrades: ${pickedCharacter().boy ? "he" : "she"} always climbs the same. Pick Girl or Boy under Climber to use yours and buy more.`);
   } else {
     for (const u of UPGRADES) {
       const level = save.upgrades[u.id], prices = pricesFor(u.id), cost = prices[level];

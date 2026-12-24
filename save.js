@@ -18,9 +18,10 @@ const newSave = () => ({
   winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
+  won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the sound button
-  bests: { tree: 0, cliff: 0, sea: 0, snow: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
+  bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
@@ -56,7 +57,7 @@ function readSave(old) {
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   if (Array.isArray(old.gifts)) save.gifts = [...new Set(old.gifts)];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
-  for (const id of ["cliff", "sea", "snow"]) {
+  for (const id of ["cliff", "sea", "snow", "cap"]) {
     save.bests[id] = whole(old.bests?.[id], 1e6);
     if (Array.isArray(old.maps) && old.maps.includes(id)) save.maps.push(id);
   }
@@ -64,6 +65,7 @@ function readSave(old) {
   if (["easy", "medium", "hard"].includes(old.gymLevel)) save.gymLevel = old.gymLevel;
   save.gymTutorial = old.gymTutorial === true;
   for (const k in save.sounds) save.sounds[k] = old.sounds ? old.sounds[k] !== false : !old.muted;   // there was one switch for everything before
+  if (Array.isArray(old.won)) save.won = [...new Set(old.won)];
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (Array.isArray(old.boostsBought)) save.boostsBought = [...new Set(old.boostsBought)];
   for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);
@@ -124,7 +126,7 @@ if (newGift) storeSave();
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
-  return id === "gym" || save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow"].includes(id));
+  return id === "gym" || save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow", "cap"].includes(id));
 }
 
 // How the climber looks. Every two strength tiers open a build, and the player can pick any that are open.
@@ -138,15 +140,24 @@ function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
 }
 
-const BEST_UPGRADES = { shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
+const BEST_UPGRADES = { chalk: SETTINGS.stepPrices.chalk.length * STEPS, shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
 // In a race everyone climbs with the same upgrades: the strength of a fit climber and the first pair of shoes
 const RACE_UPGRADES = { chalk: 0, shoes: 1, strength: TIERS * 2 };
-// Characters have no upgrades: what the player bought does not count for them. Some are fully trained ("strong" in characters.js)
+// Characters have no upgrades: what the player bought does not count for them. How good they are is in characters.js
 const powers = () => {
   if (race.on) return RACE_UPGRADES;
   const who = playingAs();
-  return who ? { chalk: 0, shoes: 0, strength: who.strong ? BEST_UPGRADES.strength : 0 } : save.upgrades;
+  return who ? { chalk: BEST_UPGRADES.chalk * who.endurance, shoes: BEST_UPGRADES.shoes * who.endurance, strength: BEST_UPGRADES.strength * who.strength } : save.upgrades;
 };
+// The two bars behind the question mark of each climber in the shop, in percent. Strength is the upgrade of that name, and
+// endurance is chalk and shoes together, half each. The girl and boy end at 70 with everything bought, so that there is room
+// for characters that are better. A character has no upgrades, so for them there is no most.
+const STATS = { least: 15, most: 70 };
+function climberStats(who) {
+  const bar = (part) => Math.min(100, STATS.least + (STATS.most - STATS.least) * part), up = save.upgrades, best = BEST_UPGRADES;
+  if (who) return { strength: bar(who.strength), endurance: bar(who.endurance) };
+  return { strength: bar(up.strength / best.strength), endurance: bar((up.chalk / best.chalk + up.shoes / best.shoes) / 2), most: STATS.most };
+}
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
 const maxStrength = (tiers = powers().strength) => 100 + tiers * SETTINGS.strengthPerTier;

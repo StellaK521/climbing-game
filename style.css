@@ -69,13 +69,24 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 [data-who] { font-size: 25px; padding: 9px 30px 12px; }
 .shelves { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding: 2px 2px 8px; background: #2b1a11; }
 .shelves button { min-width: 0; padding: 4px 9px 6px; font-size: 16px; }
-#shop .who { display: flex; gap: 8px; }
+#shop .who { display: flex; flex-wrap: wrap; gap: 8px; }
 /* The climber you are on: the name, a question mark and what it tells */
 .character { margin-top: 16px; }
 .character .name { margin-bottom: 10px; }
 .character b { font: 800 25px var(--letters); }
 .character p { margin: 0 0 12px; font-size: 16px; line-height: 1.35; }
 .character .soon { margin-bottom: 12px; }
+.character .bolt { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #573319; box-shadow: inset 0 0 0 2px var(--sun); }
+.character .bolt svg { width: 20px; height: 20px; fill: var(--sun); }
+/* Strength and endurance */
+.stats { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; max-width: 440px; margin-bottom: 16px; }
+.stats[hidden] { display: none; }
+.character .stats b { font-size: 17px; }
+.stat { position: relative; height: 16px; border-radius: 5px; background: rgba(255, 246, 223, .12); overflow: hidden; }
+.stat i { position: absolute; left: 0; top: 0; bottom: 0; }
+.stat .now { border-radius: 5px; background: var(--leaf); }
+.stat .most { box-sizing: border-box; border: 2px solid var(--cream); border-radius: 5px; background: rgba(255, 246, 223, .12); z-index: 1; }
+.stats small { grid-column: 2; font-size: 14px; opacity: .8; }
 #shop [data-who] { font-size: 18px; padding: 4px 18px 6px; }
 
 /* Save code */
@@ -94,6 +105,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 #height { position: fixed; top: 10px; left: 24px; font-size: 27px; text-shadow: 0 3px 0 var(--bark), 0 6px 18px rgba(0, 0, 0, .45); pointer-events: none; }
 #height b { font-size: 60px; font-weight: inherit; line-height: 1; }
 .on-over #height, .on-over #help, .on-over #strength, .on-over.snowy #warmth { display: none; }
+#pitch { position: fixed; top: 80px; left: 26px; font-size: 18px; font-weight: 800; color: var(--sun); text-shadow: 0 2px 0 var(--bark), 0 4px 14px rgba(0, 0, 0, .5); pointer-events: none; }
+#pitch[hidden] { display: none; }
+.touch #pitch { top: calc(var(--high) + 116px); left: var(--left); font-size: 15px; }
+.touch .on-play:has(#touch-help:not(.gone)) #pitch { visibility: hidden; }   /* the words on how to play are in the same place */
 #toast { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); white-space: nowrap; opacity: 0; transition: opacity .2s; font-size: 22px; pointer-events: none; }
 #toast { color: var(--sun); text-shadow: 0 2px 0 var(--bark), 0 4px 14px rgba(0, 0, 0, .5); }
 #toast.show { opacity: 1; }
@@ -139,7 +154,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #purse em { display: none; padding: 1px 7px; border-radius: 7px; background: var(--sun); color: #4a2606; font: 800 14px var(--letters); }
 #purse.double em { display: block; }
 .on-shop #purse.double em { display: none; }
-.map .worth { color: #9fe6ff; font-weight: 800; }
+.map .worth { display: block; margin-top: 3px; color: #9fe6ff; font-weight: 800; }
 #gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
 .on-title #gift { display: block; }
 @keyframes gift { 0% { opacity: 0; transform: scale(.7); } 4% { transform: scale(1.08); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
@@ -167,6 +182,14 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #over p { margin: 4px 0; }
 #over .earned { margin-bottom: 20px; }
 #over .row { justify-content: center; }
+#prize { margin: 0 0 20px; padding: 12px; border: 3px dashed var(--sun); border-radius: 10px; }
+#prize[hidden], .race-over #prize { display: none; }
+#prize b { display: block; font-size: 23px; line-height: 1.2; color: var(--sun); }
+#prize button { margin-top: 10px; }
+#prize button[hidden] { display: none; }
+@media (max-height: 460px) { #prize { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 8px; padding: 5px; } #prize b { font-size: 17px; } #prize button { margin: 0; font-size: 15px; } }
+/* The chest on the summit: see summit.js */
+.on-top #height, .on-top #strength, .on-top #help, .on-top #touch-help, .on-top #pad, .on-top #grab, .on-top #power, .on-top #boosts, .on-top #danger { visibility: hidden; }
 /* The snowy mountain asks for a jacket or fleece, snow pants and goggles */
 #warm { display: none; position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 92vw); max-height: 94vh; overflow: auto; padding: 24px; border-radius: 12px; background: var(--panel); text-align: center; animation: drop .35s; }
 .on-warm #warm { display: block; }
@@ -222,19 +245,28 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 .item.on em { color: var(--leaf); }
 .item.wanted { border-color: var(--sun); }
 .item.poor em { color: #ff9b85; }
-.map { display: grid; grid-template-columns: 170px 1fr; gap: 3px 16px; align-content: start; width: 100%; margin-bottom: 12px; padding: 12px; text-align: left; background: rgba(255, 246, 223, .1); color: var(--cream); border: 3px solid transparent; }
+.map { position: relative; box-sizing: border-box; display: grid; grid-template-columns: 170px 1fr; gap: 3px 16px; align-content: start; width: 100%; margin-bottom: 12px; padding: 12px; text-align: left; background: rgba(255, 246, 223, .1); color: var(--cream); border: 3px solid transparent; cursor: pointer; }
 .map:hover { background: rgba(255, 246, 223, .2); }
 .map.on { border-color: var(--leaf); }
-.map .view { grid-row: 1 / span 6; height: 128px; border-radius: 10px; background: center / cover no-repeat; }
+.map .view { grid-row: 1 / span 4; height: 128px; border-radius: 10px; background: center / cover no-repeat; }
 .map b { font: 800 25px var(--letters); }
+@media (max-width: 500px) { .map { grid-template-columns: 120px 1fr; gap: 3px 12px; } .map .view { height: 110px; } }
 .map p { margin: 0; font-size: 15px; line-height: 1.35; }
+/* The question mark and the explanation lie above the button, so that reading never picks or buys a map */
+.map .ask, .map .about { position: relative; z-index: 1; }
+.map .about { cursor: auto; }
+.map .pick { position: static; min-width: 0; padding: 0; border: 0; text-align: left; font-size: 16px; color: inherit; }
+.map .pick, .map .pick:hover, .map .pick:active { transform: none; filter: none; }   /* either one would make the part below as small as the words */
+.map .pick::after { content: ""; position: absolute; inset: -3px; border-radius: 10px; }
+.map .pick:focus-visible { outline: none; }
+.map .pick:focus-visible::after { outline: 3px solid var(--leaf); outline-offset: 2px; }
 .map em { font-style: normal; color: var(--sun); }
 .map.on em { color: var(--leaf); }
 .map.poor em { color: #ff9b85; }
 .upgrade { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 17px; margin-bottom: 12px; border-radius: 10px; background: rgba(255, 246, 223, .1); }
 .upgrade b { font: 800 25px var(--letters); }
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
-.upgrade .name, .character .name { display: flex; align-items: center; gap: 10px; }
+.upgrade .name, .character .name, .map .name { display: flex; align-items: center; gap: 10px; }
 .name .ask { flex: none; border: 0; width: 28px; min-width: 0; height: 28px; padding: 0; border-radius: 50%; background: rgba(255, 246, 223, .2); color: var(--cream); font-size: 17px; line-height: 28px; }
 /* A little larger than it looks, for fingers */
 .name .ask::after { content: ""; position: absolute; inset: -9px; }

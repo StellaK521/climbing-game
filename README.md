@@ -1,6 +1,6 @@
 # Dyno Dash
 
-A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the three other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, and a snowy mountain with igloos and a snow leopard.
+A 3D climbing game in the browser. Climb a giant tree from the forest floor to space, or take one of the four other maps: a cliff with mountain goats, a cliff in the sea with a great white shark, a snowy mountain with igloos and a snow leopard, and El Capitan, 900 metres of granite with a real top.
 
 **To play:** open `index.html`, or the play link.
 
@@ -29,7 +29,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Rest on platforms to get your strength back, faster with every strength tier. But if you stay too long, a dragon takes you and drops you to the ground
 - From fit on, and most of all when ripped, every metre without a rest makes moves cost more strength, and energy bars help less
 - Energy bars lie on some holds, but not close to a platform. Grab the hold to get strength back
-- **Maps** in the shop: the goat cliff costs 200 coins the shark cliff 300 and the snowy mountain 400, once, but all are free for now
+- **Maps** in the shop: the goat cliff costs 200 coins the shark cliff 300, the snowy mountain 400 and El Capitan 500, once, but all are free for now
   (`freeMaps` in `settings.js`)
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
@@ -38,6 +38,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Snow boots can only be worn on the snowy mountain. On the other maps they come off by themselves
 - You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. When you are nearly out of warmth, the sides of the screen pulse blue. With none left you freeze into an ice block, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture
+- El Capitan is climbed on one side only, and it has a top at 900 metres. The way up follows Freerider, the route that Alex Honnold climbed without a rope, in 24 parts with their real names and grades: slabs, finger cracks, the Monster Offwidth, the Boulder Problem with its karate kick, the Enduro Corner. The grade says how hard a part is: the harder, the less time on a hold, the faster the aim line and the more strength it costs. Many stretches need a dyno, and one is a jump to the edge of a huge roof. Little ledges beside the route are for resting. On the Hollow Flake there is a crack that is climbed down, with **S**. Every fall goes all the way to the bottom. There are no coins on the way, but reaching the top gives 200 (`capTopCoins` in `settings.js`)
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
   knock the goat off instead, for 5 coins
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
@@ -62,7 +63,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
 | `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
 | `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the goggles on the head |
-| `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Everyone can play Nishka for now ("open"). Later they will be unlocked by climbing routes |
+| `summit.js` | The chest on the summit of El Capitan: the coins that fly out, and the character you win who jumps out of it |
+| `alex.js`, `alex-data.js` | Alex Gurthold, the character you win at the top of El Capitan: his face, clothes, chalk bag, shoes and hair |
+| `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Nish and Jay can be played by everyone for now ("open"), and Alex Gurthold is won by completing El Capitan ("prize") |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
 | `shop-pictures.js` | The small pictures in the shop, ready-made so that it opens at once. After changing how clothes, shoes, chalk bags or bodies look, make them again: see `saveShopPictures()` in `shop.js` |
@@ -82,6 +85,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `cracks.js` | The cracks in the goat cliff and the shark cliff: where they are, their shape, and how hands and feet are jammed in them |
 | `mantle.js` | Mantling: how you get onto a platform or a ledge |
 | `juts.js` | The few branches, rocks and blocks of ice that jut out: where they are, their shapes, and how you get over them |
+| `cap.js` | El Capitan: the route with all its parts (`CAP_ROUTE`, easy to change), the shape of the wall, and Yosemite Valley around it |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The training gym: its plywood tower, holds, ledges, and the hall around it |
 | `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard, how fast the dotted line moves there, and the Exit button |
@@ -98,7 +102,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `leopard.js` | The snow leopard |
 | `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |
 | `boosts.js` | Opening chests, and the boosts inside them |
-| `power.js` | The super powers of the characters: Nishka's rest on the wall |
+| `power.js` | The super powers of the characters, and the button for them: Nish's rest on the wall |
+| `remote.js` | Jay's super power: a game controller that calls a spaceship, whose laser makes a chest |
 | `double-coins.js` | The double coins boost: the glowing star, and the "+2" at every coin |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |

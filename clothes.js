@@ -426,6 +426,49 @@ function knitMaterial({ knit, color, ink, cuff = color, band = 3.6 }) {
   return m;
 }
 
+// A thick beanie with its edge folded up. FOLD is how high the fold is. The crown is sewn together from
+// a number of pieces (CROWN_PIECES), and the ribs run straight up in each piece until they meet the next one.
+const FOLD = 5.6, CROWN_PIECES = 6;
+const hatRound = (x, y, z) => ((Math.abs(x) / 0.99) ** 2.6 + (Math.abs(y - 33.2) / 1.06) ** 2.6 + (Math.abs(z - 1.2) / 1.03) ** 2.6) ** (1 / 2.6);
+// The pieces of the crown are a little puffy, with a deep line at each seam
+function crown(x, y, z) {
+  const far = Math.hypot(x, z - 1.2), piece = (Math.PI * 2) / CROWN_PIECES, turn = Math.atan2(x, 1.2 - z) / piece;
+  const toSeam = Math.abs(turn - Math.round(turn - 0.5) - 0.5) * piece * far;
+  return hatRound(x, y, z) - 11.6 - 0.65 * smooth((10 - far) / 4) * smooth((y - 36) / 4) * (1 - Math.exp(-((toSeam / 0.8) ** 2)));
+}
+// The fold: a soft roll that stands out all the way around
+function fold(x, y, z) {
+  const out = Math.abs(hatRound(x, y, z) - 11.7) - 0.4, up = Math.abs(y - hatEdge(z) - FOLD / 2) - FOLD / 2 + 1;
+  return Math.hypot(Math.max(out, 0), Math.max(up, 0)) + Math.min(Math.max(out, up), 0) - 1;
+}
+function ribbedMaterial({ color }) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+  m.customProgramCacheKey = () => "ribbed";
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = ("varying vec3 vRest; varying vec3 vSide; varying float vOut;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>
+      vRest = position;
+      vec3 fromMiddle = vRest - vec3(0.0, 33.2, 1.2);
+      vSide = normalMatrix * vec3(-fromMiddle.z, 0.0, fromMiddle.x);
+      vOut = dot(normal, normalize(fromMiddle));`);
+    shader.fragmentShader = ("varying vec3 vRest; varying vec3 vSide; varying float vOut;\n" + shader.fragmentShader).replace("#include <color_fragment>", `#include <color_fragment>
+      float fromEdge = vRest.y - (30.4 - vRest.z * 0.26), far = length(vRest.xz - vec2(0.0, 1.2));
+      float onFold = 1.0 - smoothstep(${(FOLD - 0.1).toFixed(2)}, ${(FOLD + 0.1).toFixed(2)}, fromEdge);
+      float piece = 6.28319 / ${CROWN_PIECES.toFixed(1)}, turn = atan(vRest.x, 1.2 - vRest.z) / piece;
+      float inPiece = (turn - floor(turn) - 0.5) * piece;   // the middle of a piece is 0
+      float rib = inPiece * 96.0 * mix(min(far / 9.5, 1.0), 1.0, onFold);
+      float seen = 1.0 - smoothstep(0.22, 0.6, length(fwidth(vRest)));   // from far away the ribs are too fine to draw
+      diffuseColor.rgb *= 0.9 + 0.16 * seen * cos(rib);
+      // Darker in the seams, in the corner above the fold, and inside the hat
+      float toSeam = (0.5 * piece - abs(inPiece)) * far;
+      diffuseColor.rgb *= 1.0 - 0.4 * exp(-toSeam * toSeam * 5.0) * (1.0 - smoothstep(6.0, 9.0, far)) * (1.0 - onFold);
+      diffuseColor.rgb *= 1.0 - 0.45 * (1.0 - onFold) * (1.0 - smoothstep(0.0, 1.3, fromEdge - ${FOLD.toFixed(2)}));
+      diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(-0.5, 0.1, vOut));`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      normal = normalize(normal + normalize(vSide) * sin(rib) * 0.45 * seen * smoothstep(0.5, 2.5, far));`);
+  };
+  return m;
+}
+
 // How trouser legs are cut: see legCut() in bodies.js. Each row is [height, width, depth, inside], and 1 is as wide or as deep as the hips.
 const CUTS = {
   // Curves out to below the knee and comes back in a little, open at the bottom
@@ -563,7 +606,7 @@ const GARMENTS = {
   // Hats sit on the head: its middle is at y 32
   none: () => null,
   // Thin beanies that sit close to the head, down to the eyebrows and over the ears.
-  // With a "cuff" the edge is folded up in that colour.
+  // With a "cuff" the edge has that colour.
   beanie: (item) => ({
     parts: [{ a: [0, 33.2, 1.2], ra: 11.8, squash: [0.99, 1.09, 1.03] }],
     limit: (x, y, z) => hatEdge(z) - y,
@@ -572,6 +615,15 @@ const GARMENTS = {
       + (item.darts ? 0.55 * smooth((y - 38.5) / 4) * Math.exp(-((Math.min(Math.abs(x), Math.abs(z - 1.2)) / 0.5) ** 2)) : 0),
     step: 0.6,
     material: knitMaterial(item),
+  }),
+  // A thick ribbed beanie with a wide fold, open at the bottom
+  foldedBeanie: (item) => ({
+    parts: [{ shape: crown, a: [0, 33.2, 1.2], ra: 13.4 }],
+    limit: (x, y, z) => hatEdge(z) + 1 - y,
+    more: [{ shape: fold, a: [0, 33.2, 1.2], ra: 13.6 }],
+    carve: [{ a: [0, 33.2, 1.2], ra: 10.6, squash: [0.99, 1.06, 1.03] }],
+    blend: 0.5, step: 0.55,
+    material: ribbedMaterial(item),
   }),
 
   // Sunglasses that wrap around the face. "tall" is half the height of a lens.
@@ -654,8 +706,8 @@ const CLOTHES = [
   { id: "top-snow-olive", slot: "top", name: "Olive snow jacket", price: 75, make: "jacket", hood: true, pattern: "snowOlive", color: "#4f4e40", A: "#2f2f27", B: "#e79aae", C: "#1a1a18", print: { draw: (g, w, h) => drawSmallGurth(g, w, h), size: [1024, 1024], front: true, low: -28 } },
   { id: "top-snow-camo", slot: "top", name: "Camo snow puffer", price: 75, make: "puffer", hood: true, pattern: "snowCamo", color: "#4c5a35", A: "#252b1f", B: "#7d7a52", C: "#5d4430" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
-  { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
-  { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
+  { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "foldedBeanie", color: "#e9743a", above: true },
+  { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "foldedBeanie", color: "#2c8d8a", above: true },
   { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
@@ -718,6 +770,8 @@ const HAIRS = [
   { id: "buzz", name: "Buzz cut", dull: true },
   { id: "bald", name: "Bald" },
   { id: "lowpony", name: "Low ponytail", tails: "one", room: 2.6, character: true },   // only for characters
+  { id: "mop", name: "Mop", dull: true, character: true },
+  { id: "alexchop", name: "Choppy", character: true },
 ];
 // Under a hat, hair lies flat against the head. Below the edge of the hat it comes out again, little by little.
 // A bun or a ponytail ("knot") sticks out at the back, under the edge.
@@ -733,7 +787,7 @@ const underHat = (hat, knot, round) => (x, y, z) => {
 };
 
 // Climbing shoes. Pair 0 is barefoot, and the first upgrade in the shop gets pair 1 (see shoePair in save.js). To add a better
-// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js. The last one is not for sale: Nishka wears it.
+// pair, add a picture to SHOE_PICTURES and a price to stepPrices in settings.js. The last two are not for sale: Nish and Jay wear them.
 //
 // Shoes are drawn from the side like a picture, with the toe on the right. The drawing is put on both
 // sides of the shoe. The heel is at 15 across, the toe at 850, the sole at 410 down and the ankle at 100.
@@ -742,6 +796,8 @@ function shoeKit(g) {
   const stroke = (colour, wide, ...p) => { g.strokeStyle = colour; g.lineWidth = wide; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
   return { area, stroke };
 }
+// Pairs with a shape and material of their own, by number: they give [left, right], each with laces. See alex.js
+const OWN_SHOES = {};
 const SHOE_PICTURES = [
   // Blue, white and sand: knitted, with straps that cross and rubber around the toe
   (g, name) => {
@@ -832,7 +888,7 @@ const SHOE_PICTURES = [
     stroke("#77787c", 6, 30, 20, 200, 20);
     name(222, 250, 0.86, 44, dark, 285);
   },
-  // Nishka's: black with a grey heel, a purple strap, and loops in green and purple. "inner" is the side of the other foot
+  // Nish's: black with a grey heel, a purple strap, and loops in green and purple. "inner" is the side of the other foot
   (g, name, inner) => {
     const { area, stroke } = shoeKit(g), black = "#1b1b1d", rubber = "#262629", line = "#0b0b0c", grey = "#a6a7aa", purple = "#8a5cd0", green = "#2b9482";
     const bolt = (x, y, size, colour) => area(colour, ...[[2, -10], [-6, 2], [-1, 2], [-3, 10], [6, -3], [1, -3]].flatMap(([a, b]) => [x + a * size, y + b * size]));
@@ -876,16 +932,77 @@ const SHOE_PICTURES = [
     stroke(inner ? "#6f46b0" : "#227566", 4, -40, 62, 110, 62);
     area(green, 290, -160, 392, -160, 392, 0, 378, 34, 290, 34);
   },
+  // Jay's football boots: red, with a long gold lightning. The laces, the tongue and the studs are in FOOTBALL
+  (g) => {
+    const { area, stroke } = shoeKit(g), red = "#e2313a", deep = "#c4242e", black = "#17120f";
+    area(red, -60, -160, 920, -160, 920, 510, -60, 510);
+    // A fine knit, that you only see from close by
+    for (let y = -150, row = 0; y < 372; y += 8, row++) for (let x = -56 + (row % 2) * 5; x < 920; x += 10) stroke(row % 3 ? "#e63d44" : "#d82c35", 2, x, y, x + 5, y + 1);
+    // Small holes at the heel, and the seam where the heel ends
+    g.fillStyle = deep;
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5 - (y > 2); x++) { g.beginPath(); g.arc(52 + x * 20 + y * 5, 170 + y * 20, 2.6, 0, 7); g.fill(); }
+    stroke(deep, 3, 214, 96, 186, 160, 172, 330);
+    // The lightning, gold with a black edge
+    const bolt = [770, 262, 530, 222, 560, 254, 212, 200, 604, 298, 574, 266], ring = [...bolt, bolt[0], bolt[1], bolt[2], bolt[3]];
+    g.lineJoin = "miter";
+    stroke(black, 15, ...ring);
+    area(black, ...bolt);
+    const gold = g.createLinearGradient(240, 0, 800, 0);
+    gold.addColorStop(0, "#a8743f"); gold.addColorStop(0.45, "#e9c08a"); gold.addColorStop(0.7, "#c48f58"); gold.addColorStop(1, "#dcb07a");
+    area(gold, ...bolt);
+    g.lineJoin = "round";
+    // The shiny plate under the boot
+    const plate = [-60, 318, 60, 322, 190, 334, 330, 322, 450, 316, 580, 334, 720, 332, 920, 292];
+    area("#b91f2a", ...plate, 920, 510, -60, 510);
+    stroke("#8f1720", 4, ...plate);
+    stroke("#dd5a5f", 3, ...plate.map((v, k) => (k % 2 ? v + 9 : v)));
+  },
 ];
 // Loops to pull a shoe on: how far across, how wide, how high and how far back the middle is, and how high and deep it is.
-// A shoe has one at the heel, but Nishka's have two there, and one on the tongue
-const SHOE_LOOPS = { 5: [[1.75, 1, 3.8, 6.4, 2.8, 0.85], [-1.25, 1, 3.8, 6.4, 2.8, 0.85], [0.2, 0.9, 4.7, -3.1, 1.8, 0.75]] };
+// A shoe has one at the heel, but Nish's have two there, and one on the tongue
+const SHOE_LOOPS = { 6: [], 5: [[1.75, 1, 3.8, 6.4, 2.8, 0.85], [-1.25, 1, 3.8, 6.4, 2.8, 0.85], [0.2, 0.9, 4.7, -3.1, 1.8, 0.75]] };
+// Football boots: where the studs are under the sole (across, back, size), and the laces, that cross over the tongue
+const FOOTBALL = {
+  pair: 6,
+  // Narrower than a climbing shoe, with a slim round toe
+  edge: [
+    [0.3, 6.7], [2.3, 6.1], [3.6, 4.2], [3.9, 1.2], [3.8, -2.4], [4.2, -6.4], [4.6, -9.8], [4.3, -12.8], [3.1, -15.5], [1.2, -17.5],
+    [-0.9, -18.1], [-2.7, -17.1], [-3.8, -14.8], [-4.1, -12], [-3.7, -9], [-3.1, -5.8], [-3, -2.6], [-3.2, 1], [-3, 4], [-1.7, 6.1],
+  ],
+  studs: [[-2.4, -14.6, 0.9], [2.6, -14.4, 0.9], [-2.9, -10.6, 1], [3.5, -10.4, 1], [0.4, -12.4, 0.7], [3.2, -6.4, 1], [-2, 1.2, 1.05], [2.7, 1.2, 1.05], [-1.2, 4.6, 0.95], [1.9, 4.6, 0.95]],
+  laces: { from: -5.1, apart: 1.3, count: 6, middle: 0.4, wide: 2.35, less: 0.19 },
+};
+// Each lace crosses to the other side. The last ones, closer to the toe, are shorter
+const FOOTBALL_LACES = Array.from({ length: FOOTBALL.laces.count }, (_, i) => {
+  const { from, apart, middle, wide, less } = FOOTBALL.laces, w = wide - less * i, z = from - i * apart;
+  return [-1, 1].map((s) => [middle - s * w, z, 2 * s * w - s * less, -apart]);
+}).flat();
+// How far a spot on top of the boot is from the closest lace, seen from above
+const laceDistance = (x, z) => Math.min(...FOOTBALL_LACES.map(([ax, az, bx, bz]) => {
+  const t = clamp(((x - ax) * bx + (z - az) * bz) / (bx * bx + bz * bz), 0, 1);
+  return Math.hypot(x - ax - bx * t, z - az - bz * t);
+}));
+const footballCode = () => {
+  const { from, apart, count, middle } = FOOTBALL.laces;
+  return `
+      if (vRest.y < -5.85) diffuseColor.rgb = mix(vec3(0.494, 0.010, 0.019), vec3(0.068, 0.019, 0.022), smoothstep(-6.2, -6.3, vRest.y));   // the studs, with dark tips
+      float onTop = vRest.y - 6.5 - 0.66 * vRest.z, over = abs(vRest.x - ${middle.toFixed(2)});
+      if (onTop > -3.4 && vRest.z < -3.3 && vRest.z > ${(from - apart * count - 0.7).toFixed(2)}) {
+        // The tongue between the two sides, that come closer together at the toe
+        float gap = 1.25 + 0.05 * (vRest.z + 4.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.680, 0.021, 0.033), 1.0 - smoothstep(gap - 0.08, gap, over));
+        diffuseColor.rgb *= 1.0 - 0.4 * exp(-pow((over - gap) / 0.08, 2.0));
+        float lace = 9.0;
+        ${FOOTBALL_LACES.map(([ax, az, bx, bz]) => `{ vec2 q = vRest.xz - vec2(${ax.toFixed(3)}, ${az.toFixed(3)}), b = vec2(${bx.toFixed(3)}, ${bz.toFixed(3)}); lace = min(lace, length(q - b * clamp(dot(q, b) / dot(b, b), 0.0, 1.0))); }`).join("\n        ")}
+        diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.6, 1.0, smoothstep(0.18, 0.42, lace)), vec3(0.80, 0.036, 0.034), 1.0 - smoothstep(0.17, 0.21, lace));
+      }`;
+};
 // Where a spot on a shoe is in its picture
 const onShoePicture = (y, z) => [15 + (6.8 - z) * 34, 410 - (y + 6.8) * 37];
 // Straps that lie on top of the shoe, for each pair: lines in its picture
 const SHOE_STRAPS = [[[80, 135, 270, 196], [282, 214, 446, 60], [495, 214, 470, 60]], [], [], [], [[425, 20, 322, 214]]];
 const SHOE_WIDE = 960, SHOE_TALL = 670;
-function shoeMaterial(draw) {
+function shoeMaterial(draw, code = "") {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.72 });
   const picture = makeTexture(makeCanvas(SHOE_WIDE * 2, SHOE_TALL, (g) => {
     for (const s of [0, 1]) {
@@ -910,7 +1027,7 @@ function shoeMaterial(draw) {
       g.restore();
     }
   }));
-  m.customProgramCacheKey = () => "shoe";
+  m.customProgramCacheKey = () => "shoe" + code;
   m.onBeforeCompile = (shader) => {
     shader.uniforms.picture = { value: picture };
     shader.vertexShader = ("varying vec3 vRest;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position;");
@@ -919,7 +1036,7 @@ function shoeMaterial(draw) {
       if (vRest.x < 0.0) onShoe.x = 2.0 - onShoe.x;
       onShoe.x *= 0.5;
       float blur = log2(max(length(fwidth(vRest)) * 30.0, 1.0));
-      diffuseColor.rgb = vRest.y < -6.25 ? vec3(0.02) : textureLod(picture, onShoe, blur).rgb;`);
+      diffuseColor.rgb = vRest.y < -6.25 ? vec3(0.02) : textureLod(picture, onShoe, blur).rgb;${code}`);
   };
   return m;
 }
@@ -929,11 +1046,12 @@ const SHOE_SOLE = [   // the edge of the sole seen from above: wide at the toes,
   [0.4, 6.9], [2.9, 6], [4.5, 3.6], [4.9, 0.6], [4.8, -3], [5, -6.6], [5.5, -9.8], [5.2, -12.6], [4, -15.2], [1.7, -17.1],
   [-1, -17.9], [-3.2, -17.3], [-4.5, -15.4], [-4.8, -12.6], [-4.3, -9.4], [-3.7, -6], [-3.6, -2.8], [-3.9, 0.6], [-3.6, 3.6], [-2.1, 6],
 ];
-const soleEdge = new THREE.CatmullRomCurve3(SHOE_SOLE.map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getPoints(60);
-function soleDistance(x, z) {
+const edgeLine = (list) => new THREE.CatmullRomCurve3(list.map(([x, z]) => new THREE.Vector3(x, 0, z)), true).getPoints(60);
+const soleEdge = edgeLine(SHOE_SOLE), bootEdge = edgeLine(FOOTBALL.edge);
+function soleDistance(x, z, edge = soleEdge) {
   let near = 1e9, inside = false;
-  for (let i = 1; i < soleEdge.length; i++) {
-    const a = soleEdge[i - 1], b = soleEdge[i], bx = b.x - a.x, bz = b.z - a.z;
+  for (let i = 1; i < edge.length; i++) {
+    const a = edge[i - 1], b = edge[i], bx = b.x - a.x, bz = b.z - a.z;
     const t = clamp(((x - a.x) * bx + (z - a.z) * bz) / (bx * bx + bz * bz), 0, 1);
     near = Math.min(near, (x - a.x - bx * t) ** 2 + (z - a.z - bz * t) ** 2);
     if (a.z > z !== b.z > z && x < a.x + ((z - a.z) / bz) * bx) inside = !inside;
@@ -949,18 +1067,26 @@ const heights = (...list) => (z) => {
 };
 const shoeTop = heights([-2, 4.6], [-6, 2.4], [-10.6, -0.2], [-15.4, -2], [-18, -2.6]);
 const shoeCollar = heights([6.4, 2], [1.6, 0.8], [-2.6, 3.4], [-6, 5]);
-const flatSole = heights([4, -6.8], [-3, -6.45], [-9.5, -6.8], [-18, -6.6]), archedSole = heights([4, -6.6], [-3, -5.5], [-11, -6.5], [-18, -7]);
+const flatSole = heights([4, -6.8], [-3, -6.45], [-9.5, -6.8], [-18, -6.6]), archedSole = heights([4, -6.6], [-3, -5.5], [-11, -6.5], [-18, -7]), studSole = heights([4, -5.75], [-2.5, -5], [-9.5, -5.75], [-18, -4.7]);
+const bootTop = heights([-1, 10], [-4.4, 4.6], [-7.4, 1.7], [-10.6, -0.3], [-14, -1.7], [-18, -2.5]), bootCollar = heights([6.6, 3.9], [4.8, 3], [1.4, 1.5], [-1.8, 2.2], [-5, 4.5], [-7, 4.7]);
 // Two sides of a shape that meet in a round edge
 const roundEdge = (a, b, r) => Math.min(Math.max(a + r, b + r), 0) + Math.hypot(Math.max(a + r, 0), Math.max(b + r, 0)) - r;
 const shoeShape = (level) => {
-  const sole = level > 2 ? archedSole : flatSole, straps = SHOE_STRAPS[level - 1] || [], wide = level === 5 ? 48 : 12;   // the best pairs are arched
+  const football = level === FOOTBALL.pair, sole = football ? studSole : level > 2 ? archedSole : flatSole, straps = SHOE_STRAPS[level - 1] || [], wide = level === 5 ? 48 : 12;   // the best pairs are arched
   const upper = (x, y, z) => {
     const low = sole(z), up = y - low, rubber = 0.22 * (1 - smooth((up - 0.75) / 0.3));   // the sole sticks out a little
     const side = soleDistance(x, z) + 0.35 + 0.012 * Math.max(up - 2.5, 0) ** 2 + 0.25 * (1 - smooth(up / 1.6)) - rubber;
     const roof = y - shoeTop(z) + 0.05 * (x - 0.4) ** 2;
     return softMax(softMax(roundEdge(side, roof, 3), low - y, 0.9), y - shoeCollar(z), 0.6);
   };
-  const inside = (x, y, z) => Math.max(soleDistance(x, z) + 1.25, -1.5 - y, -3.4 - z);   // room for the foot
+  // The boot: close around the foot, with a heel that curves in at the top, and a plate that sticks out a little
+  const boot = (x, y, z) => {
+    const low = sole(z), up = y - low, back = smooth(z / 5) * (0.05 * Math.max(up - 3.2, 0) ** 2 + 0.05 * Math.max(2 - up, 0) ** 2);
+    const side = soleDistance(x, z + back, bootEdge) + 0.3 + 0.014 * Math.max(up - 2, 0) ** 2 - 0.2 * (1 - smooth((up - 0.95) / 0.25));
+    const roof = y - bootTop(z) + 0.085 * (x - 0.4) ** 2;
+    return softMax(softMax(roundEdge(side, roof, 2.6), low - y, 0.7), y - bootCollar(z), 0.45);
+  };
+  const inside = football ? (x, y, z) => Math.max(softMax(soleDistance(x, z + 0.05 * Math.max(y + 2.5, 0) ** 2 * smooth(z / 5), bootEdge) + 0.95 + 0.014 * Math.max(y + 3.6, 0) ** 2, -4 - z, 1.6), -1.5 - y) : (x, y, z) => Math.max(soleDistance(x, z) + 1.25, -1.5 - y, -3.4 - z);   // room for the foot
   const loop = ([across, wide, high, back, tall, deep]) => ({   // to pull it on, a flat band
     shape: (x, y, z) => {
       const h = (y - high) / tall, b = (z - back - (y - high) * 0.12) / deep, r = Math.hypot(h, b) || 1e-6;
@@ -969,8 +1095,8 @@ const shoeShape = (level) => {
     a: [across, high - tall / 2, back - 0.3], b: [across, high + tall / 2, back + 0.2], ra: 1.6,
   });
   return {
-    parts: [{ shape: upper, a: [0.4, -1, 3], b: [0.4, -1.5, -14], ra: 6 }],
-    ripple: straps.length && ((x, y, z) => {
+    parts: [{ shape: football ? boot : upper, a: [0.4, -1, 3], b: [0.4, -1.5, -14], ra: 6 }],
+    ripple: football ? (x, y, z) => (z < -4.6 && y > 3.1 + 0.66 * z ? -0.24 * (1 - smooth((laceDistance(x, z) - 0.1) / 0.22)) : 0) : straps.length && ((x, y, z) => {
       const [across, down] = onShoePicture(y, z);
       let near = 1e9;
       for (const [x1, y1, x2, y2] of straps) {
@@ -980,8 +1106,8 @@ const shoeShape = (level) => {
       return -0.3 * (1 - smooth((near - wide) / 12));
     }),
     carve: [{ shape: inside }],
-    more: (SHOE_LOOPS[level] || [[0.4, 1.05, 3.8, 6.3, 2.8, 1.3]]).map(loop),
-    step: 0.4,
-    material: shoeMaterial(SHOE_PICTURES[level - 1]),
+    more: [...(SHOE_LOOPS[level] || [[0.4, 1.05, 3.8, 6.3, 2.8, 1.3]]).map(loop), ...(football ? FOOTBALL.studs.map(([x, z, size]) => ({ a: [x, sole(z) + 0.3, z], b: [x, -6.1, z], ra: size * 1.25, rb: size * 0.88 })) : [])],
+    step: football ? 0.27 : 0.4,
+    material: shoeMaterial(SHOE_PICTURES[level - 1], football ? footballCode() : ""),
   };
 };

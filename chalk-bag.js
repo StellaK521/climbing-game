@@ -386,6 +386,7 @@ const chalkBag = (() => {
     bag = make(item);
     bag.position.copy(bagSpot);
     bag.position.z += { frog: 1.9, poo: 2.3 }[item.shape] * SIZE || 0;   // these are fatter, so they hang further out
+    strap.scale.x = item.slim || 1;   // for a character with narrow hips
     strap.material.color.set(item.strap || "#1b1b1f");
     swing.add(bag);
   }
