@@ -41,7 +41,8 @@ function planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const points = [], coins = [], platforms = [], goats = [], bare = [], juts = [];
-  const level = gymLevels.now();   // see gym-levels.js
+  const learning = tutorial.on && from.ground;   // the wall below the first ledge is easier then, and nothing on the way needs a dyno
+  const level = learning ? tutorial.WALL : gymLevels.now();   // see tutorial.js and gym-levels.js
   const finish = SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
 
   function addHold(kind, a, h) {
@@ -53,8 +54,7 @@ function planCliff() {
   const bringCloser = (p, before, most) => { while (moveDistance(before, p) > most - spare && p.h > before.h + 20) p.h -= 4; };
 
   const hard = clamp(from.h / PX / SETTINGS.hardMetres, 0, 1);
-  const learning = tutorial.on && from.ground;   // the first ledge is lower then, and nothing on the way needs a dyno
-  const next = Math.min(from.h + (learning ? tutorial.LEDGE : mix(...(level ? level.rest : [SETTINGS.platformGapStart, SETTINGS.platformGapEnd]), hard)) * PX, finish);
+  const next = Math.min(from.h + mix(...(level ? level.rest : [SETTINGS.platformGapStart, SETTINGS.platformGapEnd]), hard) * PX, finish);
   const goal = from.a + between(-0.75, 0.75);   // the route wanders to this side
 
   // No holds where she would hang inside an igloo. The way up goes past the side of it.

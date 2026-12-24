@@ -6,29 +6,31 @@ const tutorial = (() => {
   const key = (...letters) => letters.map((k) => `<kbd${k === "Space" ? ' class="wide"' : ""}>${k}</kbd>`).join("");
   // Each step: what the card says with keys, and on a touch screen
   const STEPS = [
-    { id: "choose", keys: () => `The white ring is on your next hold. Press ${key("W")} to pick another one.`, touch: () => "The white ring is on your next hold. Tap another one with a dotted ring to pick it." },
-    { id: "aim", keys: () => `Keep ${key("Space")} pressed and a line swings across the hold. Let go when the ring turns green.`, touch: () => "Keep the round button pressed and a line swings across the hold. Let go when the ring turns green." },
-    { id: "again", keys: () => `You're on the wall! Now grab ${left()}. ${key("W", "A", "S", "D")} pick a hold in any direction.`, touch: () => `You're on the wall! Now grab ${left()} the same way.` },
-    { id: "time", keys: () => "The ring around your hands is your time on this hold. Grab the next one before it is empty, or you fall.", touch: null },
-    { id: "strength", keys: () => "Every move uses strength, and without any you fall. Climb up to the grey ledge to rest.", touch: null },
+    { id: "choose", keys: () => `You can't fall here, so take your time. The white ring is your next hold. Press ${key("W")} to pick another one.`, touch: () => "You can't fall here, so take your time. The white ring is your next hold. Tap one with a dotted ring to pick that instead." },
+    { id: "aim", keys: () => `Press ${key("Space")} and keep it pressed. A line swings over the hold. When it turns green, let go!`, touch: () => "Press the round button and keep it pressed. A line swings over the hold. When it turns green, let go!" },
+    { id: "again", keys: () => `You did it! Now grab ${left()} the same way. ${key("W", "A", "S", "D")} pick a hold in any direction.`, touch: () => `You did it! Now grab ${left()} the same way.` },
+    { id: "time", keys: () => "The ring around your hand is your time on a hold. In a real climb you fall when it is empty. Grab the next hold.", touch: null },
+    { id: "strength", keys: () => "Every move uses strength, the bar at the top. Climb up to the grey ledge to rest. The white ring shows the way.", touch: null },
     { id: "rest", keys: () => `Your strength comes back here. Walk with ${key("A", "D")}. Don't stay too long, or a dragon takes you!`, touch: () => "Your strength comes back here. Walk with the arrows. Don't stay too long, or a dragon takes you!" },
-    { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! The line is faster and it uses more strength. Let go on green.", touch: null },
-    { id: "end", keys: () => "You can climb! From now on a miss takes you back to the last platform. Press Exit when you are done.", touch: null },
+    { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! It works the same way: keep it pressed, and let go on green.", touch: null },
+    { id: "end", keys: () => "You can climb! Now the line is faster, and a miss takes you back to the last platform. Press Exit when you are done.", touch: null },
   ];
-  const LEDGE = 16;      // how high the first ledge is, in metres: lower than usual, so it is soon there
+  // The wall up to the first ledge, with the same numbers as GYM_LEVELS in gym-levels.js: only big holds, close to each
+  // other, and the ledge is soon there. Above it is the easy wall
+  const WALL = { rest: [13, 13], ledges: 4, long: [210, 300], good: [1, 1], step: [38, 52], apart: [56, 64], dynos: 0 };
   const END_SECONDS = 7;
-  let step = 0, grabbed = 0, walked = 0, rested = 0, oops = "", oopsTime = 0, endTime = 0, shown = "", wanted = false;
+  let step = 0, misses = 0, grabbed = 0, walked = 0, rested = 0, oops = "", oopsTime = 0, endTime = 0, shown = "", wanted = false;
   let away = null;   // the map to go back to, while the tutorial has taken her to the gym
   const now = () => STEPS[step].id, left = () => (grabbed ? "one more hold" : "two more holds");
 
   const me = {
-    on: false, LEDGE,
+    on: false, WALL,
     // Called for every new climb, before the wall is planned
     prepare() {
       if (!wanted) me.leave();
       me.on = onGym() && !race.on && !party.on && (wanted || !save.gymTutorial);
       wanted = false;
-      step = grabbed = walked = rested = oopsTime = endTime = 0;
+      step = misses = grabbed = walked = rested = oopsTime = endTime = 0;
       $("tutor").hidden = true;
     },
     // From the button on the start screen
@@ -65,13 +67,14 @@ const tutorial = (() => {
       if (me.on && now() === "choose") go("aim");
     },
     missed(aim) {
-      oops = aim.lastOn > 0 ? "Just too late! Let go while it is green." : "Not yet! Wait until the ring is green.";
+      misses++;
+      oops = aim.lastOn > 0 ? "Just too late! Let go as soon as it is green. The line is slower now." : "Too early! Wait until it says LET GO.";
       oopsTime = 3.5;
       sound.no();
     },
     early() {
       if (!me.on) return;
-      oops = hint("Keep Space pressed until the ring is green.", "Keep it pressed until the ring is green.");
+      oops = hint("Too early! Keep Space pressed until it says LET GO.", "Too early! Keep it pressed until it says LET GO.");
       oopsTime = 3.5;
     },
     // A tap on something she cannot pick
@@ -83,7 +86,7 @@ const tutorial = (() => {
     // She got to a hold or a ledge
     landed(dyno) {
       if (!me.on) return;
-      oopsTime = 0;
+      oopsTime = misses = 0;
       const { at } = game;
       if (now() === "dyno") { if (dyno) finish(); return; }
       if (at.kind === "platform") go("rest");
@@ -93,10 +96,10 @@ const tutorial = (() => {
       else if (now() === "rest") go("dyno");
       if (now() === "strength" && !wayToLedge()) go("dyno");
     },
-    // The next hold is on the way to the ledge, and in the dyno step it is one that needs a dyno
+    // The next hold is always on the way to the ledge, and in the dyno step it is one that needs a dyno
     suggest() {
       if (!me.on) return;
-      if (now() === "strength") game.target = wayToLedge() || game.target;
+      if (step < STEPS.findIndex((s) => s.id === "rest")) game.target = wayToLedge() || game.target;
       if (now() !== "dyno") return;
       // Rather a low one that is not behind the card
       const card = $("tutor").getBoundingClientRect(), k = H / window.innerHeight;
@@ -113,8 +116,8 @@ const tutorial = (() => {
 
     // ---------- Every frame ----------
 
-    // The line is slower while she learns
-    slower: () => (!me.on ? 1 : now() === "dyno" ? 0.7 : 0.55),
+    // The line is slower while she learns, stays longer where it is green, and gets slower still after every miss
+    slower: (green) => (me.on ? 0.45 * (green ? 0.35 : 1) * Math.max(0.5, 0.8 ** misses) : 1),
     update(dt) {
       oopsTime -= dt;
       endTime -= dt;
@@ -146,6 +149,7 @@ const tutorial = (() => {
         [...box.querySelectorAll("i")].forEach((dot, i) => dot.classList.toggle("on", i <= step));
       }
       if (me.on && game.target && !game.aim && canMove() && ["choose", "aim", "dyno"].includes(now())) arrow();
+      if (me.on && game.aim && game.target) say(game.aim.on ? "LET GO!" : "KEEP HOLDING", game.aim.on ? "#7dff5a" : "#fffbe6");
     },
   };
 
@@ -155,12 +159,13 @@ const tutorial = (() => {
     if (id !== "aim") sound.choose();
     if (id === "dyno") suggestTarget();
   }
-  // The first hold of the shortest way to a ledge, without any dynos
-  function wayToLedge() {
+  // The first hold of the shortest way to a ledge, without any dynos. Rather with short moves, because the line swings less then
+  const wayToLedge = () => findWay(76) || findWay(SETTINGS.reachDistance);
+  function findWay(most) {
     const from = new Map([[game.at, null]]), line = [game.at], near = tree.points.filter((p) => Math.abs(p.h - game.at.h) < 1200);
     for (const p of line) {
       for (const q of near) {
-        if (from.has(q) || Math.abs(q.h - p.h) > 200 || isDyno(p, q) || !canReach(p, q)) continue;
+        if (from.has(q) || Math.abs(q.h - p.h) > 200 || moveDistance(p, q) > most || isDyno(p, q) || !canReach(p, q)) continue;
         from.set(q, p);
         line.push(q);
         if (q.kind !== "platform") continue;
@@ -175,6 +180,19 @@ const tutorial = (() => {
     go("end");
     endTime = END_SECONDS;
     me.stop();
+  }
+  // What to do with the button, in big letters above the hold
+  function say(words, colour) {
+    const s = spotOf(game.target);
+    ctx.font = "900 34px 'Roboto Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 8;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#3a2317";
+    const half = ctx.measureText(words).width / 2 + 8, x = clamp(s.x, half, W - half), y = s.y - game.target.r * unitSize() - 22;
+    ctx.strokeText(words, x, y);
+    ctx.fillStyle = colour;
+    ctx.fillText(words, x, y);
   }
   // An arrow that bounces above the hold
   function arrow() {

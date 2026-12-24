@@ -257,7 +257,7 @@ function pressSpace() {
   const dyno = isDyno(game.at, game.target);
   const s = flat(game.at), e = flat(game.target);
   game.aim = {
-    t: 0, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
+    t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
     hand: game.at.kind === "platform" ? (e.x > s.x ? 1 : 0) : 1 - game.hand, on: false, lastOn: -1,
   };
   updateAim(0);
@@ -266,17 +266,18 @@ function pressSpace() {
 // The end of the line loops through the middle of the target in a figure of eight.
 function updateAim(dt) {
   const aim = game.aim;
+  const before = aim.t;
   aim.t += dt;
   const s = flat(moveOrigin(game.at)), e = flat(game.target);
   const d = Math.hypot(e.x - s.x, e.h - s.h) || 1;
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
   const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
-  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower() * (gymLevels.now()?.line || 1);
+  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower(aim.on) * (gymLevels.now()?.line || 1);
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
-  const turn = Math.PI / 2 + Math.max(0, aim.t - SETTINGS.aimExtendSeconds) * speed;
-  const side = Math.sin(turn) * swing * aim.flip, along = Math.sin(turn * 2) * swing * 0.45;
+  aim.turn += (Math.max(aim.t, SETTINGS.aimExtendSeconds) - Math.max(before, SETTINGS.aimExtendSeconds)) * speed;
+  const side = Math.sin(aim.turn) * swing * aim.flip, along = Math.sin(aim.turn * 2) * swing * 0.45;
   aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
   aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
   aim.z = mix(s.z + 16, e.z + 18, grow);
