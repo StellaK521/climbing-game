@@ -388,11 +388,11 @@ function drawShop() {
     e.append(" " + amount);
   };
   // A name with a question mark beside it, which shows and hides the explanation
-  const nameAndText = (id, name, text, box) => {
+  const nameAndText = (id, name, text, box, question = "What does " + name + " do?") => {
     const line = make("div", "name", undefined, box), about = make("p", "about", text, box);
     make("b", "", name, line);
     const ask = make("button", "ask", "?", line);
-    ask.setAttribute("aria-label", "What does " + name + " do?");
+    ask.setAttribute("aria-label", question);
     const show = () => { about.hidden = !explained.has(id); ask.setAttribute("aria-expanded", !about.hidden); };
     ask.onclick = () => { if (!explained.delete(id)) explained.add(id); sound.tick(); show(); };
     show();
@@ -470,11 +470,14 @@ function drawShop() {
     }
     if (meeting) {
       const box = make("div", "character");
-      make("h3", "", meeting.name, box);
-      make("p", "", meeting.about, box);
+      nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?");
       make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
       make("p", "", meeting.open ? "Everyone can climb as her for now. Later you will unlock her by climbing routes. She has no upgrades, and only winter clothes go over her own. In races you are your own girl or boy." : "You will unlock this climber by climbing routes.", box);
-    } else drawLook(make("div", "look"));
+    } else {
+      const name = save.who === "boy" ? "Boy" : "Girl";
+      nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?");
+      drawLook(make("div", "look"));
+    }
   } else if (shopTab === "clothes") {
     const slot = shelf;
     if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has her own clothes. Only winter clothes go over them.`);
