@@ -602,7 +602,7 @@ function update(realDt) {
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) { game.holdLeft = 0; stepDown() || fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
-    game.strength = Math.min(maxStrength(), game.strength + restSpeed() * dt);
+    game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
     game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
   } else if (game.move) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);

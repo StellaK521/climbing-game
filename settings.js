@@ -27,7 +27,7 @@ const SETTINGS = {
   jutsOnTheWay: 0.8,       // how often there is one of those on the way up between two platforms (0.8 = 8 times in 10)
   jutsAround: 1,           // and how often there is one more somewhere else around the tree or the cliff (1 = always)
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
-  restPerSecond: 12,       // strength that comes back each second on a platform
+  restPerSecond: 12,       // strength that comes back each second on a platform, the same for every climber
   // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts
   // after chubby and is complete at ripped, so fat and chubby climbers do not feel it.
   tiredPerMetre: 0.03,     // every metre since the last rest makes moves cost this much more (0.03 = 3%)
@@ -121,7 +121,6 @@ const SETTINGS = {
   shoesPerPair: 0.16,      // shoes: every pair after the first holds on 16% longer. The steps before it add a fifth of that each
   strengthPerTier: 12.5,   // strength: 12.5 more strength
   dynoPerTier: 15,         // strength: dynos reach this much farther
-  restPerTier: 4.25,       // strength: this much more comes back each second on a platform
   // What one step costs, for each big level: a pair of shoes, or a chalk level
   stepPrices: {
     chalk: [5, 15, 25, 40, 60],
