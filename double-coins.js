@@ -1,6 +1,6 @@
 // The double coins boost: a glowing star with X2 in it. While it is on, every coin counts for two.
 // The coins themselves are given in takeCoin (game.js) and coinBurst (coin-burst.js).
-// The coins themselves are given in takeCoin (game.js) and coinBurst (coin-burst.js).
+
 const coinTimes = () => (boosted("double") ? 2 : 1);
 const coinLabels = [];   // the "+2" that goes up from each coin: { since, spot, words }
 
