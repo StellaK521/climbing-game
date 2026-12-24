@@ -26,7 +26,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="The stone letters Dyno Dash beside a climber on a giant tree">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="claude:search" content="A 3D browser climbing game. You pick holds, vines and ladders all around an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms that go all the way around the tree. Stay too long on one and a dragon carries you off. Coins buy clothes and upgrades for the climber. Four more maps are a cliff with mountain goats that knock you off, a cliff in the sea with a great white shark that eats you when you fall, a snowy mountain with ice picks, igloos with campfires and a snow leopard, and El Capitan with the Freerider route and a real summit. The view goes from a forest through clouds into space. An endless climber or arcade game.">
+  <meta name="claude:search" content="A 3D browser climbing game. You pick holds, vines and ladders all around an endless giant tree with W A S D, aim with the space key and let go on green, resting on platforms that go all the way around the tree. Stay too long on one and a dragon carries you off. Coins buy clothes and upgrades for the climber. Three more maps are a cliff with mountain goats that knock you off, a cliff in the sea with a great white shark that eats you when you fall, and a snowy mountain with ice picks, igloos with campfires and a snow leopard. The view goes from a forest through clouds into space. An endless climber or arcade game.">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Roboto+Condensed:wght@700..900&display=swap">
   <link rel="stylesheet" href="buttons.css">
   <link rel="stylesheet" href="style.css">
@@ -45,8 +45,6 @@
   <div id="hud">
     <div id="danger"></div>
     <div id="height"><b>0</b>m</div>
-    <!-- The pitch she is on, on El Capitan: see cap.js -->
-    <div id="pitch" hidden></div>
     <div id="toast"></div>
     <div id="strength"><span>Strength</span><div class="bar"><i></i></div></div>
     <div id="warmth"><span>Warmth</span><div class="bar"><i></i></div></div>
@@ -202,7 +200,6 @@
   <script src="sea.js"></script>
   <script src="gym.js"></script>
   <script src="snow.js"></script>
-  <script src="cap.js"></script>
   <script src="ice-sheets.js"></script>
   <script src="ice-spikes.js"></script>
   <script src="campfire.js"></script>

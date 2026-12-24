@@ -104,7 +104,6 @@ Make the climbers look better, and add a third map. The chalk bag, the new map a
 - [x] New chalk bag designs to buy in the shop, once you have the chalk bag
 - [x] A new map: the Shark cliff, in the sea, with a great white shark and giant seagulls
 - [x] A new map: the Snowy mountain, with ice picks, igloos with campfires that keep you warm, and a snow leopard
-- [x] A new map: El Capitan, with a real top at 900 metres and the Freerider route that Alex Honnold climbed
 - [ ] add famous climbing routes and unlockable characters when completed
 
 **Done when:** you can climb the new map with a chalk bag, and the clothes, hair, sunglasses and shadows look better than they do now.

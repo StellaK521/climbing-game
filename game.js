@@ -220,19 +220,6 @@ function pickTarget(pressed) {
 
 // After each move, the next hold up is picked for you. W A S D changes it.
 function suggestTarget() {
-  const { next, crack } = game.at;
-  if (next && game.at.kind === "platform" && (isDyno(game.at, next) || !canReach(game.at, next))) {   // she walks along the ledge to it first
-    game.target = null;
-    if (held.size) pickTarget(false);
-    return;
-  }
-  if (next && canReach(game.at, next)) {   // on El Capitan there is one way up
-    game.target = next;
-    game.lastDirection = "0,-1";
-    if (held.size) pickTarget(false);
-    return;
-  }
-  if (crack && crack.down && game.at.down) { game.target = null; return; }   // this crack is climbed down
   if (game.at.up || game.at.over) { game.target = null; return; }   // on a ladder, in a crack or under something that juts out, just keep going
   const all = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat), holds = all.filter((o) => !o.p.crack);
   const up = holds.length ? holds : all;   // cracks cost more, so she only goes in if you choose one, or if there is no other way
@@ -310,7 +297,7 @@ function aimSpot(out) {
 
 // Takes the strength for a move. High up and without a rest it costs more
 function payFor(cost, from, to) {
-  const high = onCap() ? 1 + cap.hard(from.h) * SETTINGS.capCost : 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
+  const high = 1 + (from.h / PX / SETTINGS.hardMetres) * SETTINGS.heightCost;
   cost *= moveCost() * high + game.tired * SETTINGS.tiredPerMetre * muscle();
   game.tired += Math.max(0, to.h - from.h) / PX;
   if (!boosted("chalk")) game.strength = Math.max(0, game.strength - cost);
@@ -354,7 +341,7 @@ function secondsToHold() {
   const who = playingAs(), strength = who ? game.strength / maxStrength() * maxStrength(BEST_UPGRADES.strength) : game.strength;
   const grip = who ? gripTime(BEST_UPGRADES.shoes) * who.grip : gripTime();
   const fresh = mix(SETTINGS.holdSecondsWeak, SETTINGS.holdSecondsStrong, strength / 100);
-  const high = onCap() ? mix(1, SETTINGS.capHoldLeast, cap.hard(game.at.h)) : 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
+  const high = 1 / (1 + game.at.h / PX / SETTINGS.timeShrinkMetres);
   return Math.max(SETTINGS.holdSecondsLeast, fresh * high) * grip * (boosted("chalk") ? SETTINGS.chalkGrip : 1) * (gymLevels.now()?.time || 1);
 }
 
@@ -366,7 +353,7 @@ function climbLadder() {
   const to = up ? at.up : down ? at.down : null;
   if (!to) return;
   const hand = at.crack ? 1 - game.hand : to.hand;   // the hand that is on top afterwards
-  if (at.crack) payFor(SETTINGS.crackCost * (onCap() ? SETTINGS.capCrackCost : 1), at, to);
+  if (at.crack) payFor(SETTINGS.crackCost, at, to);
   game.move = { to, from: at, t: 0, hand, caught: true, spot: gripPoint(to), dyno: false, seconds: at.crack ? SETTINGS.crackSpeed : SETTINGS.ladderSpeed, handFrom: body.hands[hand].p.clone() };
   game.hand = 1 - hand;
   game.target = null;
@@ -438,8 +425,7 @@ function land() {
     if (p.top) { endGame("You reached the top!"); return; }
     startWalking(game.at);
     if (onGym()) gymLevels.noteBest();
-    if (p.deck.name) say(p.deck.name + "!");   // the famous ledges of El Capitan
-    else if (!game.walked) say(hint("Hold A or D to walk around", "Hold an arrow to walk around"));
+    if (!game.walked) say(hint("Hold A or D to walk around", "Hold an arrow to walk around"));
   } else {
     game.mode = "hold";
     game.hand = move.hand;
@@ -464,7 +450,7 @@ function land() {
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
-    if (p.crack && !sameCrack(game.prev, p)) say(p.crack.down ? hint("Hold S to climb down", "Hold the down arrow to climb down") : hint("Hold W to climb up", "Hold the up arrow to climb"));
+    if (p.crack && !sameCrack(game.prev, p)) say(hint("Hold W to climb up", "Hold the up arrow to climb"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { stepDown() || fall("You ran out of strength!"); return; }
     hintStepDown();   // see mantle.js
@@ -569,7 +555,7 @@ function walk(dt) {
     game.walk.moved = turnBetween(at.a, a);
     Object.assign(at, { a, camA: a, rad, aside: rad - walkRad(at.deck, a) });
   }
-  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say(at.next ? `The way up is to the ${turnBetween(at.a, at.next.a) < 0 ? "left" : "right"}` : behindIgloo(at) ? "Walk to the side of the igloo to climb" : hint("No holds here: walk with A or D", "No holds here: walk with the arrows"));
+  if (!dir && !game.target && !game.bounce && !at.ground && toastTimer < 0.1) say(behindIgloo(at) ? "Walk to the side of the igloo to climb" : hint("No holds here: walk with A or D", "No holds here: walk with the arrows"));
   if (game.walk.aimNext && !overGap) pressSpace();
 }
 
@@ -720,14 +706,13 @@ function drawTargets() {
   }
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
-  const called = game.target.name;   // the famous holds of the Boulder Problem
-  if ((dyno || goat || over || called) && !game.aim) {
+  if ((dyno || goat || over) && !game.aim) {
     ctx.font = "900 27px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#3a2317";
-    const word = called || (goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : "MANTLE");
+    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : "MANTLE";
     ctx.strokeText(word, s.x, s.y - r - 11);
     ctx.fillStyle = colour;
     ctx.fillText(word, s.x, s.y - r - 11);
@@ -776,7 +761,6 @@ function drawHud() {
   const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning;
   $("danger").classList.toggle("show", !game.over && !iceBlock.on && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
-  cap.draw();
   superPower.draw();
   drawWarmth();
   $("shade").className = game.mode === "hold" && game.holdLeft < 0.3 ? "tired" : "";
