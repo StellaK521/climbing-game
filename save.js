@@ -20,7 +20,7 @@ const newSave = () => ({
   coins: 0, runs: 0,
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the sound button
-  bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
+  bests: { tree: 0, cliff: 0, sea: 0, snow: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
   upgrades: { chalk: 0, shoes: 0, strength: 0 }, steps: STEPS, tiers: TIERS,   // how many each upgrade has, the steps in a big level, and the strength tiers in a build
@@ -56,7 +56,7 @@ function readSave(old) {
   for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
   if (Array.isArray(old.gifts)) save.gifts = [...new Set(old.gifts)];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
-  for (const id of ["cliff", "sea", "snow", "cap"]) {
+  for (const id of ["cliff", "sea", "snow"]) {
     save.bests[id] = whole(old.bests?.[id], 1e6);
     if (Array.isArray(old.maps) && old.maps.includes(id)) save.maps.push(id);
   }
@@ -124,7 +124,7 @@ if (newGift) storeSave();
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
-  return id === "gym" || save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow", "cap"].includes(id));
+  return id === "gym" || save.maps.includes(id) || (SETTINGS.freeMaps && ["cliff", "sea", "snow"].includes(id));
 }
 
 // How the climber looks. Every two strength tiers open a build, and the player can pick any that are open.

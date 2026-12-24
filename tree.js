@@ -28,7 +28,7 @@ const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // The trunk is not straight: this is how far its middle has wandered at each height
 function axisX(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0019) * 70 + Math.sin(h * 0.0047 + 1) * 20); }
-function axisZ(h) { return onCap() ? cap.lean(h) : map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
+function axisZ(h) { return map.wander * smooth(h / 900) * (Math.sin(h * 0.0016 + 2) * 60 + Math.sin(h * 0.0041) * 18); }
 
 // How thick the trunk is at each spot: ridges, bulges, and wide roots at the bottom
 function trunkRadius(a, h) {
@@ -81,7 +81,7 @@ function buildTree(seed) {
   growTree(2000);
 }
 
-const planNext = () => (onCap() ? cap.plan() : onRock() ? planCliff() : planSection());
+const planNext = () => (onRock() ? planCliff() : planSection());
 
 // Adds more tree until it is at least this high, and takes away what is far below.
 // The game calls this all the time, so the tree never runs out.
@@ -89,7 +89,7 @@ function growTree(h) {
   while (tree.top < h && tree.next) addSection();
   // The bottom always stays, because that is where she lands
   // In the gym the platform she falls back to stays too, however far below it is
-  const low = Math.min(view.h, onGym() && game.rested ? game.rested.h : Infinity) - (onCap() ? 3000 : 1800);   // the pitches of El Capitan are long
+  const low = Math.min(view.h, onGym() && game.rested ? game.rested.h : Infinity) - 1800;
   const gone = tree.sections.filter((s) => s.from > 1400 && s.to < low);
   if (gone.length) {
     gone.forEach(removeSectionModel);
@@ -351,7 +351,6 @@ const nearRest = (p) => p.h < SETTINGS.snackAbovePlatform * PX || tree.platforms
 
 // Energy bars lie on some of the holds, but not close to a platform. Like chests, they have their own random numbers.
 function planSnacks(section) {
-  if (onCap()) return cap.snacks(section);
   const luck = makeRandom(Math.floor(section.from * 7) + tree.seed), snacks = [], every = SETTINGS.snackEvery * PX;
   const holds = section.points.filter((p) => (p.kind === "small" || p.kind === "big") && !p.goat && !p.finish && !nearRest(p));
   // On the cliff they go all the way around, so there are more of them
