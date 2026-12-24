@@ -68,6 +68,8 @@ const SETTINGS = {
 
   // The goats on the cliff
   goatsFromMetres: 9,      // none below this
+  goatsLow: 1,             // how many there are beside the way up between two ledges, near the ground. There are three times as many on the other sides
+  goatsHigh: 2,            // and how many at hardMetres and above
   goatSeconds: 0.8,        // seconds a goat needs to turn around and kick you off
 
   // The giant seagulls on the sea cliff
