@@ -4,9 +4,12 @@
 // To add one, add a line to CHARACTERS. Their clothes are in KITS: those work like CLOTHES in clothes.js, but are not for sale.
 // Do not copy the face, the name, the sponsors or the team clothes of a real person who did not agree to it.
 //
-// colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). grip is the time on a hold: 1 is as long as the
-// girl or boy with every upgrade, and 1.1 is 10% longer, see secondsToHold() in game.js. strong gives every strength upgrade, and power is a super power, see power.js.
+// colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). strength and endurance
+// are how good they are: 1 is as good as the girl or boy with every upgrade, and 1.1 is a tenth better. Endurance is chalk and
+// shoes together. These fill the bars in the shop, and count for real, see powers() in save.js. Characters are hard to unlock, so
+// they should be about as good as that, or a little better. power is a super power, see power.js.
 // socks in own gives football socks.
+// id is in the saved games, so it stays the same when the name changes.
 // face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop, and boy writes "he" instead of "she" there.
 
 // The same text for the girl and the boy
@@ -14,8 +17,8 @@ const ABOUT_CLIMBER = "Just a simple climber who enjoys some casual dynoing.";
 
 const CHARACTERS = [
   {
-    id: "nishka", name: "Nishka", about: "An up and coming pro climber who is nimble and able to find some small holds to take a quick rest on.",
-    open: true, grip: 1, strong: true, power: "rest",
+    id: "nishka", name: "Nish", about: "An up and coming pro climber who is nimble and able to find some small holds to take a quick rest on.",
+    open: true, strength: 0.9, endurance: 0.9, power: "rest",
     look: {
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
       wearing: { pants: "kit-nishka-pants", top: "kit-nishka-top", hat: "hat-none", eyes: "eyes-none" },
@@ -24,7 +27,7 @@ const CHARACTERS = [
   },
   {
     id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true,
-    open: true, grip: 1, strong: true, power: "remote",
+    open: true, strength: 0.8, endurance: 0.8, power: "remote",
     look: {
       who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
       wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },
@@ -422,7 +425,7 @@ const JEWELS = {
   },
 };
 
-// Adding ?nishka to the address of the game starts it as Nishka, also when she is not open
+// Adding ?nishka to the address of the game starts it as Nish, also when she is not open
 const CHARACTER_TRIAL = CHARACTERS.find((c) => new URLSearchParams(location.search).has(c.id));
 if (CHARACTER_TRIAL) save.character = CHARACTER_TRIAL.id;
 // The character that was picked in the shop, if she can still be played

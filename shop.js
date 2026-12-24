@@ -391,13 +391,27 @@ function drawShop() {
     make("i", "coin", undefined, e);
     e.append(" " + amount);
   };
+  // Two bars, see climberStats() in save.js. The outline is how far you can upgrade
+  const drawStats = (stats, parent) => {
+    const list = make("div", "stats", undefined, parent);
+    for (const [id, word] of [["strength", "Strength"], ["endurance", "Endurance"]]) {
+      make("b", "", word, list);
+      const bar = make("div", "stat", undefined, list), now = Math.round(stats[id]);
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", `${now} out of 100` + (stats.most ? `, up to ${stats.most} with upgrades` : ""));
+      if (stats.most) make("i", "most", undefined, bar).style.width = stats.most + "%";
+      make("i", "now", undefined, bar).style.width = now + "%";
+    }
+    if (stats.most) make("small", "", "The outline shows how far you can upgrade.", list);
+  };
   // A name with a question mark beside it, which shows and hides the explanation
-  const nameAndText = (id, name, text, box, question = "What does " + name + " do?") => {
+  const nameAndText = (id, name, text, box, question = "What does " + name + " do?", stats) => {
     const line = make("div", "name", undefined, box), about = make("p", "about", text, box);
     make("b", "", name, line);
     const ask = make("button", "ask", "?", line);
     ask.setAttribute("aria-label", question);
-    const show = () => { about.hidden = !explained.has(id); ask.setAttribute("aria-expanded", !about.hidden); };
+    if (stats) drawStats(stats, box);
+    const show = () => { about.hidden = !explained.has(id); if (stats) box.querySelector(".stats").hidden = about.hidden; ask.setAttribute("aria-expanded", !about.hidden); };
     ask.onclick = () => { if (!explained.delete(id)) explained.add(id); sound.tick(); show(); };
     show();
   };
@@ -474,12 +488,20 @@ function drawShop() {
     }
     if (meeting) {
       const box = make("div", "character");
-      nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?");
+      nameAndText("character-" + meeting.id, meeting.name, meeting.about, box, "Who is " + meeting.name + "?", climberStats(meeting));
+      // A lightning bolt in a circle, as on the button, beside the name of everyone with a super power
+      if (meeting.power) {
+        const bolt = make("i", "bolt", undefined, box);
+        bolt.setAttribute("role", "img");
+        bolt.setAttribute("aria-label", "Has a super power");
+        bolt.append(document.querySelector("#power svg").cloneNode(true));
+        box.querySelector(".ask").before(bolt);
+      }
       make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
       make("p", "", meeting.open ? `Everyone can climb as ${meeting.boy ? "him" : "her"} for now. Later you will unlock ${meeting.boy ? "him" : "her"} by climbing routes. ${meeting.boy ? "He" : "She"} has no upgrades, and only winter clothes go over ${meeting.boy ? "his" : "her"} own. In races you are your own girl or boy.` : "You will unlock this climber by climbing routes.", box);
     } else {
       const name = save.who === "boy" ? "Boy" : "Girl";
-      nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?");
+      nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?", climberStats());
       drawLook(make("div", "look"));
     }
   } else if (shopTab === "clothes") {

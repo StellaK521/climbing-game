@@ -5,7 +5,7 @@
 
 const remote = (() => {
   // The seconds it all happens at
-  const POCKET = 0.38, OUT = 0.62, UP = 1.05, TAP = 1.3, COMES = 1.4, AWAY = 1.9, STOWED = 2.35, HOVERS = 3.15, FIRES = 3.35, DONE = 4.5, HOME = 5.5;
+  const POCKET = 0.38, OUT = 0.62, UP = 1.05, TAP = 1.3, COMES = 1.4, AWAY = 1.9, STOWED = 2.35, HOVERS = 3.35, FIRES = 3.6, DONE = 4.8, HOME = 5.8;
   const between = (t, from, to) => smooth((t - from) / (to - from));
   const me = { t: 0, from: "", chest: null, side: 1, free: 1, home: null, last: false };
   let parts = null, pad = null;
@@ -205,7 +205,7 @@ const remote = (() => {
     if (!found) { say("No place for a chest up here!"); return false; }
     if (!parts) make();
     const { place, spot } = found;
-    Object.assign(me, { t: 0, from: game.mode, place, chest: { ...spot, loose: Boolean(place.lip) }, given: false, tapped: false, fired: false, home: { a: view.cam, h: view.h }, path: flight(spot) });
+    Object.assign(me, { t: 0, from: game.mode, place, chest: { ...spot, loose: Boolean(place.lip) }, fresh: true, given: false, tapped: false, fired: false, home: { a: view.cam, h: view.h }, path: flight(spot) });
     game.mode = "remote";
     game.swing = 0;
     game.walk.aimNext = false;
@@ -220,19 +220,30 @@ const remote = (() => {
 
   // The way of the ship: in from the side past him, up to the chest, and away. Every row is [seconds, spot]
   function flight(spot) {
-    const { at } = game, s = -me.side, near = (across, out, up) => place(at.a + (s * across) / R, R + out, at.h + up), there = (across, out, up) => place(spot.a + (s * across) / R, R + out, spot.h + up);
-    return [[COMES, near(620, 420, 330)], [AWAY, near(150, 210, 70)], [HOVERS, there(46, 150, 172)], [DONE, there(40, 150, 176)], [DONE + 0.35, there(20, 210, 200)], [HOME + 0.3, there(-700, 700, 520)]];
+    // "across" is straight to the side, seen from the front
+    const { at } = game, s = -me.side, by = (p, across, out, up) => place(p.a, R + out, p.h + up).add(V(Math.cos(p.a), 0, -Math.sin(p.a)).multiplyScalar(s * across));
+    return [[COMES - 0.3, by(at, 900, 330, 300)], [AWAY + 0.15, by(at, 330, 230, 130)], [HOVERS, by(spot, 46, 150, 174)], [DONE + 0.2, by(spot, 46, 150, 174)], [HOME + 0.5, by(spot, -1000, 420, 420)]];
   }
-  const _p = V(), _q1 = V(), _way = V();
-  function along(t, out) {
-    const { path } = me, i = clamp(path.findIndex(([at]) => at > t) - 1, 0, path.length - 2), at = (k) => path[clamp(k, 0, path.length - 1)];
-    const [t1, p] = at(i), [t2, q] = at(i + 1), long = t2 - t1, u = clamp((t - t1) / long, 0, 1);
-    // Smooth through every spot, with the speed that takes it from the one before to the one after. It stands still where it hovers
-    const speed = (k, v) => { const [a, b] = [at(k - 1), at(k + 1)]; return k === 0 || k === 2 || k === 3 ? v.set(0, 0, 0).addScaledVector(k ? v : _way.subVectors(at(1)[1], at(0)[1]), k ? 0 : 1 / (at(1)[0] - at(0)[0])) : v.subVectors(b[1], a[1]).divideScalar(b[0] - a[0]); };
-    speed(i, _p).multiplyScalar(long);
-    speed(i + 1, _q1).multiplyScalar(long);
+  // Through all of these spots, standing still where it hovers
+  const _p = V(), _q1 = V();
+  function onPath(t, out) {
+    const { path } = me, i = clamp(path.findIndex(([at]) => at > t) - 1, 0, path.length - 2), last = t >= path[path.length - 1][0] ? path.length - 2 : i;
+    const [t1, p] = path[last], [t2, q] = path[last + 1], long = t2 - t1, u = clamp((t - t1) / long, 0, 1);
+    const speed = (k, v) => (k === 2 || k === 3 ? v.set(0, 0, 0) : k === 1 ? v.subVectors(path[2][1], path[0][1]).divideScalar(path[2][0] - path[0][0]) : k ? v.subVectors(path[4][1], path[3][1]).multiplyScalar(2 / (path[4][0] - path[3][0])) : v.subVectors(path[1][1], path[0][1]).divideScalar(path[1][0] - path[0][0]));
+    speed(last, _p).multiplyScalar(long);
+    speed(last + 1, _q1).multiplyScalar(long);
     const u2 = u * u, u3 = u2 * u;
     return out.set(0, 0, 0).addScaledVector(p, 2 * u3 - 3 * u2 + 1).addScaledVector(_p, u3 - 2 * u2 + u).addScaledVector(q, 3 * u2 - 2 * u3).addScaledVector(_q1, u3 - u2);
+  }
+  // The same way, but as the average of the moments around it: so it never starts, stops or turns with a jolt
+  const _one = V(), SOFT = Array.from({ length: 13 }, (_, i) => [(i - 6) * 0.055, 0.5 + 0.5 * Math.cos(((i - 6) / 7) * Math.PI)]), SUM = SOFT.reduce((s, [, w]) => s + w, 0);
+  function along(t, out) {
+    out.set(0, 0, 0);
+    for (const [by, w] of SOFT) out.addScaledVector(onPath(t + by, _one), w / SUM);
+    // While it hovers it floats a little, slowly
+    const float = between(t, HOVERS - 0.7, HOVERS + 0.5) * (1 - between(t, DONE, DONE + 0.7));
+    out.y += Math.sin(t * 3.1) * 3 * float;
+    return out;
   }
 
   // ---------- Every frame ----------
@@ -242,7 +253,7 @@ const remote = (() => {
     if (!me.path) return;
     me.t += dt;
     const { t, chest } = me;
-    if (on() && t > TAP && !me.tapped) { me.tapped = true; sound.tick(); cam.shake = Math.max(cam.shake, 0.6); }
+    if (on() && t > TAP && !me.tapped) { me.tapped = true; sound.tick(); }
     if (t > FIRES + 0.35 && !me.given) {
       me.given = true;
       give();
@@ -312,7 +323,7 @@ const remote = (() => {
 
   // ---------- Drawing ----------
 
-  const _m = new THREE.Matrix4(), _right = V(), _up = V(), _gun = V(), _to = V(), _next = V(), _turn = new THREE.Quaternion();
+  const _m = new THREE.Matrix4(), _right = V(), _up = V(), _gun = V(), _to = V(), _next = V(), _speed = V(), _force = V(), _turn = new THREE.Quaternion();
   function draw(dt) {
     drawPad();
     if (!me.path || !parts) return;
@@ -320,19 +331,20 @@ const remote = (() => {
     ship.visible = t > COMES;
     if (ship.visible) {
       along(t, ship.position);
-      along(t + 0.05, _next).sub(ship.position);
-      // It flies nose first, banks in its curves, and points its nose at the chest while it hovers
-      const still = between(t, HOVERS - 0.45, HOVERS) * (1 - between(t, DONE, DONE + 0.4));
-      _to.copy(place(chest.a, chest.rad, chest.h + 60)).sub(ship.position).normalize();
-      if (_next.lengthSq() > 1e-4) _next.normalize(); else _next.copy(_to);
-      _next.lerp(_to, still).normalize();
-      _right.crossVectors(Y, _next).normalize();
-      _up.crossVectors(_next, _right).addScaledVector(_right, (1 - still) * 0.55 * me.side);
-      _up.addScaledVector(place(chest.a, 1, chest.h).sub(place(chest.a, 0, chest.h)), still * 0.9).normalize();   // so that you see its back
+      along(t - 0.08, _to);
+      along(t + 0.08, _next);
+      _speed.subVectors(_next, _to).divideScalar(0.16);
+      _force.addVectors(_next, _to).addScaledVector(ship.position, -2).divideScalar(0.0064);
+      // Its nose points to where it flies, and the slower it is, the more to the chest. It leans into its curves like a
+      // plane, and also a little to you, so that you see its back
+      const still = between(t, HOVERS - 0.7, HOVERS) * (1 - between(t, DONE, DONE + 0.7));
+      _next.copy(place(chest.a, chest.rad, chest.h + 60)).sub(ship.position).normalize().multiplyScalar(260 * (1 - between(t, DONE - 0.1, DONE + 0.7)) + 1).add(_speed).normalize();
+      _up.set(0, 1400, 0).add(_force.clampLength(0, 1300)).addScaledVector(place(chest.a, 1, chest.h).sub(place(chest.a, 0, chest.h)), 1000).normalize();
       _right.crossVectors(_up, _next).normalize();
+      _up.crossVectors(_next, _right);
       _turn.setFromRotationMatrix(_m.makeBasis(_right, _up, _next));
-      if (t < COMES + 0.05) ship.quaternion.copy(_turn); else ship.quaternion.slerp(_turn, 1 - Math.exp(-9 * dt));
-      ship.position.y += Math.sin(view.time * 5) * 2.5 * still;
+      if (me.fresh) ship.quaternion.copy(_turn); else ship.quaternion.slerp(_turn, 1 - Math.exp(-5 * dt));
+      me.fresh = false;
       const push = mix(1.7, 0.6, still) * (1 + Math.sin(view.time * 70) * 0.12);
       for (const f of ship.userData.flames) f.scale.set(1, 1, push);
       ship.updateMatrixWorld(true);

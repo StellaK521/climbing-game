@@ -1,4 +1,4 @@
-// The super powers of the characters, and the button for them. Jay's is in remote.js. This one is Nishka's: she puts one foot high, reaches the other far out
+// The super powers of the characters, and the button for them. Jay's is in remote.js. This one is Nish's: she puts one foot high, reaches the other far out
 // to a hold, hangs there on long arms, brushes her hand on her trousers for chalk, and gets part of her strength back.
 // The game is in the mode "rest" while she does. The numbers are in settings.js.
 //
@@ -93,7 +93,7 @@ const superPower = (() => {
         m.castShadow = m.receiveShadow = true;
         rig.add(m);
       }
-      const { small, holds = holdMaterial } = onGym() || !onRock() ? { small: HOLD_SHAPES.small } : onSnow() ? getSnowParts() : onSea() ? getSeaParts() : getCliffParts();
+      const { small, holds = holdMaterial } = onGym() || !onRock() ? { small: HOLD_SHAPES.small } : onSnow() ? getSnowParts() : onSea() ? getSeaParts() : onCap() ? getCapParts() : getCliffParts();
       const s = flat(p);
       m.geometry = small[0];
       m.material = holds;
