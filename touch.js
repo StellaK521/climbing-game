@@ -22,10 +22,11 @@ window.addEventListener("touchend", () => sound.start());   // iPhones only allo
 window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault(); });   // no menu after a long press
 
 // ---------- The arrows ----------
-// Left and right are there to walk on a platform, up and down to climb a ladder or a crack. Everywhere else you tap the holds.
+// Left and right are there to walk on a platform, up and down to climb a ladder or a crack, and down to step down onto a platform. Everywhere else you tap the holds.
 // A thumb can slide from one arrow to the next without coming up.
 touch.onLadder = () => game.mode !== "platform" && (game.at.kind === "rung" && (!game.move || game.move.to.kind === "rung") || onCrack()) && Boolean(game.at.up || game.at.down);
-touch.arrows = () => game.mode === "platform" || touch.onLadder();
+touch.overFloor = () => Boolean(floorToStandOn()) && canMove();   // down is there to step down onto a platform
+touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overFloor();
 {
   const pad = $("pad");
   let finger = null, key = null;
@@ -40,7 +41,7 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder();
   };
   const follow = (e) => {
     const box = pad.getBoundingClientRect(), x = e.clientX - box.left - box.width / 2, y = e.clientY - box.top - box.height / 2;
-    const ladder = touch.onLadder(), along = ladder ? y : x;
+    const ladder = touch.onLadder() || touch.overFloor(), along = ladder ? y : x;
     if (Math.abs(along) < 12) return;   // the middle is no direction
     press(ladder ? (y > 0 ? "KeyS" : "KeyW") : x > 0 ? "KeyD" : "KeyA");
   };
@@ -105,7 +106,8 @@ touch.draw = () => {
   const pad = $("pad"), away = !touch.arrows();
   if (away && !pad.classList.contains("away")) touch.letGo();   // a thumb still on them no longer counts
   pad.classList.toggle("away", away);
-  pad.classList.toggle("ladder", touch.onLadder());
+  pad.classList.toggle("ladder", touch.onLadder() || touch.overFloor());
+  pad.classList.toggle("only-down", !touch.onLadder() && touch.overFloor());
   grab.classList.toggle("down", touch.pressed);
   grab.classList.toggle("green", Boolean(game.aim && game.aim.on));
   grab.classList.toggle("idle", !goat && !jump && !game.aim && !game.target);

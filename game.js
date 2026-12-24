@@ -8,7 +8,7 @@ const H = 854;
 let W = 480;
 
 const game = {
-  // title, platform, hold, reach, mantle (climbing onto a platform, see mantle.js), press (mantling over something that juts out, see juts.js), dyno, fall, chute (down with a parachute), swept, won
+  // title, platform, hold, reach, mantle (climbing onto a platform) and stepdown (down onto one, see mantle.js), press (mantling over something that juts out, see juts.js), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
   turn: 0,   // how far she was turned around in the shop, by dragging
@@ -201,6 +201,7 @@ function pickTarget(pressed) {
   dy = Math.sign(dy);
   if (!dx && !dy) return;
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
+  if (dy > 0 && !game.at.down && floorToStandOn()) return;   // she steps down: see mantle.js
   if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
   // She can get into a crack anywhere: W and S go along it, as far as she can reach
   const along = game.target && game.target.crack && !dx && pressed ? game.target[dy < 0 ? "up" : "down"] : null;
@@ -406,7 +407,7 @@ function collectCoins() {
 function land() {
   const { move } = game, p = move.to;
   if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : move.to.crack ? "Your hand slipped out!" : "You missed the hold!", move); return; }
-  if (p.kind === "platform" && game.mode !== "mantle") {
+  if (p.kind === "platform" && game.mode !== "mantle" && game.mode !== "stepdown") {
     // A hand is on the edge. Now she mantles up onto it: see mantle.js
     sound.grab();
     Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds });
@@ -451,7 +452,8 @@ function land() {
     eatSnack(p);
     if (p.crack && !sameCrack(game.prev, p)) say(hint("Hold W to climb up", "Hold the up arrow to climb"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
-    if (wornOut()) { fall("You ran out of strength!"); return; }
+    if (wornOut()) { stepDown() || fall("You ran out of strength!"); return; }
+    hintStepDown();   // see mantle.js
   }
   tutorial.landed(move.dyno);
   suggestTarget();
@@ -594,11 +596,11 @@ function update(realDt) {
 
   if (game.over && game.mode === "hold");   // she won, and may hang there as long as she likes
   else if (iceBlock.on);   // nothing runs out any more
-  else if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
+  else if (game.mode === "hold" && wornOut()) stepDown() || fall("You ran out of strength!");
   else if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
-    if (game.holdLeft <= 0) { game.holdLeft = 0; fall("You ran out of time!"); }
+    if (game.holdLeft <= 0) { game.holdLeft = 0; stepDown() || fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + restSpeed() * dt);
     game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
@@ -608,6 +610,7 @@ function update(realDt) {
 
   updateWarmth(dt);
   climbLadder();
+  wantsDown();   // see mantle.js
   startPress();   // see juts.js
   updateBoosts(dt);
   superPower.update(dt);

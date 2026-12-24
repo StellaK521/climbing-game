@@ -130,3 +130,72 @@ function turnFlat(i, fingers, back, turn) {
   fingers.lerp(_flatWay.set(-s * 0.28, 0.02, -1).normalize().applyAxisAngle(UP, turn), w.flat).normalize();
   back.lerp(_flatBack.set(0, 1, 0.05), w.flat).normalize();
 }
+
+// ---------- Stepping down ----------
+
+// From a hold just above a platform, a ledge or the ground she can step down and stand on it: with S, or by herself
+// when her time or her strength runs out there. game.mode is "stepdown" while she does this.
+function floorToStandOn() {
+  const { at } = game;
+  if (game.mode !== "hold" || game.over || game.aim || game.swing > 0.3 || race.won || at.kind === "branch" || at.under || at.over || at.goat) return null;
+  const h = floorUnder(at);
+  if (!(h > -Infinity)) return null;
+  const deck = tree.platforms.find((d) => d.h === h && coveredBy(d, at.a, 0.1));
+  if (deck) {
+    if (deck.top) return null;
+    let a = at.a;
+    if (deck.ledge) a = clamp((deck.lo + deck.hi) / 2 + turnBetween((deck.lo + deck.hi) / 2, a), deck.lo + 26 / R, deck.hi - 26 / R);
+    else for (const g of deck.gaps) { const off = turnBetween(g, a); if (Math.abs(off) < 0.36) a = g + (off < 0 ? -0.36 : 0.36); }   // beside the gap, not over it
+    return { kind: "platform", a, h, rad: walkRad(deck, a), camA: a, r: 24, side: 1, hole: a, deck };
+  }
+  const ground = tree.points.find((p) => p.ground);
+  if (h !== 0 || !ground || tutorial.on || Math.abs(turnBetween(ground.a, at.a)) * R > 68) return null;
+  return { ...ground, a: at.a, camA: at.a };
+}
+
+function stepDown() {
+  const to = floorToStandOn();
+  if (!to) return false;
+  game.move = { to, from: game.at, t: 0, hand: game.hand, caught: true, dyno: false, seconds: SETTINGS.stepDownSeconds };
+  game.target = null;
+  game.swing = 0;
+  game.mode = "stepdown";
+  return true;
+}
+const wantsDown = () => (held.has("KeyS") || held.has("ArrowDown")) && !game.at.down && canMove() && stepDown();   // on a ladder or in a crack S climbs down
+
+// Says so, the first few times that she hangs above a platform
+let stepDownHints = 0;
+function hintStepDown() {
+  const to = stepDownHints < 3 && floorToStandOn();
+  if (!to || to.ground || game.at.down) return;
+  stepDownHints++;
+  say(hint("Press S to step down onto the platform", "Press the down arrow to step down"));
+}
+
+function stepDownPose(dt) {
+  const { t, to } = game.move, { chest, hips, hands, feet } = body, s = flat(to), go = smooth((t - 0.1) / 0.8);
+  if (!game.move.start) { game.move.start = chest.p.clone(); for (const f of feet) { f.from = null; f.down = false; } }
+  _hang.set(s.x, to.h + STAND, s.z);
+  _t.copy(chest.p);
+  chest.p.lerpVectors(game.move.start, _hang, go);
+  chest.v.subVectors(chest.p, _t).divideScalar(dt).clampLength(0, 200);
+  hipsFollow(dt, 0, 200, 22);
+  feet.forEach((f, i) => {
+    // One foot after the other, each in a small curve
+    const side = i ? 1 : -1, first = i === (s.x > game.move.start.x ? 1 : 0), u = clamp((t - (first ? 0 : 0.38)) / 0.5, 0, 1), step = smooth(u);
+    f.step = f.place = null;
+    if (!u) { f.v.set(0, 0, 0); f.from = null; return; }
+    if (!f.from) f.from = f.p.clone();
+    f.p.lerpVectors(f.from, _w.set(s.x + side * FEET_APART, to.h + 8, s.z + side * 2), step);
+    f.p.y += Math.sin(step * Math.PI) * 7;
+    f.v.set(0, 0, 0);
+    if (u >= 1 && !f.down) sound.step();
+    f.down = u >= 1;
+  });
+  // The hand on the hold lets go last
+  hands.forEach((w, i) => {
+    if (t < (i === game.hand ? 0.45 : 0.2)) glide(w, gripPoint(game.move.from, _grip).add(_t.set(i === game.hand ? 0 : (i ? 13 : -13), i === game.hand ? 0 : -5, 0)), 30, dt);
+    else follow(w, _w.set(chest.p.x + (i ? 31 : -31), chest.p.y + 5 - ARM * armRelaxed() * 1.97, chest.p.z - 4), 9, dt);
+  });
+}

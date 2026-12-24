@@ -1,7 +1,7 @@
 // Boosts: what is inside the chests. She opens a chest with E, and the boost in it starts by itself.
 // SETTINGS says how long boosts last and how strong they are.
 
-const whileClimbing = () => !["platform", "mantle", "chute"].includes(game.mode);   // no time is lost while she rests, or hangs from her parachute
+const whileClimbing = () => !["platform", "mantle", "stepdown", "chute"].includes(game.mode);   // no time is lost while she rests, or hangs from her parachute
 
 // How far a boost is upgraded: every two upgrades are one level. In a race everyone has the same boosts.
 const boostLevel = (id) => (race.on ? 0 : Math.floor(save.boostUpgrades[id] / SETTINGS.upgradesPerBoostLevel));

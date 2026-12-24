@@ -1003,6 +1003,8 @@ function updateClimber(dt) {
     else climbFeet(dt);
   } else if (mode === "mantle") {
     mantlePose(dt);   // see mantle.js
+  } else if (mode === "stepdown") {
+    stepDownPose(dt);   // see mantle.js
   } else if (mode === "dyno") {
     // A real jump: a straight line plus the rise and fall that gravity gives
     const t = move.t;
@@ -1160,6 +1162,7 @@ function holdsOn(side) {
   if (move && mode === "reach") return side === move.hand ? move.t > 0.7 : move.from.kind !== "platform";
   if (move && mode === "dyno") return side === move.hand && move.t > 0.85 ? move.caught : move.t < 0.2 && move.from.kind !== "platform";
   if (move && mode === "mantle") return move.t < (side === move.hand ? 0.2 : 0.24);
+  if (move && mode === "stepdown") return move.t < (lead ? 0.45 : 0.2);
   if (move && mode === "press") return side === move.hand ? move.t < 0.2 || move.t > 0.88 : move.t < 0.24;
   return mode === "swept";
 }
@@ -1249,7 +1252,7 @@ function drawClimberModel() {
     const rungs = onWall && f.place && f.place.ladder;
     if (onWall && !rungs) _b.z += 6;
     _w.set(s * (onWall ? 0.9 : 0.28), onWall ? 0.3 : 0, onWall ? 0.4 : -turned);
-    if (front || mode === "won" || mode === "platform") _w.x = s * 0.1;   // standing: the knees go forward, not out
+    if (front || mode === "won" || mode === "platform" || mode === "stepdown") _w.x = s * 0.1;   // standing: the knees go forward, not out
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
     if (onLip() && !f.place || onWall && f.place && f.place.top) _w.set(s * 0.45, 0, -1);
     if (mode === "press") { const k = f.up || 0, wide = k * (1 - smooth(((game.move ? game.move.t : 1) - 0.8) / 0.18)); _w.set(s * mix(0.4, 0.85, wide), 0.6 * wide, mix(-1, -0.25, wide)); _b.z += 6 * k; }   // knees forward, and out beside her as a foot comes up
@@ -1267,7 +1270,7 @@ function drawClimberModel() {
     else if (mode === "press" && f.up > 0.3) _want.setFromEuler(_e.set(0.2, -s * 0.5, 0));
     else if (mantling) _want.setFromEuler(_e.set(mix(-0.75, 0, f.up || 0), yaw - s * 0.22, 0, "YXZ"));   // the toes point down while she hangs
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
-    else if (mode === "platform" || front || mode === "won") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
+    else if (mode === "platform" || front || mode === "won" || mode === "stepdown") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
     _e.order = "XYZ";
     if (mode === "rest") superPower.shoe(side, _want);
