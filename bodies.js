@@ -82,6 +82,15 @@ const FACES = {
     [[10, 20.8, -1.5], 2.2, [-0.7, 0, 0]],
   ],
 };
+// Characters with a bigger head. It grows from the top of the neck, so the chin stays where it is
+const HEAD_SIZE = { nishka: 1.2 }, HEAD_FROM = [0, 13, 0];
+function growHead(at, size) {
+  for (let i = 0; i < at.length; i += 3) {
+    // After the spots of the skin come some inside the head and neck, that hold the eyes. Those have no bones
+    const share = i < SPOTS * 3 ? onHead[i / 3] : smooth((at[i + 1] - 8) / 6);
+    for (let k = 0; k < 3; k++) at[i + k] += (at[i + k] - HEAD_FROM[k]) * (size - 1) * share;
+  }
+}
 // Some characters need more than that: a function that moves the spots of the whole body, see alex.js
 const RESHAPED = {};
 // How much the muscles of a lifted arm swell, for characters with thinner arms than the ripped guy. 1 is as much as his
@@ -131,6 +140,8 @@ const bodyShape = (() => {
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
     if (RESHAPED[face]) RESHAPED[face](at);
+    const headSize = HEAD_SIZE[face] || 1;
+    if (headSize !== 1) growHead(at, headSize);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -195,7 +206,7 @@ const bodyShape = (() => {
       });
       return (hands = { list, side: list.map((i) => (at[from[i] * 3] > 0 ? 1 : 0)), relaxed: ways[0], open: ways[1] });
     };
-    return (made[key] = { key, who, build, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
+    return (made[key] = { key, who, build, headSize, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
   };
 })();
 
@@ -279,7 +290,7 @@ function longLashes(body, times, sides = times) {
 // Makes eyebrows straighter: the outer ends go up by this much, and the ends at the nose a little
 function straightBrows(kind, body, up) {
   return headThing(kind, body, (q) => {
-    const along = (Math.abs(q[0]) - 3) / 2.8, lift = up * along ** 2 * (along < 0 ? 0.3 : 1);
+    const along = (Math.abs(q[0]) / body.headSize - 3) / 2.8, lift = body.headSize * up * along ** 2 * (along < 0 ? 0.3 : 1);
     q[1] += lift;
     if (along > 0) { q[0] += Math.sign(q[0]) * lift * 0.12; q[2] -= lift * 0.22; }   // stays on top of the skin
   }, "straight" + up);
@@ -321,7 +332,7 @@ const headThing = (() => {
     const spots = new Float32Array(d.n * 3), { at } = body, q = [0, 0, 0];
     for (let i = 0; i < d.n; i++) {
       const u = p.w[i * 2], v = p.w[i * 2 + 1], [a, b, c] = [p.ref[i * 3], p.ref[i * 3 + 1], p.ref[i * 3 + 2]];
-      for (let k = 0; k < 3; k++) q[k] = at[a * 3 + k] * u + at[b * 3 + k] * v + at[c * 3 + k] * (1 - u - v) + p.off[i * 3 + k] / 1000;
+      for (let k = 0; k < 3; k++) q[k] = at[a * 3 + k] * u + at[b * 3 + k] * v + at[c * 3 + k] * (1 - u - v) + p.off[i * 3 + k] / 1000 * body.headSize;
       if (squeeze) squeeze(q);
       spots.set(q, i * 3);
     }

@@ -7,7 +7,7 @@
 // colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). strength and endurance
 // are how good they are: 1 is as good as the girl or boy with every upgrade, and 1.1 is a tenth better. Endurance is chalk and
 // shoes together. These fill the bars in the shop, and count for real, see powers() in save.js. Characters are hard to unlock, so
-// they should be about as good as that, or a little better. power is a super power, see power.js.
+// they should be about as good as that, or a little better. Jay is a kid, so he is less good. power is a super power, see power.js.
 // socks in own gives football socks.
 // id is in the saved games, so it stays the same when the name changes.
 // face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop, and boy writes "he" instead of "she" there.
@@ -27,7 +27,8 @@ const CHARACTERS = [
   },
   {
     id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true,
-    open: true, strength: 0.8, endurance: 0.8, power: "remote",
+    // As strong as a fit girl or boy, who have 4 of the 6 steps of strength
+    open: true, strength: 4 / 6, endurance: 0.65, power: "remote",
     look: {
       who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
       wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },
@@ -398,7 +399,7 @@ const JEWELS = {
   // The holes are where the ears of the girl's head are, so the rings go in at the front and come out behind.
   earrings: {
     on: "head",
-    make: () => {
+    make: ({ headSize }) => {
       const group = new THREE.Group(), side = new THREE.Vector3(), up = new THREE.Vector3(), front = new THREE.Vector3(), turned = new THREE.Matrix4();
       // "hang" is the way from the hole to the middle of the ring, and "turn" how far its outside is turned to the front
       const hoop = (s, hole, hang, turn, radius, thick) => {
@@ -413,6 +414,8 @@ const JEWELS = {
         hoop(s, [7.5, 20.85, -2.3], [-0.75, 0.66], 0, 0.62, 0.11);
         hatPiece(group, new THREE.SphereGeometry(0.3, 12, 10), GOLD).position.set(s * 8.1, 21.5, -1.8);
       }
+      // They grow with the head
+      group.children.forEach((m) => { HEAD_FROM.forEach((v, k) => m.position.setComponent(k, mix(v, m.position.getComponent(k), headSize))); m.scale.setScalar(headSize); });
       return group;
     },
   },

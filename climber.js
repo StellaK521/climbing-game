@@ -93,7 +93,7 @@ function makeModel() {
       const up = _up.copy(_way).applyQuaternion(bones["arm" + name].quaternion).dot(UP.clone().applyQuaternion(bones.chest.quaternion));
       const bent = 1 - _up.dot(_way.applyQuaternion(bones["fore" + name].quaternion));   // 0 is straight, 1 is a right angle
       const lifted = Math.max(smooth((up + 0.75) / 0.65), 0.75 * smooth((bent - 0.25) / 0.6)), high = smooth((up - 0.15) / 0.6);
-      for (const m of [skin, worn.top]) {
+      for (const m of [skin, worn.top, ...(worn.top ? worn.top.children : [])]) {
         const how = m && m.morphTargetInfluences;
         if (how && how.length) { how[i] = lifted * (1 - high); how[i + 2] = high; }
       }
@@ -108,11 +108,18 @@ function makeModel() {
     root.add(m);
     return m;
   }
-  // Fur along the edge of a hood, which moves with the chest. See furOn() in hats.js
-  function furTrim({ parts, count, colours }) {
-    const g = furOn(makeShape(parts, { step: 0.9 }), count, colours).scale(SIZE, SIZE, SIZE), many = g.attributes.position.count, chest = LIMBS.indexOf("chest");
-    g.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(new Uint16Array(many * 4).fill(chest), 4));
-    g.setAttribute("skinWeight", new THREE.Float32BufferAttribute(Float32Array.from({ length: many * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+  // Fur along the edge of a hood. Every tuft moves with the cloth it grows on. See furOn() in hats.js
+  // It grows on the finished garment, wherever that is close to the middle of the edge, so that no part of it sinks into the cloth.
+  // Close is measured before the cloth was draped, like the pattern that is painted on it.
+  function furTrim({ parts, reach, count, colours }, garment) {
+    const under = garment.clone().scale(1 / SIZE, 1 / SIZE, 1 / SIZE), { array: at } = under.attributes.rest, { array: index } = under.index, near = [];
+    const close = Uint8Array.from({ length: at.length / 3 }, (_, i) => parts.some((p) => partDistance({ ...p, ra: reach, rb: reach }, at[i * 3], at[i * 3 + 1], at[i * 3 + 2]) < 0));
+    for (let i = 0; i < index.length; i += 3) if (close[index[i]] && close[index[i + 1]] && close[index[i + 2]]) near.push(index[i], index[i + 1], index[i + 2]);
+    under.setIndex(near);
+    const g = furOn(under, count, colours).scale(SIZE, SIZE, SIZE), { corners } = g.userData;
+    const same = ({ array, itemSize: n }) => new THREE.BufferAttribute(array.constructor.from({ length: corners.length * n }, (_, i) => array[corners[Math.floor(i / n)] * n + (i % n)]), n);
+    for (const name of ["skinIndex", "skinWeight"]) g.setAttribute(name, same(garment.attributes[name]));
+    if (garment.morphAttributes.position) { g.morphAttributes.position = garment.morphAttributes.position.map(same); g.morphTargetsRelative = true; }
     const m = bend(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
     m.castShadow = false;
     return m;
@@ -132,7 +139,11 @@ function makeModel() {
     m.bind(new THREE.Skeleton([...LIMBS, ...ELBOWS].map((n) => posed[n]), skeleton.boneInverses), new THREE.Matrix4());
     m.updateMatrixWorld(true);
     m.computeBoundingBox();
-    for (const fur of children) m.add(new THREE.Mesh(fur.geometry, fur.material));
+    for (const { geometry, material } of children) {
+      const fur = new THREE.SkinnedMesh(geometry, material);
+      fur.bind(m.skeleton, new THREE.Matrix4());
+      m.add(fur);
+    }
     return m;
   }
   function solid(parent, shape, material, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) {
@@ -189,8 +200,9 @@ function makeModel() {
     brows.material.opacity = own.browsFull || 1;   // more than 1 makes the thin hairs darker
     brows.material.alphaTest = own.browsFull ? 0.2 : 0;   // without the faint edge that this gives
     brows.material.needsUpdate = true;
+    const browsAt = mix(HEAD_FROM[1], own.browsAt || BROWS, shape.headSize);
     const up = own.browsUp || 0;   // higher on the forehead, and a little forward so that they stay on top of the skin
-    brows.position.set(0, ((own.browsAt || BROWS) * (1 - high) + up) * SIZE, -0.75 * up * SIZE);
+    brows.position.set(0, (browsAt * (1 - high) + up) * SIZE, -0.75 * up * SIZE);
   }
   // Hands are half closed to hold on, hang loosely when they hold nothing, and open to clap and wave.
   // "now" has the left and the right hand, each as [how relaxed, how open], from 0 to 1.
@@ -431,7 +443,7 @@ function makeModel() {
         const cloth = clothMaterial(g.material, item.fabric || g.fabric || "jersey"), ended = cut.trim ? trimMaterial(cloth) : cloth;
         m = slot === "pants" ? underTheTop(bend(garment, waistMaterial(ended))) : bend(garment, ended);
         Object.assign(m.userData, { waist, covers: coveredSpots(figure, garment, cut.trim), bulk: g.bulk || 0, back: g.bulk ? clothBack(garment.attributes.rest.array) : null, collar: Boolean(g.collar), short: Boolean(g.short), hem: Math.max(...g.parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]), -60), longSleeves: Boolean(g.longSleeves) });
-        if (g.fur) m.add(furTrim(g.fur));
+        if (g.fur) m.add(furTrim(g.fur, garment));
       } else m = solid(slot === "hat" ? hatPlace : eyesPlace, makeShape(g.parts, { step: 0.7, ...g }), g.material || painted(0.85));
       m.visible = false;
       made[key] = m;
