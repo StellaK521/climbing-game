@@ -101,7 +101,7 @@ $("game").addEventListener("pointerdown", (e) => {
 // ---------- Swiping up mantles ----------
 
 // Once she is on her way to the edge of something that juts out, or hangs from it, a swipe up anywhere on the screen
-// takes her over it. startPress() in juts.js waits for it.
+// takes her over it. Only the first one of every climb needs it. startPress() in juts.js waits for it.
 touch.swiped = null;   // the edge that the swipe was for
 touch.lip = () => {
   const p = game.move ? game.move.caught && game.move.to : game.at;

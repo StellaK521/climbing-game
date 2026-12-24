@@ -1,6 +1,6 @@
 // Things that jut out, with nothing to grab above them: a thick branch on the tree, a rock on the cliffs, a block of ice
-// on the mountain. There are only a few of them. She hangs from the edge and mantles over it, by herself or on a phone
-// with a swipe up: she pulls her chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and
+// on the mountain. There are only a few of them. She hangs from the edge and mantles over it, by herself, or on a phone
+// with a swipe up the first time in a climb: she pulls her chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and
 // stands on top with a hand on the next hold. game.mode is "press" while she does this. Getting onto a platform is in
 // mantle.js.
 //
@@ -346,8 +346,9 @@ function jutFeet(dt) {
 // ---------- The rules ----------
 
 // With keys it goes by itself: as soon as both hands are on the edge she goes up and over it.
-// On a touch screen she hangs there until you swipe up (see touch.js), and her time on the hold runs as always.
-const waitsForSwipe = () => touch.on && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
+// On a touch screen she hangs at the first one of every climb until you swipe up (see touch.js), and her time on the
+// hold runs as always. After that one it goes by itself there too.
+const waitsForSwipe = () => touch.on && !game.mantled && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
 function startPress() {
   const { at } = game;
   if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
@@ -357,6 +358,7 @@ function startPress() {
   game.target = null;
   game.mode = "press";
   touch.swiped = null;
+  game.mantled = true;
 }
 
 // Says so above the edge while she waits, with two arrows that move up
