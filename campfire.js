@@ -249,7 +249,7 @@ function updateFires() {
 const besideFire = () => game.mode === "platform" && Boolean(game.at.deck.fire) && Math.abs(turnBetween(game.at.deck.fire.a, game.at.a)) * R < game.at.deck.fire.near;
 
 function updateWarmth(dt) {
-  if (!onSnow() || game.over || iceBlock.on) return;
+  if (!onSnow() || game.over || iceBlock.on || remote.on()) return;
   const warm = besideFire(), before = game.warmth;
   if (warm) game.warmth = Math.min(100, before + SETTINGS.warmthPerSecond * dt);
   else if (!game.at.ground || game.mode !== "platform") {

@@ -63,7 +63,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `more-clothes.js` | The shapes and patterns of the newer tops, jackets, wide pants and sunglasses |
 | `prints.js` | The pictures printed on tops: the mountains, the vizsla and "Gurthy Murphy", and the red dragon with its words |
 | `hats.js` | The bucket hats, the fur hat, the frog hat, the hibiscus flower and the goggles on the head |
-| `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Everyone can play Nish for now ("open"). Later they will be unlocked by climbing routes |
+| `characters.js` | Characters with their own look and clothes, in the Climber part of the shop. Everyone can play them for now ("open"). Later they will be unlocked by climbing routes |
 | `shop.js` | The shops, and choosing a map |
 | `shop-room.js` | The climbing shop she stands in while the shop is open |
 | `shop-pictures.js` | The small pictures in the shop, ready-made so that it opens at once. After changing how clothes, shoes, chalk bags or bodies look, make them again: see `saveShopPictures()` in `shop.js` |
@@ -100,7 +100,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `leopard.js` | The snow leopard |
 | `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |
 | `boosts.js` | Opening chests, and the boosts inside them |
-| `power.js` | The super powers of the characters: Nish's rest on the wall |
+| `power.js` | The super powers of the characters, and the button for them: Nish's rest on the wall |
+| `remote.js` | Jay's super power: a game controller that calls a spaceship, whose laser makes a chest |
 | `double-coins.js` | The double coins boost: the glowing star, and the "+2" at every coin |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |

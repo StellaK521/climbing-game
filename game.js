@@ -68,6 +68,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
   });
   clearBoosts();
   superPower.reset();
+  remote.reset();
   newRace();
   view.cam = start.camA;
   view.h = start.h + STAND - 20;
@@ -633,6 +634,7 @@ function update(realDt) {
   startPress(dt);   // see juts.js
   updateBoosts(dt);
   superPower.update(dt);
+  remote.update(dt);
   walk(dt);
   tutorial.update(dt);
   if (game.mode === "platform") game.rested = game.at.deck;   // where a fall in the gym takes her
@@ -642,10 +644,15 @@ function update(realDt) {
   const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
-    view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
+    if (!remote.on()) view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
     let goal = body.chest.p.y + (game.mode === "rest" ? 18 : 38);   // a little lower, to see her feet
-    if (game.mode === "platform" || game.mode === "getup") goal = game.at.h + STAND - 10;
-    view.h += (goal - view.h) * (1 - Math.exp(-5 * dt));
+    if (remote.poseMode() === "platform" || game.mode === "getup") goal = game.at.h + STAND - 10;
+    if (remote.on()) {
+      const to = remote.focus(game.at.camA, goal);
+      view.cam += turnBetween(view.cam, to.a) * (1 - Math.exp(-8 * dt));
+      goal = to.h;
+    }
+    view.h += (goal - view.h) * (1 - Math.exp(-(remote.on() ? 11 : 5) * dt));
   } else if (game.mode === "fall") view.h += ((onSea() && ragdoll.landed ? SEA : body.chest.p.y) + 24 - view.h) * (1 - Math.exp(-9 * dt));
   shiftClimber(oldCam, oldH);
   shiftCamera(view.h - oldH);
@@ -796,6 +803,7 @@ function draw(dt = 1 / 60) {
   drawDragonModel();
   drawGoats();
   drawChests();
+  remote.draw(dt);
   updateCloseShadows();
   // Shadows are more than half of the drawing, so on a phone or a slow computer they are made anew every other frame
   const easy = (touch.on || steady.light || detail < 0.7) && !game.shopping;   // the shop is quick to draw, and there she is seen from close by

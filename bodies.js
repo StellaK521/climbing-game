@@ -110,6 +110,9 @@ function straightenLegs(at) {
   return at;
 }
 
+// Characters whose whole body has another shape, with the same spots as the eight bodies
+const WHOLE_BODIES = { jay: JAY_DATA };
+
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped).
 // face is one of FACES, or nothing for the ordinary face.
 const bodyShape = (() => {
@@ -118,8 +121,8 @@ const bodyShape = (() => {
     const key = who + build + face;
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
-    const at = straightenLegs(Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
-    if (face) shapeFace(at, face);
+    const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
+    if (FACES[face]) shapeFace(at, face);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -136,7 +139,7 @@ const bodyShape = (() => {
     };
     const normal = normalsOf(at);
 
-    const shade = unpack(Uint8Array, BODY_DATA.shade[sex][build]), n = from.length;
+    const shade = unpack(Uint8Array, whole ? whole.shade : BODY_DATA.shade[sex][build]), n = from.length;
     const spread = (list, size, kind) => {
       const out = new kind(n * size);
       for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) out[i * size + k] = list[from[i] * size + k];
@@ -208,13 +211,38 @@ const skinMaterial = (() => {
       m.customProgramCacheKey = () => "skin" + ripped;
       m.onBeforeCompile = (shader) => {
         shader.vertexShader = ("attribute float shade, bald; varying float vShade, vBald;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade; vBald = bald;");
-        shader.fragmentShader = ("uniform vec3 lipColour; varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
+        shader.fragmentShader = ("uniform vec3 lipColour; uniform float freckles, softNose; varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.9, 0.771), 3.0).rgb, vBald);
+          // The picture has dark sides painted on the nose, which make it look thin. A character can have a softer one: plain skin there, and paler nostrils
+          vec2 onNose = vec2(vMapUv.x, abs(vMapUv.y - 0.4832));
+          float plain = smoothstep(0.826, 0.838, onNose.x) * (1.0 - 0.3 * smoothstep(0.873, 0.877, onNose.x)) * (1.0 - smoothstep(0.888, 0.892, onNose.x)) * (1.0 - smoothstep(0.024, 0.03, onNose.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.87, 0.445), 3.0).rgb, softNose * plain * 0.92);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.98, 0.87, 0.84), softNose * exp(-pow((onNose.x - 0.866) / 0.016, 2.0) - pow(onNose.y / 0.026, 2.0)));   // a little pinker
           // The lips of a character can have their own colour. The picture lies on its side here: x goes down the face, y to the side.
           vec2 fromMouth = vMapUv - vec2(0.9128, 0.4832);
           float side = min(abs(fromMouth.y) / 0.0205, 1.0), lipEdge = fromMouth.x > 0.0 ? 0.0118 * (1.0 - side * side * side) : 0.0205 * (1.0 - pow(side, 1.8)) - 0.002 * exp(-side * side * 40.0);
           float lips = 1.0 - smoothstep(-0.0025, 0.0008, abs(fromMouth.x) - lipEdge);
-          diffuseColor.rgb = mix(diffuseColor.rgb, lipColour * mix(vec3(0.88, 0.76, 0.88), vec3(1.0), smoothstep(-0.002, 0.002, fromMouth.x)) * (0.4 + texture2D(map, vMapUv).g), 0.8 * lips * step(0.001, lipColour.r));`).replace("#include <color_fragment>", `
+          diffuseColor.rgb = mix(diffuseColor.rgb, lipColour * mix(vec3(0.88, 0.76, 0.88), vec3(1.0), smoothstep(-0.002, 0.002, fromMouth.x)) * (0.4 + texture2D(map, vMapUv).g), 0.8 * lips * step(0.001, lipColour.r));
+          // Freckles over the nose and the cheeks, and a few moles: across the face and down it, as for the lips
+          if (freckles > 0.0) {
+            // Three layers: tiny, middle and big ones, the bigger the rarer. They lie in loose groups, and each has its own size, shape and colour, from faint tan to brown.
+            vec2 from = vMapUv - vec2(0.872, 0.4832);
+            float groups = 0.75 + 0.5 * sin(vMapUv.x * 310.0 + 2.0 * sin(vMapUv.y * 170.0)) * sin(vMapUv.y * 260.0 + 1.7 * sin(vMapUv.x * 210.0));
+            for (int i = 0; i < 3; i++) {
+              float grid = i == 0 ? 520.0 : i == 1 ? 330.0 : 215.0, wide = i == 0 ? 1.0 : i == 1 ? 1.5 : 1.2;
+              vec2 at = vMapUv * grid + float(i) * 0.37, cell = floor(at);
+              vec4 chance = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(113.5, 271.9)), dot(cell, vec2(246.1, 124.6))) + float(i)) * 43758.5453);
+              float many = groups * exp(-from.x * from.x / (0.0006 * wide) - from.y * from.y / (0.0024 * wide)) * (i == 0 ? 1.2 : i == 1 ? 1.0 : 0.42);
+              vec2 off = fract(at) - 0.3 - chance.xy * 0.4;
+              float turn = chance.w * 6.283, dark = fract(chance.z * 13.7 + chance.x * 3.1), size = mix(0.12, 0.3, pow(fract(chance.w * 7.9 + chance.y), 1.6));
+              off = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * off * vec2(1.0, 1.0 + 0.45 * chance.x);
+              float edge = size * (1.0 + 0.07 * sin(2.0 * atan(off.y, off.x) + turn * 5.0) + 0.05 * sin(5.0 * atan(off.y, off.x) + turn * 9.0));   // not quite round
+              float spot = 1.0 - smoothstep(edge * mix(0.1, 0.55, dark), edge * 1.15, length(off));   // the faint ones have softer edges
+              diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.66, 0.5), vec3(0.5, 0.3, 0.2), dark * dark * dark), freckles * mix(0.35, 0.95, dark) * spot * step(chance.z, many) * smoothstep(0.026, 0.008, from.x));
+            }
+            float mole = min(min(length(vMapUv - vec2(0.8113, 0.4497)), length(vMapUv - vec2(0.862, 0.5215))), length(vMapUv - vec2(0.947, 0.4538)));
+            diffuseColor.rgb *= mix(vec3(0.5, 0.36, 0.3), vec3(1.0), smoothstep(0.0006, 0.0011, mole));
+          }`).replace("#include <color_fragment>", `
           diffuseColor.rgb *= mix(vec3(0.60, 0.42, 0.37), vec3(1.0), smoothstep(0.1, 0.85, vShade));`);
       };
     }
@@ -225,7 +253,8 @@ const skinMaterial = (() => {
 // ---------- Things that sit on the head: eyes, eyebrows, eyelashes and hair ----------
 
 // Makes eyelashes longer: what is far from the middle of the eye moves out. The roots stay where they are.
-function longLashes(body, times) {
+// sides: the same for the upper ones at the outer corners of the eyes
+function longLashes(body, times, sides = times) {
   const middle = [0, 0, 0], { array } = headThing("eyes", body).attributes.position;
   for (let i = 0; i < array.length; i += 3) { middle[0] += Math.abs(array[i]); middle[1] += array[i + 1]; middle[2] += array[i + 2]; }
   const [x, y, z] = middle.map((v) => (v * 3) / array.length), from = (q) => [q[0] - Math.sign(q[0]) * x, q[1] - y, q[2] - z];
@@ -233,9 +262,10 @@ function longLashes(body, times) {
   for (let i = 0; i < lashes.length; i += 3) far.push(Math.hypot(...from(lashes.subarray(i, i + 3))));
   const root = far.sort((a, b) => a - b)[Math.floor(far.length * 0.35)];
   return headThing("lashes", body, (q) => {
-    const d = from(q), r = Math.hypot(...d), more = Math.max(0, r - root) * (times - 1) / r;
+    const d = from(q), r = Math.hypot(...d), out = sides !== times && d[1] > -0.1 ? THREE.MathUtils.smoothstep(Math.sign(q[0]) * d[0], root * 0.55, root * 1.05) : 0;
+    const more = Math.max(0, r - root * (1 + out * 0.08)) * (times + (sides - times) * out - 1) / r;
     d.forEach((v, k) => { q[k] += v * more; });
-  }, "long" + times);
+  }, "long" + times + "," + sides);
 }
 // Makes eyebrows straighter: the outer ends go up by this much, and the ends at the nose a little
 function straightBrows(kind, body, up) {
@@ -245,6 +275,29 @@ function straightBrows(kind, body, up) {
     if (along > 0) { q[0] += Math.sign(q[0]) * lift * 0.12; q[2] -= lift * 0.22; }   // stays on top of the skin
   }, "straight" + up);
 }
+// A character with a whole body of their own can have eyebrows of their own too: a patch on the skin for each, with a picture of the hairs
+const ownBrows = (() => {
+  const made = {};
+  return (name) => {
+    const d = (WHOLE_BODIES[name] || {}).brows;
+    if (!d || made[name]) return made[name];
+    const { across, down } = d, uv = [], index = [];
+    for (let side = 0; side < 2; side++) for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
+      uv.push(x / (across - 1), 1 - (y / (down - 1) + side) / 2);
+      const i = (side * down + y) * across + x;
+      if (x && y) for (const t of [[i, i - 1, i - across], [i - 1, i - across - 1, i - across]]) index.push(...(side ? t : t.reverse()));   // the front of both looks forward
+    }
+    const geometry = new THREE.BufferGeometry(), map = new THREE.TextureLoader().load(d.picture);
+    geometry.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(unpack(Int16Array, d.at), (v) => v * BODY_DATA.scale), 3));
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    // Lit like the forehead, that looks forward and a little to the side
+    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from(geometry.attributes.position.array, (v, i) => [v * 0.09, 0.1, -0.95][i % 3]), 3));
+    geometry.setIndex(index);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return (made[name] = { geometry, map });
+  };
+})();
 // Every spot of these hangs between three spots of the body, so they fit any face
 const headThing = (() => {
   const parts = {}, made = {};
