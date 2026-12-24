@@ -147,6 +147,16 @@ const powers = () => {
   const who = playingAs();
   return who ? { chalk: 0, shoes: 0, strength: who.strong ? BEST_UPGRADES.strength : 0 } : save.upgrades;
 };
+// The two bars behind the question mark of each climber in the shop, from 0 to 10. Strength is the upgrade of that name, and
+// endurance is chalk and shoes together, half each. The girl and boy start at 2 and end at 8 with everything bought, so that
+// there is room for characters that are better at something. A character has no upgrades, so for them there is no most.
+const STATS = { least: 2, most: 8 };
+const BEST_CHALK = SETTINGS.stepPrices.chalk.length * STEPS;
+function climberStats(who) {
+  const bar = (part) => STATS.least + (STATS.most - STATS.least) * part, up = save.upgrades;
+  if (who) return { strength: bar(who.strong ? 1 : 0), endurance: bar(who.grip / 2) };   // the grip of the best shoes, and no chalk
+  return { strength: bar(up.strength / BEST_UPGRADES.strength), endurance: bar((up.chalk / BEST_CHALK + up.shoes / BEST_UPGRADES.shoes) / 2), most: STATS.most };
+}
 // What the upgrades do
 const dynoReach = () => SETTINGS.dynoDistance + powers().strength * SETTINGS.dynoPerTier + (powers().strength >= TIERS ? SETTINGS.dynoNotFat : 0);
 const maxStrength = (tiers = powers().strength) => 100 + tiers * SETTINGS.strengthPerTier;
