@@ -7,7 +7,7 @@
 // colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). strength and endurance
 // are how good they are: 1 is as good as the girl or boy with every upgrade, and 1.1 is a tenth better. Endurance is chalk and
 // shoes together. These fill the bars in the shop, and count for real, see powers() in save.js. Characters are hard to unlock, so
-// they should be about as good as that, or a little better. power is a super power, see power.js.
+// they should be about as good as that, or a little better. Jay is a kid, so he is less good. power is a super power, see power.js.
 // socks in own gives football socks.
 // id is in the saved games, so it stays the same when the name changes.
 // face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop, and boy writes "he" instead of "she" there.
@@ -27,7 +27,8 @@ const CHARACTERS = [
   },
   {
     id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true,
-    open: true, strength: 0.8, endurance: 0.8, power: "remote",
+    // As strong as a fit girl or boy, who have 4 of the 6 steps of strength
+    open: true, strength: 4 / 6, endurance: 0.65, power: "remote",
     look: {
       who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
       wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },
