@@ -310,31 +310,32 @@ const coinLeaf = makeShape([{ a: [0, -4.4, 0], b: [0, 3.6, 0], ra: 1.2, rb: 3, s
 const coinMaterial = new THREE.MeshStandardMaterial({ color: "#ffc62e", roughness: 0.28, metalness: 0.35, emissive: "#b06a00", emissiveIntensity: 0.55 });
 const coinDark = new THREE.MeshStandardMaterial({ color: "#ffe486", roughness: 0.25, metalness: 0.3, emissive: "#c98500", emissiveIntensity: 0.55 });
 
-// A few coins on the snowy mountain are worth 3: the same gold, a bit bigger, with a dark 3 on both sides
-let threeMade = null;
-function getThree() {
-  if (threeMade) return threeMade;
-  const parts = [], arc = (y, from, to, z, s) => {
-    const at = (t) => { const a = mix(from, to, t); return [s * Math.sin(a) * 2.9, y + Math.cos(a) * 2.75, z]; };
-    for (let i = 0; i < 7; i++) parts.push({ a: at(i / 7), b: at((i + 1) / 7), ra: 1.2 });
-  };
-  for (const s of [-1, 1]) { arc(2.8, -1.1, Math.PI, s * 1.4, s); arc(-2.7, 0, Math.PI + 1.1, s * 1.4, s); }
-  return (threeMade = {
-    shape: makeShape(parts, { step: 0.55, blend: 0.4 }),
-    dark: new THREE.MeshStandardMaterial({ color: "#5a2c00", roughness: 0.45 }),
-  });
+// A few coins on the snowy mountain are worth 3: the same coin, bigger, brighter and with a golden glow around it
+const RICH = 1.5;   // how much bigger
+let richMade = null;
+function getRich() {
+  if (richMade) return richMade;
+  const c = document.createElement("canvas"), g = c.getContext("2d"), light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  c.width = c.height = 128;
+  for (const [at, alpha] of [[0, 1], [0.38, 0.95], [0.55, 0.5], [0.75, 0.17], [1, 0]]) light.addColorStop(at, `rgba(255, 255, 255, ${alpha})`);
+  g.fillStyle = light;
+  g.fillRect(0, 0, 128, 128);
+  const gold = coinMaterial.clone(), rim = coinDark.clone();
+  gold.emissive.set("#ffa200");
+  rim.emissive.set("#ffc53a");
+  gold.emissiveIntensity = rim.emissiveIntensity = 0.85;
+  return (richMade = { gold, rim, glow: new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: "#ffc21c", transparent: true, depthWrite: false }) });
 }
 
 function makeCoin(worth = 1) {
-  const g = new THREE.Group();
-  if (worth > 1) {
-    const { shape, dark } = getThree();
-    g.add(new THREE.Mesh(coinShape, coinMaterial), new THREE.Mesh(coinRim, coinDark), new THREE.Mesh(shape, dark));
-    for (const m of g.children) m.scale.setScalar(1.3);
-    return g;
+  const g = new THREE.Group(), rich = worth > 1 && getRich(), gold = rich ? rich.gold : coinMaterial, rim = rich ? rich.rim : coinDark;
+  g.add(new THREE.Mesh(coinShape, gold), new THREE.Mesh(coinRim, rim), new THREE.Mesh(coinLeaf, rim));
+  if (rich) {
+    for (const m of g.children) m.scale.setScalar(RICH);
+    const glow = new THREE.Sprite(rich.glow);
+    glow.scale.setScalar(74);
+    g.add(glow);
   }
-  g.add(new THREE.Mesh(coinShape, coinMaterial), new THREE.Mesh(coinRim, coinDark), new THREE.Mesh(coinLeaf, coinDark));
-  g.children[2].scale.set(1, 1, 1);
   return g;
 }
 

@@ -135,8 +135,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #purse, #mute { z-index: 2; }
 #purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 10px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
-.coin.three { position: relative; font: 800 1em/1.3 var(--letters); font-style: normal; text-align: center; color: #5a2c00; background: radial-gradient(circle, #ffc62e 60%, #ffe486 65%); }
-.coin.three::before { content: "3"; }
+.coin.rich { box-shadow: 0 0 .5em .22em #ffc21c; margin: 0 .35em; }
 #purse em { display: none; padding: 1px 7px; border-radius: 7px; background: var(--sun); color: #4a2606; font: 800 14px var(--letters); }
 #purse.double em { display: block; }
 .on-shop #purse.double em { display: none; }

@@ -89,6 +89,7 @@ const _move = new THREE.Vector3(), _axis = new THREE.Vector3();
 function stepRagdoll() {
   const dt = RAG_STEP;
   ragdoll.time += dt;
+  if (iceBlock.topple(dt)) return;   // frozen on a ledge: see ice-block.js
   let hardest = 0, where = null;
   const { floor } = ragdoll, planks = floor !== null;
   if (planks) raceWind(dt);
@@ -150,7 +151,7 @@ function stepRagdoll() {
       j.p.z -= (z / out) * pull * 0.35;
     }
     // Planks are solid too: she lands on them, and slides off the edge
-    if (deck && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
+    if (deck && deck !== iceBlock.from && (!deck.ledge || coveredBy(deck, angle)) && out < PLATFORM_RAD + j.wide && j.p.y < deck.h + j.wide && j.was.y > deck.h - 6) {
       if (!ragdoll.slide) { ragdoll.slide = true; sound.brush(); }
       j.p.y = j.was.y = deck.h + j.wide;
     }
@@ -229,7 +230,7 @@ function updateRagdoll(dt) {
 // Moves the whole ragdoll: when the view turns, or to skip part of a very long fall
 function shiftRagdoll(dx, dy, dz) {
   if (!ragdoll.on) return;
-  for (const j of allJoints) for (const v of [j.p, j.was]) { v.x += dx; v.y += dy; v.z += dz; }
+  for (const v of [iceBlock.tip.pivot, ...allJoints.flatMap((j) => [j.p, j.was])]) { v.x += dx; v.y += dy; v.z += dz; }
 }
 
 // Puts the 3D model on the joints

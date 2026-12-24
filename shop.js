@@ -408,7 +408,7 @@ function drawShop() {
       make("div", "view", undefined, b).style.backgroundImage = `url(${MAP_PICTURES[m.id]})`;
       make("b", "", m.name, b);
       make("p", "", m.text, b);
-      if (m.threes) { const worth = make("p", "worth", undefined, b); make("i", "coin three", undefined, worth); worth.append(" A few coins here are worth 3!"); }
+      if (m.threes) { const worth = make("p", "worth", undefined, b); make("i", "coin rich", undefined, worth); worth.append(" The big glowing coins are worth 3!"); }
       const best = save.bests[level ? level.best : m.id];
       if (best) make("p", "", `Best climb${level ? " on " + level.name : ""}: ${best}m`, b);
       if (map === m) make("em", "", "You climb this one", b);

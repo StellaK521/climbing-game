@@ -34,7 +34,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - On the shark cliff you climb a rock in the sea. When you fall, a great white shark eats you
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
 - On the snowy mountain long sheets of ice take the place of the vines
-- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket or fleece, snow pants, goggles and snow boots to start. A few coins there are worth 3, and have a 3 on them
+- On the snowy mountain you climb with an ice pick in each hand, and you need a jacket or fleece, snow pants, goggles and snow boots to start. A few coins there are worth 3: they are bigger and glow
 - Snow boots can only be worn on the snowy mountain. On the other maps they come off by themselves
 - You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. When you are nearly out of warmth, the sides of the screen pulse blue. With none left you freeze into an ice block, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture

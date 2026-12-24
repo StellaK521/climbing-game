@@ -1,11 +1,12 @@
 // What happens when all the warmth is gone on the snowy mountain: ice grows around her, she falls off inside
-// the block, and it breaks into pieces on the ground. With a parachute it breaks as soon as that opens.
+// the block (from a ledge it topples over the edge), and it breaks into pieces on the ground. With a parachute it breaks as soon as that opens.
 
 const iceBlock = (() => {
   const GROW = 0.75, WAIT = 0.4;   // seconds until the block is whole, and before it falls
   const THICK = 13;                // how much ice there is around her
   let block = null, material = null, shards = null, t = 0, stiff = false, low = 0;
   const offset = V(), local = V(), middle = V(), corner = V(), least = V(), most = V(), q = new THREE.Quaternion(), start = new THREE.Quaternion();
+  const tip = { on: false, angle: 0, speed: 0, slide: 0, pivot: V(), out: V(), axis: V() }, OVER = 1.3;   // toppling over the edge of a ledge, and how far it leans when it comes loose
   const x = V(), y = V(), z = V(), basis = new THREE.Matrix4(), sticks = [], pieces = [];
 
   function make() {
@@ -88,7 +89,38 @@ const iceBlock = (() => {
     local.copy(body.chest.p).add(offset).sub(middle).applyQuaternion(start);
   }
 
+  // On a ledge the block tips forward over her toes, away from the mountain, and slides to the edge on the way
+  function startTipping(deck) {
+    const foot = flat({ a: 0, rad: 0, h: deck.h }), c = body.chest.p;
+    tip.out.set(c.x - foot.x, 0, c.z - foot.z);
+    const far = tip.out.length();
+    tip.out.divideScalar(far);
+    tip.axis.set(0, 1, 0).cross(tip.out);
+    const front = far + (offset.z + (most.z - least.z) / 2) * 0.45;   // not quite at the front, or the whole block would rise first and seem to float
+    tip.pivot.set(foot.x, deck.h, foot.z).addScaledVector(tip.out, front);
+    Object.assign(tip, { on: true, angle: 0.06, speed: 0.55, slide: Math.max(0, ledgeEdge(deck, Math.atan2(tip.out.x, tip.out.z) + view.cam) + 14 - front) });
+    api.from = deck;   // this ledge is not in its way any more
+  }
+  // One step of it, instead of a step of the ragdoll. In the end the ragdoll goes on at the same speed
+  function topple(dt) {
+    if (!tip.on) return false;
+    const part = () => (tip.angle / OVER) ** 2, before = part();
+    tip.speed += 9.6 * Math.sin(tip.angle) * dt;
+    const turn = tip.speed * dt;
+    tip.angle += turn;
+    const slid = (part() - before) * tip.slide;
+    for (const j of allJoints) {
+      j.was.copy(j.p);
+      j.p.sub(tip.pivot).applyAxisAngle(tip.axis, turn).add(tip.pivot).addScaledVector(tip.out, slid);
+    }
+    tip.pivot.addScaledVector(tip.out, slid);
+    if (tip.angle >= OVER) tip.on = false;
+    return true;
+  }
+
   function stop() {
+    tip.on = false;
+    api.from = null;
     if (stiff) for (const j of allJoints) j.wide -= THICK;
     stiff = api.on = false;
     sticks.length = 0;
@@ -146,9 +178,11 @@ const iceBlock = (() => {
       block.quaternion.identity();
       if (Math.floor(before * 9) !== Math.floor(t * 9) && t < GROW) puff(corner.set(c.x + ox, c.y + oy + low * (1 - grown * 2), c.z + oz + 30), 3, { colour: "#f2fbff", size: 18, speed: 70, opacity: 0.55 });
       if (t < GROW + WAIT) return;
+      const deck = game.mode === "platform" && game.at.deck;
       fall("You froze!");
       if (!ragdoll.on || game.mode !== "fall") { shatter(); return; }
       stiffen();
+      if (deck) startTipping(deck);
     }
     if (ragdoll.landed || !ragdoll.on) { shatter(); return; }
     turned(q).multiply(start);
@@ -159,6 +193,6 @@ const iceBlock = (() => {
     stop();
     if (shards) shards.visible = false;
   }
-  const api = { on: false, sticks, begin, update, clear };
+  const api = { on: false, from: null, sticks, tip, begin, update, clear, topple };
   return api;
 })();

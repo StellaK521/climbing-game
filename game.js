@@ -29,7 +29,7 @@ const game = {
 function showScreen(name) {
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
   $("purse").lastElementChild.textContent = save.coins;
-  drawSign(onSnow() && missingWarm().length ? "Dress warm! A few coins ×3" : map.words);
+  drawSign(onSnow() && missingWarm().length ? "Dress warm! Glowing coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
   $("best").textContent = most ? `Best climb: ${most}m` : "";
   gymLevels.draw();
@@ -105,7 +105,7 @@ function readyToClimb() {
   ragdoll.on = false;
   showScreen("play");
   suggestTarget();
-  if (map.threes) say("A few coins here are worth 3!");
+  if (map.threes) say("The big glowing coins are worth 3!");
 }
 
 let toastTimer = 0;
@@ -759,7 +759,7 @@ function drawHud() {
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
   // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
   const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning;
-  $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
+  $("danger").classList.toggle("show", !game.over && !iceBlock.on && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
   superPower.draw();
   drawWarmth();
