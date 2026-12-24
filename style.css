@@ -313,7 +313,7 @@ body:not(.on-play) #frost { display: none; }
 .touch .on-play #pad.ladder { width: 78px; border-radius: 39px; margin-left: calc(39px * var(--press)); }
 /* A thumb just beside them counts too */
 #pad::before { content: ""; position: absolute; inset: -22px -10px; }
-#pad:not(.ladder) [data-key="KeyW"], #pad:not(.ladder) [data-key="KeyS"], .ladder [data-key="KeyA"], .ladder [data-key="KeyD"] { display: none; }
+#pad:not(.ladder) [data-key="KeyW"], #pad:not(.ladder) [data-key="KeyS"], .ladder [data-key="KeyA"], .ladder [data-key="KeyD"], .only-down [data-key="KeyW"] { display: none; }
 /* The round button is larger than the arrows, and further from the edge and the corner */
 .touch { --grab: 1.2; --in: min(10vw, 60px); --up: 12px; }
 .touch .on-play #grab { right: max(var(--in), env(safe-area-inset-right)); bottom: calc(var(--low) + var(--up)); transform: scale(var(--grab)); transform-origin: 100% 100%; }

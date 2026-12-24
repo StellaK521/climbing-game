@@ -22,6 +22,7 @@ const SETTINGS = {
   crackSpeed: 0.42,        // seconds for each hand in a crack
   cracksPerSection: 6,     // cracks between two ledges, all around the cliff
   mantleSeconds: 1.5,      // how long it takes to climb onto a platform: pull up, push down, a foot up, and stand
+  stepDownSeconds: 0.75,   // and to step down onto a platform from a hold above it
   pressSeconds: 1.8,       // and over a branch, a rock or a block of ice that juts out
   jutsOnTheWay: 0.8,       // how often there is one of those on the way up between two platforms (0.8 = 8 times in 10)
   jutsAround: 1,           // and how often there is one more somewhere else around the tree or the cliff (1 = always)

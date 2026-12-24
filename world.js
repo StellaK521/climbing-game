@@ -495,7 +495,7 @@ function updateCamera(dt) {
     quick = 3;
   } else {
     const t = game.target ? flat(game.target) : null;
-    const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "getup";
+    const rest = mode === "platform" || mode === "won" || mode === "mantle" || mode === "stepdown" || mode === "getup";
     _eye.set(c.x * 0.45, view.h + (rest ? 92 : 14), front + 560 * narrow);
     _look.set(c.x * 0.45, view.h + (rest ? 40 : 45), front);
     if (t && mode !== "fall") { _look.x += (t.x - c.x) * 0.13; _look.y += clamp(t.h - view.h, -80, 200) * 0.1; }

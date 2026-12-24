@@ -20,7 +20,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - Here and there a thick branch, a rock or a block of ice juts out, with nothing to hold above it. Reach for its edge, and you mantle over it by yourself
 - On the goat cliff and the shark cliff there are cracks in the rock. You can get in anywhere along a crack: the blue line shows how much of it you can reach, and **W** and **S** (or a tap) pick the spot. From further away she jumps to it with a dyno. Aim once to get in, then hold **W** to climb up hand over hand and **S** to climb down, like a ladder. There is no aiming inside, but every hand (about a metre) costs a bit more strength than a reach. You fall when your strength or your time on one spot runs out
-- When you get to a platform or a ledge you mantle onto it by yourself: pull up, push down on the edge, get a foot up and stand
+- When you get to a platform or a ledge you mantle onto it by yourself: pull up, push down on the edge, get a foot up and stand. From a hold just above a platform or the ground, press **S** (or the down arrow) to step down and stand on it. You also step down by yourself when your time or strength runs out there
 - When a fat climber falls to the ground, the ground shakes
 - Holds go all the way around the tree, and vines can be climbed too
 - Ladders: dyno to the lowest rung, then hold **W** to climb
