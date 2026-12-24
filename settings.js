@@ -20,7 +20,7 @@ const SETTINGS = {
   dynoCost: 22,            // strength used by a dyno
   crackCost: 3,            // strength used by each hand in a crack, for one metre
   crackSpeed: 0.42,        // seconds for each hand in a crack
-  cracksPerSection: 9,     // cracks between two ledges, all around the cliff
+  cracksPerSection: 6,     // cracks between two ledges, all around the cliff
   mantleSeconds: 1.5,      // how long it takes to climb onto a platform: pull up, push down, a foot up, and stand
   pressSeconds: 1.8,       // and over a branch, a rock or a block of ice that juts out
   jutsOnTheWay: 0.8,       // how often there is one of those on the way up between two platforms (0.8 = 8 times in 10)
