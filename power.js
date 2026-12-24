@@ -12,8 +12,16 @@ const superPower = (() => {
   const me = { ready: 0, t: 0, done: 0, state: "", shift: 0, touched: false, from: [], places: [], hand: null, old: null };
 
   const has = () => Boolean(playingAs() && playingAs().power);
-  const onWall = (p) => !["platform", "branch", "rung"].includes(p.kind) && !p.goat && !p.crack;
-  const canUse = () => has() && me.ready >= 1 && game.mode === "hold" && !game.over && !game.aim && onWall(game.at);
+  const onWall = (p) => !["platform", "branch", "rung", "jut"].includes(p.kind) && !p.goat && !p.crack;
+  // Not where something that juts out is in the way of her legs or her free hand (see juts.js)
+  const roomAt = (at) => {
+    const away = leadHand() ? -1 : 1, inTheWay = (j) => {
+      const across = turnBetween(at.a, j.a) * R * away;
+      return j.h > at.h - 215 && j.h < at.h + 30 && across > -j.half - 40 && across < j.half + 140;
+    };
+    return onWall(at) && !tree.juts.some(inTheWay);
+  };
+  const canUse = () => has() && me.ready >= 1 && game.mode === "hold" && !game.over && !game.aim && roomAt(game.at);
   const between = (t, from, to) => smooth((t - from) / (to - from));
 
   // ---------- Starting and stopping ----------
@@ -21,7 +29,7 @@ const superPower = (() => {
   function use() {
     if (game.mode === "rest") { if (me.state === "resting") climbOn(); return; }   // pressed again: climb on
     if (!has() || me.ready < 1 || game.over) return;
-    if (game.mode === "hold" && !onWall(game.at)) { say("Get to a hold on the wall first!"); return; }
+    if (game.mode === "hold" && !roomAt(game.at)) { say(onWall(game.at) ? "No room to rest here. Climb on a little!" : "Get to a hold on the wall first!"); return; }
     if (!canUse()) return;
     const lead = leadHand(), away = lead ? -1 : 1;
     Object.assign(me, { state: "reaching", shift: 0, touched: false, t: 0, done: 0, ready: 0, lead, away, old: keepsOld() ? game.prev : null });

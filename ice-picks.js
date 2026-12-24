@@ -3,7 +3,7 @@
 
 // Where the point of a pick is, seen from the middle of the hand: this far up, and this far towards the mountain.
 const PICK = { up: 27, out: 17, deep: 6 };   // "deep" is how far the point goes into the ice
-const usesPick = (p) => onSnow() && (isSmall(p) || p.kind === "big");
+const usesPick = (p) => onSnow() && (isSmall(p) || p.kind === "big" || p.kind === "jut");
 const pickLow = (p) => (usesPick(p) ? PICK.up : 0);   // how much lower her hand is than the hold
 
 let pickParts = null;
@@ -99,7 +99,7 @@ const icePicks = (() => {
       let want = 0;
       if (move && move.hand === i && (mode === "reach" || mode === "dyno")) want = 0.95 * (1 - smooth((move.t - 0.55) / 0.4));
       else if (aim && aim.hand === i) want = 0.6 * smooth(aim.t / 0.25);
-      if (body.hands[i].flat) want = mix(want, -1.45, body.hands[i].flat);   // it lies on the platform while she pushes: see mantle.js
+      if (body.hands[i].flat) want = mix(want, -1.45, body.hands[i].flat);   // it lies on the platform while she pushes: see mantle.js and juts.js
       lifted[i] += (want - now) * (1 - Math.exp(-(want < now ? 42 : 16) * step));
     });
   }
@@ -116,7 +116,7 @@ const icePicks = (() => {
   const point = V();
   function strike(p, hard) {
     const s = flat(p);
-    point.set(s.x, s.h + 3, barkZ(s.x, s.h) + (p.kind === "big" ? 19 : 15));
+    point.set(s.x, s.h + 3, p.kind === "jut" ? s.z : barkZ(s.x, s.h) + (p.kind === "big" ? 19 : 15));
     puff(point, hard ? 16 : 8, { colour: "#d9f3ff", size: 4.6, speed: hard ? 190 : 140, long: 0.7, opacity: 1, fall: 420 });
     puff(point, hard ? 5 : 3, { colour: "#f4fbff", size: hard ? 20 : 14, speed: 60, opacity: 0.5 });
   }

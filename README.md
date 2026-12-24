@@ -17,6 +17,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
+- Here and there a thick branch, a rock or a block of ice juts out, with nothing to hold above it. Reach for its edge, and you mantle over it by yourself
 - On the goat cliff and the shark cliff there are cracks in the rock. You can get in anywhere along a crack: the blue line shows how much of it you can reach, and **W** and **S** (or a tap) pick the spot. Aim once to get in, then hold **W** to climb up hand over hand and **S** to climb down, like a ladder. There is no aiming inside, but every hand (about a metre) costs a bit more strength than a reach. You fall when your strength or your time on one spot runs out
 - When you get to a platform or a ledge you mantle onto it by yourself: pull up, push down on the edge, get a foot up and stand
 - When a fat climber falls to the ground, the ground shakes
@@ -76,6 +77,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `cliff.js` | The cliff: where everything goes, its shapes, and the lake, flowers and mountains around it |
 | `cracks.js` | The cracks in the goat cliff and the shark cliff: where they are, their shape, and how hands and feet are jammed in them |
 | `mantle.js` | Mantling: how you get onto a platform or a ledge |
+| `juts.js` | The few branches, rocks and blocks of ice that jut out: where they are, their shapes, and how you get over them |
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The training gym: its plywood tower, holds, ledges, and the hall around it |
 | `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard, how fast the dotted line moves there, and the Exit button |

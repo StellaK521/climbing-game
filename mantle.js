@@ -110,7 +110,7 @@ function mantlePose(dt) {
 // Every frame, after she has moved: a hand turns over little by little
 function easeFlat(dt) {
   for (const w of body.hands) {
-    const want = game.mode === "mantle" ? w.wantFlat || 0 : 0;
+    const want = game.mode === "mantle" || game.mode === "press" ? w.wantFlat || 0 : 0;
     w.flat = mix(w.flat || 0, want, 1 - Math.exp(-22 * dt));
     if (w.flat < 0.01) w.flat = 0;
   }
