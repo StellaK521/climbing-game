@@ -77,7 +77,7 @@ const SETTINGS = {
   gullsFromMetres: 8,      // none below this
   powerSeconds: 3,         // how long Nishka rests, see power.js
   powerStrength: 0.5,      // how much of a full bar comes back in that time
-  powerEvery: 30,          // seconds until she can do it, at the start of a climb and after every time
+  powerEvery: 30,          // seconds until a character can use a super power, at the start of a climb and after every time
   gullEvery: 14,           // seconds of hanging on holds between them, more or less
   gullSeconds: 2.6,        // seconds until one reaches you, near the water
   gullSecondsLeast: 1.8,   // and at 200 metres

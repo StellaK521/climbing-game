@@ -113,11 +113,14 @@ function startBoost(id) {
 
 // ---------- Opening a chest ----------
 
+const allChests = () => [...tree.platforms, ...tree.juts].flatMap(chestsOn);
 const chestHere = () => {
+  const { deck, under, a, rad } = game.at;
+  if (game.over || game.aim || game.opening || game.bounce) return null;
+  // On top of a thick branch or a rock she has one hand free for it
+  if (game.mode === "hold" && under) return standsOnJut() ? chestsOn(under).find((c) => !c.open) || null : null;
   if (game.mode !== "platform") return null;
-  const { deck, a, rad } = game.at, { chest } = deck;
-  if (game.over || game.aim || game.opening || game.bounce || !chest || (chest.open && !chest.trampoline)) return null;
-  return Math.abs(turnBetween(chest.a, a)) * (chest.trampoline ? rad : R) < (chest.trampoline ? 40 : 46) ? chest : null;
+  return chestsOn(deck).find((c) => (c.trampoline ? Math.abs(turnBetween(c.a, a)) * rad < 40 : !c.open && Math.abs(turnBetween(c.a, a)) * R < 46)) || null;
 };
 
 function openChest() {
@@ -127,12 +130,13 @@ function openChest() {
 
 // She first walks to the middle of the chest. Says which way: -1, 0 or 1.
 function towardsChest() {
+  if (game.mode === "hold") return 0;
   const across = turnBetween(game.at.a, game.opening.chest.a) * game.at.rad;
   return game.opening.t === 0 && Math.abs(across) > 12 ? Math.sign(across) : 0;
 }
 
 // How far she is bent down to the chest, from 0 to 1
-const bentDown = () => (game.opening ? smooth(game.opening.t / 0.3) * (1 - smooth((game.opening.t - 0.7) / 0.35)) : 0);
+const bentDown = () => (game.opening && game.mode === "platform" ? smooth(game.opening.t / 0.3) * (1 - smooth((game.opening.t - 0.7) / 0.35)) : 0);
 
 // Seconds until the lid is open, until she has the boost, and until a chest turns into a trampoline
 const LID_TIME = 0.4, ITEM_TIME = 1.4, POOF_TIME = 0.95;
@@ -140,17 +144,18 @@ const LID_TIME = 0.4, ITEM_TIME = 1.4, POOF_TIME = 0.95;
 function updateBoosts(dt) {
   const { opening } = game;
   if (opening) {
-    if (game.mode !== "platform" || game.over) game.opening = null;
+    if (game.over || (game.mode !== "platform" && !(game.mode === "hold" && game.at.under && chestsOn(game.at.under).includes(opening.chest)))) game.opening = null;
     else if (opening.t > 0 || (!towardsChest() && Math.abs(game.walk.speed) < 30)) opening.t += dt;
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
-      Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(game.at.deck) : save.boosts[Math.floor(Math.random() * save.boosts.length)] });
+      const some = save.boosts.filter((id) => !chest.loose || !boostById(id).inPlace);   // no trampoline on a branch
+      Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(game.at.deck) : some[Math.floor(Math.random() * some.length)] });
       sound.chest();
     }
     if (opening.t > 1.05) game.opening = null;
   }
-  for (const { chest } of tree.platforms) {
-    if (!chest || !chest.open) continue;
+  for (const chest of allChests()) {
+    if (!chest.open) continue;
     chest.t += dt;
     if (chest.t > (boostById(chest.boost).inPlace ? POOF_TIME : ITEM_TIME) && !chest.given) {
       chest.given = true;
@@ -197,7 +202,7 @@ const STEP_TIME = 0.75, SINK_TIME = 0.24;    // seconds to step on, and to sink 
 
 // The chest is gone in a puff of smoke, and there is a trampoline in its place
 function appear(chest) {
-  const { at } = game, near = at.deck && at.deck.chest === chest, was = near ? walkRad(at.deck, at.a) : 0;
+  const { at } = game, near = at.deck && chestsOn(at.deck).includes(chest), was = near ? walkRad(at.deck, at.a) : 0;
   chest.trampoline = { a: chest.a, rad: chest.rad + 6, since: chest.t };
   if (near) at.aside = (at.aside || 0) + was - walkRad(at.deck, at.a);   // the path moved, but she did not
   const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 20 }), middle = new THREE.Vector3(s.x, s.h, s.z);
@@ -226,10 +231,12 @@ function throwTo(chest, wide = 1) {
 
 // How high the mat is under a foot. Beside the trampoline that is 0.
 function matUnder(deck, foot) {
-  const mat = deck.chest && deck.chest.trampoline;
-  if (!mat) return 0;
-  const across = turnBetween(mat.a, foot.a), x = Math.sin(across) * foot.rad, z = Math.cos(across) * foot.rad - mat.rad;
-  return Math.hypot(x, z) < TRAMPOLINE.wide + 5 ? TRAMPOLINE.high - (game.bounce ? 9 * readyToJump() : 0) : 0;
+  const on = chestsOn(deck).some(({ trampoline: mat }) => {
+    if (!mat) return false;
+    const across = turnBetween(mat.a, foot.a);
+    return Math.hypot(Math.sin(across) * foot.rad, Math.cos(across) * foot.rad - mat.rad) < TRAMPOLINE.wide + 5;
+  });
+  return on ? TRAMPOLINE.high - (game.bounce ? 9 * readyToJump() : 0) : 0;
 }
 
 function stepOn(chest) {
@@ -350,8 +357,8 @@ function drawTrampoline(chest) {
 
 // Runs every frame: lids that swing open, and the boosts that come out
 function drawChests() {
-  for (const { chest } of tree.platforms) {
-    if (!chest || !chest.open || !chest.model) continue;
+  for (const chest of allChests()) {
+    if (!chest.open || !chest.model) continue;
     const { root, lid } = chest.model, t = chest.t, turn = clamp(t / LID_TIME, 0, 1);
     lid.rotation.x = -1.25 * (1 - Math.pow(1 - turn, 3)) - Math.sin(Math.min(1, t / 0.7) * Math.PI * 2) * 0.09;
     if (chest.trampoline) { drawTrampoline(chest); continue; }
@@ -384,7 +391,7 @@ function drawBoosts() {
   const chest = chestHere();
   if (chest && !touch.on) {   // on a touch screen there is a button for it
     // The key to press, above the chest
-    const s = flat({ a: chest.a, rad: chest.rad, h: game.at.h + 62 }), p = toScreen({ x: s.x, y: s.h, z: s.z }), y = p.y + Math.sin(view.time * 4) * 3;
+    const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 62 }), p = toScreen({ x: s.x, y: s.h, z: s.z }), y = p.y + Math.sin(view.time * 4) * 3;
     ctx.font = "900 24px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";

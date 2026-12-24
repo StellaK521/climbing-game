@@ -23,7 +23,8 @@ const CHARACTERS = [
     },
   },
   {
-    id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true, grip: 1, strong: true,
+    id: "jay", name: "Jay", about: "Just a kid who decided to try climbing after football practice.", boy: true,
+    open: true, grip: 1, strong: true, power: "remote",
     look: {
       who: "boy", build: 2, skin: "#e59e7b", colour: "#d6b481", hair: "mop", shoes: 6,
       wearing: { pants: "kit-jay-shorts", top: "kit-jay-top", hat: "hat-none", eyes: "eyes-none" },

@@ -870,7 +870,7 @@ const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
 
 function updateClimber(dt) {
   if (dt <= 0) return;
-  const { mode, at, prev, move, aim } = game;
+  const { at, prev, move, aim } = game, mode = remote.poseMode();
   const { chest, hips, hands, feet } = body;
   const lead = hands[leadHand()], free = hands[1 - leadHand()], freeSide = leadHand() ? -1 : 1;
 
@@ -1063,6 +1063,7 @@ function updateClimber(dt) {
     dangleFeet(dt, true);
   }
 
+  remote.pose();   // the hand with the controller
   easeJams(dt);
   easeFlat(dt);
   const pull = mode === "mantle" ? 0 : clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45);
@@ -1164,7 +1165,8 @@ function besideLegs(at, i, holding, ease) {
 
 // Whether a hand holds on to something: 0 is her left hand and 1 is her right hand
 function holdsOn(side) {
-  const { mode, move, aim } = game, lead = side === leadHand();
+  const { move, aim } = game, mode = remote.poseMode(), lead = side === leadHand();
+  if (remote.loose(side) > 0.6) return true;   // the controller
   if (icePicks.shown()) return true;   // an ice pick
   if (mode === "rest") return lead || superPower.freeHolds();
   if (mode === "hold") {
@@ -1193,7 +1195,7 @@ function moveFingers(step, want) {
   model.shapeHands(now);
 }
 function relaxHands(step) {
-  const front = Math.cos(body.turn) < 0 && !(game.mode === "platform" && gait.deck);
+  const front = Math.cos(body.turn) < 0 && !(remote.poseMode() === "platform" && gait.deck);
   moveFingers(step, (i) => {
     const side = front ? 1 - i : i;   // seen from the front, left and right swap places
     const waves = game.mode === "title" && !game.shopping && !icePicks.shown() && side === 1 && body.hands[1].p.y > body.chest.p.y + 10;
@@ -1217,7 +1219,7 @@ function turnInShop(step) {
 }
 
 function drawClimberModel() {
-  const { mode } = game, front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
+  const mode = remote.poseMode(), front = mode === "title" || mode === "podium" || mode === "party", { bones, starts, head, hands, shoes } = model;
   const step = clamp(view.time - modelTime, 0, 0.05);
   modelTime = view.time;
   turnInShop(step);
@@ -1321,10 +1323,12 @@ function drawClimberModel() {
       const pull = smooth((w.p.y - c.y + 10) / 40);
       _w.set(s * mix(0.8, 0.9, pull), mix(0.12, -0.6, pull), mix(0.75, 0.05, pull)).applyAxisAngle(UP, yaw);
     }
-    const loose = mode === "rest" ? superPower.loose(side) : 0;   // shaking a hand out, see power.js
+    const held = remote.loose(side);   // the hand with the controller, see remote.js
+    if (held) remote.elbow(_w);
+    const loose = mode === "rest" ? superPower.loose(side) : held;   // shaking a hand out, see power.js
     const grip = (climbing && mode !== "swept" || mantling && !w.flat) && w.p.y > c.y - 30 && loose < 0.5;
     const wrist = mantling ? smooth((w.p.y - c.y + 50) / 40) : climbing && mode !== "swept" ? (1 - loose) * smooth((w.p.y - c.y + 50) / 40) : 0;
-    const pick = (climbing || mantling) && icePicks.shown();
+    const pick = (climbing || mantling) && icePicks.shown() && held < 0.4;
     if (pick) icePicks.pose(i, _b, _picking.way, _picking.back, mantling ? yaw : 0);
     else {
       const back = mix(6 * wrist, 8, w.flat || 0), turn = mantling ? yaw : 0;
@@ -1343,7 +1347,8 @@ function drawClimberModel() {
     if (walking || mantling) _pole.applyAxisAngle(UP, yaw);
     if (front && w.p.y > c.y) _pole.set(0, 0, -1);
     if (clap) { _dir.copy(clap.fingers); _pole.copy(clap.back); }
-    if (loose) superPower.hand(_dir, _pole);
+    if (held) remote.hand(_dir, _pole);
+    else if (loose) superPower.hand(_dir, _pole);
     if (pick) { _dir.copy(_picking.way); _pole.copy(_picking.back); }
     if (w.jam) turnJam(side, _dir, _pole);
     if (w.flat && !pick) turnFlat(side, _dir, _pole, mantling ? yaw : 0);
@@ -1363,6 +1368,7 @@ function drawClimberModel() {
   if (front) { lookX = -0.02 - (model.nod || 0) + Math.sin(view.time * 0.7) * 0.03; lookY = Math.sin(view.time * 0.5) * 0.12; }
   let tilted = 0;
   if (mode === "rest") ({ x: lookX, y: lookY, roll: tilted } = superPower.look());
+  if (remote.on()) { const to = remote.look(); lookX = mix(lookX, to.x, to.on); lookY = mix(lookY, to.y, to.on); }
   if (body.clap) { lookX += body.clap.nod; lookY += body.clap.look; }
   if (model.worn.top && model.worn.top.userData.collar) lookX = Math.max(lookX, -0.12);   // the chin stays above a high collar
   const k = 1 - Math.exp(-8 * step);
