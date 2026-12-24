@@ -143,11 +143,13 @@ function drawDragonModel() {
 
 // It dives when you have been on a platform too long. Climb on in time and it misses you.
 // If it catches you, it carries you off and drops you to the ground.
+// Not while she freezes on the snowy mountain, or is about to: then she turns into an ice block and falls off by herself.
+const freezing = () => onSnow() && (iceBlock.on || (game.warmth < 5 && !besideFire()));
 function updateDragon(dt) {
   if (game.mode === "platform" && !game.at.ground) {
     const { deck } = game.at;
     deck.time += dt;   // kept for each platform, so hopping off and on again does not help
-    if (deck.time > SETTINGS.platformSeconds - SETTINGS.dragonWarning && (!game.dragon || game.dragon.state === "leave")) {
+    if (!freezing() && deck.time > SETTINGS.platformSeconds - SETTINGS.dragonWarning && (!game.dragon || game.dragon.state === "leave")) {
       const old = game.dragon, dir = old ? old.dir : Math.random() < 0.5 ? 1 : -1, c = body.chest.p;
       const from = old ? new THREE.Vector3(old.x, old.h, old.z) : new THREE.Vector3(c.x - dir * 900, c.y + 330, c.z + 40);
       game.dragon = { state: "dive", dir, from, prey: deck, x: from.x, h: from.y, z: from.z, vx: 0, vh: 0, tip: -0.45, time: 0 };
@@ -158,7 +160,7 @@ function updateDragon(dt) {
   if (!d) return;
   d.time += dt;
   if (d.state === "dive") {
-    if (game.mode !== "platform" || game.at.deck !== d.prey) {
+    if (game.mode !== "platform" || game.at.deck !== d.prey || freezing()) {
       // She got away
       Object.assign(d, { state: "leave", time: 0, vx: d.dir * 760, vh: 60 });
     } else {

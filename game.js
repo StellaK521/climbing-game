@@ -759,7 +759,7 @@ function drawHud() {
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
   // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
   const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning;
-  $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
+  $("danger").classList.toggle("show", !game.over && !iceBlock.on && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
   superPower.draw();
   drawWarmth();
