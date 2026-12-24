@@ -249,11 +249,6 @@ function getSnowLand() {
   snowLand.add(stones);
 
   addGroundSpikes(snowLand);   // see ice-spikes.js
-
-  const start = makeIgloo();   // one beside the place where you start
-  start.position.copy(place(START_FIRE.a, START_FIRE.rad, 0));
-  start.rotation.y = START_FIRE.a - 0.45;
-  snowLand.add(start);
   return snowLand;
 }
 

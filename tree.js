@@ -61,8 +61,10 @@ function barkZ(x, h) {
   const m = flat({ a: 0, rad: 0, h });
   const across = clamp((x - m.x) / R, -0.98, 0.98);
   const a = Math.asin(across);
-  return m.z + trunkRadius(a + view.cam, h) * Math.cos(a);
+  return m.z + barkOut(a + view.cam, h) * Math.cos(a);
 }
+// The same as trunkRadius(), but in front of the ice that sticks out of the snowy mountain
+const barkOut = (a, h) => (onSnow() ? Math.max(trunkRadius(a, h), iceFront(a, h)) : trunkRadius(a, h));
 
 // ---------- Building the tree ----------
 
@@ -73,7 +75,6 @@ function buildTree(seed) {
   view.h = 0;
   tree = { points: [], sections: [], coins: [], coinsMade: 0, platforms: [], branches: [], juts: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
-  if (onSnow()) ground.deck.fire = START_FIRE;   // see campfire.js
   tree.points.push(ground);
   tree.last = ground;
   tree.next = planNext();

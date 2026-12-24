@@ -107,7 +107,12 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 #warmth.warming { box-shadow: 0 0 0 3px #ffb84a, 0 0 26px rgba(255, 140, 40, .8); }
 .snowy #toast { top: 126px; }
 #frost { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 48%, transparent 42%, rgba(196, 228, 248, .5) 74%, rgba(236, 248, 255, .95) 100%); }
-body:not(.on-play) #frost { display: none; }
+body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
+/* The sides pulse blue when the warmth on the snowy mountain is almost gone */
+#cold { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#cold.show { opacity: 1; }
+#cold::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(0, 92, 255, .85), rgba(0, 120, 255, .38) 10%, transparent 26%, transparent 74%, rgba(0, 120, 255, .38) 90%, rgba(0, 92, 255, .85)); opacity: .12; animation: danger .7s ease-in-out infinite alternate paused; }
+#cold.show::before { animation-play-state: running; }
 .bar { flex: 1; height: 16px; border-radius: 8px; background: rgba(255, 246, 223, .17); overflow: hidden; }
 .bar i { display: block; height: 100%; width: 100%; border-radius: 8px; background: var(--leaf); transition: width .15s; }
 #strength.chalked { box-shadow: 0 0 0 3px #fff, 0 0 26px rgba(255, 255, 255, .75); }
@@ -345,6 +350,12 @@ body:not(.on-play) #frost { display: none; }
 .touch .on-play.snowy #touch-help { top: calc(var(--high) + 146px); }
 .touch .on-play #touch-help.gone { opacity: 0; }
 
+/* On a tall phone the name hangs higher than the buttons need, so that the climber's head is free under the plank.
+   The plank ends at 53.5% of the screen, and her head starts at about 58%: see "on-title" in updateCamera */
+@media (min-height: 701px) and (orientation: portrait) {
+  .touch h1 { top: calc(53.5dvh - var(--menu) - .07 * var(--art)); }
+}
+
 /* On a short phone everything under the title has to fit too */
 @media (max-height: 700px) and (orientation: portrait) {
   .touch #title { --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 78px); }
@@ -525,6 +536,11 @@ body:not(.on-play) #frost { display: none; }
   .touch #title .levels:not([hidden]) + .big { margin-top: 10px; }
   .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(50dvh - 48px); }
   .touch #title:has(.levels:not([hidden])) #best { margin-top: 8px; }
+}
+/* On a tall phone they fit between the plank and the climber's head, with a smaller name above them */
+@media (min-height: 701px) and (orientation: portrait) {
+  .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(47.5dvh - .07 * var(--art)); }
+  .touch #title:has(.levels:not([hidden])) h1 { top: 0; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .touch #title .levels { margin: 0; }
