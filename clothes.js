@@ -426,6 +426,49 @@ function knitMaterial({ knit, color, ink, cuff = color, band = 3.6 }) {
   return m;
 }
 
+// A thick beanie with its edge folded up. FOLD is how high the fold is. The crown is sewn together from
+// a number of pieces (CROWN_PIECES), and the ribs run straight up in each piece until they meet the next one.
+const FOLD = 5.6, CROWN_PIECES = 6;
+const hatRound = (x, y, z) => ((Math.abs(x) / 0.99) ** 2.6 + (Math.abs(y - 33.2) / 1.06) ** 2.6 + (Math.abs(z - 1.2) / 1.03) ** 2.6) ** (1 / 2.6);
+// The pieces of the crown are a little puffy, with a deep line at each seam
+function crown(x, y, z) {
+  const far = Math.hypot(x, z - 1.2), piece = (Math.PI * 2) / CROWN_PIECES, turn = Math.atan2(x, 1.2 - z) / piece;
+  const toSeam = Math.abs(turn - Math.round(turn - 0.5) - 0.5) * piece * far;
+  return hatRound(x, y, z) - 11.6 - 0.65 * smooth((10 - far) / 4) * smooth((y - 36) / 4) * (1 - Math.exp(-((toSeam / 0.8) ** 2)));
+}
+// The fold: a soft roll that stands out all the way around
+function fold(x, y, z) {
+  const out = Math.abs(hatRound(x, y, z) - 11.7) - 0.4, up = Math.abs(y - hatEdge(z) - FOLD / 2) - FOLD / 2 + 1;
+  return Math.hypot(Math.max(out, 0), Math.max(up, 0)) + Math.min(Math.max(out, up), 0) - 1;
+}
+function ribbedMaterial({ color }) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+  m.customProgramCacheKey = () => "ribbed";
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = ("varying vec3 vRest; varying vec3 vSide; varying float vOut;\n" + shader.vertexShader).replace("#include <begin_vertex>", `#include <begin_vertex>
+      vRest = position;
+      vec3 fromMiddle = vRest - vec3(0.0, 33.2, 1.2);
+      vSide = normalMatrix * vec3(-fromMiddle.z, 0.0, fromMiddle.x);
+      vOut = dot(normal, normalize(fromMiddle));`);
+    shader.fragmentShader = ("varying vec3 vRest; varying vec3 vSide; varying float vOut;\n" + shader.fragmentShader).replace("#include <color_fragment>", `#include <color_fragment>
+      float fromEdge = vRest.y - (30.4 - vRest.z * 0.26), far = length(vRest.xz - vec2(0.0, 1.2));
+      float onFold = 1.0 - smoothstep(${(FOLD - 0.1).toFixed(2)}, ${(FOLD + 0.1).toFixed(2)}, fromEdge);
+      float piece = 6.28319 / ${CROWN_PIECES.toFixed(1)}, turn = atan(vRest.x, 1.2 - vRest.z) / piece;
+      float inPiece = (turn - floor(turn) - 0.5) * piece;   // the middle of a piece is 0
+      float rib = inPiece * 96.0 * mix(min(far / 9.5, 1.0), 1.0, onFold);
+      float seen = 1.0 - smoothstep(0.22, 0.6, length(fwidth(vRest)));   // from far away the ribs are too fine to draw
+      diffuseColor.rgb *= 0.9 + 0.16 * seen * cos(rib);
+      // Darker in the seams, in the corner above the fold, and inside the hat
+      float toSeam = (0.5 * piece - abs(inPiece)) * far;
+      diffuseColor.rgb *= 1.0 - 0.4 * exp(-toSeam * toSeam * 5.0) * (1.0 - smoothstep(6.0, 9.0, far)) * (1.0 - onFold);
+      diffuseColor.rgb *= 1.0 - 0.45 * (1.0 - onFold) * (1.0 - smoothstep(0.0, 1.3, fromEdge - ${FOLD.toFixed(2)}));
+      diffuseColor.rgb *= mix(0.45, 1.0, smoothstep(-0.5, 0.1, vOut));`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      normal = normalize(normal + normalize(vSide) * sin(rib) * 0.45 * seen * smoothstep(0.5, 2.5, far));`);
+  };
+  return m;
+}
+
 // How trouser legs are cut: see legCut() in bodies.js. Each row is [height, width, depth, inside], and 1 is as wide or as deep as the hips.
 const CUTS = {
   // Curves out to below the knee and comes back in a little, open at the bottom
@@ -563,7 +606,7 @@ const GARMENTS = {
   // Hats sit on the head: its middle is at y 32
   none: () => null,
   // Thin beanies that sit close to the head, down to the eyebrows and over the ears.
-  // With a "cuff" the edge is folded up in that colour.
+  // With a "cuff" the edge has that colour.
   beanie: (item) => ({
     parts: [{ a: [0, 33.2, 1.2], ra: 11.8, squash: [0.99, 1.09, 1.03] }],
     limit: (x, y, z) => hatEdge(z) - y,
@@ -572,6 +615,15 @@ const GARMENTS = {
       + (item.darts ? 0.55 * smooth((y - 38.5) / 4) * Math.exp(-((Math.min(Math.abs(x), Math.abs(z - 1.2)) / 0.5) ** 2)) : 0),
     step: 0.6,
     material: knitMaterial(item),
+  }),
+  // A thick ribbed beanie with a wide fold, open at the bottom
+  foldedBeanie: (item) => ({
+    parts: [{ shape: crown, a: [0, 33.2, 1.2], ra: 13.4 }],
+    limit: (x, y, z) => hatEdge(z) + 1 - y,
+    more: [{ shape: fold, a: [0, 33.2, 1.2], ra: 13.6 }],
+    carve: [{ a: [0, 33.2, 1.2], ra: 10.6, squash: [0.99, 1.06, 1.03] }],
+    blend: 0.5, step: 0.55,
+    material: ribbedMaterial(item),
   }),
 
   // Sunglasses that wrap around the face. "tall" is half the height of a lens.
@@ -654,8 +706,8 @@ const CLOTHES = [
   { id: "top-snow-olive", slot: "top", name: "Olive snow jacket", price: 75, make: "jacket", hood: true, pattern: "snowOlive", color: "#4f4e40", A: "#2f2f27", B: "#e79aae", C: "#1a1a18", print: { draw: (g, w, h) => drawSmallGurth(g, w, h), size: [1024, 1024], front: true, low: -28 } },
   { id: "top-snow-camo", slot: "top", name: "Camo snow puffer", price: 75, make: "puffer", hood: true, pattern: "snowCamo", color: "#4c5a35", A: "#252b1f", B: "#7d7a52", C: "#5d4430" },
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
-  { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "beanie", color: "#e9743a", cuff: "#d5602a" },
-  { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "beanie", color: "#2c8d8a", cuff: "#f3ead6" },
+  { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "foldedBeanie", color: "#e9743a", above: true },
+  { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "foldedBeanie", color: "#2c8d8a", above: true },
   { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },

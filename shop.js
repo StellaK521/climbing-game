@@ -95,7 +95,7 @@ function makeThumb(item) {
   if (item.slot === "bag") return takePicture(chalkBag.make(item), new THREE.Vector3(-200, 300, 900));
   if (item.slot === "boots") return takePicture(wholeBoot(item), new THREE.Vector3(900, 260, -260));
   if (item.shoes) return takePicture(model.makeShoe(item.shoes), new THREE.Vector3(900, 260, -260));
-  return takePicture(model.make(item.id), new THREE.Vector3(-260, 40, item.back ? 900 : -900));   // the front or the back, a little from the side
+  return takePicture(model.make(item.id), new THREE.Vector3(-260, item.above ? 420 : 40, item.back ? 900 : -900));   // the front or the back, a little from the side, and hats with "above" from higher up
 }
 function takePicture(source, from) {
   if (!thumbStage) {
