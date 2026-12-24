@@ -88,3 +88,16 @@ body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("but
 @media (max-height: 500px) and (orientation: landscape) {
   .touch .on-play #pad:not(.away) ~ #power { opacity: 0; pointer-events: none; }
 }
+
+/* The share button on the start screen (share.js). Its words float above it, so that nothing moves */
+#title .row:has(#share) { position: relative; }
+#share { display: grid; place-items: center; width: 50px; padding: 0; }
+#share svg { width: 25px; height: 25px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#share path { fill: none; }
+#share .tick { stroke-width: 3.4; }
+#share .tick, .copied #share .dots { display: none; }
+.copied #share .tick { display: inline; }
+#share-words { position: absolute; left: 0; bottom: calc(100% + 7px); z-index: 1; width: max-content; max-width: 88vw; padding: 8px 14px; border-radius: 10px; background: #2b190e; box-shadow: 0 0 0 2px #6d4326; color: var(--sun); font-size: 17px; -webkit-user-select: text; user-select: text; }
+#share-words:empty { display: none; }
+.touch #share-words { left: 50%; transform: translateX(-50%); }
+.copied #share-words { pointer-events: none; }   /* the buttons behind it still work */
