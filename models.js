@@ -523,6 +523,8 @@ function makeSectionModel(section) {
     }
   }
 
+  for (const j of section.juts) addJutBranch(j, add, leaves, makeRandom(j.seed));   // see juts.js
+
   makeVines(section, add, group, makeRandom(Math.floor(section.to) + 5));   // in vines.js
 
   for (const l of section.ladders) {

@@ -71,7 +71,7 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], branches: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
+  tree = { points: [], sections: [], coins: [], platforms: [], branches: [], juts: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   if (onSnow()) ground.deck.fire = START_FIRE;   // see campfire.js
   tree.points.push(ground);
@@ -98,6 +98,7 @@ function growTree(h) {
     tree.coins = tree.coins.filter(above);
     tree.platforms = tree.platforms.filter(above);
     tree.branches = tree.branches.filter(above);
+    tree.juts = tree.juts.filter(above);
     tree.goats = tree.goats.filter((g) => above(g.rock));
     tree.snacks = tree.snacks.filter((s) => above(s.at));
   }
@@ -145,7 +146,7 @@ function planSection() {
   const { rnd } = tree;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const side = () => (rnd() < 0.5 ? -1 : 1);
-  const points = [], branches = [], coins = [], vines = [], ladders = [], platforms = [];
+  const points = [], branches = [], coins = [], vines = [], ladders = [], platforms = [], juts = [];
   const finish = race.on ? SETTINGS.raceMetres * PX : SETTINGS.finishMetres ? SETTINGS.finishMetres * PX : Infinity;
   const from = tree.last;
 
@@ -182,7 +183,17 @@ function planSection() {
 
   // cur is the last place on the route. From a platform you reach from above your head.
   let cur = { a: from.a, h: from.h + 150, camA: from.a, kind: "platform" };
+  const jutFrom = jutHeight(rnd, from.h, next);
   while (cur.h < next - 55) {
+    // Now and then a thick branch that she has to mantle over: see juts.js
+    const jut = !juts.length && cur.h > jutFrom && jutAbove(cur, { rnd, room: next - 55 - cur.h, addHold, points, taken: (a, h) =>
+      Math.abs(turnBetween(vinePlace(h), a)) * R < 34 || tree.platforms.some((d) => h > d.h - 24 && h < d.h + 135 && coveredBy(d, a, 0.3)) });
+    if (jut) {
+      juts.push(jut);
+      coins.push({ a: jut.a, h: jut.h + 62, rad: R + 34 });
+      cur = jut.lip.over;
+      continue;
+    }
     const m = cur.h / PX;
     const room = next - 55 - cur.h;
     const roll = rnd();
@@ -272,8 +283,11 @@ function planSection() {
   const free = (a, h, space) =>
     !points.some((p) => p.kind !== "platform" && barkDistance(p, a, h) < space) &&
     !below.some((p) => p.kind !== "platform" && barkDistance(p, a, h) < space) &&
+    !nearJut(juts, a, h, space) && !nearJut(tree.juts, a, h, space) &&
     !allPlatforms.some((p) => h > p.h - 24 && h < p.h + 135 && coveredBy(p, a, 0.3)) &&
     !branches.some((b) => !b.grab && Math.abs(turnBetween(b.a, a)) * R < 72 && h > b.h - 60 && h < b.h + 125);
+
+  jutsAround({ rnd, from: from.h, to: roof, addHold, points, juts, free: (a, h, space) => free(a, h, space) && Math.abs(turnBetween(vinePlace(h), a)) * R > 34 });
 
   // Ladders. The lowest rung is the only way on, and only a dyno gets there.
   if (from.h + 300 > 12 * PX && rnd() < SETTINGS.ladderChance) {
@@ -327,7 +341,7 @@ function planSection() {
 
   points.sort((p, q) => p.h - q.h);
   tree.last = platform;
-  return { from: from.h, to: platform.h, points, branches, coins, vines, ladders, platforms, finish: line ? tree.finish : null };
+  return { from: from.h, to: platform.h, points, branches, coins, vines, ladders, platforms, juts, finish: line ? tree.finish : null };
 }
 
 // Finishes the planned section and makes its 3D model.
@@ -354,12 +368,13 @@ function addSection() {
   const last = tree.last;
   tree.platforms.push(...section.platforms);
   tree.branches.push(...section.branches.filter((b) => !b.grab));   // those are only in the way
+  tree.juts.push(...section.juts);
   tree.next = last.top ? null : planNext();
 
   // Take out extra places that lead nowhere, working down from the top
-  if (tree.next) tree.platforms.push(...tree.next.platforms);
+  if (tree.next) { tree.platforms.push(...tree.next.platforms); tree.juts.push(...tree.next.juts); }
   const goesUp = (p, points) => points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.dynoDistance, 0));   // 0: the way up never needs a dyno to a small hold
-  const goesOn = (p, points) => p.up ? points.includes(p.up) :
+  const goesOn = (p, points) => p.over ? points.includes(p.over) : p.up ? points.includes(p.up) :
     p.crack ? points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, points);   // out of a crack without a dyno
   // The extra places at the top of the next section may still be taken out later, so nothing here can count on them
   let above = tree.next ? tree.next.points.filter((p) => !p.extra || p.h < tree.next.to - 200) : [];
@@ -380,11 +395,17 @@ function addSection() {
     } else if (p.crack) {
       remove((q) => q.crack === p.crack);
       section.cracks = section.cracks.filter((c) => c !== p.crack);
-    } else remove((q) => q === p);
+    } else {
+      remove((q) => q === p);
+      if (p.jut) for (const o of [section, tree]) o.juts = o.juts.filter((j) => j !== p.jut);
+    }
     section.coins = section.coins.filter((c) => c.a !== p.a || c.near);
   }
 
-  if (tree.next) tree.platforms = tree.platforms.filter((p) => !tree.next.platforms.includes(p));
+  if (tree.next) {
+    tree.platforms = tree.platforms.filter((p) => !tree.next.platforms.includes(p));
+    tree.juts = tree.juts.filter((j) => !tree.next.juts.includes(j));
+  }
   section.snacks = planSnacks(section);
   tree.snacks.push(...section.snacks);
   section.coins = section.coins.filter((c) => c.ladder || !section.snacks.some((s) => barkDistance(s.at, c.a, c.h) < 48));   // not in the same spot
@@ -426,7 +447,8 @@ function hitsOnTheWay(from, to) {
   const startY = from.kind === "platform" ? from.h + STAND : s.h - pickLow(from) - clamp(s.h - pickLow(from) - floorUnder(from) - 112, 38, HANG);
   const endY = e.h - pickLow(to) - 74, rise = dynoRise(moveDistance(from, to));
   const low = Math.min(startY, endY) - BODY.down, high = Math.max(startY, endY) + rise / 4 + BODY.up;
-  const decks = tree.platforms.filter((d) => d.h > low && d.h - DECK_THICK < high);
+  const inTheWay = (d) => d.h > low && d.h - DECK_THICK < high && d !== to.jut && d !== from.jut;
+  const decks = [...tree.platforms.filter(inTheWay), ...tree.juts.filter(inTheWay)];
   const branches = tree.branches.filter((b) => b.h + b.thick > low && b.h - b.thick < high);
   if (!decks.length && !branches.length) return false;
   const STEPS = 16;
@@ -455,10 +477,10 @@ function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDista
   const d = moveDistance(from, p);
   const farthest = p.kind === "platform" || p.crack ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
   if (d > SETTINGS.reachDistance && (d > farthest || hitsOnTheWay(from, p))) return false;
-  // No going through the planks of a platform
+  // No going through the planks of a platform, or through something that juts out
   const through = (b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
     coveredBy(b, from.camA + turnBetween(from.camA, p.camA) * ((b.h - from.h) / (p.h - from.h)));
-  return !tree.platforms.some(through);
+  return !tree.platforms.some(through) && !tree.juts.some(through);
 }
 
 // Every place that can be reached from here
