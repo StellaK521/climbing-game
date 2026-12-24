@@ -525,16 +525,37 @@ function endGame(reason) {
   game.over = true;
   game.overTime = 0;
   const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
+  const prize = !race.on && CHARACTERS.find((c) => c.prize && !hasCharacter(c));   // a character that this climb can win
   if (best) save.bests[id] = metres;
   save.runs++;
   storeSave();
   const box = $("over");
+  showPrize(prize && hasCharacter(prize) ? prize : null);
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
+}
+
+// The character that was just won, on the screen after the climb, with a button to climb as them
+function showPrize(who) {
+  const box = $("prize"), button = box.querySelector("button");
+  box.hidden = !who;
+  if (!who) return;
+  box.querySelector("b").textContent = `You unlocked ${who.name}!`;
+  button.hidden = false;
+  button.textContent = `Climb as ${who.name.split(" ")[0]}`;
+  button.onclick = () => {
+    button.blur();
+    save.character = who.id;
+    storeSave();
+    dressClimber();
+    button.hidden = true;
+    box.querySelector("b").textContent = `You are ${who.name} now!`;
+    sound.buy();
+  };
 }
 
 // A and D walk around the tree while she stands on a platform

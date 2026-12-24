@@ -480,11 +480,11 @@ function drawShop() {
       b.dataset.who = id;
       b.onclick = () => { meeting = save.character = null; chooseWho(id); storeSave(); drawShop(); };
     }
-    // A tap picks a character that is open. The others it only shows
+    // A tap picks a character that is open or won. The others it only shows
     for (const c of CHARACTERS) {
-      const b = make("button", meeting === c ? "on" : "", (c.open ? "" : "🔒 ") + c.name, who);
+      const b = make("button", meeting === c ? "on" : "", (hasCharacter(c) ? "" : "🔒 ") + c.name.split(" ")[0], who);
       b.dataset.who = c.id;
-      b.onclick = () => { meeting = c; if (c.open) { save.character = c.id; storeSave(); } sound.tick(); drawShop(); dressSoon(); };
+      b.onclick = () => { meeting = c; if (hasCharacter(c)) { save.character = c.id; storeSave(); } sound.tick(); drawShop(); dressSoon(); };
     }
     if (meeting) {
       const box = make("div", "character");
@@ -497,8 +497,12 @@ function drawShop() {
         bolt.append(document.querySelector("#power svg").cloneNode(true));
         box.querySelector(".ask").before(bolt);
       }
-      make("div", "soon", meeting.open ? "Locking soon" : "Coming soon", box);
-      make("p", "", meeting.open ? `Everyone can climb as ${meeting.boy ? "him" : "her"} for now. Later you will unlock ${meeting.boy ? "him" : "her"} by climbing routes. ${meeting.boy ? "He" : "She"} has no upgrades, and only winter clothes go over ${meeting.boy ? "his" : "her"} own. In races you are your own girl or boy.` : "You will unlock this climber by climbing routes.", box);
+      const { open, prize, boy } = meeting, he = boy ? "He" : "She", him = boy ? "him" : "her", his = boy ? "his" : "her", mine = hasCharacter(meeting);
+      const plays = `${he} has no upgrades, and only winter clothes go over ${his} own. In races you are your own girl or boy.`;
+      make("div", "soon", open ? "Locking soon" : !prize ? "Coming soon" : mine ? "Unlocked" : "Locked", box);
+      make("p", "", open ? `Everyone can climb as ${him} for now. Later you will unlock ${him} by climbing routes. ${plays}`
+        : !prize ? "You will unlock this climber by climbing routes."
+        : mine ? `You won ${him} on ${MAPS.find((m) => m.id === prize.map).name}! ${plays}` : prize.how, box);
     } else {
       const name = save.who === "boy" ? "Boy" : "Girl";
       nameAndText("character-" + save.who, name, ABOUT_CLIMBER, make("div", "character"), "Who is the " + name.toLowerCase() + "?", climberStats());

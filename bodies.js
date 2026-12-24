@@ -82,6 +82,10 @@ const FACES = {
     [[10, 20.8, -1.5], 2.2, [-0.7, 0, 0]],
   ],
 };
+// Some characters need more than that: a function that moves the spots of the whole body, see alex.js
+const RESHAPED = {};
+// And marks on the skin, such as stubble: a function that adds them to the material. "paint" in own says how strong they are
+const PAINTED = {};
 function shapeFace(at, face) {
   for (let i = 0; i < at.length; i += 3) {
     const [x, y, z] = [at[i], at[i + 1], at[i + 2]], s = x < 0 ? -1 : 1;
@@ -122,7 +126,9 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
+    const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
+    if (RESHAPED[face]) RESHAPED[face](at);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
       const normal = new Float32Array(SPOTS * 3);
@@ -158,11 +164,12 @@ const bodyShape = (() => {
       for (let k = 0; k < 4; k++) pull[i + k] /= sum;
     }
     geometry.setAttribute("skinWeight", new THREE.BufferAttribute(pull, 4));
-    if (key === "boy3") roundElbows(geometry);
+    if (sex === "male" && build === 3) roundElbows(geometry);
     // The ripped guy's arms have other shapes when they are lifted: to the side (left arm, right arm), and up (left arm, right arm)
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
       const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale)));
+      if (ordinary) for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] += at[i] - ordinary[i];   // the same change for the lifted arms
       geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
