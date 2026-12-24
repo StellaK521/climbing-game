@@ -40,6 +40,14 @@ const BOOSTS = [
     start() {},
     end: () => losePack(),
   },
+  // A glowing star: see double-coins.js
+  {
+    id: "double", name: "Double coins", price: SETTINGS.doublePrice, about: "Every coin you get counts for two. The time only runs while you climb.", text: "Double coins! Every coin counts for two",
+    levels: SETTINGS.doubleSeconds, now: "Lasts", says: (n) => `${n} seconds`,
+    runs: whileClimbing,
+    icon: '<circle cx="16" cy="16.500" r="15.500" fill="#ffd75e" opacity=".28"/><path d="M14.5 3.1Q16.0 1.0 17.5 3.1L20.8 7.8Q21.8 9.1 23.3 9.5L28.8 11.3Q31.2 12.1 29.7 14.1L26.3 18.8Q25.3 20.0 25.3 21.6L25.4 27.4Q25.4 29.9 23.0 29.1L17.5 27.3Q16.0 26.8 14.5 27.3L9.0 29.1Q6.6 29.9 6.6 27.4L6.7 21.6Q6.7 20.0 5.7 18.8L2.3 14.1Q0.8 12.1 3.2 11.3L8.7 9.5Q10.2 9.1 11.2 7.8z" fill="#ffc41f" stroke="#ffe99a" stroke-width="1"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10.500 13.800l4.600 7M15.100 13.800l-4.600 7M17.600 15.600c0-2.600 4.300-2.500 4.300.2 0 1.900-4.300 3-4.300 5h4.500" stroke="#7a3a00" stroke-width="3.600"/><path d="M10.500 13.800l4.600 7M15.100 13.800l-4.600 7M17.600 15.600c0-2.600 4.300-2.500 4.300.2 0 1.900-4.300 3-4.300 5h4.500" stroke="#fff" stroke-width="1.800"/></g>',
+    start() {},
+  },
 ];
 const boostById = (id) => BOOSTS.find((b) => b.id === id);
 const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
@@ -161,6 +169,7 @@ function updateBoosts(dt) {
   pullCoins(dt);
   // Chalk dust falls from the hand that holds on
   if (boosted("chalk") && game.mode === "hold" && Math.random() < dt * 9) puff(body.hands[game.hand].p, 1, { size: 9, speed: 26, fall: 40 });
+  if (boosted("double") && !game.over && Math.random() < dt * 7) puff(body.chest.p, 1, { colour: "#ffe27a", size: 9, speed: 110, long: 0.9, opacity: 0.9, fall: -20 });
 }
 
 // The magnet. Coins go around the trunk, not through it, and faster and faster. Once one is on its way it
@@ -363,7 +372,7 @@ function drawChests() {
     item.position.set(0, mix(14, 236, up) + Math.sin(t * 7) * 3 * up, mix(0, 30, up));
     if (over > 0) item.position.lerp(root.worldToLocal(rig.localToWorld(_boost.copy(body.chest.p))), over);
     item.scale.setScalar(mix(0.5, 1.7, up) * (1 - over * 0.6));
-    item.rotation.y = t * 5;
+    item.rotation.y = item.userData.turn ? item.userData.turn(t, camera.getWorldPosition(_boost)) : t * 5;
   }
 }
 const _boost = new THREE.Vector3();
@@ -371,6 +380,7 @@ const _boost = new THREE.Vector3();
 // ---------- On the screen ----------
 
 function drawBoosts() {
+  drawDoubleCoins();
   const chest = chestHere();
   if (chest && !touch.on) {   // on a touch screen there is a button for it
     // The key to press, above the chest

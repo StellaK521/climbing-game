@@ -15,7 +15,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Magnet**: for 5 to 40 seconds of climbing, coins near you fly to you
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
   - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
-- Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk and magnet last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
+  - **Double coins**: costs 100 coins in the shop. A glowing star: for 10 to 45 seconds of climbing, every coin you get counts for two
+- Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk, magnet and double coins last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - Here and there a thick branch, a rock or a block of ice juts out, with nothing to hold above it. Reach for its edge, and you mantle over it by yourself
 - On the goat cliff and the shark cliff there are cracks in the rock. You can get in anywhere along a crack: the blue line shows how much of it you can reach, and **W** and **S** (or a tap) pick the spot. Aim once to get in, then hold **W** to climb up hand over hand and **S** to climb down, like a ladder. There is no aiming inside, but every hand (about a metre) costs a bit more strength than a reach. You fall when your strength or your time on one spot runs out
@@ -95,6 +96,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `steady.js` | Draws everything simpler on a computer or phone where the picture crashed |
 | `boosts.js` | Opening chests, and the boosts inside them |
 | `power.js` | The super powers of the characters: Nishka's rest on the wall |
+| `double-coins.js` | The double coins boost: the glowing star, and the "+2" at every coin |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |

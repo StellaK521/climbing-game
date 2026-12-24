@@ -361,13 +361,15 @@ function climbLadder() {
 
 function takeCoin(c, n = 0) {
   c.taken = true;
-  save.coins += coinWorth();
-  game.earned += coinWorth();
+  const worth = coinWorth() * coinTimes();   // see double-coins.js
+  save.coins += worth;
+  game.earned += worth;
   setTimeout(() => sound.coin(n), n * 90);
   const s = flat(c);
+  coinLabel({ x: s.x, y: s.h, z: s.z }, worth);
   puff(new THREE.Vector3(s.x, s.h, s.z), 4, { colour: onSnow() ? "#8fe6ff" : "#ffd75e", size: 9, speed: 90 });
   const purse = $("purse");
-  purse.lastElementChild.textContent = save.coins - coinBurst.flying.length;
+  purse.lastElementChild.textContent = save.coins - coinBurst.onTheWay();
   purse.classList.remove("bump");
   void purse.offsetWidth;   // lets the bump play again
   purse.classList.add("bump");

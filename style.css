@@ -130,7 +130,9 @@ body:not(.on-play) #frost { display: none; }
 .coin.three { position: relative; font: 800 1em/1.3 var(--letters); font-style: normal; text-align: center; color: #5a2c00; background: radial-gradient(circle, #ffc62e 60%, #ffe486 65%); }
 .coin.three::before { content: "3"; }
 #purse em { display: none; padding: 1px 7px; border-radius: 7px; background: #35b4ee; color: #06263b; font: 800 14px var(--letters); }
-.snowy:not(.on-shop) #purse em { display: block; }
+.snowy:not(.on-shop) #purse em, #purse.double em { display: block; }
+#purse.double em { background: var(--sun); color: #4a2606; }
+.on-shop #purse.double em { display: none; }
 .map .worth { color: #9fe6ff; font-weight: 800; }
 #gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
 .on-title #gift { display: block; }
