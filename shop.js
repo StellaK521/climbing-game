@@ -359,7 +359,11 @@ function pickMap(m) {
   game.mode = "title";
   game.shopping = true;
   drawShop();
+  dressSoon();   // the snow boots go on or come off
 }
+
+// Snow boots are only for the snowy mountain. On other maps the climbing shoes show, but the shop still lets you try boots on
+const bootsOn = () => onSnow() || (game.shopping && shopTab === "clothes" && shelf === "boots");
 
 // Puts what is being tried on back on, after a change of climber
 const pickedAgain = () => meeting ? dressCharacter(meeting, trying) : dressClimber({ ...save.wearing, ...(trying ? { [trying.slot]: trying.id } : {}) });
@@ -452,7 +456,7 @@ function drawShop() {
   if (shopTab === "clothes") {
     const names = make("div", "shelves");
     for (const [id, name] of SHELVES.filter(([id]) => !pickedCharacter() || WARM[id])) {
-      make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; };
+      make("button", id === shelf ? "on" : "", name, names).onclick = () => { if ((id === "bag") !== (shelf === "bag")) showBack(id === "bag"); shelf = id; sound.tick(); drawShop(); goods.scrollTop = 0; dressSoon(); };
     }
   }
   if (shopTab === "climber") {
@@ -479,6 +483,7 @@ function drawShop() {
     const slot = shelf;
     if (pickedCharacter()) make("p", "note", `${pickedCharacter().name} has her own clothes. Only winter clothes go over them.`);
     if (slot === "bag") make("p", "note", hasBag() ? "Every 5 chalk upgrades get you a new bag, and these designs are for sale too." : `Get your first chalk bag with ${STEPS - save.upgrades.chalk} more chalk upgrades. After that you can buy more designs here.`);
+    if (slot === "boots") make("p", "note", "Only for the snowy mountain. On the other maps they come off by themselves.");
     const cold = onSnow() && missingWarm().includes(slot), wanted = (c) => cold && isWarm(c);
     if (cold) make("p", "note need", `It is freezing on the snowy mountain! ${CLOTHES.some((c) => wanted(c) && ownsItem(c)) ? `Put on your ${WARM[slot].name} to climb it.` : `You need ${WARM[slot].one} to climb it.`}`);
     const row = make("div", "goods");
