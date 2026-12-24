@@ -8,7 +8,7 @@ const H = 854;
 let W = 480;
 
 const game = {
-  // title, platform, hold, reach, mantle (climbing onto a platform), press (mantling over something, see mantle.js), dyno, fall, chute (down with a parachute), swept, won
+  // title, platform, hold, reach, mantle (climbing onto a platform, see mantle.js), dyno, fall, chute (down with a parachute), swept, won
   mode: "title",
   shopping: false, spinView: 0,
   turn: 0,   // how far she was turned around in the shop, by dragging
@@ -186,7 +186,7 @@ function holdsTowards(dx, dy, widest) {
     const s = flat(p, game.at.camA, game.at.h);
     let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
     if (turn > Math.PI) turn = Math.PI * 2 - turn;
-    const hard = !isDyno(game.at, p) ? 1 : isSmall(p) ? 3 : 2;   // dynos come after the easier moves: press the same key again to get to them
+    const hard = isSmall(p) && isDyno(game.at, p) ? 1.5 : 1;   // dynos to small holds come after the easier moves
     return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) * hard };
   }).filter((o) => o.turn < widest).sort((a, b) => a.cost - b.cost);
 }
@@ -201,12 +201,9 @@ function pickTarget(pressed) {
   dy = Math.sign(dy);
   if (!dx && !dy) return;
   if (dx && game.at.kind === "platform") return;   // walking: see walk()
-  if ((game.at.up || game.at.over) && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
+  if (game.at.up && dy < 0 || game.at.down && dy > 0) return;   // climbing the ladder or the crack
   // On a platform A and D walk, so W and S also go through the holds to the sides
-  let options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
-  // Straight up, a hold a bit more to the side that she can just reach comes before a dyno
-  const easy = (o) => !isDyno(game.at, o.p);
-  if (dy < 0 && !dx && !options.some(easy)) options = [...holdsTowards(0, -1, 1.45).filter((o) => easy(o) && !o.p.goat && o.p.h > game.at.h + 12), ...options];
+  const options = holdsTowards(dx, dy, game.at.kind === "platform" ? 2.2 : 1.05);
   if (!options.length) return;
   const direction = dx + "," + dy;
   const now = options.findIndex((o) => o.p === game.target);
@@ -218,20 +215,16 @@ function pickTarget(pressed) {
 
 // After each move, the next hold up is picked for you. W A S D changes it.
 function suggestTarget() {
-  if (game.at.up || game.at.over) { game.target = null; return; }   // on a ladder, in a crack or under something that juts out, just keep going
+  if (game.at.up) { game.target = null; return; }   // on a ladder or in a crack, just keep going
   const all = holdsTowards(0, -1, 1.45).filter((o) => !o.p.goat), holds = all.filter((o) => !o.p.crack);
   const up = holds.length ? holds : all;   // cracks cost more, so she only goes in if you choose one, or if there is no other way
   // On the cliff the way up leads towards the end of the closest ledge, so you find places to rest
   const { at } = game, ends = onRock() ? tree.points.filter((p) => p.kind === "platform" && p.h > at.h + 60 && p.h < at.h + 1000) : [];
   const steps = up.filter((o) => !isDyno(at, o.p)), far = (p, end) => Math.hypot(turnBetween(end.hole, p.a) * R * 1.3, end.h - 55 - p.h);
   const cold = (end) => (onSnow() && game.warmth < 65 && !end.deck.fire ? 900 : 0);   // when she gets cold, rather to an igloo
-  const rest = ends.reduce((best, end) => (!best || far(at, end) + cold(end) < far(at, best) + cold(best) ? end : best), null);
-  // Rather to something close by that she can mantle over, unless she needs a rest first
-  const jut = game.strength > maxStrength() * 0.4 && tree.juts.filter((j) => j.h > at.h + 40 && j.h < at.h + 360 && Math.abs(turnBetween(at.a, j.a)) * R < (j.h - at.h) * 0.8 &&
-    !(rest && rest.h < j.h + 60)).sort((p, q) => p.h - q.h)[0];
-  const goal = jut ? { hole: jut.a, h: jut.h } : rest;
+  const goal = ends.reduce((best, end) => (!best || far(at, end) + cold(end) < far(at, best) + cold(best) ? end : best), null);
   if (goal) steps.sort((a, b) => far(a.p, goal) - far(b.p, goal));
-  const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.over) || steps.find((o) => o.p.h > at.h + 12) || steps[0];
+  const easy = at.kind !== "platform" && up.find((o) => o.p.kind === "platform") || steps.find((o) => o.p.h > at.h + 12) || steps[0];
   const jump = up.find((o) => !isSmall(o.p)) || up[0];   // with no easy step, rather a big hold or a branch
   game.target = (easy || jump || { p: null }).p;
   game.lastDirection = "0,-1";
@@ -288,7 +281,6 @@ function updateAim(dt) {
 // Where her free hand is while she aims a reach: it follows the end of the line
 function aimSpot(out) {
   const { aim } = game;
-  if (game.target.kind === "jut") return out.set(aim.x, aim.h + 3 - pickLow(game.target), aim.z - 12 + (usesPick(game.target) ? PICK.out : 0));
   if (usesPick(game.target)) return out.set(aim.x, aim.h + 3 - PICK.up, barkZ(aim.x, aim.h) + 15 + PICK.out);   // the point of her pick follows it
   return out.set(aim.x, aim.h + 3, game.target.kind === "platform" ? aim.z - 10 : barkZ(aim.x, aim.h) + 15);
 }
@@ -403,10 +395,9 @@ function land() {
   const { move } = game, p = move.to;
   if (!move.caught) { fall(move.dyno ? "You missed the dyno!" : move.to.crack ? "Your hand slipped out of the crack!" : "You missed the hold!", move); return; }
   if (p.kind === "platform" && game.mode !== "mantle") {
-    // Hands are on the edge. Now climb up onto it.
+    // A hand is on the edge. Now she mantles up onto it: see mantle.js
     sound.grab();
-    const c = body.chest.p;
-    Object.assign(move, { t: 0, seconds: 0.95, x0: c.x, y0: c.y, z0: c.z });
+    Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds });
     game.mode = "mantle";
     return;
   }
@@ -419,6 +410,7 @@ function land() {
     game.mode = p.top ? "won" : "platform";
     game.hand = 1;
     if (p.top) { endGame("You reached the top!"); return; }
+    startWalking(game.at);
     if (onGym()) gymLevels.noteBest();
     if (!game.walked) say(hint("Hold A or D to walk around", "Hold an arrow to walk around"));
   } else {
@@ -445,7 +437,6 @@ function land() {
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
     eatSnack(p);
-    if (p.over) say(hint("Hold W to push up and over it!", "Hold the up arrow to go over it!"));
     if (p.crack && !sameCrack(game.prev, p)) say(hint("Crack! Hold W to climb it", "Crack! Hold the up arrow"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
     if (wornOut()) { fall("You ran out of strength!"); return; }
@@ -591,7 +582,6 @@ function update(realDt) {
 
   if (game.over && game.mode === "hold");   // she won, and may hang there as long as she likes
   else if (iceBlock.on);   // nothing runs out any more
-  else if (game.mode === "press") moveMantle(dt);   // see mantle.js
   else if (game.mode === "hold" && wornOut()) fall("You ran out of strength!");
   else if (game.mode === "hold") {
     game.holdLeft -= dt / secondsToHold();
@@ -606,7 +596,6 @@ function update(realDt) {
 
   updateWarmth(dt);
   climbLadder();
-  startMantle();
   updateBoosts(dt);
   superPower.update(dt);
   walk(dt);
@@ -643,7 +632,7 @@ function update(realDt) {
 
 const spotOf = (p) => {
   const s = flat(p);
-  return toScreen({ x: s.x, y: s.h, z: ["platform", "branch", "jut"].includes(p.kind) ? s.z : barkZ(s.x, s.h) + 14 });
+  return toScreen({ x: s.x, y: s.h, z: p.kind === "platform" || p.kind === "branch" ? s.z : barkZ(s.x, s.h) + 14 });
 };
 const unitSize = () => 1.42 * clamp(camera.aspect / 1.05, 0.62, 1);   // how big one unit looks near the climber
 
@@ -687,7 +676,7 @@ function drawTargets() {
   }
   if (!game.target) return;
   const s = spotOf(game.target), dyno = isDyno(game.at, game.target), on = game.aim && game.aim.on;
-  const { goat, crack, over } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : crack ? CRACK_COLOUR : "#fffbe6";
+  const { goat, crack } = game.target, colour = goat ? "#ff5a3c" : on ? "#7dff5a" : dyno ? "#ffa53c" : crack ? CRACK_COLOUR : "#fffbe6";
   const r = game.target.r * size + 4 + (game.aim ? 0 : Math.sin(view.time * 6) * 1.6);
   if (on) {
     ctx.fillStyle = "rgba(125,255,90,.38)";
@@ -695,13 +684,13 @@ function drawTargets() {
   }
   ring(s.x, s.y, r, "rgba(40,20,8,.55)", 8);
   ring(s.x, s.y, r, colour, 4.5);
-  if ((dyno || goat || crack || over) && !game.aim) {
+  if ((dyno || goat || crack) && !game.aim) {
     ctx.font = "900 27px 'Roboto Condensed', sans-serif";
     ctx.textAlign = "center";
     ctx.lineWidth = 6;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#3a2317";
-    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : over ? "MANTLE" : "CRACK";
+    const word = goat ? "GOAT!" : dyno ? (game.target.kind === "rung" ? "LADDER" : "DYNO") : "CRACK";
     ctx.strokeText(word, s.x, s.y - r - 11);
     ctx.fillStyle = colour;
     ctx.fillText(word, s.x, s.y - r - 11);
@@ -747,7 +736,7 @@ function drawHud() {
   strengthBar.style.background = s > 0.5 ? "" : s > 0.25 ? "#ffb13d" : "#ff4b30";
   const left = SETTINGS.platformSeconds - (game.at.deck ? game.at.deck.time : 0);
   // The sides glow red when the strength is almost gone (also between holds), or when the dragon is coming
-  const weak = ["hold", "reach", "dyno", "press"].includes(game.mode) && s < SETTINGS.weakWarning || onSnow() && game.warmth < 15;
+  const weak = ["hold", "reach", "dyno"].includes(game.mode) && s < SETTINGS.weakWarning || onSnow() && game.warmth < 15;
   $("danger").classList.toggle("show", !game.over && (weak || game.mode === "platform" && !game.at.ground && left < 6));
   touch.draw();
   superPower.draw();

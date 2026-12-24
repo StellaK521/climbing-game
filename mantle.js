@@ -1,380 +1,132 @@
-// Mantling: getting on top of something that juts out, with nothing to grab above it. She hangs from the edge, pulls
-// her chest up to it, turns her hands over and pushes until her arms are straight, puts a foot up beside her hand,
-// and stands. On the tree she does this over thick branches, on the cliffs over rocks, and on the mountain over ice.
+// Mantling: how she climbs onto a platform. It happens by itself when her hand gets to the edge. She turns to the
+// planks or the ledge beside the gap, pulls her chest up to the edge, turns her hands over and pushes until her arms
+// are straight, puts a foot up, and stands. game.mode is "mantle" while she does this.
 //
-// Each of them is a "jut". tree.points has two places for it: the edge, which is of the kind "jut", and "over", the
-// hold above it that she ends up at when she stands on top. The only way from one to the other is holding W.
+// Everything here is measured from the edge: x is to her right, y is up, and z is behind her, away from the platform.
 
-const JUT = {
-  over: 170,       // how far the hold is above it
-  overPick: 196,   // and on the mountain, where she holds an ice pick below it
-  stand: 126,      // how high her chest is when she stands on top
-  thick: 40,       // how far down it goes, more or less. Nothing else is planned there
-  room: 150,       // and nothing up to here above it, because that is where she stands up
-};
-const hasJuts = () => !onGym();
-const holdOver = () => (onSnow() ? JUT.overPick : JUT.over);
-const jutHalf = () => (onRock() ? 60 : 50);   // half as wide as the part that she can hang from
-
-// ---------- Planning ----------
-
-// The edge of a jut and the hold above it. "addHold" is the one of the tree or the cliff.
-function planJut(a, h, addHold, points) {
-  const rock = Math.max(...[-20, 0, 20].map((x) => trunkRadius(a + x / R, h - 6))), half = jutHalf();
-  // It is a "ledge" too, so everything that looks out for ledges in the way knows what to do with it
-  const jut = { ledge: true, a, h, half, lo: a - half / R, hi: a + half / R, out: rock + 41, seed: Math.floor(Math.abs(Math.sin(h * 12.9 + a * 78.2)) * 1e6) };
-  const lip = { kind: "jut", a, h: h - 2, rad: jut.out, camA: a, r: 21, jut };
-  points.push(lip);
-  lip.over = addHold("big", a, h + holdOver());
-  lip.over.under = jut;
-  jut.lip = lip;
-  return jut;
-}
-
-// Is this spot too close to one of them for something else?
-const nearJut = (juts, a, h, space = 28) => juts.some((j) => h > j.h - JUT.thick - 6 && h < j.h + JUT.room && Math.abs(turnBetween(j.a, a)) * R < j.half + Math.max(18, space - 10));
-
-// Is there nothing in the way of a new one? "taken" says if a spot is not free
-const jutFits = (a, h, taken) => [-1, 0, 1].every((s) => [-44, 0, 60, 120, holdOver() + 30].every((up) => !taken(a + (s * (jutHalf() + 12)) / R, h + up)));
-
-// The next step of the route is one of these, if there is room for it above "cur". Gives back the jut or null.
-function jutAbove(cur, { rnd, room, addHold, points, taken }) {
-  if (!hasJuts() || (cur.kind !== "small" && cur.kind !== "big") || room < holdOver() + 130) return null;
-  const a = cur.a + mix(-14, 14, rnd()) / R, far = (h) => moveDistance(cur, { a, h, rad: R, camA: a }) > SETTINGS.reachDistance - 8;
-  let h = cur.h + mix(58, 66, rnd());
-  while (far(h) && h > cur.h + 48) h -= 3;
-  return !far(h) && jutFits(a, h, taken) ? planJut(a, h, addHold, points) : null;
-}
-
-// More of them around the tree or the cliff, each with a hold under it to get there from
-function jutsAround({ rnd, from, to, count, free, addHold, points, juts, note = (p) => p }) {
-  if (!hasJuts()) return;
-  for (let tries = 0, made = 0; tries < 500 && made < count; tries++) {
-    const a = rnd() * Math.PI * 2, h = mix(from + 240, to - 270, rnd());
-    if (h > to - 270 || !free(a, h - 60, 50) || juts.some((j) => Math.abs(j.h - h) < 330 && Math.abs(turnBetween(j.a, a)) * R < 300) || !jutFits(a, h, (b, y) => !free(b, y, 46))) continue;
-    const jut = planJut(a, h, addHold, points);
-    jut.lip.extra = jut.lip.over.extra = true;
-    note(jut.lip);
-    note(jut.lip.over);
-    note(addHold("small", a, h - 60)).extra = true;
-    juts.push(jut);
-    made++;
-  }
-}
-
-// ---------- 3D shapes ----------
-
-// A block of rock that grows out of the wall. Its flat sides are few, so it is quick to draw.
-function rockJut(j) {
-  const rnd = makeRandom(j.seed), STEPS = 12, wide = j.half + 26, rings = [], middle = V(), rough = (n) => (rnd() * 2 - 1) * n;
-  for (let i = 0; i <= STEPS; i++) {
-    const u = (i / STEPS) * 2 - 1, a = j.a + (u * wide) / R, wall = cliffRadius(a, j.h - 10) - 12;
-    const end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(u), 5))), out = mix(wall, j.out, end), low = mix(0.45, 1, end), calm = Math.abs(u) < 0.5 ? 0.35 : 1;
-    const deep = out - wall, inner = cliffRadius(a, j.h + 8) - 10;
-    rings.push([
-      [Math.min(inner, out), 3 * (1 - end)], [out - deep * 0.4, rough(1.2) - 6 * (1 - end)], [out - 3, -1 - 9 * (1 - end)], [out + 2 + rough(2.5) * calm, -9 * low - 5 * (1 - end)],
-      [out - 2 + rough(5), -22 * low + rough(3)], [out - deep * 0.42 + rough(5), -36 * low + rough(5)], [Math.min(cliffRadius(a, j.h - 60) - 8, out), -62 * low + rough(8)],
-    ].map(([rad, y]) => ({ p: place(a, rad, j.h + y), y, u })));
-  }
-  const pos = [], colour = [], uv = [], normal = [], n = V(), e = V();
-  const face = (p, q, r) => {
-    n.subVectors(q.p, p.p).cross(e.subVectors(r.p, p.p)).normalize();
-    const shade = 0.86 + rnd() * 0.24;
-    for (const c of [p, q, r]) {
-      pos.push(c.p.x, c.p.y, c.p.z);
-      normal.push(n.x, n.y, n.z);
-      uv.push((c.p.x + c.p.z) / 200, (c.p.y + c.p.z * 0.6) / 200);
-      const chalk = jutChalk(c.y, c.u, n.y) * 0.85, top = n.y > 0.6 ? 1.75 : n.y < -0.3 ? 1.3 : 1.9;   // paler than the wall, so it is easy to see
-      colour.push(...[1.12, 0.96, 0.78].map((v) => mix(v * top * shade, 3, chalk)));
-    }
-  };
-  for (let i = 0; i < STEPS; i++) for (let k = 0; k < rings[0].length - 1; k++) {
-    const [p, q, r, s] = [rings[i][k], rings[i][k + 1], rings[i + 1][k], rings[i + 1][k + 1]];
-    face(p, q, r);
-    face(r, q, s);
-  }
-  const g = new THREE.BufferGeometry();
-  for (const [name, list, size] of [["position", pos, 3], ["normal", normal, 3], ["uv", uv, 2], ["color", colour, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-  return g;
-}
-// White from all the hands before hers, on the edge where you grab it
-const jutChalk = (y, u, up) => smooth((0.42 - Math.abs(u)) / 0.2) * smooth((y + 24) / 14) * (up > -0.3 ? 1 : 0);
-
-// All of them on one section together, which is quicker to draw
-function joinShapes(shapes) {
-  const g = new THREE.BufferGeometry();
-  for (const name of ["position", "normal", "uv", "color"]) g.setAttribute(name, new THREE.Float32BufferAttribute(shapes.flatMap((s) => Array.from(s.attributes[name].array)), shapes[0].attributes[name].itemSize));
-  return g;
-}
-// Ice that grew out of the wall like the long sheets did, with snow on top, folds down its front, and icicles that
-// are part of it along the lower edge
-function iceJut(j) {
-  const rnd = makeRandom(j.seed), WIDE = 44, wide = j.half + 24, pos = [], uv = [], colour = [], index = [], c = new THREE.Color();
-  const DEEP = new THREE.Color("#4aa3d2"), LIGHT = new THREE.Color("#c4eafa"), SNOW = new THREE.Color("#ffffff");
-  const long = Array.from({ length: WIDE + 1 }, (_, i) => (i % 4 === 2 ? 0.35 + rnd() * 0.75 : i % 4 ? 0.12 : 0));   // the icicles
-  let rows = 0;
-  for (let i = 0; i <= WIDE; i++) {
-    const u = (i / WIDE) * 2 - 1, a = j.a + (u * wide) / R, wall = cliffRadius(a, j.h - 10) - 12, inner = cliffRadius(a, j.h + 8) - 10;
-    const end = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 4)), 0.6), out = mix(wall, j.out, end), deep = out - wall, fold = (Math.abs(Math.sin(u * 13 + j.seed)) * 3.4 + Math.abs(Math.sin(u * 29)) * 1.3) * end, drip = long[i] * end;
-    const round = -11 * (1 - end), soft = bumps(u * 4, j.seed % 97) * 1.6;
-    const column = [
-      [Math.min(inner, out), 4], [out - deep * 0.55, 2 + soft], [out - 15 * end, 1.5 + soft], [out - 5 * end, 0], [out + fold * 0.4, -5], [out + fold, -12], [out - 3 * end + fold, -20 - drip * 6],
-      [out - 8 * end + fold * 0.3, -27 - drip * 32], [out - 13 * end, -26 - drip * 8], [out - deep * 0.55, -36 * end - 6], [Math.min(cliffRadius(a, j.h - 58) - 8, out), -58 * end - 6],
-    ];
-    rows = column.length;
-    column.forEach(([rad, y], k) => {
-      const p = place(a, rad, j.h + y + round);
-      pos.push(p.x, p.y, p.z);
-      uv.push((u * wide) / 128 + (j.seed % 13) * 0.17, (k < 4 ? -rad : y) / 256);
-      c.copy(DEEP).lerp(LIGHT, clamp((k > 7 ? 0.05 : 0.3) + fold / 7 + (k === 7 ? 0.4 : 0), 0, 1)).lerp(SNOW, [1, 1, 1, 1, 0.75, 0.12][k] || 0);
-      colour.push(c.r, c.g, c.b);
-      if (i < WIDE && k < column.length - 1) { const at = i * column.length + k, next = at + column.length; index.push(at, at + 1, next, next, at + 1, next + 1); }
-    });
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(colour, 3));
-  g.setIndex(index);
-  g.computeVertexNormals();
-  return g.toNonIndexed();
-}
-
-// A branch that comes out of the trunk beside her, bends across in front of it, and grows on to the other side
-function addJutBranch(j, add, leaves, rnd) {
-  const s = j.seed % 2 ? 1 : -1, START = 35, END = 10;
-  const spots = [[-0.62, -66, -36], [-0.46, -20, -13], [-0.24, 0, 0], [0, 0, 0], [0.22, 3, 0], [0.42, 20, 6], [0.62, 54, 26], [0.78, 92, 58]];
-  const centre = j.out - 25;
-  const points = spots.map(([a, out, up], i) => place(j.a + s * a, centre + out, j.h + up - mix(START, END, Math.pow(i / 7, 0.75))));
-  const shape = makeTube(points, START, END, 30, 12, 4), { position, normal, color } = shape.attributes;
-  for (let i = 0; i < position.count; i++) {
-    const a = Math.atan2(position.getX(i) - axisX(j.h), position.getZ(i) - axisZ(j.h)), chalk = 1.5 * smooth((30 - Math.abs(turnBetween(j.a, a)) * R) / 16) * smooth(normal.getY(i) * 1.4 + 0.1);
-    color.setXYZ(i, ...[0, 1, 2].map((k) => color.getComponent(i, k) + chalk));
-  }
-  add(shape, barkMaterial, true);
-  const end = points[7], from = points[6], up = from.clone().add(V(0, 62, 0)).add(end.clone().sub(from).multiplyScalar(0.3));
-  add(makeTube([from, from.clone().lerp(up, 0.5).add(V(4, -6, 3)), up], 8, 2, 8, 6), barkMaterial, true);
-  for (const p of [end, up]) leafBunch(leaves, p.clone().add(V(0, 8, 0)), 36 + rnd() * 10, 20, rnd, 0.24);
-}
-
-// ---------- Climbing ----------
-
-// How she moves, from hanging to standing. Each row: the time, how high her chest is above the edge, how far it is in
-// front of it, and how far her hips stick out. The last row is where she stands, and is worked out in mantleUp().
+// How she moves, from hanging to standing. Each row: the time, how high her chest is above the edge, how far it is
+// behind it, and how far she leans over it. In the last row she stands: see mantlePose().
 const MANTLE = [
-  [0, -71, 21, 0.06], [0.2, -14, 25, 0.12], [0.32, 14, 22, 0.35], [0.5, 57, 9, 0.62], [0.6, 62, 7, 0.66], [0.74, 76, 1, 0.5], [1, 0, 0, 0.06],
+  [0, -71, 21, 0.06], [0.2, -14, 25, 0.12], [0.32, 14, 22, 0.35], [0.5, 57, 9, 0.62], [0.6, 62, 5, 0.66], [0.76, 84, -8, 0.46], [1, STAND, 0, 0.02],
 ];
-const FOOT_UP = 0.52, FOOT_DOWN = 0.66;   // when the first foot goes up to the edge. From then on she cannot sink back
-const _lip = V(), _stand = V();
+const FOOT_UP = 0.48, FOOT_DOWN = 0.64;   // when the first foot goes up to the edge, and when it is there
+const _edge = V(), _stand = V(), _far = V();
 
-// Hangs from the edge, with nothing else going on
-const onLip = () => game.mode === "hold" && game.at.kind === "jut" && game.swing <= 0 && !game.aim;
-
-// The middle of the edge, as seen from the camera's side
-function lipSpot(j, out) {
-  const s = flat(j.lip);
-  return out.set(s.x, j.h, s.z);
-}
-// Where a hand holds on to the edge while she hangs. With an ice pick it is lower, and the point is in the top.
-function lipGrip(j, i, out) {
-  lipSpot(j, out);
-  out.x += i ? 17 : -17;
-  return usesPick(j.lip) ? out.add(_t.set(0, 5 - PICK.up, PICK.out - 9)) : out.add(_t.set(0, 4, -4));
-}
-// And where it pushes down on the top
-function lipPush(j, i, out) {
-  lipSpot(j, out);
-  out.x += i ? 20 : -20;
-  return out.add(icePicks.shown() ? _t.set(0, 13, -3) : _t.set(0, 4, -9));
+// Where the edge is that she climbs over: the end of a ledge, or the first whole plank beside a gap
+function edgeAngle(p) {
+  if (p.deck.ledge) return p.side > 0 ? p.deck.lo : p.deck.hi;
+  const count = Math.round((Math.PI * 2) / PLANK_ANGLE), step = (Math.PI * 2) / count, { gaps } = p.deck;
+  for (let k = 0; k < 6; k++) {   // the planks are counted from the first gap, see makePlatform() in models.js
+    const n = turnBetween(gaps[0], p.hole) / step, middle = gaps[0] + (p.side > 0 ? Math.floor(n) + 0.5 + k : Math.ceil(n) - 0.5 - k) * step;
+    if (gapNear(p.deck, middle) >= GAP) return middle - (p.side * step) / 2;
+  }
+  return p.hole + p.side * GAP;
 }
 
-// Both hands on the edge, and her feet on the wall below it if they can reach
-function jutHang(dt) {
-  const { chest, hands } = body, { jut, over } = game.at;
-  lipSpot(jut, _lip);
-  const tired = game.holdLeft < 0.3 ? Math.sin(view.time * 50) * 1.8 * (1 - game.holdLeft / 0.3) : 0;
-  hangPoint(game.at, Math.max(38, Math.min(HANG, game.at.h - pickLow(game.at) - floorUnder(game.at) - 112)), _hang);
-  _hang.x += tired + shiver() + Math.sin(view.time * 1.1) * 1.5;
-  _hang.y += Math.sin(view.time * 2.1) * 1.1;
-  spring(chest, _hang, 80, 13, dt);
-  hipsFollow(dt, 0);
-  hands.forEach((w, i) => {
-    lipGrip(jut, i, _grip);
-    // The hand that comes from the hold below goes around the edge, not through it
-    if (w.p.y < jut.h - 12 && !usesPick(game.at)) _grip.z += Math.min(16, (jut.h - w.p.y) * 0.4);
-    i === leadHand() ? glide(w, _grip, 34, dt) : follow(w, _grip, 13, dt);
-  });
-  lipFeet(dt);
+// Which way she faces: along the platform, but still a little towards the tree or the cliff
+const mantleTurn = () => { const { to } = game.move; return edgeAngle(to) - view.cam - to.side * 1.35; };
+
+// From "measured from the edge" to what the camera sees, and back
+function edgeSpot(to, out) {
+  const s = flat({ a: edgeAngle(to), h: to.h, rad: mix(R + 36, to.rad, 0.5) });
+  return out.set(s.x, to.h, s.z);
+}
+const fromEdge = (v, turn) => v.applyAxisAngle(UP, turn).add(_edge);
+const toEdge = (v, turn) => v.sub(_edge).applyAxisAngle(UP, -turn);
+
+// Between two rows of the table, without a stop at each of them
+function mantleRow(t, n) {
+  const last = MANTLE.length - 1, k = Math.max(0, Math.min(last - 1, MANTLE.findIndex((_, i) => i < last && t <= MANTLE[i + 1][0])));
+  const row = (i, m) => (m === 2 && i === last ? _stand.z : MANTLE[i][m]);
+  const slope = (i) => (i <= 0 || i >= last ? 0 : (row(i + 1, n) - row(i - 1, n)) / (row(i + 1, 0) - row(i - 1, 0)));
+  const long = row(k + 1, 0) - row(k, 0), u = (t - row(k, 0)) / long, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * row(k, n) + (u3 - 2 * u2 + u) * long * slope(k) + (3 * u2 - 2 * u3) * row(k + 1, n) + (u3 - u2) * long * slope(k + 1);
 }
 
-function lipFeet(dt) {
-  const hips = body.hips.p, floor = floorUnder(game.at), spotFor = (i) => barkPlace(hips.x + (i ? 19 : -19), Math.max(hips.y - (i ? 40 : 52), floor + 8));
-  const reach = (p, i) => Math.hypot(footPoint(p, _foot).x - hips.x - (i ? 9 : -9), _foot.y - hips.y, _foot.z - hips.z);
-  const wall = [0, 1].every((i) => reach(spotFor(i), i) < LEG * 1.9);   // else both of them hang
-  body.feet.forEach((f, i) => {
-    const s = i ? 1 : -1, other = body.feet[1 - i];
-    f.up = 0;
-    if (!wall && !f.step) f.place = null;
-    else if (!f.place || (!f.step && (reach(f.place, i) > LEG * 1.95 || hips.y - _foot.y < 26))) {
-      f.place = other.step ? null : spotFor(i);
-      f.step = f.place ? { t: 0, from: f.p.clone() } : null;
-    }
-    if (!f.place) {   // too far away: it hangs
-      spring(f, _w.set(hips.x + s * 10, hips.y - LEG * (i ? 1.8 : 1.68), hips.z + 3 + Math.sin(view.time * 1.7 + i) * 4), 62, 5, dt);
-      f.p.z = Math.max(f.p.z, barkZ(f.p.x, f.p.y) + 9);
-      return;
-    }
-    footPoint(f.place, _foot);
-    if (f.step) {
-      f.step.t = Math.min(1, f.step.t + dt * 3.8);
-      const t = smooth(f.step.t);
-      f.p.lerpVectors(f.step.from, _foot, t);
-      f.p.z += Math.sin(t * Math.PI) * 13;
-      if (f.step.t >= 1) { f.step = null; sound.step(); }
-    } else f.p.copy(_foot);
-    f.v.set(0, 0, 0);
-  });
-}
+function mantlePose(dt) {
+  const { move } = game, { t, to } = move, { chest, hips, hands, feet } = body, turn = mantleTurn(), picks = icePicks.shown();
+  edgeSpot(to, _edge);
+  const s = flat(to), side = move.hand ? 1 : -1;
+  toEdge(_stand.set(s.x, to.h, s.z), turn);
+  const over = smooth((t - 0.46) / 0.2) * (1 - smooth((t - 0.76) / 0.2));   // her weight goes over the foot that is up
 
-function mantleUp(dt) {
-  const { move } = game, { t } = move, { over, jut } = move.from, { chest, hips, hands, feet } = body;
-  lipSpot(jut, _lip);
-  hangPoint(over, Math.max(38, Math.min(HANG, over.h - pickLow(over) - jut.h - JUT.stand)), _stand);
-  _stand.x += (move.hand ? -1 : 1) * 4;
-  // Between two rows of the table, without a stop at each of them
-  const last = MANTLE.length - 1, k = Math.min(last - 1, MANTLE.findIndex((row, i) => i < last && t <= MANTLE[i + 1][0])), part = (t - MANTLE[k][0]) / (MANTLE[k + 1][0] - MANTLE[k][0]);
-  const row = (i, n) => { i = clamp(i, 0, last); return i === last ? [1, _stand.y - _lip.y, _stand.z - _lip.z, MANTLE[last][3]][n] : MANTLE[i][n] - (n === 1 && i === 0 ? pickLow(move.from) : 0); };
-  const at = (n) => {
-    const slope = (i) => (i <= 0 || i >= last ? 0 : (row(i + 1, n) - row(i - 1, n)) / (row(i + 1, 0) - row(i - 1, 0)));
-    const long = row(k + 1, 0) - row(k, 0), p2 = part * part, p3 = p2 * part;
-    return (2 * p3 - 3 * p2 + 1) * row(k, n) + (p3 - 2 * p2 + part) * long * slope(k) + (3 * p2 - 2 * p3) * row(k + 1, n) + (p3 - p2) * long * slope(k + 1);
-  };
-  const s = move.hand ? 1 : -1, over1 = smooth((t - 0.5) / 0.22) * (1 - smooth((t - 0.76) / 0.2));   // her weight goes over the foot that is up
-  _hang.set(mix(_lip.x, _stand.x, smooth((t - 0.7) / 0.3)) - s * 7 * over1, _lip.y + at(1), _lip.z + at(2));
   // She starts from wherever she was hanging
-  if (!move.start) move.start = chest.p.clone().sub(_hang);
-  _hang.addScaledVector(move.start, 1 - smooth(t / 0.24));
+  _hang.set(_stand.x * smooth((t - 0.66) / 0.34) - side * 7 * over, mantleRow(t, 1), mantleRow(t, 2));
+  if (!move.off) move.off = toEdge(_far.copy(chest.p), turn).clone().sub(_hang);
+  _hang.addScaledVector(move.off, 1 - smooth(t / 0.28));
+  const lean = mantleRow(t, 3);
+  _w.set(_hang.x + side * 5 * over, _hang.y - 44 * Math.cos(lean), _hang.z + 44 * Math.sin(lean));
+  fromEdge(_hang, turn);
+  fromEdge(_w, turn);
   _t.copy(chest.p);
   chest.p.lerp(_hang, 1 - Math.exp(-30 * dt));
   chest.v.subVectors(chest.p, _t).divideScalar(dt).clampLength(0, 200);
-  const lean = at(3);
-  _w.set(chest.p.x + s * 5 * over1, chest.p.y - 44 * Math.cos(lean), chest.p.z + 44 * Math.sin(lean));
   _t.copy(hips.p);
   hips.p.lerp(_w, 1 - Math.exp(-mix(9, 26, smooth(t / 0.2)) * dt));
   hips.v.subVectors(hips.p, _t).divideScalar(dt).clampLength(0, 200);
-  stayLong();
-
-  // Hands: around the edge, then turned over one after the other to push down, and up to the hold at the end
-  hands.forEach((w, i) => {
-    const first = i === move.hand, turn = smooth((t - (first ? 0.17 : 0.23)) / 0.13), leave = smooth((t - (first ? 0.72 : 0.86)) / 0.2);
-    lipGrip(jut, i, _grip).lerp(lipPush(jut, i, _aim), turn);
-    if (icePicks.shown()) { _grip.y += Math.sin(turn * Math.PI) * 13; _grip.z += Math.sin(turn * Math.PI) * 9; }
-    w.wantFlat = turn * (1 - smooth(leave * 3));
-    if (leave > 0) {
-      if (first) gripPoint(over, _aim); else gripPoint(over, _aim).add(_t.set(-s * 13, -5, -3));
-      _grip.lerp(_aim, leave);
-      _grip.z += Math.sin(leave * Math.PI) * 8;
-    }
-    glide(w, _grip, 34, dt);
-  });
-
-  // Feet: they walk up the wall a little, hang while she pushes, and come up one after the other
-  feet.forEach((f, i) => {
-    const side = i ? 1 : -1, first = i !== move.hand, go = clamp((t - (first ? FOOT_UP : 0.72)) / (first ? FOOT_DOWN - FOOT_UP : 0.16), 0, 1);
-    f.step = null;
-    if (go <= 0) {
-      f.place = null;
-      f.up = f.from = 0;
-      const kick = smooth((t - 0.12) / 0.2) * (1 - smooth((t - 0.36) / 0.14)) * (first ? 1 : 0.4);
-      _w.set(hips.p.x + side * 10, hips.p.y - LEG * 1.82 + kick * 26, Math.max(hips.p.z - 6 - kick * 12, barkZ(hips.p.x, hips.p.y - 70) + 12));
-      spring(f, _w, 110, 12, dt);
-      f.p.z = Math.max(f.p.z, barkZ(f.p.x, f.p.y) + 9, f.p.y > jut.h - 60 ? _lip.z + 12 : -Infinity);
-      return;
-    }
-    if (!f.from) f.from = f.p.clone();
-    // Up in front of the edge, over it, and down on top. It lands where climbFeet() leaves it afterwards.
-    const end = standPlace(jut, side * (first ? 22 : 15)), x = flat(end).x, rise = smooth(go / 0.6), inward = smooth((go - 0.42) / 0.58);
-    footPoint(end, _foot);
-    const z = first ? mix(Math.max(_foot.z, _lip.z - 14), _foot.z, smooth((t - 0.8) / 0.18)) : _foot.z;
-    f.p.set(mix(f.from.x, x + side * 9 * (1 - inward), rise), mix(f.from.y, jut.h + 8, rise) + Math.sin(smooth(go) * Math.PI) * 9, mix(Math.max(f.from.z, _lip.z + 14), z, inward));
-    f.up = rise;
-    f.v.set(0, 0, 0);
-    if (go >= 1 && !f.place) { f.place = end; sound.step(); puff(f.p, 3, { colour: onSnow() ? "#e9f6ff" : "#d9c4a4", size: 9 }); }
-  });
-}
-// The back cannot stretch
-function stayLong() {
-  const { chest, hips } = body;
+  // The back cannot stretch
   _t.subVectors(hips.p, chest.p);
   const long = _t.length() || 1;
   if (long > 47 || long < 40) hips.p.copy(chest.p).addScaledVector(_t, clamp(long, 40, 47) / long);
-}
 
-// A place for a foot on top, under the middle of her. "across" is how far to the side
-function standPlace(jut, across) {
-  const s = flat(jut.lip), x = s.x + across, m = flat({ a: 0, rad: 0, h: jut.h });
-  const z = clamp(barkZ(s.x, jut.h + JUT.stand) + 24, barkZ(x, jut.h + 8) + 9, Math.max(barkZ(x, jut.h + 8) + 9, s.z - 14));
-  return { a: view.cam + Math.atan2(x - m.x, z - m.z), h: jut.h + 8, rad: Math.hypot(x - m.x, z - m.z), hold: null, side: 0, top: true };
-}
-// Standing on top, until she has to go up on her toes or jumps: both feet stay beside each other
-const standsOnJut = () => Boolean(game.at.under) && body.hips.p.y - game.at.under.h - 8 < LEG * 1.93 && body.hips.p.y > game.at.under.h + 50;
-function jutFeet(dt) {
-  const { under } = game.at, hips = body.hips.p, x = flat(under.lip).x;
-  body.feet.forEach((f, i) => {
-    const s = i ? 1 : -1, off = f.place ? !f.place.top || Math.abs(footPoint(f.place, _foot).x - x - s * 15) > 12 || f.place.h !== under.h + 8 : true, other = body.feet[1 - i];
-    if (off && !f.step && !other.step) { f.place = standPlace(under, s * 15); f.step = { t: 0, from: f.p.clone() }; }
-    if (!f.place) { spring(f, _w.set(hips.x + s * 12, under.h + 12, hips.z), 60, 9, dt); return; }
-    footPoint(f.place, _foot);
-    if (f.step) {
-      f.step.t = Math.min(1, f.step.t + dt * 4.5);
-      const t = smooth(f.step.t);
-      f.p.lerpVectors(f.step.from, _foot, t);
-      f.p.y += Math.sin(t * Math.PI) * 6;
-      if (f.step.t >= 1) { f.step = null; sound.step(); }
-    } else f.p.copy(_foot);
+  // Hands: on the edge, then turned over one after the other to push down, and at her sides at the end
+  hands.forEach((w, i) => {
+    const s = i ? 1 : -1, first = i === move.hand, flatter = smooth((t - (first ? 0.17 : 0.23)) / 0.13), leave = smooth((t - (first ? 0.78 : 0.68)) / 0.2);
+    _grip.set(s * 17, picks ? 5 - PICK.up : 4, picks ? PICK.out - 9 : -4).lerp(_aim.set(s * 20, picks ? 13 : 4, picks ? -3 : -9), flatter);
+    if (picks) { _grip.y += Math.sin(flatter * Math.PI) * 13; _grip.z += Math.sin(flatter * Math.PI) * 9; }
+    w.wantFlat = flatter * (1 - smooth(leave * 2.5));
+    fromEdge(_grip, turn);
+    if (leave > 0) {
+      const down = ARM * armRelaxed() * 1.97;
+      _grip.lerp(_aim.set(s * 31, 5 - down, -4).applyAxisAngle(UP, turn).add(chest.p), leave);
+    }
+    glide(w, _grip, mix(first ? 20 : 9, 34, smooth((t - 0.04) / 0.16)), dt);
+  });
+
+  // Feet: they hang and swing a little while she pushes, and come up one after the other
+  feet.forEach((f, i) => {
+    const s = i ? 1 : -1, first = i !== move.hand, begin = first ? FOOT_UP : 0.68, go = clamp((t - begin) / (first ? FOOT_DOWN - FOOT_UP : 0.17), 0, 1);
+    f.step = f.place = null;
+    if (go <= 0) {
+      f.up = 0;
+      f.from = null;
+      const kick = smooth((t - 0.1) / 0.2) * (1 - smooth((t - 0.38) / 0.12)) * (first ? 1 : 0.4);
+      toEdge(_w.copy(hips.p), turn);
+      _w.set(_w.x + s * 10, _w.y - LEG * 1.82 + kick * 24, Math.max(_w.z - 4 - kick * 8, 14));
+      spring(f, fromEdge(_w, turn), 110, 12, dt);
+      return;
+    }
+    if (!f.from) f.from = toEdge(f.p.clone(), turn);
+    // Up behind the edge, over it, and down on the platform
+    const rise = smooth(go / 0.6), inward = smooth((go - 0.38) / 0.62), x = _stand.x + s * FEET_APART;
+    f.p.set(mix(f.from.x, x + s * 9 * (1 - inward), rise), mix(f.from.y, 8, rise) + Math.sin(smooth(go) * Math.PI) * 10, mix(Math.max(f.from.z, 14), _stand.z + (first ? -3 : 3), inward));
+    fromEdge(f.p, turn);
     f.v.set(0, 0, 0);
+    if (go >= 1 && f.up < 1) { sound.step(); puff(f.p, 3, { colour: onSnow() ? "#e9f6ff" : "#d9c4a4", size: 9 }); }
+    f.up = go >= 1 ? 1 : Math.min(rise, 0.99);
   });
 }
 
 // Every frame, after she has moved: a hand turns over little by little
 function easeFlat(dt) {
   for (const w of body.hands) {
-    const want = game.mode === "press" ? w.wantFlat || 0 : 0;
+    const want = game.mode === "mantle" ? w.wantFlat || 0 : 0;
     w.flat = mix(w.flat || 0, want, 1 - Math.exp(-22 * dt));
     if (w.flat < 0.01) w.flat = 0;
   }
 }
 
-// ---------- The rules ----------
+// ---------- How the knees, hands and feet are turned ----------
 
-// On the edge: hold W to go up and over it. She sinks back when it is let go before her foot is up.
-function startMantle() {
-  const { at } = game, up = held.has("KeyW") || held.has("ArrowUp");
-  if (!up || !at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0.5) return;
-  payFor(SETTINGS.mantleCost, at, at.over);
-  game.move = { to: at.over, from: at, t: 0, hand: 1 - game.hand, caught: true, spot: gripPoint(at.over), dyno: false, seconds: SETTINGS.mantleSeconds, handFrom: body.hands[1 - game.hand].p.clone() };
-  game.target = null;
-  game.swing = 0;
-  game.mode = "press";
+// The knees go forward, and out beside her as a foot comes up
+function mantleKnee(f, s, out) {
+  const up = f.up || 0, wide = up * (1 - smooth((game.move.t - 0.74) / 0.2));
+  return out.set(s * mix(0.3, 0.7, wide), 0.6 * wide, mix(-1, -0.4, wide));
 }
-function moveMantle(dt) {
-  const { move } = game, up = held.has("KeyW") || held.has("ArrowUp") || move.t > FOOT_UP;
-  if (up) { move.t = Math.min(1, move.t + dt / move.seconds); return; }
-  move.t -= (dt / move.seconds) * 1.3;
-  game.holdLeft -= dt / secondsToHold();   // it takes time to hang around
-  if (game.holdLeft <= 0) { game.holdLeft = 0; fall("You ran out of time!"); return; }
-  if (move.t > 0) return;
-  game.move = null;
-  game.mode = "hold";
-  suggestTarget();
-}
-
-// ---------- How the hands and feet are turned ----------
-
-// The palm lies on top with the fingers towards the wall, and the elbow is out
+// The palm lies on top with the fingers forward, and the elbow is out
 const _flatWay = V(), _flatBack = V();
-function turnFlat(i, fingers, back) {
+function turnFlat(i, fingers, back, turn) {
   const w = body.hands[i], s = i ? 1 : -1;
-  fingers.lerp(_flatWay.set(-s * 0.28, 0.02, -1).normalize(), w.flat).normalize();
+  fingers.lerp(_flatWay.set(-s * 0.28, 0.02, -1).normalize().applyAxisAngle(UP, turn), w.flat).normalize();
   back.lerp(_flatBack.set(0, 1, 0.05), w.flat).normalize();
 }

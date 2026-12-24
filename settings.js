@@ -21,9 +21,7 @@ const SETTINGS = {
   crackCost: 3,            // strength used by each hand in a crack, for one metre
   crackSpeed: 0.42,        // seconds for each hand in a crack
   cracksPerSection: 9,     // cracks between two ledges, all around the cliff
-  mantleCost: 5,           // strength used by a mantle: pushing up over a branch, a rock or a block of ice that juts out
-  mantleSeconds: 1.9,      // and how long that takes
-  jutsOnTheWay: 2,         // how many of those are on the way up between two platforms, if there is room
+  mantleSeconds: 1.5,      // how long it takes to climb onto a platform: pull up, push down, a foot up, and stand
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
   restPerSecond: 12,       // strength that comes back each second on a platform
   // A strong climber gets tired on the way up, and only a rest on a platform helps. This starts
@@ -44,7 +42,6 @@ const SETTINGS = {
   smallDynoDistance: 165,  // the farthest dyno to a small hold or a vine: everything this close can be grabbed
   dynoNotFat: 70,          // from chubby on, dynos go this much farther
   fallSpeed: 1500,         // the fastest she can fall
-  dynosOnTheWay: 0.3,      // how often the way up has a gap that needs a dyno: 0 is never, 1 is about every ten metres high up
   dynoSwing: 1,            // how much she swings after a dyno (0 = not at all)
 
   walkSpeed: 160,          // how fast she walks around a platform
