@@ -71,7 +71,7 @@ let tree = null;
 function buildTree(seed) {
   if (tree) tree.sections.forEach(removeSectionModel);
   view.h = 0;
-  tree = { points: [], sections: [], coins: [], platforms: [], branches: [], juts: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
+  tree = { points: [], sections: [], coins: [], coinsMade: 0, platforms: [], branches: [], juts: [], goats: [], rnd: makeRandom(seed), last: null, next: null, top: 0, chests: [], snacks: [], seed };
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   if (onSnow()) ground.deck.fire = START_FIRE;   // see campfire.js
   tree.points.push(ground);
@@ -411,6 +411,7 @@ function addSection() {
   section.coins = section.coins.filter((c) => c.ladder || !section.snacks.some((s) => barkDistance(s.at, c.a, c.h) < 48));   // not in the same spot
 
   tree.points.push(...section.points);
+  for (const c of section.coins) c.worth = coinWorth(tree.coinsMade++);
   tree.coins.push(...section.coins);
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
   tree.goats.push(...section.goats);

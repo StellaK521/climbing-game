@@ -310,7 +310,7 @@ const coinLeaf = makeShape([{ a: [0, -4.4, 0], b: [0, 3.6, 0], ra: 1.2, rb: 3, s
 const coinMaterial = new THREE.MeshStandardMaterial({ color: "#ffc62e", roughness: 0.28, metalness: 0.35, emissive: "#b06a00", emissiveIntensity: 0.55 });
 const coinDark = new THREE.MeshStandardMaterial({ color: "#ffe486", roughness: 0.25, metalness: 0.3, emissive: "#c98500", emissiveIntensity: 0.55 });
 
-// On the snowy mountain a coin is worth 3: the same gold, a bit bigger, with a dark 3 on both sides
+// A few coins on the snowy mountain are worth 3: the same gold, a bit bigger, with a dark 3 on both sides
 let threeMade = null;
 function getThree() {
   if (threeMade) return threeMade;
@@ -325,9 +325,9 @@ function getThree() {
   });
 }
 
-function makeCoin() {
+function makeCoin(worth = 1) {
   const g = new THREE.Group();
-  if (coinWorth() > 1) {
+  if (worth > 1) {
     const { shape, dark } = getThree();
     g.add(new THREE.Mesh(coinShape, coinMaterial), new THREE.Mesh(coinRim, coinDark), new THREE.Mesh(shape, dark));
     for (const m of g.children) m.scale.setScalar(1.3);
@@ -565,7 +565,7 @@ function makeSectionModel(section) {
 
 function addCoinModels(section, group) {
   for (const c of section.coins) {
-    c.model = makeCoin();
+    c.model = makeCoin(c.worth);
     c.model.position.copy(place(c.a, c.rad, c.h));
     c.model.rotation.y = c.a;
     group.add(c.model);
