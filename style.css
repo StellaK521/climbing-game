@@ -70,7 +70,10 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 .shelves { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; padding: 2px 2px 8px; background: #2b1a11; }
 .shelves button { min-width: 0; padding: 4px 9px 6px; font-size: 16px; }
 #shop .who { display: flex; gap: 8px; }
-/* A character that will be unlocked later */
+/* The climber you are on: the name, a question mark and what it tells */
+.character { margin-top: 16px; }
+.character .name { margin-bottom: 10px; }
+.character b { font: 800 25px var(--letters); }
 .character p { margin: 0 0 12px; font-size: 16px; line-height: 1.35; }
 .character .soon { margin-bottom: 12px; }
 #shop [data-who] { font-size: 18px; padding: 4px 18px 6px; }
@@ -224,12 +227,12 @@ body:not(.on-play) #frost { display: none; }
 .upgrade { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center; padding: 17px; margin-bottom: 12px; border-radius: 10px; background: rgba(255, 246, 223, .1); }
 .upgrade b { font: 800 25px var(--letters); }
 .upgrade p {  margin: 0; grid-column: 1; font-size: 15px; line-height: 1.35; }
-.upgrade .name { display: flex; align-items: center; gap: 10px; }
-.upgrade .ask { flex: none; border: 0; width: 28px; min-width: 0; height: 28px; padding: 0; border-radius: 50%; background: rgba(255, 246, 223, .2); color: var(--cream); font-size: 17px; line-height: 28px; }
+.upgrade .name, .character .name { display: flex; align-items: center; gap: 10px; }
+.name .ask { flex: none; border: 0; width: 28px; min-width: 0; height: 28px; padding: 0; border-radius: 50%; background: rgba(255, 246, 223, .2); color: var(--cream); font-size: 17px; line-height: 28px; }
 /* A little larger than it looks, for fingers */
-.upgrade .ask::after { content: ""; position: absolute; inset: -9px; }
-.upgrade .ask:hover { background: rgba(255, 246, 223, .34); }
-.upgrade .ask[aria-expanded="true"] { background: var(--cream); color: var(--bark); }
+.name .ask::after { content: ""; position: absolute; inset: -9px; }
+.name .ask:hover { background: rgba(255, 246, 223, .34); }
+.name .ask[aria-expanded="true"] { background: var(--cream); color: var(--bark); }
 .upgrade .next { color: var(--sun); }
 .upgrade button:not(.ask) { grid-column: 2; grid-row: 1 / span 3; min-width: 98px; }
 .upgrade > button:not(.poor) { border-image: var(--gold); background: var(--gold-face); }

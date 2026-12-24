@@ -6,11 +6,14 @@
 //
 // colour is the hair, and shoes is the number of the pair (see SHOE_PICTURES). grip is the time on a hold: 1 is as long as the
 // girl or boy with every upgrade, and 1.1 is 10% longer, see secondsToHold() in game.js. strong gives every strength upgrade, and power is a super power, see power.js.
-// face changes the shape of the face, see FACES in bodies.js.
+// face changes the shape of the face, see FACES in bodies.js. about is the text behind the question mark in the shop.
+
+// The same text for the girl and the boy
+const ABOUT_CLIMBER = "Just a simple climber who enjoys some casual dynoing.";
 
 const CHARACTERS = [
   {
-    id: "nishka", name: "Nishka", about: "As strong as can be. Her power: she reaches a foot far out and rests on the wall.",
+    id: "nishka", name: "Nishka", about: "An up and coming pro climber who is nimble and able to find some small holds to take a quick rest on.",
     open: true, grip: 1, strong: true, power: "rest",
     look: {
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
