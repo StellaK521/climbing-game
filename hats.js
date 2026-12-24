@@ -127,9 +127,9 @@ function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c69
       spot.addScaledVector(b.fromBufferAttribute(p, index[lo * 3 + k]), share);
       up.addScaledVector(b.fromBufferAttribute(n, index[lo * 3 + k]), share);
     });
-    return { spot, up: up.normalize() };
+    return { spot, up: up.normalize(), corner: index[lo * 3] };
   };
-  const roots = [], pos = [], normals = [], tones = [], list = [], way = V(), side = V(), spot = V(), tone = new THREE.Color();
+  const roots = [], corners = [], pos = [], normals = [], tones = [], list = [], way = V(), side = V(), spot = V(), tone = new THREE.Color();
   const DARK = new THREE.Color(dark), TAN = new THREE.Color(tan), PALE = new THREE.Color(pale), BROWN = new THREE.Color(brown);
   // Along a tuft: how far, how wide, and how light
   const ROWS = [[0, 0.8, 0], [0.3, 1, 0.6], [0.65, 0.72, 0.9], [0.87, 0.36, 1], [1, 0.03, 1]];
@@ -140,8 +140,9 @@ function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c69
       const one = somewhere(), room = roots.reduce((least, r) => Math.min(least, r.distanceToSquared(one.spot)), 1e9);
       if (room > most) { most = room; best = one; }
     }
-    const { spot: root, up } = best;
+    const { spot: root, up, corner } = best;
     roots.push(root);
+    corners.push(corner);
     // Tufts close to each other lean the same way
     const long = (3 + rnd() * 1.6) * longer, wide = (0.3 + rnd() * 0.12) * longer, patch = furNoise(root.x + 5, root.y * 1.5, root.z);
     way.set(furNoise(root.x, root.y, root.z) * 0.9 + rnd() * 0.6 - 0.3, -0.65, furNoise(root.z, root.x, root.y) * 0.9 + rnd() * 0.6 - 0.3);
@@ -167,6 +168,7 @@ function furOn(shape, count, { dark = "#2b1a10", tan = "#c79a63", pale = "#e6c69
   const g = new THREE.BufferGeometry();
   for (const [name, array] of [["position", pos], ["normal", normals], ["color", tones]]) g.setAttribute(name, new THREE.Float32BufferAttribute(array, 3));
   g.setIndex(list);
+  g.userData.corners = corners.flatMap((corner) => Array(ROWS.length * 3).fill(corner));   // for each point, the corner of the shape that its tuft grows on
   return g;
 }
 

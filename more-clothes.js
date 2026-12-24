@@ -569,7 +569,7 @@ Object.assign(GARMENTS, {
         const ax = Math.abs(x), arm = smooth((ax - 15) / 5), swell = (d) => Math.sqrt(Math.abs(Math.sin((d / QUILT) * Math.PI)));
         return -1.15 * mix(swell(y + 1) * smooth((6 - y) / 4), swell(ax - 1) * smooth((71 - ax) / 3), arm) + 0.5;
       },
-      fur: { parts: ruff, count: 1400, colours: { dark: "#1d1713", tan: "#9c8468", pale: "#d9cbb6", brown: "#55422f", longer: 1.3 } },
+      fur: { parts: [...RUFF, ...ruff], reach: 3.6, count: 1400, colours: { dark: "#1d1713", tan: "#9c8468", pale: "#d9cbb6", brown: "#55422f", longer: 1.3 } },
     };
   },
 
