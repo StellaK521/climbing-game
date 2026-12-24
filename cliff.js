@@ -24,6 +24,7 @@ function cliffRadius(a, h) {
   if (onSea()) return seaRadius(a, h);
   if (onGym()) return gym.radius(a, h);
   if (onSnow()) return snowRadius(a, h);
+  if (onCap()) return cap.radius(a, h);
   const big = around(a, 17, h / 300), tilt = h + around(a, 11, h / 500 + 40) * 90;
   const crack = 1 - Math.abs(Math.sin(a * 7 + around(a, 22, h / 230 + 80) * 1.9));
   const layer = tilt / 118 - Math.floor(tilt / 118);
@@ -250,10 +251,14 @@ function getCliffParts() {
   return cliffParts;
 }
 
+// How many times the rock picture repeats around the cliff
+const rockTurns = () => (onCap() ? 42 : 11);
+
 // The colour laid over the rock picture: dark cracks, rusty streaks, and moss near the ground
 function rockTint(a, h, radius, out, up) {
   if (onSea()) { seaTint(a, h, radius, out, up); return; }
   if (onSnow()) { snowTint(a, h, radius, out); return; }
+  if (onCap()) { capTint(a, h, radius, out); return; }
   const deep = clamp((radius - R + 24) / 36, 0, 1), light = mix(0.62, 1.1, deep);
   const rust = smooth(around(a, 39, h / 420 + 20) * 1.6 - 0.1), moss = clamp(1 - h / 260, 0, 1) * (0.5 + 0.5 * around(a, 59, h / 60 + 60));
   const cold = smooth((h / PX - 45) / 90) * smooth(around(a, 50, h / 50 + 90) * 2.2);   // snow in the cracks higher up
@@ -304,7 +309,7 @@ function makeLedge(d, most = PLATFORM_RAD) {
     rings.push([[inner, 0], [outer - 7, 0], [outer, -6], [outer - 6 + rough() * 5, -20 + rough() * 4], [out - 54 + rough() * 9, -44 + rough() * 9 + end * 10], [R - 26, -92 + rough() * 14 + end * 24]]
       .map(([rad, y]) => place(a, rad, d.h + y)));
   }
-  const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : onSnow() ? [1, 0, 0.3] : [0.62, 0.86, 0.42], stone = onSnow() ? [0.9, 0, 0] : [1, 0.95, 0.88];   // on the mountain these are the numbers of snowTint()
+  const pos = [], colour = [], uv = [], grass = d === START_ROCK.deck ? [0.78, 0.76, 0.68] : onSnow() ? [1, 0, 0.3] : onCap() ? [0.98, 0.95, 0.84] : [0.62, 0.86, 0.42], stone = onSnow() ? [0.9, 0, 0] : [1, 0.95, 0.88];   // on the mountain these are the numbers of snowTint()
   const corner = (p, tint) => { pos.push(p.x, p.y, p.z); colour.push(...tint); uv.push((p.x + p.z) / 200, (p.y + p.z * 0.6) / 200); };
   const face = (p, q, r, tint) => { corner(p, tint); corner(q, tint); corner(r, tint); };
   for (let i = 0; i < steps; i++) {
@@ -326,14 +331,15 @@ function makeLedge(d, most = PLATFORM_RAD) {
 }
 
 function makeCliffModel(section) {
-  const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch, holds = holdMaterial } = onSnow() ? getSnowParts() : onSea() ? getSeaParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
+  const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch, holds = holdMaterial } = onSnow() ? getSnowParts() : onSea() ? getSeaParts() : onCap() ? getCapParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
   const add = (shape, material = rock) => {
     const m = new THREE.Mesh(shape, material);
     m.castShadow = m.receiveShadow = true;
     own.push(shape);
     group.add(m);
   };
-  add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
+  if (onCap()) add(makeCapWall(section.from === 0 ? -60 : section.from, section.to, section.cracks));
+  else add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
   for (const c of section.cracks || []) add(makeCrack(c));
   for (const d of section.platforms) add(makeLedge(d));
   if (section.juts.length) add(joinShapes(section.juts.map(onSnow() ? iceJut : rockJut)), onSnow() ? getSheetParts().ice : rock);   // see juts.js
@@ -354,7 +360,7 @@ function makeCliffModel(section) {
   };
   for (const p of section.points) {
     if (p.kind === "platform" || p.kind === "jut" || p.crack) continue;
-    const shapes = p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
+    const shapes = p.shape ? getCapParts().shapes[p.shape] : p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
     copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
   // Grass on the ledges and in the cracks, or icicles under the ledges
@@ -364,12 +370,12 @@ function makeCliffModel(section) {
     addSheets(section, group, own, sides, copy);
     addSpikes(section, group, sides);
   } else for (const d of section.platforms) {
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < (onCap() ? 7 : 26); i++) {
       const a = mix(d.lo, d.hi, rnd());
       copy(tuft, grassMaterial, place(a, R + 8 + (rnd() < 0.5 ? rnd() * 12 : 60 + rnd() * 16), d.h - 1), rnd() * 3, 0, 15 + rnd() * 12);
     }
   }
-  if (!onSnow()) for (let i = 0; i < 60; i++) {
+  if (!onSnow() && !onCap()) for (let i = 0; i < 60; i++) {
     const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
     if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48) || pushedIn(section.cracks, a, h)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
