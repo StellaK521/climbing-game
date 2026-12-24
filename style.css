@@ -293,7 +293,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #pad, #grab, #open-chest, #touch-help { display: none; }
 .touch { --left: max(18px, env(safe-area-inset-left)); --right: max(18px, env(safe-area-inset-right)); --low: max(22px, env(safe-area-inset-bottom)); --high: max(10px, env(safe-area-inset-top)); }
 .touch body { position: fixed; inset: 0; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; overscroll-behavior: none; }
-.touch #game, .touch #pad, .touch #grab, .touch #open-chest { touch-action: none; }
+.touch body.on-play, .touch #game, .touch #pad, .touch #grab, .touch #open-chest { touch-action: none; }
 .touch kbd, .touch .big small, .touch #help { display: none; }
 .touch .on-play #pad { display: block; position: fixed; left: var(--left); bottom: var(--low); width: 156px; height: 156px; border-radius: 50%; background: rgba(38, 22, 14, .55); }
 #pad i { position: absolute; left: 7px; top: 7px; width: 64px; height: 64px; border-radius: 32px; background: rgba(255, 246, 223, .2); pointer-events: none; }

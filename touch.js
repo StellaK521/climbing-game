@@ -98,6 +98,30 @@ $("game").addEventListener("pointerdown", (e) => {
   tutorial.chose();
 });
 
+// ---------- Swiping up mantles ----------
+
+// Once she is on her way to the edge of something that juts out, or hangs from it, a swipe up anywhere on the screen
+// takes her over it. startPress() in juts.js waits for it.
+touch.swiped = null;   // the edge that the swipe was for
+touch.lip = () => {
+  const p = game.move ? game.move.caught && game.move.to : game.at;
+  return p && p.over && !game.aim && !game.over && ["hold", "reach", "dyno"].includes(game.mode) ? p : null;
+};
+{
+  const LONG = 40;   // how far the finger has to go up
+  const from = new Map();   // for every finger: where the swipe would start
+  const start = (e) => from.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  window.addEventListener("pointerdown", start, true);
+  window.addEventListener("pointermove", (e) => {
+    const s = from.get(e.pointerId);
+    if (!s) return;
+    const lip = touch.on && touch.lip(), up = s.y - e.clientY;
+    if (!lip || up < 0) start(e);   // moving while she aims does not count, and neither does the way down before a swipe
+    else if (up > LONG && up > Math.abs(e.clientX - s.x)) touch.swiped = lip;
+  }, true);
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, (e) => from.delete(e.pointerId), true);
+}
+
 // ---------- How the buttons look, every frame ----------
 
 touch.draw = () => {

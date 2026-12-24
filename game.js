@@ -787,6 +787,7 @@ function draw(dt = 1 / 60) {
   drawFriendNames();
   drawTargets();
   drawGrip();
+  drawSwipe();   // see juts.js
   drawAimLine();
   drawBoosts();
   drawHud();
