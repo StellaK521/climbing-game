@@ -70,7 +70,7 @@ function pushedIn(cracks, a, h) {
 // Half as wide as the opening. It is about as wide as a flat hand is thick, and closes at both ends
 function crackWide(c, h) {
   const ends = smooth((h - c.from) / 30) * smooth((c.to - h) / 26);
-  return (5.9 + bumps(h / 47, c.seed + 5) * 1.7 + bumps(h / 13, c.seed + 9) * 0.7) * ends;
+  return (5.9 + bumps(h / 47, c.seed + 5) * 1.7 + bumps(h / 13, c.seed + 9) * 0.7) * ends * (c.wide || 1);   // wide: only on El Capitan
 }
 
 // Which way the wall faces, measured over the same distance as in makeWall()
@@ -87,7 +87,9 @@ function makeCrack(c) {
   const face = new THREE.Vector3(), tint = [], jamAt = (h) => c.jams.reduce((n, p) => Math.max(n, 1.15 - Math.abs(p.h - 4 - h) / 30), 0);
   for (let j = 0; j <= up; j++) {
     const h = mix(from, to, j / up), middle = c.path(h), open = crackWide(c, h), end = j === 0 || j === up ? 7 : 0, chalk = smooth(jamAt(h));
-    columns.forEach(({ x, out, wide: w }, i) => {
+    const room = c.wide > 1 ? 1 - Math.max(0, open - 1) / CRACK.bed : 1;   // beside a wide crack there is less room for the lip
+    columns.forEach(({ x: beside, out, wide: w }, i) => {
+      const x = w ? beside : Math.sign(beside) * (CRACK.bed - (CRACK.bed - Math.abs(beside)) * room);
       // Both edges are broken off a little differently
       const rough = w ? bumps(h / 9, c.seed + (x > 0 || i >= wide / 2 ? 30 : 60)) * Math.min(1, open / 4) * 1.6 : 0;
       const across = w * open + x * (w ? Math.min(1, open / 3) : 1) + rough, a = middle + across / R, r = cliffRadius(a, h);
@@ -97,7 +99,7 @@ function makeCrack(c) {
       wallFacing(a, h, face);
       normal.push(face.x, face.y, face.z);
       lip.push(w !== 0 && open > 0.5);
-      uv.push((a / (Math.PI * 2) + 0.5) * 11, h / 330);
+      uv.push((a / (Math.PI * 2) + 0.5) * rockTurns(), h / 330);
       tint.length = 0;
       rockTint(a, h, r, tint, face.y);
       const dark = depth < -1 ? mix(0.42, 0.015, smooth(-depth / 13)) : w ? 0.8 : 1;
