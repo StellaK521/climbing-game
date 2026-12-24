@@ -539,7 +539,7 @@ function dressModel({ who, build, skin, colour, hair, shoes, wearing, own }) {
   model.setBuild(who, build, own);
   model.setLook({ skin: SKINS[skin] || skin, colour: HAIR_COLOURS[colour] || colour, hair });
   for (const slot of ["top", "pants", "hat", "eyes"]) model.wear(slot, wearing[slot]);   // the top first: trousers sit lower without a shirt
-  model.setShoes(shoes, wearing.boots);
+  model.setShoes(shoes, bootsOn() ? wearing.boots : null);
   model.hideCovered();
   model.fitHair();
   model.placeFlower();

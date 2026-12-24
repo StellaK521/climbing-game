@@ -34,6 +34,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Giant seagulls fly at you there. Click the target on them in time for 5 coins, or they knock you off. On a ledge you are safe
 - On the snowy mountain long sheets of ice take the place of the vines
 - On the snowy mountain you climb with an ice pick in each hand, and you need a jacket or fleece, snow pants, goggles and snow boots to start. A few coins there are worth 3, and have a 3 on them
+- Snow boots can only be worn on the snowy mountain. On the other maps they come off by themselves
 - You lose warmth there. Some ledges have an igloo with a campfire inside: stand in front of it to get warm again. With no warmth left you freeze into an ice block, and fall
 - When you fall there, a snow leopard bites you and drags you out of the picture
 - On the goat cliff, goats knock you off their flat rocks (red rings). Press Space when the arrow is on the red to
