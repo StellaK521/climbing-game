@@ -482,7 +482,7 @@ function canReach(from, p, far = dynoReach(), farSmall = SETTINGS.smallDynoDista
   if (p.kind === "platform" && p.h < from.h) return false;
   if (p.kind === "rung" && (!p.first || p.ladder === from.ladder)) return false;
   const d = moveDistance(from, p);
-  const farthest = p.kind === "platform" || p.crack ? 0 : isSmall(p) ? Math.min(far, farSmall) : far;
+  const farthest = p.kind === "platform" ? 0 : isSmall(p) || p.crack ? Math.min(far, farSmall) : far;
   if (d > SETTINGS.reachDistance && (d > farthest || hitsOnTheWay(from, p))) return false;
   // No going through the planks of a platform, or through something that juts out
   const through = (b) => b !== from.deck && b !== p.deck && (b.h - from.h) * (b.h - p.h) < 0 &&
