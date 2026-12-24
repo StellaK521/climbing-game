@@ -345,6 +345,12 @@ body:not(.on-play) #frost { display: none; }
 .touch .on-play.snowy #touch-help { top: calc(var(--high) + 146px); }
 .touch .on-play #touch-help.gone { opacity: 0; }
 
+/* On a tall phone the name hangs higher than the buttons need, so that the climber's head is free under the plank.
+   The plank ends at 53.5% of the screen, and her head starts at about 58%: see "on-title" in updateCamera */
+@media (min-height: 701px) and (orientation: portrait) {
+  .touch h1 { top: calc(53.5dvh - var(--menu) - .07 * var(--art)); }
+}
+
 /* On a short phone everything under the title has to fit too */
 @media (max-height: 700px) and (orientation: portrait) {
   .touch #title { --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 78px); }
@@ -525,6 +531,11 @@ body:not(.on-play) #frost { display: none; }
   .touch #title .levels:not([hidden]) + .big { margin-top: 10px; }
   .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(50dvh - 48px); }
   .touch #title:has(.levels:not([hidden])) #best { margin-top: 8px; }
+}
+/* On a tall phone they fit between the plank and the climber's head, with a smaller name above them */
+@media (min-height: 701px) and (orientation: portrait) {
+  .touch #title:has(.levels:not([hidden])) { --art: min(76vw, 45dvh); --menu: calc(47.5dvh - .07 * var(--art)); }
+  .touch #title:has(.levels:not([hidden])) h1 { top: 0; }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   .touch #title .levels { margin: 0; }
