@@ -52,12 +52,14 @@ const gymLevels = (() => {
   // A climb in the gym only ends when she leaves, so the best height is saved on the way
   function noteBest() {
     const { best } = GYM_LEVELS[climbing], metres = heightMetres();
+    leaderboard.note(best, metres);
     if (metres <= save.bests[best]) return;
     save.bests[best] = metres;
     storeSave();
   }
   function exit() {
     noteBest();
+    leaderboard.send();
     sound.tick();
     toTitle();
   }

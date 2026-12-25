@@ -126,6 +126,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
+| `leaderboard.js`, `leaderboard.css` | The leaderboard with the best climbs on every map, and how it looks. The scores are in Supabase: see the end of `supabase/setup.sql` |
 | `online.js` | Player accounts and everything else that asks Supabase: logging in with Google or by email, and a copy of the progress in the account |
 | `supabase/setup.sql` | Makes the tables and rules in the Supabase project. After a change, run it there again: SQL Editor > New query > paste > Run |
 | `.github/workflows/keep-awake.yml` | Asks the database something three times a day, because Supabase pauses free projects after a week without use |
