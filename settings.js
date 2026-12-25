@@ -24,6 +24,7 @@ const SETTINGS = {
   mantleSeconds: 1.5,      // how long it takes to climb onto a platform: pull up, push down, a foot up, and stand
   stepDownSeconds: 0.75,   // and to step down onto a platform from a hold above it
   pressSeconds: 1.8,       // and over a branch, a rock or a block of ice that juts out
+  swipeSign: 0.3,          // on a phone she waits there for a swipe up. The words "SWIPE UP" come when this part of the time on the hold is left
   jutsOnTheWay: 0.8,       // how often there is one of those on the way up between two platforms (0.8 = 8 times in 10)
   jutsAround: 1,           // and how often there is one more somewhere else around the tree or the cliff (1 = always)
   heightCost: 0.5,         // how much more moves cost at hardMetres (0.5 = 50% more)
