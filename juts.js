@@ -358,14 +358,15 @@ function jutFeet(dt) {
 // ---------- The rules ----------
 
 // With keys it goes by itself: as soon as both hands are on the edge she goes up and over it.
-// On a touch screen she hangs at the first one of every climb until you swipe up (see touch.js), and her time on the
-// hold runs as always. After that one it goes by itself there too.
-const waitsForSwipe = () => touch.on && !game.mantled && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
+// On a touch screen the first mantle of every climb, over one of these or onto a platform, waits until you swipe up
+// (see touch.js). Here her time on the hold runs as always, but at the edge of a platform she can hang as long as she
+// likes: see startMantle() in mantle.js. After that one it goes by itself there too.
+const waitsForSwipe = (edge) => touch.on && !game.mantled && touch.swiped !== edge && !held.has("KeyW") && !held.has("ArrowUp");
 function startPress(dt) {
   const { at } = game;
   game.hung = at.over && game.mode === "hold" && game.swing <= 0 ? (game.hung || 0) + dt : 0;
   if (at.over && at.jut.big && game.hung < SETTINGS.capRoofSeconds) return;   // she hangs under the big roof for a moment
-  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
+  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe(at)) return;
   const there = body.hands.every((w, i) => w.p.distanceTo(lipGrip(at.jut, i, _grip)) < 12);
   if (!there && game.holdLeft > 0.88) return;
   game.move = { to: at.over, from: at, t: 0, hand: 1 - game.hand, caught: true, spot: gripPoint(at.over), dyno: false, seconds: SETTINGS.pressSeconds, handFrom: body.hands[1 - game.hand].p.clone() };
@@ -377,9 +378,10 @@ function startPress(dt) {
 
 // Says so above the edge while she waits, with two arrows that move up
 function drawSwipe() {
-  if (!onLip() || game.over || !waitsForSwipe()) return;
+  const edge = onLip() ? game.at : game.move && game.move.waits ? game.move.to : null;
+  if (!edge || game.over || !waitsForSwipe(edge)) return;
   $("touch-help").classList.add("gone");   // on a small phone it would hide the words, and by now she knows how to climb
-  const s = spotOf(game.at), y = s.y - 62;
+  const s = spotOf(edge), y = s.y - 62;
   ctx.font = "900 27px 'Roboto Condensed', sans-serif";
   ctx.textAlign = "center";
   ctx.lineJoin = ctx.lineCap = "round";
