@@ -1,0 +1,43 @@
+# Supabase pauses a free project after a week without use. This asks its database a small question a few times a day.
+# It can also be started by hand: Actions > Keep Supabase awake > Run workflow.
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: "17 3,11,19 * * *"   # three times a day, in UTC. Not on the hour, when GitHub is busy and skips some
+  workflow_dispatch:
+
+permissions:
+  actions: write    # only for the last step
+  contents: read    # to read settings.js
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: settings.js
+          sparse-checkout-cone-mode: false
+
+      - name: Ask the database
+        run: |
+          # The address and the publishable key are the same ones as in the game. Both are public
+          part=$(sed -n '/^  online: {/,/^  },/p' settings.js)
+          url=$(sed -nE 's/^ *url: "([^"]*)".*/\1/p' <<< "$part")
+          key=$(sed -nE 's/^ *key: "([^"]*)".*/\1/p' <<< "$part")
+          if [ -z "$url" ] || [ -z "$key" ]; then echo "No Supabase project in settings.js yet"; exit 0; fi
+          for i in 1 2 3 4 5; do
+            curl --fail-with-body -sS --max-time 30 --retry 5 --retry-delay 20 --retry-all-errors \
+              -X POST "$url/rest/v1/rpc/ping" -H "apikey: $key" -H "Content-Type: application/json" -d '{}'
+            echo
+            sleep 5
+          done
+
+      # GitHub turns timers off in a public repository after 60 days without changes. Turning it on again starts those days anew
+      - name: Keep this timer on
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/keep-awake.yml/enable" || echo "::warning::This timer could not be kept on"

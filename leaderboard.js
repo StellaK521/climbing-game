@@ -2,7 +2,8 @@
 // everything that is checked there is at the end of supabase/setup.sql.
 // Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
 //
-// The start of each climb is noted there, with the time. The answer is a ticket, and it goes back with the metres.
+// The start of each climb is noted there, with the time. The answer is a ticket, and it goes back with the metres. An account is only made
+// when someone presses "Add me".
 
 const leaderboard = (() => {
   const works = online.on && !SETTINGS.startMetres;
@@ -24,7 +25,7 @@ const leaderboard = (() => {
     now = null;
     if (!works || race.on || tutorial.on) return;
     const board = gymLevels.bestId();
-    now = { board, ticket: online.rpc("climb_start", { board }).catch(() => null) };   // null: no internet
+    now = { board, ticket: online.rpc("climb_start", { board }, { guest: false }).catch(() => null) };   // null: no internet
   }
   // How high this climb got up to now
   function note(board, metres) {
@@ -38,7 +39,7 @@ const leaderboard = (() => {
     const climb = waiting[board], ticket = await climb.ticket;
     try {
       if (!ticket) throw Object.assign(new Error("The leaderboard could not be reached when this climb started."), { code: "P0001" });
-      const answer = await online.rpc("climb_add", { start: ticket, metres: climb.metres, name: nameBox.value });
+      const answer = await online.rpc("climb_add", { ticket, metres: climb.metres, name: nameBox.value });
       if (waiting[board] === climb) delete waiting[board];
       save.sent[board] = answer.you.metres;
       seen[board] = { ...answer, at: Date.now() };

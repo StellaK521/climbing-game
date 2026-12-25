@@ -83,6 +83,14 @@ const SETTINGS = {
   gullSecondsLeast: 1.8,   // and at 200 metres
   gullCoins: 5,            // what you get for hitting one
 
+  // Accounts and leaderboards, with Supabase (see online.js). Without a url and a key the game works as before, in the browser only.
+  // Both are in the Supabase project under Connect. Only the publishable key may go here: never a secret or service_role key.
+  online: {
+    url: "",               // like https://abcdefgh.supabase.co
+    key: "",               // like sb_publishable_...
+    google: false,         // true = players can log in with Google, once that is set up in Supabase
+  },
+
   // Warmth on the snowy mountain. Without any left you freeze, and fall.
   warmthSeconds: 70,       // seconds until all the warmth is gone, at the bottom
   warmthSecondsHigh: 80,   // and at hardMetres, where it is farther to the next igloo
