@@ -36,7 +36,7 @@ grant execute on function public.ping() to anon, authenticated;
 --
 -- Nobody can read or change these tables from the game. It can only call the three functions at the end, and they check everything.
 -- A game in a browser can always be fooled, so a made-up score cannot be ruled out. What is checked: every climb needs its own
--- start, noted here with the time, and the time since then has to be long enough for the metres.
+-- ticket, with the time of the start on it, and the time since then has to be long enough for the metres.
 --
 -- To remove a player: Table Editor > players > set "removed" to true. They are gone from every map, and cannot come back with that account.
 
@@ -45,26 +45,26 @@ create table if not exists public.players (
   name text not null check (length(name) between 1 and 12),
   removed boolean not null default false
 );
-create table if not exists public.climb_starts (
-  id uuid primary key default gen_random_uuid(),
-  player uuid not null references auth.users on delete cascade,
-  board text not null,
-  at timestamptz not null default now()
+-- What the tickets are signed with. It is made here, and never leaves the database
+create table if not exists public.ticket_secret (
+  one boolean primary key default true check (one),
+  secret text not null default gen_random_uuid()::text || gen_random_uuid()::text
 );
-create index if not exists climb_starts_player on public.climb_starts (player, at);
+insert into public.ticket_secret default values on conflict do nothing;
 create table if not exists public.climbs (
   board text not null,
   player uuid not null references public.players on delete cascade,
   metres integer not null,
   at timestamptz not null default now(),
+  ticket text not null unique,   -- so that one ticket is for one player
   primary key (board, player)
 );
 create index if not exists climbs_best on public.climbs (board, metres desc, at);
 
 alter table public.players enable row level security;
-alter table public.climb_starts enable row level security;
+alter table public.ticket_secret enable row level security;
 alter table public.climbs enable row level security;
-revoke all on public.players, public.climb_starts, public.climbs from anon, authenticated;
+revoke all on public.players, public.ticket_secret, public.climbs from anon, authenticated;
 
 -- The highest climb that is possible on each board. The gym has one for every level. Nothing for a board that does not exist
 create or replace function public.board_top(board text) returns integer language sql immutable set search_path = '' as $$
@@ -88,18 +88,18 @@ begin
   return together = any(words) or regexp_split_to_array(plain, '[^[:alpha:]]+') && words;
 end $$;
 
--- The start of a climb. The answer is its number, which climb_add wants back
-create or replace function public.climb_start(board text) returns uuid language plpgsql security definer set search_path = '' as $$
+-- A ticket is "board.time.number.signature", so nothing has to be kept until the climb is over
+create or replace function public.sign_ticket(words text) returns text language sql stable set search_path = '' as $$
+  select encode(sha256(convert_to(s.secret || encode(sha256(convert_to(s.secret || words, 'UTF8')), 'hex'), 'UTF8')), 'hex') from public.ticket_secret s
+$$;
+
+-- The start of a climb, for everyone, also without an account
+create or replace function public.climb_start(board text) returns text language plpgsql volatile security definer set search_path = '' as $$
 declare
-  me constant uuid := auth.uid();
-  number uuid;
+  words constant text := climb_start.board || '.' || floor(extract(epoch from now()))::bigint || '.' || gen_random_uuid();
 begin
-  if me is null then raise exception 'No account.'; end if;
   if public.board_top(climb_start.board) is null then raise exception 'No such board.'; end if;
-  delete from public.climb_starts s where s.player = me and s.at < now() - interval '1 day';
-  if (select count(*) from public.climb_starts s where s.player = me and s.at > now() - interval '1 minute') >= 30 then raise exception 'Too often. Try again in a minute.'; end if;
-  insert into public.climb_starts (player, board) values (me, climb_start.board) returning id into number;
-  return number;
+  return words || '.' || public.sign_ticket(words);
 end $$;
 
 -- The ten best on a board, and the place of the player who asks. Of two climbs that are as high, the first one stays on top
@@ -121,27 +121,31 @@ create or replace function public.leaderboard(board text) returns jsonb language
 $$;
 
 -- A climb, for a player who is on the leaderboard or wants to be. Only the best one on each board is kept. The answer is the new board
-create or replace function public.climb_add(start uuid, metres integer, name text) returns jsonb language plpgsql security definer set search_path = '' as $$
+create or replace function public.climb_add(ticket text, metres integer, name text) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me constant uuid := auth.uid();
-  began record;
+  part constant text[] := string_to_array(coalesce(climb_add.ticket, ''), '.');
+  climbed constant text := part[1];   -- the board
+  seconds double precision;
   clean constant text := btrim(left(btrim(regexp_replace(regexp_replace(normalize(coalesce(climb_add.name, ''), NFKC), '[^[:alnum:] .''!-]', '', 'g'), '\s+', ' ', 'g')), 12));
 begin
   if me is null then raise exception 'No account.'; end if;
   if clean = '' then raise exception 'Type a name first.'; end if;
   if public.rude_name(clean) then raise exception 'Please choose another name.'; end if;
   if exists (select 1 from public.players p where p.id = me and p.removed) then raise exception 'You were removed from the leaderboard.'; end if;
-  select s.board, extract(epoch from now() - s.at) as seconds into began from public.climb_starts s where s.id = climb_add.start and s.player = me;
-  if not found or began.seconds > 86400 then raise exception 'This climb is too long ago.'; end if;
+  if cardinality(part) <> 4 or public.sign_ticket(array_to_string(part[1:3], '.')) is distinct from part[4] then raise exception 'That climb is not possible.'; end if;
+  seconds := extract(epoch from now()) - part[2]::bigint;
+  if seconds > 86400 then raise exception 'This climb is too long ago.'; end if;
+  if exists (select 1 from public.climbs c where c.ticket = part[3] and c.player <> me) then raise exception 'This climb is on the leaderboard already.'; end if;
   -- 30 metres may be there at once, for a trampoline and a slow connection. After that 4 every second, much faster than anyone can climb
-  if climb_add.metres is null or climb_add.metres < 1 or climb_add.metres > public.board_top(began.board) or climb_add.metres > 30 + 4 * began.seconds then raise exception 'That climb is not possible.'; end if;
+  if climb_add.metres is null or climb_add.metres < 1 or climb_add.metres > public.board_top(climbed) or climb_add.metres > 30 + 4 * seconds then raise exception 'That climb is not possible.'; end if;
   insert into public.players as p (id, name) values (me, clean) on conflict (id) do update set name = excluded.name where p.name <> excluded.name;
-  insert into public.climbs as c (board, player, metres) values (began.board, me, climb_add.metres)
-    on conflict (board, player) do update set metres = excluded.metres, at = excluded.at where excluded.metres > c.metres;
-  return public.leaderboard(began.board);
+  insert into public.climbs as c (board, player, metres, ticket) values (climbed, me, climb_add.metres, part[3])
+    on conflict (board, player) do update set metres = excluded.metres, at = excluded.at, ticket = excluded.ticket where excluded.metres > c.metres;
+  return public.leaderboard(climbed);
 end $$;
 
 -- Supabase lets everyone call a new function, so take that away first
-revoke execute on function public.board_top(text), public.rude_name(text), public.climb_start(text), public.climb_add(uuid, integer, text), public.leaderboard(text) from public, anon, authenticated;
-grant execute on function public.climb_start(text), public.climb_add(uuid, integer, text) to authenticated;
-grant execute on function public.leaderboard(text) to anon, authenticated;
+revoke execute on function public.board_top(text), public.rude_name(text), public.sign_ticket(text), public.climb_start(text), public.climb_add(text, integer, text), public.leaderboard(text) from public, anon, authenticated;
+grant execute on function public.climb_add(text, integer, text) to authenticated;
+grant execute on function public.climb_start(text), public.leaderboard(text) to anon, authenticated;
