@@ -171,7 +171,7 @@ function makeModel() {
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
   const showScalp = () => skin.geometry.setAttribute("bald", style.id === "bald" ? scalps[shape.key] = scalps[shape.key] || new THREE.BufferAttribute(scalpOf(shape), 1) : noScalp);
   // own: what only a character has (see characters.js), like a face or the colour of the eyes
-  function setBuild(who, build, own = {}) {
+  function setBuild(who, build, own = CLIMBER_FACES[who]) {
     shape = bodyShape(who, build, own.face);
     // Two climbers can have the same body, but not the same clothes or skin colour
     if (!skins[shape.key]) {
@@ -197,6 +197,7 @@ function makeModel() {
     brows.material.map = special ? special.map : pictureOf(kind);
     eyeColour.value.set(own.eyes || "#000000");
     lipColour.value.set(own.lips || "#000000");
+    lipsTo = own.lipsTo;
     freckles.value = own.freckles || 0;
     softNose.value = own.softNose || 0;
     browColour = own.brows;
@@ -279,7 +280,7 @@ function makeModel() {
       diffuseColor.rgb = mix(diffuseColor.rgb, eyeColour * min(diffuseColor.r * 5.0, 1.6), brown);`);
   };
   const BROWS = 26;
-  let browColour;
+  let browColour, lipsTo;
   const brows = solid(face, undefined, soft("brows", { transparent: true, depthWrite: false }));
   const lashes = solid(face, undefined, soft("lashes", { transparent: true, depthWrite: false, color: "#2a2020" }));
   for (const m of [eyeballs, brows, lashes]) m.castShadow = m.receiveShadow = false;
@@ -395,6 +396,7 @@ function makeModel() {
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
+    if (lipsTo) lipColour.value.set(skinColour).lerp(new THREE.Color(lipsTo[0]), lipsTo[1]);
     rainbow.value = look.colour === "rainbow" ? 1 : 0;
     hair.color.set(rainbow.value ? "#ffffff" : look.colour);
     if (browColour) brows.material.color.set(browColour);
@@ -658,7 +660,7 @@ function placeClimber(at) {
 // Where a hand goes on a hold
 function gripPoint(p, out = V()) {
   const s = flat(p);
-  if (p.kind === "platform" && onCap() && p.deck.ledge && p.hole !== p.a) s.x = flat({ ...p, a: edgeAngle(p) + (p.side * 5) / R }).x;   // the near end of the ledge, not through it to the middle
+  if (p.kind === "platform" && p.side !== undefined && p.hole !== p.a) s.x = flat({ ...p, a: edgeAngle(p) + (p.side * 5) / R }).x;   // the near end of the ledge or the planks, not through them to the middle
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.crack) return crackSpot(p.crack, p.h, out);   // see cracks.js
@@ -1051,11 +1053,12 @@ function updateClimber(dt) {
     if (move.caught) gripPoint(move.to, move.spot);
     _w.lerpVectors(move.handFrom, move.spot, smooth(t));
     _w.z += Math.sin(t * Math.PI) * Math.min(9, move.handFrom.distanceTo(move.spot) * 0.12);
+    if (move.to.kind === "platform" && move.to.side) _w.x -= move.to.side * Math.sin(t * Math.PI) * 14;   // around the edge
     glide(hand, _w, 60, dt);
     if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
     if (move.from.kind === "platform") _hang.copy(chest.p);
     else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
-    chestFor(move.spot, move.hand, _hang, _reach);
+    besideEdge(chestFor(move.spot, move.hand, _hang, _reach), move.to);
     if (onLadder()) {
       // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
       const { ladder } = move.to, h = mix(move.from.h, move.to.h, t + 0.25);
@@ -1315,8 +1318,9 @@ function drawClimberModel() {
   _want.setFromUnitVectors(UP, _a);
   _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw + (walking ? gait.chestYaw : 0), twist * 0.55)));
   turnTo(bones.chest, _want, ease, 20);
-  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : mantling ? 0 : body.tilt * -0.4));
+  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
   if (walking) _want.setFromEuler(_e.set(0, yaw + gait.pelvisYaw, gait.pelvisRoll, "YXZ"));
+  if (mantling) _want.setFromEuler(mantleHips(yaw, _e));   // see mantle.js
   _e.order = "XYZ";
   turnTo(bones.hips, _want, ease, walking ? 30 : 16);
   // The hips turn around their own middle, joined to the back
@@ -1335,7 +1339,7 @@ function drawClimberModel() {
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
     if (onLip() && !f.place || onWall && f.place && f.place.top) _w.set(s * 0.45, 0, -1);
     if (mode === "press") { const k = f.up || 0, wide = k * (1 - smooth(((game.move ? game.move.t : 1) - 0.8) / 0.18)); _w.set(s * mix(0.4, 0.85, wide), 0.6 * wide, mix(-1, -0.25, wide)); _b.z += 6 * k; }   // knees forward, and out beside her as a foot comes up
-    if (mantling) mantleKnee(f, s, _w).applyAxisAngle(UP, yaw);   // see mantle.js
+    if (mantling) mantleKnee(side, yaw, _a, _b, _w);   // see mantle.js
     if (rungs) _w.set(s * 0.3, 0.3, -1);   // on a ladder the knees go forward, and hardly to the side
     if (walking) _w.set(s * 0.1, 0, -1).applyAxisAngle(UP, yaw);
     if (mode === "rest") superPower.knee(side, _w);
@@ -1347,7 +1351,7 @@ function drawClimberModel() {
     else if (rungs) _want.setFromEuler(_e.set(0.05, -s * 0.1, 0));
     else if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
     else if (mode === "press" && f.up > 0.3) _want.setFromEuler(_e.set(0.2, -s * 0.5, 0));
-    else if (mantling) _want.setFromEuler(_e.set(mix(-0.75, 0, f.up || 0), yaw - s * 0.22, 0, "YXZ"));   // the toes point down while she hangs
+    else if (mantling) _want.setFromEuler(mantleShoe(f, side, yaw, _e));
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
     else if (mode === "platform" || front || mode === "won" || mode === "stepdown") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
@@ -1388,9 +1392,9 @@ function drawClimberModel() {
     // The wrist is a little below the fingers
     if (w.flat) _w.lerp(_t.set(s * 0.8, 0.15, 0.75), w.flat);
     if (mantling) {
-      // Elbows out while she pulls, back while she pushes, and behind her when she stands
+      // Elbows back beside her ribs while she pulls, clear of the edge, out and back while she pushes, and behind her when she stands
       const pull = smooth((w.p.y - c.y + 10) / 40);
-      _w.set(s * mix(0.8, 0.9, pull), mix(0.12, -0.6, pull), mix(0.75, 0.05, pull)).applyAxisAngle(UP, yaw);
+      _w.set(s * mix(0.8, 0.15, pull), mix(0.12, -0.5, pull), mix(0.75, 1, pull)).applyAxisAngle(UP, yaw);
     }
     const held = remote.loose(side);   // the hand with the controller, see remote.js
     if (held) remote.elbow(_w);
