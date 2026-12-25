@@ -213,7 +213,7 @@ function cheer(place, dt) {
   if (place === 0) for (const i of [0, 1]) hand(i, 40 + Math.sin(t * 5 + i) * 3, 64 + Math.sin(t * 5) * 4, 4);
   else if (place === 1) {
     hand(0, 31, -45, 2);
-    hand(1, 47 + Math.sin(t * 8) * 9, 46, 16);
+    follow(hands[1], wavingHand(t, cz, _cheer), 10, dt);
   } else {
     clap(t, chest);
   }

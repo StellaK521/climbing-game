@@ -400,8 +400,7 @@ function updateLobby(dt) {
     hipsFollow(dt);
     standFeet(x, 0, z, dt);
     follow(hands[0], handOnHip(-1, z, _cheer), 9, dt);
-    if (t % 7 < 1.8) follow(hands[1], _cheer.set(chest.p.x + 47 + Math.sin(t * 8) * 9, chest.p.y + 46, z + 16), 9, dt);
-    else follow(hands[1], handOnHip(1, z, _cheer), 7, dt);
+    follow(hands[1], liftToWave(handOnHip(1, z, _cheer), t, z, smooth((1.1 - Math.abs((t % 7) - 1.1)) / 0.45)), 12, dt);
   }));
   sound.update();
 }
