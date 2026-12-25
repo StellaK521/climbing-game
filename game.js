@@ -459,7 +459,7 @@ function land() {
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
       if (!pastFinish(p)) game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
-      say(move.trampoline ? "Boing!" : move.lasso ? "Yee-haw!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
+      say(move.trampoline ? "Boing!" : move.lasso ? "Yee-haw!" : move.slip ? "Phew!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
       else sound.dynoGrab();
       usesPick(p) ? icePicks.strike(p, true) : puff(g, 13, { size: 17, speed: 95 });
@@ -470,6 +470,7 @@ function land() {
       usesPick(p) ? icePicks.strike(p) : puff(g, 4, { size: 11 });
     }
     if (pastFinish(p)) { winRace(); return; }   // see race.js
+    if (banana.slips(p)) return;   // see banana.js
     eatSnack(p);
     if (p.crack && !sameCrack(game.prev, p)) say(p.crack.down ? hint("Hold S to climb down", "Hold the down arrow to climb down") : hint("Hold W to climb up", "Hold the up arrow to climb"));
     // No strength left: her hand slips off. An energy bar on the hold saves her
@@ -832,6 +833,7 @@ function draw(dt = 1 / 60) {
   drawPodium();
   drawFriends(dt);   // see friends.js
   lasso.draw();
+  banana.draw();
   drawDragonModel();
   drawGoats();
   drawChests();

@@ -52,6 +52,7 @@ const BOOSTS = [
 // These are only in the chests of a race, never in the shop. "keep": she keeps it until she uses it, so it has no time
 const RACE_BOOSTS = [
   { id: "lasso", name: "Lasso", get text() { return hint("A lasso! Press F to catch the player above you", "A lasso! Tap its button to catch the player above you"); }, keep: true, start: () => lasso.get() },
+  { id: "banana", name: "Banana peel", get text() { return hint("A banana peel! Press G to leave it on a hold", "A banana peel! Tap its button to leave it on a hold"); }, keep: true, start: () => banana.get() },
 ];
 const boostById = (id) => [...BOOSTS, ...RACE_BOOSTS].find((b) => b.id === id);
 const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
@@ -105,6 +106,7 @@ function clearBoosts() {
   game.bounce = null;    // { chest, t, to, step } while she jumps off a trampoline
   clearParachute();
   lasso.reset();
+  banana.reset();
 }
 
 function startBoost(id) {
@@ -170,6 +172,7 @@ function updateBoosts(dt) {
   }
   updateBounce(dt);
   lasso.update(dt);
+  banana.update(dt);
   for (const id in boosts) {
     if (boosts[id] <= 0 || game.over || !boostById(id).runs()) continue;
     boosts[id] -= dt;
@@ -412,6 +415,7 @@ function drawPrompt(spot, key, words) {
 function drawBoosts() {
   drawDoubleCoins();
   lasso.drawButton();
+  banana.drawButton();
   const chest = chestHere();
   if (chest && !touch.on) {   // on a touch screen there is a button for it
     const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 62 });

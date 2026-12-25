@@ -89,20 +89,22 @@ body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("but
   .touch .on-play #pad:not(.away) ~ #power { opacity: 0; pointer-events: none; }
 }
 
-/* The lasso, in races: a button like the one for a super power, above it */
-#lasso { display: none; }
-.on-play #lasso:not([hidden]) { display: grid; place-items: center; position: fixed; left: 24px; top: calc(50% - 108px); width: 84px; height: 84px; margin: -42px 0 0; padding: 0; border: 0; border-image: none; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #8a5836, #573319 75%); box-shadow: inset 0 0 0 7px rgba(255, 246, 223, .22), 0 0 0 3px #26130a, 0 4px 10px rgba(20, 10, 4, .45); filter: saturate(.5) brightness(.8); touch-action: none; }
-.on-play #lasso.ready, .on-play #lasso.active { filter: none; box-shadow: inset 0 0 0 7px var(--sun), 0 0 0 3px #26130a, 0 0 20px rgba(255, 201, 60, .75); }
-#lasso svg { width: 54px; height: 54px; }
-#lasso b { position: absolute; right: -4px; top: -4px; font: 900 24px var(--letters); color: var(--cream); text-shadow: 0 2px 0 #26130a; }
-#lasso em { position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%); font: 800 15px var(--letters); color: var(--cream); white-space: nowrap; text-shadow: 0 2px 0 #26130a, 0 0 6px rgba(20, 10, 4, .8); }
-#lasso kbd { position: absolute; right: -7px; bottom: -3px; margin: 0; }
-.touch #lasso kbd { display: none; }
-.touch .on-play #lasso:not([hidden]) { left: var(--side); }
+/* The lasso and the banana peel, in races: buttons like the one for a super power, above and below it */
+#lasso, #banana { display: none; }
+.on-play #lasso:not([hidden]), .on-play #banana:not([hidden]) { display: grid; place-items: center; position: fixed; left: 24px; top: calc(50% - 108px); width: 84px; height: 84px; margin: -42px 0 0; padding: 0; border: 0; border-image: none; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #8a5836, #573319 75%); box-shadow: inset 0 0 0 7px rgba(255, 246, 223, .22), 0 0 0 3px #26130a, 0 4px 10px rgba(20, 10, 4, .45); filter: saturate(.5) brightness(.8); touch-action: none; }
+.on-play #lasso.ready, .on-play #lasso.active, .on-play #banana.ready, .on-play #banana.active { filter: none; box-shadow: inset 0 0 0 7px var(--sun), 0 0 0 3px #26130a, 0 0 20px rgba(255, 201, 60, .75); }
+#lasso svg, #banana svg { width: 54px; height: 54px; }
+#lasso b, #banana b { position: absolute; right: -4px; top: -4px; font: 900 24px var(--letters); color: var(--cream); text-shadow: 0 2px 0 #26130a; }
+#lasso em, #banana em { position: absolute; left: 50%; bottom: -19px; transform: translateX(-50%); font: 800 15px var(--letters); color: var(--cream); white-space: nowrap; text-shadow: 0 2px 0 #26130a, 0 0 6px rgba(20, 10, 4, .8); }
+#lasso kbd, #banana kbd { position: absolute; right: -7px; bottom: -3px; margin: 0; }
+.touch #lasso kbd, .touch #banana kbd { display: none; }
+.touch .on-play #lasso:not([hidden]), .touch .on-play #banana:not([hidden]) { left: var(--side); }
+.on-play #banana:not([hidden]) { top: calc(50% + 108px); }
 /* On a phone on its side it stands beside the button to leave the race and the boosts */
 @media (max-height: 520px) and (orientation: landscape) {
-  .on-play #lasso:not([hidden]), .touch .on-play #lasso:not([hidden]) { left: calc(var(--side, 14px) + 132px); top: 102px; width: 68px; height: 68px; margin-top: -34px; }
-  #lasso svg { width: 44px; height: 44px; }
+  .on-play #lasso:not([hidden]), .touch .on-play #lasso:not([hidden]), .on-play #banana:not([hidden]), .touch .on-play #banana:not([hidden]) { left: calc(var(--side, 14px) + 132px); top: 102px; width: 68px; height: 68px; margin-top: -34px; }
+  .on-play #banana:not([hidden]), .touch .on-play #banana:not([hidden]) { left: calc(var(--side, 14px) + 214px); }
+  #lasso svg, #banana svg { width: 44px; height: 44px; }
 }
 
 /* The share button on the start screen (share.js). Its words float above it, so that nothing moves */
