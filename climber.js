@@ -251,7 +251,7 @@ function makeModel() {
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
       const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
-      return y > (hat === "cap" || hat === "frog" ? 38 : hatEdge(z) + (style.round && z > 5 ? -1 : 0.8));   // a round style also covers the skin right under the edge
+      return y > (hat === "cap" ? 41 : hat === "frog" ? 38 : hatEdge(z) + (style.round && z > 5 ? -1 : 0.8));   // a round style also covers the skin right under the edge
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
     const inShoe = (i) => shoeLevel && onFoot[i] > 0.35 && (at[i * 3 + 1] < -108.5 || at[i * 3 + 2] < -2.4);
@@ -287,7 +287,7 @@ function makeModel() {
   for (const m of [eyeballs, brows, lashes]) m.castShadow = m.receiveShadow = false;
 
   // Hair. Under a hat it is pressed flat.
-  let style = HAIRS[0], hat = "none";   // which kind of hat is on
+  let style = HAIRS[0], hat = "none", glasses = "none";   // which kinds are on
   const hairMaterials = {}, rainbow = { value: 0 };
   // Styles made of strands (see strands.js) bend with the head, the back and the links of two tails
   const sway = new THREE.Group(), tails = [-1, 1].map((side) => ({
@@ -307,8 +307,8 @@ function makeModel() {
   let fitted = [];   // what the hair was made for
   // Comes last, when she has everything on. Making the shape takes a while, so that is only done when it has to change.
   function fitHair() {
-    // Without thick hair to cover it, the head would come through the edge of a hat: that is a little wider then
-    const { scale } = measureHead(shape).hat, wide = coversHair(hat) && (style.dull || style.id === "bald") ? 1.055 : 1;
+    // Without thick hair to cover it, the head would come through the edge of a hat: that is a little wider then. The cap has room enough
+    const { scale } = measureHead(shape).hat, wide = coversHair(hat) && hat !== "cap" && (style.dull || style.id === "bald") ? 1.055 : 1;
     hatPlace.scale.set(scale[0] * wide, scale[1], scale[2] * wide);
     strandHair.visible = style.id !== "bald";
     if (!strandHair.visible) return;
@@ -321,7 +321,7 @@ function makeModel() {
       const middle = [0, 33.2, 1.2], far = Math.hypot(...p.map((v, k) => v - middle[k]));
       p.forEach((v, k) => { p[k] = middle[k] + (v - middle[k]) * (1 - out / far); q[k] = p[k] * fit.scale[k] + fit.move[k]; });
       if (hat === "frog" && sculpted && tail === false) return p[1] > mix(16.5, 25, smooth((p[2] + 5) / 4));   // no locks in the opening for the face
-      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 4 : style.round || style.dull ? 2.2 : 1);   // out of sight
+      return p[1] > brimAt(hat, p[2]) + (hat === "cap" ? 7.6 : style.round || style.dull ? 2.2 : 1);   // out of sight. The cap is open at the back
     });
     const kind = (sculpted ? "locks" : "strands") + (style.dull ? "Dull" : "");
     const material = hairMaterials[kind] = hairMaterials[kind] || addRainbow(ownCopy(sculpted ? (style.dull ? dullMaterial : sculptedMaterial) : strandMaterial(Boolean(style.dull))), rainbow);
@@ -467,6 +467,8 @@ function makeModel() {
     worn[slot] = m;
     worn[slot].visible = true;
     if (slot === "hat") hat = item.make;
+    if (slot === "eyes") glasses = item.make;
+    if (hat === "cap") tipCap(worn.hat, glasses);
   }
   // How far the clothes and the legs stick out around the middle of the hips, thighs and shins, for a height and a direction.
   // Hands use this to stay outside the cloth: see besideLegs().
