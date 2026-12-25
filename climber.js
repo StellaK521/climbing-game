@@ -1296,8 +1296,9 @@ function drawClimberModel() {
   _want.setFromUnitVectors(UP, _a);
   _want.multiply(_q.setFromEuler(_e.set(chestLean, yaw + (walking ? gait.chestYaw : 0), twist * 0.55)));
   turnTo(bones.chest, _want, ease, 20);
-  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : mantling ? 0 : body.tilt * -0.4));
+  _want.setFromEuler(_e.set(climbing ? 0.1 : 0, yaw + twist * 0.6, mode === "hold" && game.swing > 0 ? _e.setFromQuaternion(bones.chest.quaternion).z : body.tilt * -0.4));
   if (walking) _want.setFromEuler(_e.set(0, yaw + gait.pelvisYaw, gait.pelvisRoll, "YXZ"));
+  if (mantling) _want.setFromEuler(mantleHips(yaw, _e));   // see mantle.js
   _e.order = "XYZ";
   turnTo(bones.hips, _want, ease, walking ? 30 : 16);
   // The hips turn around their own middle, joined to the back
@@ -1316,7 +1317,7 @@ function drawClimberModel() {
     if (onWall && f.place && f.place.crack) _w.set(s * mix(1.3, 0.55, f.twist || 0), 0.35, 0.55);   // the knee goes out, and comes in as the foot is twisted
     if (onLip() && !f.place || onWall && f.place && f.place.top) _w.set(s * 0.45, 0, -1);
     if (mode === "press") { const k = f.up || 0, wide = k * (1 - smooth(((game.move ? game.move.t : 1) - 0.8) / 0.18)); _w.set(s * mix(0.4, 0.85, wide), 0.6 * wide, mix(-1, -0.25, wide)); _b.z += 6 * k; }   // knees forward, and out beside her as a foot comes up
-    if (mantling) mantleKnee(f, s, _w).applyAxisAngle(UP, yaw);   // see mantle.js
+    if (mantling) mantleKnee(side, yaw, _a, _b, _w);   // see mantle.js
     if (rungs) _w.set(s * 0.3, 0.3, -1);   // on a ladder the knees go forward, and hardly to the side
     if (walking) _w.set(s * 0.1, 0, -1).applyAxisAngle(UP, yaw);
     if (mode === "rest") superPower.knee(side, _w);
@@ -1328,7 +1329,7 @@ function drawClimberModel() {
     else if (rungs) _want.setFromEuler(_e.set(0.05, -s * 0.1, 0));
     else if (onWall && !(game.swing > 0) && game.at.kind !== "branch") _want.setFromEuler(_e.set(f.place && f.place.hold ? 0.12 : 0.38, -s * 0.5, 0));
     else if (mode === "press" && f.up > 0.3) _want.setFromEuler(_e.set(0.2, -s * 0.5, 0));
-    else if (mantling) _want.setFromEuler(_e.set(mix(-0.75, 0, f.up || 0), yaw - s * 0.22, 0, "YXZ"));   // the toes point down while she hangs
+    else if (mantling) _want.setFromEuler(mantleShoe(f, side, yaw, _e));
     else if (walking) _want.setFromEuler(_e.set(-f.roll, f.yaw, 0, "YXZ"));
     else if (mode === "platform" || front || mode === "won" || mode === "stepdown") _want.setFromEuler(_e.set(0, yaw - s * 0.22 * turned, 0));
     else _want.copy(_q).multiply(_q.setFromEuler(_e.set(-0.55, yaw, 0)));
