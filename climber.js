@@ -653,7 +653,7 @@ function placeClimber(at) {
 // Where a hand goes on a hold
 function gripPoint(p, out = V()) {
   const s = flat(p);
-  if (p.kind === "platform" && onCap() && p.deck.ledge && p.hole !== p.a) s.x = flat({ ...p, a: edgeAngle(p) + (p.side * 5) / R }).x;   // the near end of the ledge, not through it to the middle
+  if (p.kind === "platform" && p.side !== undefined && p.hole !== p.a) s.x = flat({ ...p, a: edgeAngle(p) + (p.side * 5) / R }).x;   // the near end of the ledge or the planks, not through them to the middle
   if (p.kind === "platform") return out.set(s.x, s.h + 4, s.z);
   if (p.kind === "branch") return out.set(s.x, s.h + 11, s.z + 2);
   if (p.crack) return crackSpot(p.crack, p.h, out);   // see cracks.js
@@ -1032,11 +1032,12 @@ function updateClimber(dt) {
     if (move.caught) gripPoint(move.to, move.spot);
     _w.lerpVectors(move.handFrom, move.spot, smooth(t));
     _w.z += Math.sin(t * Math.PI) * Math.min(9, move.handFrom.distanceTo(move.spot) * 0.12);
+    if (move.to.kind === "platform" && move.to.side) _w.x -= move.to.side * Math.sin(t * Math.PI) * 14;   // around the edge
     glide(hand, _w, 60, dt);
     if (move.from.kind !== "platform") { gripPoint(move.from, _grip); glide(other, _grip, 30, dt); }
     if (move.from.kind === "platform") _hang.copy(chest.p);
     else hangPoint(move.from, HANG, _hang).x += (move.hand ? 1 : -1) * 17;
-    chestFor(move.spot, move.hand, _hang, _reach);
+    besideEdge(chestFor(move.spot, move.hand, _hang, _reach), move.to);
     if (onLadder()) {
       // Up or down at a steady speed. The target is a little ahead, because the spring lags behind
       const { ladder } = move.to, h = mix(move.from.h, move.to.h, t + 0.25);
@@ -1365,9 +1366,9 @@ function drawClimberModel() {
     // The wrist is a little below the fingers
     if (w.flat) _w.lerp(_t.set(s * 0.8, 0.15, 0.75), w.flat);
     if (mantling) {
-      // Elbows out while she pulls, back while she pushes, and behind her when she stands
+      // Elbows back beside her ribs while she pulls, clear of the edge, out and back while she pushes, and behind her when she stands
       const pull = smooth((w.p.y - c.y + 10) / 40);
-      _w.set(s * mix(0.8, 0.9, pull), mix(0.12, -0.6, pull), mix(0.75, 0.05, pull)).applyAxisAngle(UP, yaw);
+      _w.set(s * mix(0.8, 0.15, pull), mix(0.12, -0.5, pull), mix(0.75, 1, pull)).applyAxisAngle(UP, yaw);
     }
     const held = remote.loose(side);   // the hand with the controller, see remote.js
     if (held) remote.elbow(_w);

@@ -8,15 +8,16 @@
 // How she moves, from hanging to standing. Each row: the time, how high her chest is above the edge, how far it is
 // behind it, and how far she leans over it. In the last row she stands: see mantlePose().
 const MANTLE = [
-  [0, -71, 21, 0.06], [0.2, -14, 25, 0.12], [0.32, 14, 22, 0.35], [0.48, 57, 5, 0.7], [0.6, 64, -5, 0.94], [0.68, 69, -10, 0.86], [0.8, 92, -12, 0.46], [1, STAND, 0, 0.02],
+  [0, -71, 28, 0.04], [0.1, -58, 30, 0.04], [0.21, -14, 30, 0.08], [0.33, 18, 27, 0.25], [0.48, 60, 14, 0.74], [0.6, 66, -1, 0.96], [0.68, 69, -10, 0.86], [0.8, 92, -12, 0.46], [1, STAND, 0, 0.02],
 ];
 const FOOT_UP = 0.36, FOOT_DOWN = 0.69;   // when the first foot goes up to the edge, and when it is there
 // The way of the first foot, and of its knee. The leg folds behind the edge, the knee comes up over it and then opens to
 // the side of her arm, and the foot follows it over the edge. There are planks around the outside of a gap, so the leg
 // has no room to the side before it is above them. Each row: the time, from 0 to 1, how far it is to the side, how high,
 // and how far behind the edge. The foot starts where it was and ends where it will stand: see mantlePose().
-const FIRST_FOOT = [[0, 0, 0, 0], [0.39, 13, -42, 44], [0.6, 15, -22, 30], [0.74, 18, 7, 23], [0.86, 25, 17, 2], [1, 0, 8, 0]];
-const FIRST_KNEE = [[0, 10, -40, 10], [0.39, 12, -14, 12], [0.6, 19, 9, 5], [0.74, 33, 28, 0], [0.86, 36, 40, -9], [1, 31, 46, -30]];
+const TO_TREE = 17, FROM_ROCK = 6;   // how much closer to the tree she comes up than she stands, to stay clear of those planks, and how much farther from a cliff
+const FIRST_FOOT = [[0, 0, 0, 0], [0.39, 4, -42, 46], [0.6, 2, -18, 37], [0.74, 6, 13, 29], [0.86, 25, 18, 3], [1, 0, 8, 0]];
+const FIRST_KNEE = [[0, 2, -40, 14], [0.39, 4, -14, 17], [0.56, 4, 18, 24], [0.66, 12, 27, 13], [0.77, 32, 33, 1], [0.86, 36, 40, -9], [1, 31, 46, -30]];
 const _edge = V(), _stand = V(), _far = V();
 
 // She hangs from the edge until she goes up. With keys that is right away, and so it is on a touch screen, except for
@@ -41,7 +42,7 @@ function edgeAngle(p) {
 }
 
 // Which way she faces: along the platform, but still a little towards the tree or the cliff
-const mantleTurn = () => { const { to } = game.move; return edgeAngle(to) - view.cam - to.side * 1.35; };
+const mantleTurn = () => { const { to } = game.move; return edgeAngle(to) - view.cam - to.side * 1.5; };
 
 // From "measured from the edge" to what the camera sees, and back
 function edgeSpot(to, out) {
@@ -50,6 +51,15 @@ function edgeSpot(to, out) {
 }
 const fromEdge = (v, turn) => v.applyAxisAngle(UP, turn).add(_edge);
 const toEdge = (v, turn) => v.sub(_edge).applyAxisAngle(UP, -turn);
+
+// While she reaches for a platform, her chest stays beside it, not under it
+function besideEdge(v, to) {
+  if (to.kind !== "platform" || to.side === undefined) return v;
+  const turn = mantleTurn();
+  toEdge(v, turn);
+  v.z = Math.max(v.z, MANTLE[0][2]);
+  return fromEdge(v, turn);
+}
 
 // Column n of a table, at time t: between two rows, without a stop at each of them
 function alongRows(rows, t, n) {
@@ -73,11 +83,14 @@ function mantlePose(dt) {
   MANTLE[MANTLE.length - 1][2] = _stand.z;
   const across = side * (8 * overFoot(t) - 8 * onArm(t));
 
-  // She starts from wherever she was hanging
-  _hang.set(_stand.x * smooth((t - 0.66) / 0.34) + across, alongRows(MANTLE, t, 1), alongRows(MANTLE, t, 2));
-  if (!move.off) move.off = toEdge(_far.copy(chest.p), turn).clone().sub(_hang);
+  const aside = -side * (to.deck.ledge ? -FROM_ROCK : TO_TREE) * (1 - smooth((t - 0.56) / 0.2));
+
+  // She starts from wherever she was hanging. She swings out from under the platform first, and then goes up
+  _hang.set(_stand.x * smooth((t - 0.66) / 0.34) + across + aside, alongRows(MANTLE, t, 1), alongRows(MANTLE, t, 2));
+  if (!move.off) move.off = toEdge(_far.copy(chest.p), turn).clone().sub(_hang).max(_far.set(-Infinity, -Infinity, 0));   // never under the platform
   if (move.waits) move.off.multiplyScalar(Math.exp(-3 * dt));   // while she waits she comes to hang straight below the edge
-  _hang.addScaledVector(move.off, 1 - smooth(t / 0.28));
+  _hang.addScaledVector(_far.set(move.off.x, 0, move.off.z), 1 - smooth(t / 0.11));
+  _hang.y += move.off.y * (1 - smooth(t / 0.28));
   const lean = alongRows(MANTLE, t, 3);
   _w.set(_hang.x - across * 0.6, _hang.y - 44 * Math.cos(lean), _hang.z + 44 * Math.sin(lean));
   fromEdge(_hang, turn);
@@ -93,14 +106,17 @@ function mantlePose(dt) {
   const long = _t.length() || 1;
   if (long > 47 || long < 40) hips.p.copy(chest.p).addScaledVector(_t, clamp(long, 40, 47) / long);
 
-  // Hands: on the edge, then turned over one after the other to push down, the one on the side of the first foot goes on to her knee to
-  // make room, and at the end they are at her sides
+  // Hands: on top of the edge, then a little farther in, one after the other, to push down. The one on the side of the
+  // first foot goes on to her knee to make room, and at the end they are at her sides
   hands.forEach((w, i) => {
     const s = i ? 1 : -1, first = i === move.hand, inside = i !== firstFoot(), flatter = smooth((t - (first ? 0.17 : 0.23)) / 0.13);
     const leave = smooth((t - (inside ? 0.78 : 0.82)) / 0.18), push = inside ? 0 : smooth((t - 0.575) / 0.11);
-    _grip.set(s * 17, picks ? 5 - PICK.up : 4, picks ? PICK.out - 9 : -4).lerp(_aim.set(s * 20, picks ? 13 : 4, picks ? -3 : -17), flatter);
+    _grip.set(aside + s * 16, picks ? 5 - PICK.up : 4, picks ? PICK.out - 9 : 0).lerp(_aim.set(aside * 0.5 + s * 20, picks ? 13 : 4, picks ? -3 : -17), flatter);
+    if (!first) { const late = 1 - smooth((t - 0.05) / 0.1); _grip.y += 8 * late; _grip.z += 14 * late; }   // around the edge, not through it
+    if (picks && first) _grip.z += 14 * (1 - smooth(t / 0.1));
     if (picks) { _grip.y += Math.sin(flatter * Math.PI) * 13; _grip.z += Math.sin(flatter * Math.PI) * 9; }
-    w.wantFlat = flatter * (1 - smooth(leave * 2.5));
+    else _grip.y += Math.sin(flatter * Math.PI) * 5;
+    w.wantFlat = (picks ? flatter : 1) * (1 - smooth(leave * 2.5));
     fromEdge(_grip, turn);
     if (push > 0) _grip.lerp(_aim.set(s * 4, 5, -4).applyAxisAngle(UP, turn).add(model.bones["shin" + SIDES[i]].position), push);   // on her knee, to push herself up
     if (leave > 0) {
@@ -119,7 +135,7 @@ function mantlePose(dt) {
       f.from = null;
       const kick = smooth((t - 0.1) / 0.2) * (1 - smooth((t - 0.28) / 0.12)) * (first ? 1 : 0.4);
       toEdge(_w.copy(hips.p), turn);
-      _w.set(_w.x + s * 10, _w.y - LEG * 1.82 + kick * 24, Math.max(_w.z - 4 - kick * 8, 14));
+      _w.set(_w.x + s * 8, _w.y - LEG * 1.82 + kick * 24, Math.max(_w.z - 4 - kick * 8, 20));
       spring(f, fromEdge(_w, turn), 110, 12, dt);
       return;
     }
