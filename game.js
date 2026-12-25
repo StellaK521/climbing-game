@@ -64,7 +64,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h, rested: null,
-    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1, mantled: false,
+    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
   superPower.reset();
@@ -430,9 +430,8 @@ function land() {
   if (p.kind === "platform" && game.mode !== "mantle" && game.mode !== "stepdown") {
     // A hand is on the edge. Now she mantles up onto it: see mantle.js
     sound.grab();
-    Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds, waits: true });
+    Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds });
     game.mode = "mantle";
-    startMantle();
     return;
   }
   game.prev = game.at;
@@ -647,13 +646,13 @@ function update(realDt) {
   else if (iceBlock.on);   // nothing runs out any more
   else if (game.mode === "hold" && wornOut()) stepDown() || fall("You ran out of strength!");
   else if (game.mode === "hold") {
-    if (!(game.at.jut && game.at.jut.big)) game.holdLeft -= dt / secondsToHold();   // under the big roof she gets over it by herself
+    if (touch.on || !(game.at.jut && game.at.jut.big)) game.holdLeft -= dt / secondsToHold();   // with keys she gets over the big roof by herself
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) { game.holdLeft = 0; stepDown() || fall("You ran out of time!"); }
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
     game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
-  } else if (game.move && !game.move.waits) {
+  } else if (game.move) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
   }
 
@@ -661,7 +660,6 @@ function update(realDt) {
   climbLadder();
   wantsDown();   // see mantle.js
   startPress(dt);   // see juts.js
-  startMantle();   // see mantle.js
   updateBoosts(dt);
   superPower.update(dt);
   remote.update(dt);
@@ -671,7 +669,7 @@ function update(realDt) {
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && (game.move.waits || game.move.t > (game.move.dyno ? 0.3 : 0)) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     if (!remote.on()) view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));

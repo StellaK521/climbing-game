@@ -1,6 +1,6 @@
 // Things that jut out, with nothing to grab above them: a thick branch on the tree, a rock on the cliffs, a block of ice
 // on the mountain. There are only a few of them. She hangs from the edge and mantles over it, by herself, or on a phone
-// with a swipe up the first time in a climb: she pulls her chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and
+// with a swipe up: she pulls her chest up to it, turns her hands over and pushes, puts a foot up beside her hand, and
 // stands on top with a hand on the next hold. game.mode is "press" while she does this. Getting onto a platform is in
 // mantle.js.
 //
@@ -358,30 +358,26 @@ function jutFeet(dt) {
 // ---------- The rules ----------
 
 // With keys it goes by itself: as soon as both hands are on the edge she goes up and over it.
-// On a touch screen the first mantle of every climb, over one of these or onto a platform, waits until you swipe up
-// (see touch.js). Here her time on the hold runs as always, but at the edge of a platform she can hang as long as she
-// likes: see startMantle() in mantle.js. After that one it goes by itself there too.
-const waitsForSwipe = (edge) => touch.on && !game.mantled && touch.swiped !== edge && !held.has("KeyW") && !held.has("ArrowUp");
+// On a touch screen she hangs there until you swipe up (see touch.js), every time, and her time on the hold runs as always.
+const waitsForSwipe = () => touch.on && touch.swiped !== game.at && !held.has("KeyW") && !held.has("ArrowUp");
 function startPress(dt) {
   const { at } = game;
   game.hung = at.over && game.mode === "hold" && game.swing <= 0 ? (game.hung || 0) + dt : 0;
   if (at.over && at.jut.big && game.hung < SETTINGS.capRoofSeconds) return;   // she hangs under the big roof for a moment
-  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe(at)) return;
+  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
   const there = body.hands.every((w, i) => w.p.distanceTo(lipGrip(at.jut, i, _grip)) < 12);
   if (!there && game.holdLeft > 0.88) return;
   game.move = { to: at.over, from: at, t: 0, hand: 1 - game.hand, caught: true, spot: gripPoint(at.over), dyno: false, seconds: SETTINGS.pressSeconds, handFrom: body.hands[1 - game.hand].p.clone() };
   game.target = null;
   game.mode = "press";
   touch.swiped = null;
-  game.mantled = true;
 }
 
-// Says so above the edge while she waits, with two arrows that move up
+// Says so above the edge when she has waited until her time is almost up, with two arrows that move up
 function drawSwipe() {
-  const edge = onLip() ? game.at : game.move && game.move.waits ? game.move.to : null;
-  if (!edge || game.over || !waitsForSwipe(edge)) return;
-  $("touch-help").classList.add("gone");   // on a small phone it would hide the words, and by now she knows how to climb
-  const s = spotOf(edge), y = s.y - 62;
+  if (!onLip() || game.over || game.holdLeft > SETTINGS.swipeSign || !waitsForSwipe()) return;
+  $("touch-help").classList.add("gone");   // on a small phone it would hide the words
+  const s = spotOf(game.at), y = s.y - 62;
   ctx.font = "900 27px 'Roboto Condensed', sans-serif";
   ctx.textAlign = "center";
   ctx.lineJoin = ctx.lineCap = "round";
