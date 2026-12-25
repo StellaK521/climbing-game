@@ -697,7 +697,7 @@ const CLOTHES = [
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "foldedBeanie", color: "#e9743a", above: true },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "foldedBeanie", color: "#2c8d8a", above: true },
-  { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
+  { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", top: "#7d9b9a", sides: "#c0bdb4", front: "#77736a", brim: "#1f4644", strap: "#1b1c1d", letters: "#23282a" },
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
   { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
