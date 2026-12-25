@@ -130,42 +130,46 @@ function straightenLegs(at) {
   return at;
 }
 
-// The fit guy has the arms of the ripped guy, a little thinner and without the lines between the muscles.
-// In the data his own arms are like tubes: nearly as thick at the elbow as at the shoulder.
-const FIT_ARMS = { size: 0.93, smooth: 14 };
-function fitArms(at) {
+// The fit guy has the arms and the torso of the ripped guy, but without the lines between the muscles, and his arms are a
+// little thinner. In the data his own arms are like tubes, nearly as thick at the elbow as at the shoulder, and his waist is wide.
+const FIT = { arms: 0.93, smooth: [14, 40] };   // how thick the arms are, and how much the arms and the torso are smoothed
+function fitShape(at) {
   const ripped = Float32Array.from(unpack(Int16Array, BODY_DATA.at.male[3]), (v) => v * BODY_DATA.scale), { from, index } = bodyParts;
   const bones = ["Left", "Right"].flatMap((s) => ["arm" + s, "fore" + s, "twist" + s, "turn" + s]);
+  const onArm = Float32Array.from({ length: SPOTS }, (_, i) => smooth((mostlyOn(i, ...bones) - 0.3) / 0.6) * smooth((Math.abs(at[i * 3]) - 16) / 12));
+  // How much of the ripped guy each spot gets. The head, hands and legs stay his own
   const share = Float32Array.from({ length: SPOTS }, (_, i) => {
-    const x = Math.abs(at[i * 3]);
-    return smooth((mostlyOn(i, ...bones) - 0.3) / 0.6) * smooth((x - 16) / 12) * (1 - smooth((x - 68) / 9));   // the shoulder and the hand stay his own
+    const x = Math.abs(at[i * 3]), y = at[i * 3 + 1];
+    return (1 - smooth((x - 68) / 9)) * (1 - onHand[i]) * (1 - onHead[i]) * smooth((13 - y) / 7) * smooth((y + 58) / 16);
   });
   const near = Array.from({ length: SPOTS }, () => new Set());
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
     const p = from[index[i + k]], q = from[index[i + (k + 1) % 3]];
     if (share[p] || share[q]) { near[p].add(q); near[q].add(p); }
   }
-  // Every spot moves to the middle of the ones around it, and then nearly as far back, so that the lines go but the arm does not shrink
-  const arm = [...share.keys()].filter((i) => share[i]);
-  for (let step = 0; step < FIT_ARMS.smooth * 2; step++) {
-    const was = ripped.slice(), much = step % 2 ? -0.53 : 0.5;
-    for (const i of arm) for (let k = 0; k < 3; k++) {
+  // Every spot moves to the middle of the ones around it, and then nearly as far back, so that the lines go but nothing shrinks
+  const skin = [...share.keys()].filter((i) => share[i]);
+  for (let step = 0; step < FIT.smooth[1] * 2; step++) {
+    const was = ripped.slice(), much = step % 2 ? -0.53 : 0.5, all = step < FIT.smooth[0] * 2;
+    for (const i of skin) if (all || onArm[i] < 1) for (let k = 0; k < 3; k++) {
       let sum = 0;
       for (const j of near[i]) sum += was[j * 3 + k];
-      ripped[i * 3 + k] += (sum / near[i].size - was[i * 3 + k]) * much;
+      ripped[i * 3 + k] += (sum / near[i].size - was[i * 3 + k]) * much * (all ? 1 : 1 - onArm[i]);
     }
   }
   // The middle of the arm, for each step along it
   const middle = Array.from({ length: 90 }, () => [99, -99, 99, -99]);
-  for (const i of arm) for (let x = Math.round(Math.abs(ripped[i * 3])) - 2, n = 0; n < 5; n++, x++) {
+  for (const i of skin) if (onArm[i]) for (let x = Math.round(Math.abs(ripped[i * 3])) - 2, n = 0; n < 5; n++, x++) {
     const m = middle[clamp(x, 0, 89)], y = ripped[i * 3 + 1], z = ripped[i * 3 + 2];
     m[0] = Math.min(m[0], y); m[1] = Math.max(m[1], y); m[2] = Math.min(m[2], z); m[3] = Math.max(m[3], z);
   }
-  for (const i of arm) {
+  for (const i of skin) {
+    // His chest sticks out less, and his belly button stays at its own height: the skin around it would be stretched
+    const trunk = 1 - onArm[i], own = [0, 0.75 * trunk * smooth((-10 - at[i * 3 + 1]) / 12), 0.5 * trunk * smooth((-2 - at[i * 3 + 2]) / 6)];
     const x = clamp(Math.abs(ripped[i * 3]), 0, 88.9), a = middle[Math.floor(x)], b = middle[Math.floor(x) + 1];
     for (let k = 0; k < 3; k++) {
-      const m = k && mix(a[k * 2 - 2] + a[k * 2 - 1], b[k * 2 - 2] + b[k * 2 - 1], x % 1) / 2, to = ripped[i * 3 + k];
-      at[i * 3 + k] = mix(at[i * 3 + k], k ? m + (to - m) * FIT_ARMS.size : to, share[i]);
+      const m = k && mix(a[k * 2 - 2] + a[k * 2 - 1], b[k * 2 - 2] + b[k * 2 - 1], x % 1) / 2, to = mix(ripped[i * 3 + k], at[i * 3 + k], own[k]);
+      at[i * 3 + k] = mix(at[i * 3 + k], k ? m + (to - m) * mix(1, FIT.arms, onArm[i]) : to, share[i]);
     }
   }
 }
@@ -182,7 +186,7 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
-    if (sex === "male" && build === 2 && !whole) fitArms(at);
+    if (sex === "male" && build === 2 && !whole) fitShape(at);
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
     if (RESHAPED[face]) RESHAPED[face](at);
