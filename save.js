@@ -1,5 +1,6 @@
-// What the game remembers between visits, kept in this browser only:
-// coins, best climb, upgrades, boosts, and clothes. save-code.js can carry it to another browser.
+// What the game remembers between visits, kept in this browser:
+// coins, best climb, upgrades, boosts, and clothes. save-code.js can carry it to another browser, and online.js keeps a copy in
+// the player's account.
 
 // Chalk and shoes are counted in small steps, and strength in tiers. A big level is a new build, a new pair of shoes, or a chalk level.
 const STEPS = SETTINGS.stepsPerLevel, TIERS = SETTINGS.tiersPerBuild;
@@ -11,6 +12,7 @@ const shoePair = () => (save.upgrades.shoes ? Math.max(1, bigLevel("shoes")) : 0
 
 const whole = (v, most) => Math.max(0, Math.min(most, Math.floor(v) || 0));
 
+let afterSave = () => {};   // online.js uses this to save to the account too
 const SAVE_KEY = "girth-boss-2";
 const newSave = () => ({
   who: null,   // "girl" or "boy", once chosen
@@ -138,6 +140,7 @@ const currentBuild = () => save.build ?? BUILDS.findLastIndex((_, i) => buildOpe
 
 function storeSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* saving is turned off */ }
+  afterSave();
 }
 
 const BEST_UPGRADES = { chalk: SETTINGS.stepPrices.chalk.length * STEPS, shoes: SETTINGS.stepPrices.shoes.length * STEPS, strength: (BUILDS.length - 1) * TIERS };   // all of them bought
