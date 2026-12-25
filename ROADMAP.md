@@ -135,6 +135,7 @@ Let friends join a party with a code and race to a finish at the top.
 - [ ] See the other climbers move during the race
 - [ ] Show who won
 - [x] More chests in races, and a lasso that pulls you up to the player above you
+- [x] A banana peel for races: the next player to grab that hold slips down
 - [ ] More boosts that are only in races
 
 **Done when:** two people on different computers can finish a race together.

@@ -337,9 +337,9 @@ function newRace() {
 const raceClock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 // Everyone finds the same boost in the same chest. The magnet is only for coins, so it stays out.
-// A trampoline does not fit on a branch, and the lasso needs somebody to catch: see lasso.js
+// A trampoline does not fit on a branch, and these two need other players: see lasso.js and banana.js
 function raceBoost(chest) {
-  const some = ["chalk", ...(chest.loose ? [] : ["trampoline"]), ...(party.on ? ["lasso"] : [])];
+  const some = ["chalk", ...(chest.loose ? [] : ["trampoline"]), ...(party.on ? ["lasso", "banana"] : [])];
   return some[Math.floor(makeRandom(tree.seed + Math.round(chest.h) * 7 + Math.round(chest.a * R))() * some.length)];
 }
 

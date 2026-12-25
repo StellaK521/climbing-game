@@ -108,7 +108,7 @@ const lasso = (() => {
     const from = Math.abs(turnBetween(a, game.at.a)) * R > 20 ? turnBetween(a, game.at.a) : 0;   // rather on the side she comes from, so that she does not fly through them
     let best = null, least = Infinity;
     for (const p of tree.points) {
-      if (!["small", "big", "vine"].includes(p.kind) || p.goat || p.crack || pastFinish(p) || Math.abs(p.h - h) > 260) continue;
+      if (!["small", "big", "vine"].includes(p.kind) || p.goat || p.crack || pastFinish(p) || banana.peelOn(p) || Math.abs(p.h - h) > 260) continue;
       const side = Math.abs(turnBetween(a, p.a)) * R;
       if (side > 420) continue;
       const cost = Math.abs(side - 85) + Math.abs(p.h - h) * 0.8 + (side < 45 ? 90 : 0) + (p.h < game.at.h + 20 ? 500 : 0) +

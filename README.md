@@ -16,7 +16,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
   - **Trampoline**: the chest turns into a trampoline. Press **Space** on it, and it throws you 10 to 22 metres up
   - **Parachute**: costs 100 coins in the shop. You wear a backpack for 10 to 45 seconds of climbing. If you fall in that time, a parachute opens and you land on the platform below. After that it vanishes in a puff of smoke
   - **Double coins**: costs 100 coins in the shop. A glowing star: for 10 to 45 seconds of climbing, every coin you get counts for two
-- In a race with friends there are many more chests: two on every platform, and small ones on many of the thick branches. Some hold a **lasso**. Press **F** (or tap its button) to throw it at the closest player above you, up to 30 metres away. They cannot move while the rope pulls you up to a hold beside them, and then they are free again. If you miss, you keep it
+- In a race with friends there are many more chests: two on every platform, and small ones on many of the thick branches. Some hold a **lasso**. Press **F** (or tap its button) to throw it at the closest player above you, up to 30 metres away. They cannot move while the rope pulls you up to a hold beside them, and then they are free again. If you miss, you keep it. Others hold a **banana peel**. Press **G** (or tap its button) to leave it on the hold you hang from, and climb on. The next other player to grab that hold slips down to a hold below. Everyone can see the peel, so it can be avoided by taking another hold
 - Choose which boosts can be in the chests in the **Boosts** part of the shop. You always have three equipped, and another one can take the place of one of them. Each boost has six upgrades there, and every two make it better: chalk, magnet and double coins last longer, the trampoline throws you higher, and the backpack stays on longer. In races everyone has boosts without upgrades. More boosts to buy are coming later
 - Every hold close to you can be picked. Orange rings are dynos: jumps to holds that are too far for a reach. They use a lot of strength. Dynos to branches and large holds go the furthest, and further still with every strength tier. A fat climber cannot jump far
 - Here and there a thick branch, a rock or a block of ice juts out, with nothing to hold above it. Reach for its edge, and you mantle over it by yourself. On a phone you hang there until you swipe up, anywhere on the screen. When your time on the hold is almost up, the words "SWIPE UP" remind you on the giant tree
@@ -108,6 +108,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `remote.js` | Jay's super power: a game controller that calls a spaceship, whose laser makes a chest |
 | `double-coins.js` | The double coins boost: the glowing star, and the "+2" at every coin |
 | `lasso.js` | The lasso, a boost for races with friends: catching a player, the way up to them, and the rope |
+| `banana.js` | The banana peel, a boost for races with friends: leaving it on a hold, and slipping on it |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
 | `goats.js` | The mountain goats |
 | `goat-push.js` | Knocking a goat off its rock |

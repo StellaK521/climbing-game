@@ -5,7 +5,7 @@
 // The player who made the party is the host: the others only talk to the host, who tells everyone what happens.
 // Everyone grows the same tree from the same seed, so only heights and times are sent, and poses to see each other climb (friends.js).
 
-const PARTY_MOST = 4, PARTY_VERSION = 4;   // a new one when older games would race with other rules
+const PARTY_MOST = 4, PARTY_VERSION = 5;   // a new one when older games would race with other rules
 const PARTY_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";   // without I and O, which look like 1 and 0
 const PARTY_ID = "dyno-dash-";
 const PARTY_QUIET = 15;    // seconds without a word before someone counts as gone
@@ -197,6 +197,7 @@ function welcome(link) {
       const passOn = { t: "pose", id, at: m.at, pose: m.pose };
       for (const other in party.links) if (other !== id && personIn(other)?.racing) sendPose(party.links[other], passOn);
     } else if (m.t === "lasso") lasso.heard(m, id);
+    else if (m.t === "peel") banana.heard(m, id);
     else if (m.t === "done" && party.racing && person.racing && person.seconds === null && Number.isFinite(m.seconds)) someoneFinished(person, clamp(m.seconds, 1, 1e5));
   });
   link.on("close", () => { if (now === party.try) someoneLeft(id, link); });
@@ -271,6 +272,7 @@ function fromHost(m, code) {
     if (game.mode === "party") drawParty();
   } else if (m.t === "pose") { if (party.racing) gotPose(personIn(m.id), m); }
   else if (m.t === "lasso") lasso.heard(m);
+  else if (m.t === "peel") banana.heard(m);
   else if (m.t === "over" && Array.isArray(m.results) && party.racing) raceOver(m.results);
 }
 
