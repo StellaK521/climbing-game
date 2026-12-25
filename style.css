@@ -100,6 +100,12 @@ h1 img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 10
 #code-words, #account-words { color: var(--sun); }
 #code-words:empty, #account-words:empty { display: none; }
 #account-who { overflow-wrap: anywhere; }
+#account form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
+#account form[hidden] { display: none; }
+#account label { width: 100%; font-size: 16px; }
+#account input { flex: 1 1 190px; min-width: 0; box-sizing: border-box; padding: 11px 14px; border: 0; border-radius: 12px; background: rgba(255, 246, 223, .16); color: var(--cream); font: inherit; font-size: 18px; user-select: text; }
+#account input::placeholder { color: rgba(255, 246, 223, .45); }
+#account-code input { letter-spacing: .16em; }
 
 /* While climbing */
 #hud { display: none; }
