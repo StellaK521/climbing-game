@@ -114,10 +114,25 @@ function growHead(at, size, collar) {
   }
 }
 // Shorter necks: the head comes down by this much, and the neck is pressed together under it
-const NECK_SHORTER = { nishka: 4, girl: [1.5, 2.5, 4, 3.4], boy: [0, 0, 0, 0] };
+const NECK_SHORTER = { nishka: 4, girl: [1.5, 2.5, 4, 1.8], boy: [0, 0, 0, 0] };
 const forBuild = (numbers, build) => (Array.isArray(numbers) ? numbers[build] : numbers);
 function lowerHead(at, down) {
   for (let i = 0; i < at.length; i += 3) at[i + 1] -= down * Math.max(smooth((at[i + 1] - 3) / 11), i < SPOTS * 3 ? onHead[i / 3] : 0);
+}
+// The ripped girl's face and neck go most of the way to those of the fit girl: in body-data.js her cheeks are hollow
+// under the cheekbones, and the neck has hard edges up to the jaw. Returns how much, for each spot.
+const SOFTER = 0.65;
+function softerFace(at) {
+  const fit = Float32Array.from(unpack(Int16Array, BODY_DATA.at.female[2]), (v) => v * BODY_DATA.scale), share = new Float32Array(SPOTS);
+  const lower = 0.5;   // the fit girl's head is this much higher
+  for (let i = 0; i < SPOTS; i++) {
+    const y = at[i * 3 + 1], much = share[i] = SOFTER * smooth((y - 1) / 6) * smooth((12 - Math.abs(at[i * 3])) / 4);
+    for (let k = 0; k < 3; k++) at[i * 3 + k] += (fit[i * 3 + k] - (k === 1 ? lower * smooth(y / 14) : 0) - at[i * 3 + k]) * much;
+    // The throat goes in and up under the chin, so that the jaw has a line of its own there
+    const [x, h, z] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]], throat = Math.exp(-((x / 5) ** 2 + ((h - 10.3) / 3.2) ** 2 + ((z + 5) / 3.6) ** 2));
+    at[i * 3 + 1] += 0.9 * throat; at[i * 3 + 2] += 1.3 * throat;
+  }
+  return share;
 }
 // Some characters need more than that: a function that moves the spots of the whole body, see alex.js
 const RESHAPED = {};
@@ -216,6 +231,7 @@ const bodyShape = (() => {
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
     const own = face || who, before = ordinary || at.slice();   // own: whose face it is
+    const softer = !face && who === "girl" && build === 3 && softerFace(at);
     if (!face) shapeFace(at, who, Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][2]), (v) => v * BODY_DATA.scale), who === "boy" && build === 3 ? 0.83 : 1);
     if (RESHAPED[face]) RESHAPED[face](at);
     const headSize = forBuild(HEAD_SIZE[own], build) || 1;
@@ -239,6 +255,7 @@ const bodyShape = (() => {
     const normal = normalsOf(at);
 
     const shade = unpack(Uint8Array, whole ? whole.shade : BODY_DATA.shade[sex][build]), n = from.length;
+    if (softer) unpack(Uint8Array, BODY_DATA.shade[sex][2]).forEach((v, i) => { shade[i] = mix(shade[i], v, softer[i]); });
     const spread = (list, size, kind) => {
       const out = new kind(n * size);
       for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) out[i * size + k] = list[from[i] * size + k];
