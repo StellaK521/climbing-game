@@ -86,8 +86,8 @@ const SETTINGS = {
   // Accounts and leaderboards, with Supabase (see online.js). Without a url and a key the game works as before, in the browser only.
   // Both are in the Supabase project under Connect. Only the publishable key may go here: never a secret or service_role key.
   online: {
-    url: "",               // like https://abcdefgh.supabase.co
-    key: "",               // like sb_publishable_...
+    url: "https://tnhtbtjnfgtbaysikpee.supabase.co",
+    key: "sb_publishable_eXrSKZV6k8hbkfn2TKORaA_ucZiPXoO",
     google: false,         // true = players can log in with Google, once that is set up in Supabase
   },
 
