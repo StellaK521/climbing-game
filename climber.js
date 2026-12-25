@@ -250,7 +250,8 @@ function makeModel() {
     // The top of the head is left out under a hat
     const { scale, move } = measureHead(shape).hat, { at } = shape;
     const inHat = (i) => {
-      const [, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
+      const [x, y, z] = [0, 1, 2].map((k) => (at[i * 3 + k] - move[k]) / scale[k]);
+      if (Math.abs(x) > 10 && worn.hat && worn.hat.userData.overEars) return y > hatEdge(z) - 1.6;   // the tips of the ears are tucked under the brim
       return y > (hat === "cap" ? 41 : hat === "frog" ? 38 : hatEdge(z) + (style.round && z > 5 ? -1 : 0.8));   // a round style also covers the skin right under the edge
     };
     // The foot is left out in a shoe, but not the ankle, which shows in the opening
