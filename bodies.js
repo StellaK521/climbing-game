@@ -168,11 +168,11 @@ const bodyShape = (() => {
     const key = who + build + face;
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
-    const inPlace = (words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale));
-    const whole = WHOLE_BODIES[face], at = inPlace(whole ? whole.at : BODY_DATA.at[sex][build]), own = face || who;   // whose face it is
-    const ordinary = at.slice();
-    if (face && FACES[face]) shapeFace(at, face);
-    if (!face) shapeFace(at, who, inPlace(BODY_DATA.at[sex][2]), who === "boy" && build === 3 ? 0.83 : 1);
+    const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
+    const ordinary = RESHAPED[face] && at.slice();
+    if (FACES[face]) shapeFace(at, face);
+    const own = face || who, before = ordinary || at.slice();   // own: whose face it is
+    if (!face) shapeFace(at, who, Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][2]), (v) => v * BODY_DATA.scale), who === "boy" && build === 3 ? 0.83 : 1);
     if (RESHAPED[face]) RESHAPED[face](at);
     const headSize = forBuild(HEAD_SIZE[own], build) || 1;
     if (headSize !== 1) growHead(at, headSize, !face);
@@ -217,8 +217,8 @@ const bodyShape = (() => {
     // The ripped guy's arms have other shapes when they are lifted: to the side (left arm, right arm), and up (left arm, right arm)
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
-      const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map(inPlace);
-      for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] = at[i] + (to[i] - ordinary[i]) * (LIFTED[face] ?? 1);   // the same change for the lifted arms
+      const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale)));
+      for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] = at[i] + (to[i] - before[i]) * (LIFTED[face] ?? 1);   // the same change for the lifted arms
       geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
