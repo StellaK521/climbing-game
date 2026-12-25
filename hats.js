@@ -61,6 +61,10 @@ function headReach(body) {
 
 // ---------- Bucket hats ----------
 
+// How far the hat is from the middle of the head where the brim starts. Hair under a hat is pressed to about 10.7
+// (see underHat in clothes.js), so the hat lies on it all around, without a gap.
+const BUCKET_ROUND = 11.5, BUCKET_ARCH = 1.75;
+
 // The cloth: washed cotton with rows of stitches around the brim. From top to bottom it is the crown, the side and the brim.
 function drawBucket(g, w, h, { color, dark, light, band }) {
   const rnd = makeRandom(31), row = (y) => y * h;
@@ -326,15 +330,17 @@ function drawPetal(g, w, h) {
 Object.assign(GARMENTS, {
   // A cotton hat with a flat top and a brim. "brim" says how far it drops in front, at the sides and at the back.
   bucket: (item, body) => {
-    const group = new THREE.Group(), [front, sides, back] = item.brim, wide = item.wide || 6.6;
+    const group = new THREE.Group(), [front, sides, back] = item.brim, wide = item.wide;
     // [how far out, height, how much it slants with the edge of a beanie]
     const profile = item.soft
-      ? [[0, 0, 46.9, 0.3], [0.13, 5, 46.6, 0.3], [0.225, 8.4, 45.3, 0.3], [0.262, 9.6, 44.4, 0.35], [0.32, 10.9, 42.4, 0.45], [0.45, 12.4, 37.8, 0.75], [0.6, 13.2, 32.8, 1], [0.625, 13.5, 32, 1]]
-      : [[0, 0, 46.8, 0.3], [0.13, 6, 46.7, 0.3], [0.225, 9.2, 45.9, 0.3], [0.262, 10.2, 45, 0.35], [0.32, 11, 42.8, 0.45], [0.45, 12.2, 38, 0.75], [0.6, 13.2, 32.8, 1], [0.625, 13.5, 32, 1]];
+      ? [[0, 0, 45.8, 0.3], [0.13, 4.8, 45.5, 0.3], [0.225, 7.9, 44.4, 0.3], [0.262, 8.9, 43.6, 0.35], [0.32, 10, 41.8, 0.45], [0.45, 11.1, 37.6, 0.75], [0.6, BUCKET_ROUND, 32.8, 1], [0.625, BUCKET_ROUND, 32, 1]]
+      : [[0, 0, 45.8, 0.3], [0.13, 5.4, 45.7, 0.3], [0.225, 8.4, 45, 0.3], [0.262, 9.3, 44.2, 0.35], [0.32, 10.2, 42.2, 0.45], [0.45, 11.1, 37.8, 0.75], [0.6, BUCKET_ROUND, 32.8, 1], [0.625, BUCKET_ROUND, 32, 1]];
     const texture = makeTexture(makeCanvas(2048, 1024, (g, w, h) => drawBucket(g, w, h, item)));
     const cloth = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture, bumpScale: 1.4, roughness: 0.95, side: THREE.DoubleSide });
     const at = (u, v) => {
       const a = (u - 0.5) * Math.PI * 2, x = -Math.sin(a), z = -Math.cos(a);   // the middle of the picture is the front
+      // Behind the forehead the edge is a little higher, so that it goes over the tips of the ears and the sides of glasses
+      const arch = BUCKET_ARCH * (z < 0 ? mix(0.4, 1, smooth(Math.abs(x) / 0.75)) : 1) * smooth((v - 0.3) / 0.3);
       let r, y, slant;
       if (v <= 0.625) {
         let i = 0;
@@ -343,17 +349,24 @@ Object.assign(GARMENTS, {
         [r, y, slant] = [1, 2, 3].map((k) => mix(p[k], q[k], t));
         // Soft cloth never stands quite straight
         const soft = smooth((v - 0.05) / 0.2) * (1 - smooth((v - 0.5) / 0.1));
-        r += soft * (0.3 * Math.sin(a * 3 + v * 9 + 1) + 0.22 * Math.sin(a * 5 - v * 14));
+        r += soft * (0.2 * Math.sin(a * 3 + v * 9 + 1) + 0.15 * Math.sin(a * 5 - v * 14));
         y += (1 - smooth(v / 0.25)) * 0.25 * Math.sin(x * 4 + z * 3 + v * 9);
       } else {
-        const t = (v - 0.625) / 0.375, sideways = x * x, drop = mix(z < 0 ? front : back, sides, sideways);
-        r = 13.5 + wide * Math.sin(t * 1.35) / Math.sin(1.35);
-        y = 32 - drop * (0.35 * t + 0.65 * t * t) + t * t * (item.wave || 0.5) * (Math.sin(a * 4 + 0.6) + 0.6 * Math.sin(a * 7 + 2));
+        const t = (v - 0.625) / 0.375, sideways = x * x, drop = mix(z < 0 ? front : back, sides, sideways) + arch;
+        r = BUCKET_ROUND + wide * Math.sin(t * 1.35) / Math.sin(1.35);
+        y = 32 - drop * (0.1 * t + 0.9 * t ** 2.5) + t * t * (item.wave || 0.5) * (Math.sin(a * 4 + 0.6) + 0.6 * Math.sin(a * 7 + 2));
         slant = mix(1, 0.75, t);
       }
-      return [x * r, y - 2.4 * slant - z * r * 0.26 * slant + (1 - slant) * -0.6, 1.2 + z * r * 1.03];
+      return [x * r, y + arch - 2.4 * slant - z * r * 0.26 * slant + (1 - slant) * -0.6, 1.2 + z * r * 1.03];
     };
     hatPiece(group, sheetShape(112, 96, at, { round: true }), cloth);
+    // The sweatband inside reaches the head all around, also where that is narrower than the hat, like at the temples and the neck
+    const inside = new THREE.MeshStandardMaterial({ color: item.dark, roughness: 1, side: THREE.DoubleSide });
+    hatPiece(group, sheetShape(72, 5, (u, v) => {
+      const p = at(u, 0.625), t = v * 1.25 - 0.25, close = mix(1, 0.68, Math.max(0, t));   // first down to the skin, then inwards
+      const level = 29.75 - (p[2] - 1.2) * 0.252;
+      return [p[0] * close, t < 0 ? p[1] : level + 0.6 * Math.sqrt(t), 1.2 + (p[2] - 1.2) * close];
+    }, { round: true }), inside);
     // The rolled hem of the brim
     const hem = Array.from({ length: 73 }, (_, i) => at(i / 72, 1));
     hatPiece(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hem.slice(0, 72).map((p) => V(...p)), true), 144, 0.24, 6, true), new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.95 }));
@@ -363,7 +376,7 @@ Object.assign(GARMENTS, {
       return [x, y, z].map((v, k) => HOOD_MIDDLE[k] + (v / long) * far);
     };
     const chin = skin(0, -0.86, -0.5, 1.2);
-    for (const s of [-1, 1]) hatPiece(group, ropeAlong([[s * 12.4, 31.4, -1.2], skin(s, -0.12, -0.18, 0.7), skin(s * 0.85, -0.5, -0.3, 0.7), skin(s * 0.5, -0.8, -0.42, 0.8), chin], 0.32), cord);
+    for (const s of [-1, 1]) hatPiece(group, ropeAlong([[s * (BUCKET_ROUND - 0.6), 31.4, -1.2], skin(s, -0.12, -0.18, 0.7), skin(s * 0.85, -0.5, -0.3, 0.7), skin(s * 0.5, -0.8, -0.42, 0.8), chin], 0.32), cord);
     const toggle = hatPiece(group, new THREE.SphereGeometry(0.85, 14, 10), new THREE.MeshStandardMaterial({ color: "#17181a", roughness: 0.4 }));
     toggle.position.set(...chin);
     toggle.scale.set(1, 1.25, 0.9);
