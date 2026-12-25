@@ -945,4 +945,14 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // New versions of the game show up at once: see fresh.js. A game opened from a folder does not need it.
-if (navigator.serviceWorker && location.protocol.startsWith("http")) navigator.serviceWorker.register("fresh.js").catch(() => {});
+if (navigator.serviceWorker && location.protocol.startsWith("http")) {
+  const worker = navigator.serviceWorker;
+  // The big files have a stamp in index.html. The phone keeps those, so that the game opens fast after an update
+  const keepBig = () => {
+    const keep = [...document.querySelectorAll('[src*="?v="]')].map((e) => e.src);
+    if (worker.controller) worker.controller.postMessage({ keep });
+  };
+  worker.addEventListener("controllerchange", keepBig);   // the first visit, or a new fresh.js
+  worker.register("fresh.js").catch(() => {});
+  keepBig();
+}
