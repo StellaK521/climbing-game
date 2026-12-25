@@ -130,35 +130,45 @@ function straightenLegs(at) {
   return at;
 }
 
-// Lean arms for the fit guy. In the data his arms are nearly as thick at the elbow as at the shoulder, like a tube.
-// Each row is a place along the arm, and how much is left there of what is above, below, in front of and behind its middle.
-// Above is the outside of an arm that hangs down. The shoulder and the hand stay as they are.
-const LEAN_ARMS = [
-  [18, 1, 1, 1, 1],
-  [24, 0.95, 0.84, 0.92, 0.92],      // the round end of the shoulder
-  [30, 0.72, 0.76, 0.84, 0.9],       // goes in below it, with the triceps behind
-  [36, 0.66, 0.78, 0.94, 0.84],      // the biceps in front
-  [42, 0.68, 0.74, 0.79, 0.82],
-  [46, 0.72, 0.75, 0.69, 0.92],      // a slim elbow
-  [51, 0.8, 0.83, 0.78, 0.88],       // the thick part of the forearm
-  [57, 0.78, 0.82, 0.79, 0.82],
-  [64, 0.77, 0.79, 0.8, 0.77],
-  [71, 0.87, 0.9, 0.9, 0.87],        // and down to the wrist
-  [77, 1, 1, 1, 1],
-];
-function leanArms(at) {
-  for (let i = 0; i < SPOTS; i++) {
-    const x = Math.abs(at[i * 3]), k = LEAN_ARMS.findIndex((row) => x < row[0]);
-    if (k < 1) continue;
-    const on = smooth((mostlyOn(i, ...ARM_BONES) - 0.3) / 0.5), t = smooth((x - LEAN_ARMS[k - 1][0]) / (LEAN_ARMS[k][0] - LEAN_ARMS[k - 1][0]));
-    const [up, down, front, back] = [1, 2, 3, 4].map((n) => mix(LEAN_ARMS[k - 1][n], LEAN_ARMS[k][n], t));
-    const y = at[i * 3 + 1] - ARM_MIDDLE, z = at[i * 3 + 2], high = (y * y) / (y * y + z * z || 1);
-    const left = mix(1, mix(z < 0 ? front : back, y > 0 ? up : down, high), on);
-    at[i * 3 + 1] = ARM_MIDDLE + y * left;
-    at[i * 3 + 2] = z * left;
+// The fit guy has the arms of the ripped guy, a little thinner and without the lines between the muscles.
+// In the data his own arms are like tubes: nearly as thick at the elbow as at the shoulder.
+const FIT_ARMS = { size: 0.93, smooth: 14 };
+function fitArms(at) {
+  const ripped = Float32Array.from(unpack(Int16Array, BODY_DATA.at.male[3]), (v) => v * BODY_DATA.scale), { from, index } = bodyParts;
+  const bones = ["Left", "Right"].flatMap((s) => ["arm" + s, "fore" + s, "twist" + s, "turn" + s]);
+  const share = Float32Array.from({ length: SPOTS }, (_, i) => {
+    const x = Math.abs(at[i * 3]);
+    return smooth((mostlyOn(i, ...bones) - 0.3) / 0.6) * smooth((x - 16) / 12) * (1 - smooth((x - 68) / 9));   // the shoulder and the hand stay his own
+  });
+  const near = Array.from({ length: SPOTS }, () => new Set());
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) {
+    const p = from[index[i + k]], q = from[index[i + (k + 1) % 3]];
+    if (share[p] || share[q]) { near[p].add(q); near[q].add(p); }
+  }
+  // Every spot moves to the middle of the ones around it, and then nearly as far back, so that the lines go but the arm does not shrink
+  const arm = [...share.keys()].filter((i) => share[i]);
+  for (let step = 0; step < FIT_ARMS.smooth * 2; step++) {
+    const was = ripped.slice(), much = step % 2 ? -0.53 : 0.5;
+    for (const i of arm) for (let k = 0; k < 3; k++) {
+      let sum = 0;
+      for (const j of near[i]) sum += was[j * 3 + k];
+      ripped[i * 3 + k] += (sum / near[i].size - was[i * 3 + k]) * much;
+    }
+  }
+  // The middle of the arm, for each step along it
+  const middle = Array.from({ length: 90 }, () => [99, -99, 99, -99]);
+  for (const i of arm) for (let x = Math.round(Math.abs(ripped[i * 3])) - 2, n = 0; n < 5; n++, x++) {
+    const m = middle[clamp(x, 0, 89)], y = ripped[i * 3 + 1], z = ripped[i * 3 + 2];
+    m[0] = Math.min(m[0], y); m[1] = Math.max(m[1], y); m[2] = Math.min(m[2], z); m[3] = Math.max(m[3], z);
+  }
+  for (const i of arm) {
+    const x = clamp(Math.abs(ripped[i * 3]), 0, 88.9), a = middle[Math.floor(x)], b = middle[Math.floor(x) + 1];
+    for (let k = 0; k < 3; k++) {
+      const m = k && mix(a[k * 2 - 2] + a[k * 2 - 1], b[k * 2 - 2] + b[k * 2 - 1], x % 1) / 2, to = ripped[i * 3 + k];
+      at[i * 3 + k] = mix(at[i * 3 + k], k ? m + (to - m) * FIT_ARMS.size : to, share[i]);
+    }
   }
 }
-const ARM_MIDDLE = 3.8, ARM_BONES = ["Left", "Right"].flatMap((s) => ["arm" + s, "fore" + s, "twist" + s, "turn" + s]);
 
 // Characters whose whole body has another shape, with the same spots as the eight bodies
 const WHOLE_BODIES = { jay: JAY_DATA };
@@ -172,7 +182,7 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
-    if (sex === "male" && build === 2 && !whole) leanArms(at);
+    if (sex === "male" && build === 2 && !whole) fitArms(at);
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
     if (RESHAPED[face]) RESHAPED[face](at);
@@ -215,7 +225,8 @@ const bodyShape = (() => {
       for (let k = 0; k < 4; k++) pull[i + k] /= sum;
     }
     geometry.setAttribute("skinWeight", new THREE.BufferAttribute(pull, 4));
-    if (sex === "male" && build === 3) roundElbows(geometry);
+    const strong = sex === "male" && build >= 2 && !whole;
+    if (strong) roundElbows(geometry);
     // The ripped guy's arms have other shapes when they are lifted: to the side (left arm, right arm), and up (left arm, right arm)
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
@@ -244,7 +255,7 @@ const bodyShape = (() => {
       });
       return (hands = { list, side: list.map((i) => (at[from[i] * 3] > 0 ? 1 : 0)), relaxed: ways[0], open: ways[1] });
     };
-    return (made[key] = { key, who, build, headSize, headDown, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
+    return (made[key] = { key, who, build, strong, headSize, headDown, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
   };
 })();
 
@@ -518,9 +529,10 @@ function skinWeights(body) {
 
 // A top changes with the arms in it: see "lifted" in bodyShape()
 function liftSleeves(garment, body) {
+  if (body.strong) roundElbows(garment);   // sleeves bend like the arms in them
   if (!body.lifted) return;
   skinWeights(body);
-  roundElbows(garment);
+  if (!body.strong) roundElbows(garment);
   const { rest, position, normal } = garment.attributes, n = position.count, moves = body.lifted.map(() => new Float32Array(n * 3));
   for (let i = 0; i < n; i++) {
     const x = rest.array[i * 3], y = rest.array[i * 3 + 1], z = rest.array[i * 3 + 2];
