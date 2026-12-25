@@ -49,7 +49,11 @@ const BOOSTS = [
     start() {},
   },
 ];
-const boostById = (id) => BOOSTS.find((b) => b.id === id);
+// These are only in the chests of a race, never in the shop. "keep": she keeps it until she uses it, so it has no time
+const RACE_BOOSTS = [
+  { id: "lasso", name: "Lasso", get text() { return hint("A lasso! Press F to catch the player above you", "A lasso! Tap its button to catch the player above you"); }, keep: true, start: () => lasso.get() },
+];
+const boostById = (id) => [...BOOSTS, ...RACE_BOOSTS].find((b) => b.id === id);
 const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
 
 const ownsBoost = (b) => !b.price || save.boostsBought.includes(b.id);
@@ -100,11 +104,12 @@ function clearBoosts() {
   game.opening = null;   // { chest, t } while she opens a chest
   game.bounce = null;    // { chest, t, to, step } while she jumps off a trampoline
   clearParachute();
+  lasso.reset();
 }
 
 function startBoost(id) {
   const b = boostById(id);
-  boosts[id] = boostPower(id);
+  if (!b.keep) boosts[id] = boostPower(id);
   b.start();
   say(b.text);
   sound.boost();
@@ -116,7 +121,7 @@ function startBoost(id) {
 const allChests = () => [...tree.platforms, ...tree.juts].flatMap(chestsOn);
 const chestHere = () => {
   const { deck, under, a, rad } = game.at;
-  if (game.over || game.aim || game.opening || game.bounce) return null;
+  if (game.over || game.aim || game.opening || game.bounce || lasso.holds()) return null;
   // On top of a thick branch or a rock she has one hand free for it
   if (game.mode === "hold" && under) return standsOnJut() ? chestsOn(under).find((c) => !c.open) || null : null;
   if (game.mode !== "platform") return null;
@@ -149,7 +154,7 @@ function updateBoosts(dt) {
     const { chest } = opening;
     if (opening.t > 0.32 && !chest.open) {
       const some = save.boosts.filter((id) => (!chest.loose || !boostById(id).inPlace) && !(onCap() && ["magnet", "double"].includes(id)));   // no trampoline on a branch, and nothing for coins where there are none
-      Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(game.at.deck) : some[Math.floor(Math.random() * some.length)] });
+      Object.assign(chest, { open: true, t: 0, boost: race.on ? raceBoost(chest) : some[Math.floor(Math.random() * some.length)] });
       sound.chest();
     }
     if (opening.t > 1.05) game.opening = null;
@@ -164,6 +169,7 @@ function updateBoosts(dt) {
     }
   }
   updateBounce(dt);
+  lasso.update(dt);
   for (const id in boosts) {
     if (boosts[id] <= 0 || game.over || !boostById(id).runs()) continue;
     boosts[id] -= dt;
@@ -405,6 +411,7 @@ function drawPrompt(spot, key, words) {
 }
 function drawBoosts() {
   drawDoubleCoins();
+  lasso.drawButton();
   const chest = chestHere();
   if (chest && !touch.on) {   // on a touch screen there is a button for it
     const s = flat({ a: chest.a, rad: chest.rad, h: chest.h + 62 });

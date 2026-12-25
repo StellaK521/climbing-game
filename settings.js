@@ -105,6 +105,8 @@ const SETTINGS = {
   platformGapEnd: 42,
 
   chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
+  raceChests: 2,           // races: how many chests every platform has
+  raceBranchChests: 0.6,   // races: how often there is one on a thick branch too (0 to 1)
 
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
   // two upgrades of that boost get the next one. In races everyone has the first.
@@ -120,6 +122,9 @@ const SETTINGS = {
   trampolineMetres: [10, 14, 18, 22],   // trampoline: how high it throws you (10 is about five holds). The next platform is 24 or more up, and she cannot go through it
   boostPrices: [10, 15, 60, 90, 200, 250],   // what the six upgrades of a boost cost, the same for each boost
   upgradesPerBoostLevel: 2,
+
+  lassoMetres: 30,         // lasso (only in races): how far away the player above her can be
+  lassoStrength: 0.4,      // and how much of a full bar she has at least when it has pulled her up
 
   ladderChance: 0.6,       // how often there is a ladder between two platforms (0 to 1)
   ladderSpeed: 0.24,       // seconds for each rung

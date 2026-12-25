@@ -20,6 +20,9 @@ const jutHalf = () => (onRock() ? 60 : 50);   // half as wide as the part that s
 
 // ---------- Planning ----------
 
+// A small chest on top, on the left (-1) or the right (1)
+const chestOnJut = (jut, side) => ({ a: jut.a + (side * 37) / R, rad: jut.out - 16, h: jut.h - 1, size: 0.7, loose: true });
+
 // The edge of a jut and the hold above it. "addHold" is the one of the tree or the cliff.
 function planJut(a, h, addHold, points) {
   const rock = Math.max(...[-20, 0, 20].map((x) => trunkRadius(a + x / R, h - 6))), half = jutHalf();
@@ -364,7 +367,7 @@ function startPress(dt) {
   const { at } = game;
   game.hung = at.over && game.mode === "hold" && game.swing <= 0 ? (game.hung || 0) + dt : 0;
   if (at.over && at.jut.big && game.hung < SETTINGS.capRoofSeconds) return;   // she hangs under the big roof for a moment
-  if (!at.over || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
+  if (!at.over || lasso.holds() || game.mode !== "hold" || game.over || game.aim || game.swing > 0 || waitsForSwipe()) return;
   const there = body.hands.every((w, i) => w.p.distanceTo(lipGrip(at.jut, i, _grip)) < 12);
   if (!there && game.holdLeft > 0.88) return;
   game.move = { to: at.over, from: at, t: 0, hand: 1 - game.hand, caught: true, spot: gripPoint(at.over), dyno: false, seconds: SETTINGS.pressSeconds, handFrom: body.hands[1 - game.hand].p.clone() };

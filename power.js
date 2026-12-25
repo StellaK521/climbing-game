@@ -29,6 +29,7 @@ const superPower = (() => {
   // ---------- Starting and stopping ----------
 
   function use() {
+    if (lasso.holds()) return;
     if (game.mode === "rest") { if (me.state === "resting") climbOn(); return; }   // pressed again: climb on
     if (!has() || me.ready < 1 || game.over) return;
     if (kind() === "remote") { if (remote.use()) me.ready = 0; return; }

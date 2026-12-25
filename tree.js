@@ -130,6 +130,7 @@ const CHEST = { wide: 50, deep: 32, high: 21 };
 // How far out a chest is: against the bark or the rock
 const chestRad = (a, h) => CHEST.deep / 2 + 4 + Math.max(...[-24, 0, 24].flatMap((x) => [4, 20].map((y) => trunkRadius(a + x / R, h + y))));
 function planChest(deck, spots) {
+  if (race.on) { planRaceChests(deck, spots); return; }
   const luck = makeRandom(deck.seed + 7), last = tree.chests;
   let chest = luck() < SETTINGS.chestChance;
   if (last.length === 3 && last.every((c) => c === last[0])) chest = !last[0];   // at most three the same in a row
@@ -139,6 +140,18 @@ function planChest(deck, spots) {
   chest = chest && !deck.top && places.length > 0;
   tree.chests = [...last, chest].slice(-3);
   if (chest) deck.chest = places[Math.floor(luck() * places.length)];
+}
+
+// In a race every platform has a few, on different sides, and many of the thick branches have a small one. There are also
+// more where nobody expects them, because all players open their own chests
+function planRaceChests(deck, spots) {
+  const luck = makeRandom(deck.seed + 7), places = spots.map((a) => ({ a, rad: chestRad(a, deck.h), order: luck() })).filter((p) => p.rad < R + 30);
+  const [first, ...more] = places.sort((p, q) => p.order - q.order).slice(0, SETTINGS.raceChests).map(({ a, rad }) => ({ a, rad }));
+  if (first) Object.assign(deck, { chest: first, more });
+}
+function planBranchChest(jut) {
+  const luck = makeRandom(jut.seed + 3);
+  if (luck() < SETTINGS.raceBranchChests) jut.more = [chestOnJut(jut, luck() < 0.5 ? -1 : 1)];
 }
 
 // The two vines that wind around the whole trunk
@@ -428,6 +441,7 @@ function addSection() {
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
   tree.goats.push(...section.goats);
   tree.top = section.to;
+  if (race.on) section.juts.forEach(planBranchChest);
   section.model = onGym() ? gym.makeModel(section) : onRock() ? makeCliffModel(section) : makeSectionModel(section);
   if (section.finish) addTape(section);   // see race.js
   tree.sections.push(section);

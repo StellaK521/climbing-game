@@ -1115,6 +1115,8 @@ function updateClimber(dt) {
     return;
   } else if (mode === "chute") {
     updateChute(dt);   // see parachute.js
+  } else if (mode === "lasso") {
+    lasso.fly(dt);   // see lasso.js
   } else if (mode === "swept") {
     // Hanging from the claws of the dragon
     const e = game.dragon, low = DRAGON_HANG;
@@ -1128,6 +1130,7 @@ function updateClimber(dt) {
 
   if (onCap() && ["hold", "reach", "dyno", "chute", "swept"].includes(mode) || mode === "mantle" && chest.p.y < move.to.h) besideLedges();
   remote.pose();   // the hand with the controller
+  lasso.pose();    // and the one that throws a lasso
   easeJams(dt);
   easeFlat(dt);
   const pull = mode === "mantle" ? 0 : clamp((chest.p.x - hips.p.x) * -0.02, -0.45, 0.45);
@@ -1242,6 +1245,7 @@ function holdsOn(side) {
   const { move, aim } = game, mode = remote.poseMode(), lead = side === leadHand();
   if (remote.loose(side) > 0.6) return true;   // the controller
   if (icePicks.shown()) return true;   // an ice pick
+  if (mode === "lasso" || lasso.hand(side)) return true;   // the rope
   if (mode === "rest") return lead || superPower.freeHolds();
   if (mode === "hold") {
     if (lead) return true;
@@ -1298,7 +1302,7 @@ function drawClimberModel() {
   modelTime = view.time;
   turnInShop(step);
   icePicks.update(step);
-  const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept" || mode === "press" || mode === "rest", mantling = mode === "mantle" && Boolean(game.move);
+  const climbing = mode === "hold" || mode === "reach" || mode === "dyno" || mode === "swept" || mode === "press" || mode === "rest" || mode === "lasso", mantling = mode === "mantle" && Boolean(game.move);
   const facing = front ? Math.PI + game.spinView : mode === "rest" ? superPower.turn() : mantling ? mantleTurn() : 0;   // she faces you on the title screen and the podium
   body.turn += (facing - body.turn) * (step ? 1 - Math.exp(-9 * step) : 1);
   if (front) body.turn = facing;
