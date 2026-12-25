@@ -399,7 +399,7 @@ const JEWELS = {
   // The holes are where the ears of the girl's head are, so the rings go in at the front and come out behind.
   earrings: {
     on: "head",
-    make: ({ headSize }) => {
+    make: ({ headSize, headDown }) => {
       const group = new THREE.Group(), side = new THREE.Vector3(), up = new THREE.Vector3(), front = new THREE.Vector3(), turned = new THREE.Matrix4();
       // "hang" is the way from the hole to the middle of the ring, and "turn" how far its outside is turned to the front
       const hoop = (s, hole, hang, turn, radius, thick) => {
@@ -414,8 +414,8 @@ const JEWELS = {
         hoop(s, [7.5, 20.85, -2.3], [-0.75, 0.66], 0, 0.62, 0.11);
         hatPiece(group, new THREE.SphereGeometry(0.3, 12, 10), GOLD).position.set(s * 8.1, 21.5, -1.8);
       }
-      // They grow with the head
-      group.children.forEach((m) => { HEAD_FROM.forEach((v, k) => m.position.setComponent(k, mix(v, m.position.getComponent(k), headSize))); m.scale.setScalar(headSize); });
+      // They grow and come down with the head
+      group.children.forEach((m) => { HEAD_FROM.forEach((v, k) => m.position.setComponent(k, mix(v, m.position.getComponent(k), headSize))); m.position.y -= headDown; m.scale.setScalar(headSize); });
       return group;
     },
   },
