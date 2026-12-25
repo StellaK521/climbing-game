@@ -52,9 +52,21 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
   });
 }
 
-// Faces that are not the ordinary one, for characters. Each line moves the skin around a spot, on both sides of the face:
+// How the faces in body-data.js are changed, for the girl, the boy and some characters. Each line moves the skin around a spot, on both sides of the face:
 // [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
 const FACES = {
+  // The girl and the boy keep their own features. Their eyes are a little more open, as everyone's are
+  girl: [
+    [[2.95, 22.7, -11.2], 0.9, [0, -0.13, 0]],
+    [[2.95, 25.5, -11.6], 0.9, [0, 0.17, 0]],
+    [[6.4, 19, -8.2], 3.6, [-0.55, 0, 0.1]],          // slimmer cheeks and jaw, so that the bigger head does not look chubby
+    [[5.6, 15.4, -6.5], 3.4, [-0.4, 0.1, 0]],
+    [[7.6, 18, -4.5], 2.6, [-0.25, 0, 0]],
+  ],
+  boy: [
+    [[3.2, 22.6, -13], 0.95, [0, -0.16, 0]],
+    [[3.2, 25.2, -13.4], 1, [0, 0.32, 0]],
+  ],
   nishka: [
     [[0, 25.4, -12.7], 1.6, [0, 0, 0.35]],            // a strong nose, that goes in beside the eyes
     [[0, 22.9, -13.5], 1.3, [0, 0, -0.35]],           // comes out in a straight line below them
@@ -82,17 +94,19 @@ const FACES = {
     [[10, 20.8, -1.5], 2.2, [-0.7, 0, 0]],
   ],
 };
-// Characters with a bigger head. It grows from the top of the neck, so the chin stays where it is
-const HEAD_SIZE = { nishka: 1.2 }, HEAD_FROM = [0, 13, 0];
-function growHead(at, size) {
+// Bigger heads, so that everyone's is about as big as Jay's. They grow from the top of the neck, so the chin stays where it is.
+// The girl and the boy have one number for each build. The ripped guy grows more: his head is smaller in body-data.js.
+const HEAD_SIZE = { nishka: 1.2, girl: [1.2, 1.2, 1.2, 1.2], boy: [1.13, 1.13, 1.13, 1.35] }, HEAD_FROM = [0, 13, 0];
+function growHead(at, size, collar) {
   for (let i = 0; i < at.length; i += 3) {
     // After the spots of the skin come some inside the head and neck, that hold the eyes. Those have no bones
-    const share = i < SPOTS * 3 ? onHead[i / 3] : smooth((at[i + 1] - 8) / 6);
+    const share = i < SPOTS * 3 ? onHead[i / 3] * (collar ? smooth((at[i + 1] - 7) / 5) : 1) : smooth((at[i + 1] - 8) / 6);   // collar: stay as slim as before in there
     for (let k = 0; k < 3; k++) at[i + k] += (at[i + k] - HEAD_FROM[k]) * (size - 1) * share;
   }
 }
-// Characters with a shorter neck: the head comes down by this much, and the neck is pressed together under it
-const NECK_SHORTER = { nishka: 4 };
+// Shorter necks: the head comes down by this much, and the neck is pressed together under it
+const NECK_SHORTER = { nishka: 4, girl: [1.5, 2.5, 4, 3.4], boy: [0, 0, 0, 0] };
+const forBuild = (numbers, build) => (Array.isArray(numbers) ? numbers[build] : numbers);
 function lowerHead(at, down) {
   for (let i = 0; i < at.length; i += 3) at[i + 1] -= down * Math.max(smooth((at[i + 1] - 3) / 11), i < SPOTS * 3 ? onHead[i / 3] : 0);
 }
@@ -102,14 +116,17 @@ const RESHAPED = {};
 const LIFTED = {};
 // And marks on the skin, such as stubble: a function that adds them to the material. "paint" in own says how strong they are
 const PAINTED = {};
-function shapeFace(at, face) {
+// like: the body that the lines were written for, if that is another build. size: how big this head is next to that one
+function shapeFace(at, face, like, size = 1) {
+  const spots = like || at;
   for (let i = 0; i < at.length; i += 3) {
-    const [x, y, z] = [at[i], at[i + 1], at[i + 2]], s = x < 0 ? -1 : 1;
-    if (y < 11 || Math.abs(x) > 12) continue;
+    const [x, y, z] = [spots[i], spots[i + 1], spots[i + 2]], s = x < 0 ? -1 : 1;
+    if (y < (like ? 8 : 11) || Math.abs(x) > 12) continue;
+    const share = like ? size * smooth((y - 8) / 4) : 1;   // nothing on the neck
     for (const [[mx, my, mz], wide, move] of FACES[face]) {
       // Both sides pull in the middle, so that nothing jumps there
       for (const side of mx ? [1, -1] : [1]) {
-        const w = Math.exp(-((x * s - mx * side) ** 2 + (y - my) ** 2 + (z - mz) ** 2) / (wide * wide));
+        const w = Math.exp(-((x * s - mx * side) ** 2 + (y - my) ** 2 + (z - mz) ** 2) / (wide * wide)) * share;
         if (w < 0.002) continue;
         at[i] += s * side * move[0] * w; at[i + 1] += move[1] * w; at[i + 2] += move[2] * w;
       }
@@ -178,7 +195,7 @@ function fitShape(at) {
 const WHOLE_BODIES = { jay: JAY_DATA };
 
 // One body: who is "girl" or "boy", and build is a number from 0 (fat) to 3 (ripped).
-// face is one of FACES, or nothing for the ordinary face.
+// face is the face of a character, or nothing for the girl's and the boy's own.
 const bodyShape = (() => {
   const made = {};
   return (who, build, face = "") => {
@@ -189,10 +206,12 @@ const bodyShape = (() => {
     if (sex === "male" && build === 2 && !whole) fitShape(at);
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
+    const own = face || who, before = ordinary || at.slice();   // own: whose face it is
+    if (!face) shapeFace(at, who, Float32Array.from(unpack(Int16Array, BODY_DATA.at[sex][2]), (v) => v * BODY_DATA.scale), who === "boy" && build === 3 ? 0.83 : 1);
     if (RESHAPED[face]) RESHAPED[face](at);
-    const headSize = HEAD_SIZE[face] || 1;
-    if (headSize !== 1) growHead(at, headSize);
-    const headDown = NECK_SHORTER[face] || 0;
+    const headSize = forBuild(HEAD_SIZE[own], build) || 1;
+    if (headSize !== 1) growHead(at, headSize, !face);
+    const headDown = forBuild(NECK_SHORTER[own], build) || 0;
     if (headDown) lowerHead(at, headDown);
     const a = V(), b = V(), c = V();
     const normalsOf = (at) => {
@@ -235,7 +254,7 @@ const bodyShape = (() => {
     if (build === 3 && BODY_DATA.lifted[sex]) {
       const change = (to, was, size) => [-1, 1].map((side) => new THREE.BufferAttribute(spread(to.map((v, i) => (at[i - (i % 3)] * side > 0 ? (v - was[i]) * size : 0)), 3, Float32Array), 3));
       const shapes = made[key + "lifted"] = BODY_DATA.lifted[sex].map((words) => straightenLegs(Float32Array.from(unpack(Int16Array, words), (v) => v * BODY_DATA.scale)));
-      if (ordinary) for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] = at[i] + (to[i] - ordinary[i]) * (LIFTED[face] ?? 1);   // the same change for the lifted arms
+      for (const to of shapes) for (let i = 0; i < to.length; i++) to[i] = at[i] + (to[i] - before[i]) * (LIFTED[face] ?? 1);   // the same change for the lifted arms
       geometry.morphAttributes.position = shapes.flatMap((to) => change(to, at, SIZE));
       geometry.morphAttributes.normal = shapes.flatMap((to) => change(normalsOf(to), normal, 1));
       geometry.morphTargetsRelative = true;
@@ -325,6 +344,12 @@ const skinMaterial = (() => {
 
 // ---------- Things that sit on the head: eyes, eyebrows, eyelashes and hair ----------
 
+// What else the girl's and the boy's faces have. Characters have their own, see "own" in characters.js.
+// lipsTo: the colour that the lips go to from the colour of the skin, and how far
+const CLIMBER_FACES = {
+  girl: { browsFull: 1.15, lashes: 1.12, lashesSide: 0.9, softNose: 0.4, lipsTo: ["#c44a60", 0.35] },
+  boy: { browsFull: 1.2, lashes: 0.9, lashesSide: 0.6, softNose: 0.4, lipsTo: ["#b8565a", 0.22] },
+};
 // Makes eyelashes longer: what is far from the middle of the eye moves out. The roots stay where they are.
 // sides: the same for the upper ones at the outer corners of the eyes
 function longLashes(body, times, sides = times) {
