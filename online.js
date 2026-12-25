@@ -1,17 +1,18 @@
-// Player accounts, with Supabase. A player can log in with Google, and then the account keeps a copy of the progress, the same
+// Player accounts, with Supabase. A player can log in with Google or with a code sent by email, and then the account keeps a copy of the progress, the same
 // on every device. The browser always has its own copy too, so the game works the same without a connection or an account.
 //
 // Who only wants to be on a leaderboard does not have to log in: they get a guest account, made the first time it is needed.
 // When they log in later it becomes their real account. Nothing is sent for a player who does neither.
 
 const online = (() => {
-  const { url, key, google } = SETTINGS.online, on = Boolean(url && key);
+  const { url, key, google, email } = SETTINGS.online, on = Boolean(url && key);
   const ACCOUNT_KEY = "dyno-dash-account", NOTE_KEY = "dyno-dash-online", LINKING_KEY = "dyno-dash-linking";
   let client = null, user = null, busy = false, again = false, timer = 0, changes = 0, trouble = "", leaving = false;
 
   const canStore = (() => { try { localStorage.setItem(NOTE_KEY + "-test", "1"); localStorage.removeItem(NOTE_KEY + "-test"); return true; } catch (e) { return false; } })();
   // Google does not open inside another page, or from a file on the computer
-  const canLogIn = on && google && canStore && window.top === window && location.protocol.startsWith("http");
+  const canGoogle = on && google && canStore && window.top === window && location.protocol.startsWith("http");
+  const canMail = on && email && canStore, canLogIn = canGoogle || canMail;
 
   // What this browser knows about the online copy: whose it is, which version was here last, and if there is something new to send
   const note = () => ({ user: null, version: 0, changed: true, ...JSON.parse(localStorage.getItem(NOTE_KEY)) });
@@ -129,7 +130,8 @@ const online = (() => {
 
   // ---------- The Account window ----------
 
-  const box = $("account"), words = $("account-words"), log = $("account-log");
+  const box = $("account"), words = $("account-words"), log = $("account-log"), mail = $("account-mail"), code = $("account-code");
+  let asked = null;   // the address that a code was sent to, and what kind of code it is
   const isOpen = () => box.classList.contains("show");
   const close = () => box.classList.remove("show");
   function draw() {
@@ -138,7 +140,12 @@ const online = (() => {
     for (const b of document.querySelectorAll("[data-account]")) b.hidden = !canLogIn;
     $("account-who").textContent = known() ? `You are logged in as ${user.email}. Your progress is saved in your account.`
       : "Log in to keep your coins, clothes, upgrades and best climbs safe, and to play on with them on any device.";
+    if (asked && !known()) $("account-who").textContent = `We sent a code to ${asked.email}. Type it here. It can take a minute, and it may be in your spam.`;
     log.textContent = known() ? "Log out" : "Continue with Google";
+    log.hidden = !known() && (Boolean(asked) || !canGoogle);
+    mail.hidden = !canMail || known() || Boolean(asked);
+    mail.querySelector("label").textContent = canGoogle ? "Or use your email address" : "Your email address";
+    code.hidden = known() || !asked;
     words.textContent = trouble;
   }
   function open() { trouble = ""; draw(); box.classList.add("show"); }
@@ -158,6 +165,48 @@ const online = (() => {
     log.disabled = false;
   }
 
+  // By email: first the address, then the code that was sent there
+  function whatWentWrong(e) {
+    if (e.status === 429) return "Too many tries. Wait a minute and try again.";
+    if (e.code === "otp_expired") return "That code is not right, or it is too old.";
+    if (["validation_failed", "email_address_invalid"].includes(e.code)) return "Check your email address.";
+    return "That did not work. Check your connection and try again.";
+  }
+  async function submit(form, work) {
+    const button = form.querySelector("button");
+    if (button.disabled) return;
+    button.disabled = true;
+    trouble = "";
+    try { await connect(); await work(form.querySelector("input").value.trim()); } catch (e) { trouble = whatWentWrong(e); }
+    button.disabled = false;
+    draw();
+  }
+  const sendCode = async (address) => {
+    let type = "email";
+    if (await whoIsIt() && user.is_anonymous) {
+      // The guest account gets this address. If the address already plays, they log in to that account instead
+      const { error } = await client.auth.updateUser({ email: address });
+      if (!error) type = "email_change";
+      else if (error.code !== "email_exists") throw error;
+    }
+    if (type === "email") {
+      const { error } = await client.auth.signInWithOtp({ email: address });
+      if (error) throw error;
+    }
+    asked = { email: address, type };
+    code.reset();
+  };
+  const useCode = async (typed) => {
+    const { error } = await client.auth.verifyOtp({ ...asked, token: typed.replace(/\s/g, "") });
+    if (error) throw error;
+    asked = null;
+    await whoIsIt();
+    sound.buy();
+    sync();
+  };
+  mail.onsubmit = (e) => { e.preventDefault(); submit(mail, sendCode); };
+  code.onsubmit = (e) => { e.preventDefault(); submit(code, useCode); };
+
   // The progress stays in the account, and the next player here starts fresh
   async function logOut() {
     log.disabled = true;
@@ -175,6 +224,7 @@ const online = (() => {
   $("account-close").onclick = close;
   box.querySelector("[data-code]").addEventListener("click", close);   // save-code.js opens its own window
   log.onclick = () => { log.blur(); sound.tick(); if (known()) logOut(); else logIn(); };
+  $("account-other").onclick = () => { sound.tick(); asked = null; trouble = ""; draw(); };
   // While it is open, keys are not for the game
   for (const type of ["keydown", "keyup"]) document.addEventListener(type, (e) => {
     if (!isOpen()) return;
