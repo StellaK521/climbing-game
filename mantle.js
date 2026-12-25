@@ -12,6 +12,16 @@ const MANTLE = [
 const FOOT_UP = 0.48, FOOT_DOWN = 0.64;   // when the first foot goes up to the edge, and when it is there
 const _edge = V(), _stand = V(), _far = V();
 
+// She hangs from the edge until she goes up. With keys that is right away, and so it is on a touch screen, except for
+// the first mantle of every climb: that one waits for a swipe up, see waitsForSwipe() in juts.js
+function startMantle() {
+  const { move } = game;
+  if (!move || !move.waits || game.over || waitsForSwipe(move.to)) return;
+  move.waits = false;
+  if (touch.swiped === move.to) game.mantled = true;   // the way up a ladder ends with a mantle too, but nobody has to swipe there
+  touch.swiped = null;
+}
+
 // Where the edge is that she climbs over: the end of a ledge, or the first whole plank beside a gap
 function edgeAngle(p) {
   if (p.deck.ledge) return p.side > 0 ? p.deck.lo : p.deck.hi;
@@ -53,6 +63,7 @@ function mantlePose(dt) {
   // She starts from wherever she was hanging
   _hang.set(_stand.x * smooth((t - 0.66) / 0.34) - side * 7 * over, mantleRow(t, 1), mantleRow(t, 2));
   if (!move.off) move.off = toEdge(_far.copy(chest.p), turn).clone().sub(_hang);
+  if (move.waits) move.off.multiplyScalar(Math.exp(-3 * dt));   // while she waits she comes to hang straight below the edge
   _hang.addScaledVector(move.off, 1 - smooth(t / 0.28));
   const lean = mantleRow(t, 3);
   _w.set(_hang.x + side * 5 * over, _hang.y - 44 * Math.cos(lean), _hang.z + 44 * Math.sin(lean));
