@@ -90,6 +90,7 @@ const SETTINGS = {
     url: "https://tnhtbtjnfgtbaysikpee.supabase.co",
     key: "sb_publishable_eXrSKZV6k8hbkfn2TKORaA_ucZiPXoO",
     google: false,         // true = players can log in with Google, once that is set up in Supabase
+    email: false,          // true = players can log in with a code sent to their email address, once Supabase has a mailbox to send from
   },
 
   // Warmth on the snowy mountain. Without any left you freeze, and fall.

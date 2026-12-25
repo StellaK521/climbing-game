@@ -44,7 +44,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and strength has six tiers: every two open the next build. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. The boy can also go shirtless. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
-- **Account** on the start screen logs in with Google and keeps your progress there, the same on every device. It shows up once `online` in `settings.js` is filled in
+- **Account** on the start screen logs in with Google, or with a code sent by email, and keeps your progress there, the same on every device. It shows up once `google` or `email` is true under `online` in `settings.js`
 - **Save code** (on the start screen, or under Account) turns your progress into a code. Paste it on another device to go on there
 - The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
 
@@ -126,7 +126,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
-| `online.js` | Player accounts and everything else that asks Supabase: logging in with Google, and a copy of the progress in the account |
+| `online.js` | Player accounts and everything else that asks Supabase: logging in with Google or by email, and a copy of the progress in the account |
 | `supabase/setup.sql` | Makes the tables and rules in the Supabase project. After a change, run it there again: SQL Editor > New query > paste > Run |
 | `.github/workflows/keep-awake.yml` | Asks the database something three times a day, because Supabase pauses free projects after a week without use |
 | `share.js` | The share button on the start screen: copies the address of the game |
