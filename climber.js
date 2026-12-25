@@ -85,17 +85,22 @@ function makeModel() {
   }
 
   // Arms that hang down, point to the side or point up each have their own shape. A bent arm on the way is shaped like a lifted one.
+  // An arm that does not have to reach far is short, and then its muscles would look too big when it is lifted: see SLIM_ARMS in bodies.js.
   const _up = V();
   function liftArms() {
-    if (!shape.lifted) return;
     SIDES.forEach((name, i) => {
+      const arm = bones["arm" + name], short = shape.slim ? smooth((1 - arm.scale.x) / 0.29) : 0;
       _way.set(i ? 1 : -1, 0, 0);
-      const up = _up.copy(_way).applyQuaternion(bones["arm" + name].quaternion).dot(UP.clone().applyQuaternion(bones.chest.quaternion));
+      const up = _up.copy(_way).applyQuaternion(arm.quaternion).dot(UP.clone().applyQuaternion(bones.chest.quaternion));
       const bent = 1 - _up.dot(_way.applyQuaternion(bones["fore" + name].quaternion));   // 0 is straight, 1 is a right angle
       const lifted = Math.max(smooth((up + 0.75) / 0.65), 0.75 * smooth((bent - 0.25) / 0.6)), high = smooth((up - 0.15) / 0.6);
+      const slim = short * smooth((up + 0.75) / 0.8);
+      for (const part of ["arm", "elbow", "fore", "twist", "turn"]) bones[part + name].scale.y = bones[part + name].scale.z = slim ? mix(1, shape.slim[part] || shape.slim.fore, slim) : 1;
+      if (!shape.lifted) return;
+      const much = shape.slim ? mix(1, shape.slim.swell, short) : 1;
       for (const m of [skin, worn.top, ...(worn.top ? worn.top.children : [])]) {
         const how = m && m.morphTargetInfluences;
-        if (how && how.length) { how[i] = lifted * (1 - high); how[i + 2] = high; }
+        if (how && how.length) { how[i] = lifted * (1 - high) * much; how[i + 2] = high * much; }
       }
     });
   }
@@ -900,6 +905,22 @@ function hangingHand(side, s) {
 // Where a hand is when it rests on the hip
 const handOnHip = (side, z, out) => out.set(body.chest.p.x + side * (isGirl() ? 27 : 31), body.hips.p.y + (isGirl() ? 8 : 1), z + 2);
 
+// Where the right hand is in a wave. The girl's arms are shorter, so her hand stays closer: otherwise her arm would stretch at each swing
+const wavingHand = (t, z, out) => {
+  const long = armRelaxed() / ARM_RELAXED, shoulder = isGirl() ? 14 : 15.5;
+  return out.set(body.chest.p.x + shoulder + (31.5 + Math.sin(t * 8) * 9) * long, body.chest.p.y + 10 + 36 * long, z + 16);
+};
+
+// The hand goes up in a curve in front of her, so that the elbow stays low on the way. "much" goes from 0 (where it rests) to 1
+const _wave = V();
+function liftToWave(rest, t, z, much) {
+  wavingHand(t, z, _wave);
+  const curve = Math.sin(much * Math.PI) * armRelaxed() / ARM_RELAXED;
+  rest.lerp(_wave, much).x += curve * 4;
+  rest.z += curve * 22;
+  return rest;
+}
+
 const _aim = V(), _hang = V(), _grip = V(), _reach = V(), _spot = V();
 
 function updateClimber(dt) {
@@ -929,9 +950,7 @@ function updateClimber(dt) {
     } else {
       if (!isGirl()) follow(hands[0], hangingHand(-1, s), 9, dt);
       else follow(hands[0], handOnHip(-1, s.z, _w), 9, dt);
-      const wave = Math.sin(view.time * 0.9) > 0.1;
-      if (wave) follow(hands[1], _w.set(chest.p.x + 47 + Math.sin(view.time * 8) * 9, chest.p.y + 46, s.z + 16), 9, dt);
-      else follow(hands[1], handOnHip(1, s.z, _w), 7, dt);
+      follow(hands[1], liftToWave(handOnHip(1, s.z, _w), view.time, s.z, smooth((Math.sin(view.time * 0.9) - 0.1) / 0.4)), 12, dt);
     }
   } else if (inCrack()) {
     mode === "hold" ? crackHang(dt) : crackClimb(dt);   // see cracks.js
@@ -1356,7 +1375,12 @@ function drawClimberModel() {
       const up = smooth(_dir.y * 1.5 - 0.1) * smooth(1.35 + _dir.x * s * 2);
       _w.set(s * mix(0.35, 1, up), mix(-1, -0.45, up), mix(-0.3, 0.05, up));
     }
-    if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
+    // While a hand goes up to wave, the elbow stays beside the ribs, and goes out when the hand is above the shoulder
+    if (front) {
+      const up = w.p.y - h.y;
+      _w.lerp(_t.set(s * 0.3, -0.6, turned), 1 - smooth((w.p.y - c.y + 5) / 45)).lerp(_t.set(s * 0.9, 0.1, 0.8 * turned), 1 - smooth((up - 9) / 9));
+    }
+    else if (!climbing && w.p.y < c.y) _w.set(s * 0.9, 0.1, 0.8 * turned);
     if (mode === "rest" && superPower.loose(side)) superPower.elbow(_w);
     const clap = body.clap && body.clap[side];
     if (clap) _w.set(s * 0.55, -1, -0.5);   // elbows down, beside the ribs

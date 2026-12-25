@@ -137,7 +137,7 @@ const summit = (() => {
     hands.forEach((w, i) => {
       const side = i ? 1 : -1;
       if (how === "cheer" || how === "up") _goal.set(chest.p.x + side * (40 + Math.sin(t * 5 + i) * 3), chest.p.y + 62 + Math.sin(t * 6) * 4, s.z + 6);
-      else if (how === "wave" && i) _goal.set(chest.p.x + 47 + Math.sin(t * 8) * 9, chest.p.y + 46, s.z + 16);
+      else if (how === "wave" && i) wavingHand(t, s.z, _goal);
       else if (how === "open") _goal.set(s.x + (i ? 58 : 38), s.h + 62, s.z + (i ? 24 : 34));   // on the lid
       else _goal.set(chest.p.x + side * 31, chest.p.y - 46, s.z + 5);
       follow(w, _goal, 11, dt);

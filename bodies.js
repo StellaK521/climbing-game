@@ -100,6 +100,9 @@ function lowerHead(at, down) {
 const RESHAPED = {};
 // How much the muscles of a lifted arm swell, for characters with thinner arms than the ripped guy. 1 is as much as his
 const LIFTED = {};
+// How thick the arms of the ripped girl and boy are when they are lifted without reaching far, like for a wave.
+// swell: how much the muscles still swell then. 1 is as much as in an arm that reaches for a hold
+const SLIM_ARMS = { girl: { arm: 0.84, elbow: 0.88, fore: 0.9 }, boy: { arm: 0.88, elbow: 0.86, fore: 0.89, swell: 0.45 } };
 // And marks on the skin, such as stubble: a function that adds them to the material. "paint" in own says how strong they are
 const PAINTED = {};
 function shapeFace(at, face) {
@@ -259,7 +262,7 @@ const bodyShape = (() => {
       });
       return (hands = { list, side: list.map((i) => (at[from[i] * 3] > 0 ? 1 : 0)), relaxed: ways[0], open: ways[1] });
     };
-    return (made[key] = { key, who, build, strong, headSize, headDown, at, normal, geometry, handShapes, lifted: made[key + "lifted"] });
+    return (made[key] = { key, who, build, strong, headSize, headDown, at, normal, geometry, handShapes, slim: build === 3 && !face && SLIM_ARMS[who], lifted: made[key + "lifted"] });
   };
 })();
 
