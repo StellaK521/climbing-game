@@ -125,6 +125,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
+| `leaderboard.js`, `leaderboard.css` | The leaderboard with the best climbs on every map, and how it looks. The scores are in Supabase: see the end of `supabase/setup.sql` |
 | `share.js` | The share button on the start screen: copies the address of the game |
 | `style.css`, `index.html` | Buttons, menus and words |
 | `title.webp` | The stone "Dyno Dash" name on the start screen |

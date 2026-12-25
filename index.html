@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Roboto+Condensed:wght@700..900&display=swap">
   <link rel="stylesheet" href="buttons.css">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="leaderboard.css">
 </head>
 <body class="on-title">
   <!-- The 3D world, with the rings and aim line drawn on top -->
@@ -88,6 +89,7 @@
       <button id="share" title="Copy the link to the game" aria-label="Copy the link to the game"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="dots"><path d="M17.5 5.5 6.5 12l11 6.5"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/></g><path class="tick" d="m4.5 12.5 5 5L19.5 7"/></svg></button>
       <span id="share-words" role="status"></span>
       <button id="open-shop" class="hooked">Shop</button><button data-code class="tied">Save code</button></div>
+    <div class="row"><button data-board class="bolted">Leaderboard</button></div>
     <p id="best"></p>
   </div>
 
@@ -160,11 +162,25 @@
     <ol id="results"></ol>
     <p class="record"></p>
     <p class="earned"></p>
+    <!-- Putting this climb on the leaderboard: see leaderboard.js -->
+    <div id="over-board" hidden><p role="status"></p><form class="add-me"><input maxlength="12" autocomplete="off" spellcheck="false" placeholder="Your name" aria-label="Your name on the leaderboard"><button>Add me</button></form></div>
     <!-- A character that was won with this climb: see showPrize in game.js -->
     <div id="prize" hidden><b></b><button class="bolted"></button></div>
     <button id="again" class="big">Climb again <small>Space</small></button>
     <button id="over-leave">Leave the party</button>
-    <div class="row"><button id="over-shop" class="hooked">Shop</button></div>
+    <div class="row"><button id="over-shop" class="hooked">Shop</button><button data-board class="bolted">Leaderboard</button></div>
+  </div>
+
+  <!-- The best climbs of everyone, for each map: see leaderboard.js -->
+  <div id="board" role="dialog" aria-label="Leaderboard">
+    <div>
+      <button id="board-before" class="flat" aria-label="The map before"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg></button>
+      <h2 aria-live="polite"></h2>
+      <button id="board-next" class="flat" aria-label="The next map"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8"/></svg></button>
+      <ol tabindex="0" aria-label="The best climbs"></ol>
+      <div id="board-you"></div>
+      <button id="board-close" class="big">Back</button>
+    </div>
   </div>
 
   <!-- Shops -->
@@ -251,6 +267,7 @@
   <script src="friends.js"></script>
   <script src="tutorial.js"></script>
   <script src="gym-levels.js"></script>
+  <script src="leaderboard.js"></script>
   <script src="game.js"></script>
   <script src="coin-burst.js"></script>
   <script src="summit.js"></script>

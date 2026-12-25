@@ -1,0 +1,74 @@
+/* The leaderboard (leaderboard.js): a wooden board with a stone name, ropes and plants.
+   Everything on it is measured in --u. The picture of the board is 550 wide and 596 high, and always fits on the screen. */
+#board { --u: min(100vw / 562, 100vh / 604, 1.5px); --u: min(100vw / 562, 100dvh / 604, 1.5px); display: none; position: fixed; inset: 0; z-index: 4; place-items: center; background: rgba(18, 9, 2, .5); }
+#board.show { display: grid; }
+#board > div { position: relative; width: calc(550 * var(--u)); height: calc(596 * var(--u)); background: url("buttons/board.webp") 0 0 / 100% 100%; animation: board .3s; }
+@keyframes board { from { transform: translateY(-30px); opacity: 0; } }
+#board h2 { position: absolute; left: calc(180 * var(--u)); top: calc(108 * var(--u)); width: calc(190 * var(--u)); margin: 0; font-size: calc(23 * var(--u)); line-height: calc(37 * var(--u)); text-align: center; white-space: nowrap; text-shadow: 0 2px 2px rgba(20, 8, 0, .8); }
+/* The arrows beside the name of the map. Bigger than they look, for fingers */
+#board-before, #board-next { position: absolute; top: calc(100 * var(--u)); width: calc(64 * var(--u)); height: calc(56 * var(--u)); padding: 0; border: 0; color: #e9d3ab; }
+#board-before { left: calc(112 * var(--u)); }
+#board-next { right: calc(112 * var(--u)); }
+#board-before svg, #board-next svg { width: calc(15 * var(--u)); height: calc(25 * var(--u)); vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 2px 1px rgba(20, 8, 0, .8)); }
+/* Five rows fit. The others come up by scrolling */
+#board ol { position: absolute; left: calc(55 * var(--u)); top: calc(160 * var(--u)); width: calc(452 * var(--u)); height: calc(292 * var(--u)); margin: 0; padding: 0 calc(12 * var(--u)) 0 0; overflow: hidden auto; list-style: none; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: #d3ab74 rgba(20, 8, 0, .35); }
+#board ol:focus-visible { outline: 2px solid var(--sun); }
+#board .climb { display: flex; align-items: center; width: calc(440 * var(--u)); height: calc(58 * var(--u)); padding: 0 calc(20 * var(--u)) calc(4 * var(--u)) 0; background: url("buttons/board-row.webp") 0 0 / 100% 100%; font-size: calc(25 * var(--u)); font-weight: 800; line-height: 1; white-space: nowrap; text-shadow: 0 2px 2px rgba(20, 8, 0, .75); }
+#board .medal-1 { background-image: url("buttons/board-row-1.webp"); }
+#board .medal-2 { background-image: url("buttons/board-row-2.webp"); }
+#board .medal-3 { background-image: url("buttons/board-row-3.webp"); }
+#board .you { background-image: url("buttons/board-row-you.webp"); }
+#board .climb b { width: calc(72 * var(--u)); margin-right: calc(7 * var(--u)); font-size: calc(26 * var(--u)); font-weight: 900; text-align: center; }
+#board .you b { font-size: calc(22 * var(--u)); }
+#board .climb em, #board form em { margin-left: auto; font-style: normal; }
+#board .coin { flex: none; margin-left: calc(10 * var(--u)); width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
+#board .crown { width: calc(26 * var(--u)); height: calc(20 * var(--u)); margin-left: calc(9 * var(--u)); fill: #ffd84f; stroke: #7a480c; stroke-width: 1.6; stroke-linejoin: round; }
+#board p { margin: calc(110 * var(--u)) calc(30 * var(--u)) 0; font-size: max(13px, calc(21 * var(--u))); text-align: center; text-shadow: 0 2px 2px rgba(20, 8, 0, .8); }
+/* Your own place, or the box to get one */
+#board-you { position: absolute; left: calc(55 * var(--u)); top: calc(458 * var(--u)); width: calc(440 * var(--u)); height: calc(58 * var(--u)); }
+#board #board-you p { margin: calc(15 * var(--u)) 0 0; }
+#board form { padding: 0 calc(8 * var(--u)); }
+#board form em { margin: 0; font-size: calc(25 * var(--u)); font-weight: 900; color: var(--sun); }
+/* What went wrong, over the last row of the list */
+#board #board-you form + p { position: absolute; left: 0; right: 0; bottom: 100%; margin: 0; padding: calc(5 * var(--u)); border-radius: 8px; background: #2b190e; color: var(--sun); }
+#board form + p:empty { display: none; }
+#board-close.big { position: absolute; left: 50%; top: calc(519 * var(--u)); transform: translateX(-50%); padding: calc(7 * var(--u)) calc(38 * var(--u)) calc(11 * var(--u)); border-width: calc(4 * var(--u)); font-size: calc(30 * var(--u)); }
+#board-close.big:active { transform: translate(-50%, 2px); }
+
+.add-me { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.add-me[hidden], #over-board[hidden], [data-board][hidden] { display: none; }
+/* 16px at least: with smaller letters an iPhone zooms in */
+.add-me input { flex: 0 1 180px; min-width: 0; padding: 9px 14px; border: 0; border-radius: 10px; background: #f3e6c8; color: var(--bark); font: 700 18px var(--letters); -webkit-user-select: text; user-select: text; }
+.add-me input::placeholder { color: rgba(58, 35, 23, .6); }
+.add-me button { flex: none; }
+#board .add-me input { padding: calc(8 * var(--u)) 12px; font-size: max(16px, calc(22 * var(--u))); }
+#board .add-me button { padding: calc(5 * var(--u)) 13px calc(8 * var(--u)); font-size: max(14px, calc(21 * var(--u))); }
+
+/* On the screen after a climb */
+#over-board { margin: 0 0 18px; }
+#over #over-board p { margin: 0 0 8px; color: var(--sun); }
+.race-over #over-board { display: none; }
+@media (max-height: 460px) { #over-board { margin-bottom: 8px; } .add-me input { padding: 5px 12px; } #over .add-me button { padding: 3px 12px 5px; } #over #over-board p { margin-bottom: 4px; } }
+/* A small phone has no room for the present and the leaderboard at the same time. The leaderboard has the name box too */
+@media (max-height: 700px) { #over-board:has(+ #prize:not([hidden])) { display: none; } }
+/* A phone on its side: "Climb again" and the row under it a little closer */
+@media (max-height: 460px) { .touch #over .row { margin-top: 8px; } .touch #over .big { padding-top: 4px; padding-bottom: 7px; } }
+/* A short phone held upright: the start screen has one row more than it had, so the name is smaller and everything sits higher */
+@media (max-height: 700px) and (orientation: portrait) {
+  .touch #title { --art: min(84vw, 43dvh); --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 124px); }
+  .touch #title:has(.levels:not([hidden])) { --art: min(70vw, 38dvh); --menu: calc(50dvh - 92px); }
+  .touch #title .row { margin-top: 11px; }
+}
+@media (max-height: 600px) and (orientation: portrait) {
+  .touch #over { padding: 16px 20px; }
+  .touch #over h2 { font-size: 24px; }
+  .touch #over .metres b { font-size: 70px; }
+  .touch #over .earned { margin-bottom: 10px; }
+  #over-board { margin-bottom: 12px; }
+}
+/* The lowest phones: the two lines under the metres beside each other */
+@media (max-height: 360px) and (orientation: landscape) {
+  .touch #over .record, .touch #over .earned { display: inline-block; margin: 0 8px 6px; font-size: 15px; }
+  .touch #over .metres b { font-size: 48px; }
+  .touch #over h2 { font-size: 22px; }
+}

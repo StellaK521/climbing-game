@@ -96,6 +96,7 @@ function startClimb() {
 }
 function readyToClimb() {
   dressClimber();
+  leaderboard.start();
   game.mode = "platform";
   game.shopping = false;
   game.strength = maxStrength();
@@ -528,6 +529,7 @@ function endGame(reason) {
   const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
   if (best) save.bests[id] = metres;
   save.runs++;
+  if (!race.on) leaderboard.note(id, metres);
   // The character that is won by getting here. Who was up here before there were prizes gets to see it too
   const prize = (!race.on && CHARACTERS.find((c) => c.prize && c.prize.map === id && metres >= c.prize.metres && !save.won.includes(c.id))) || null;
   if (prize) save.won.push(prize.id);
@@ -540,6 +542,7 @@ function endGame(reason) {
   box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
+  leaderboard.after();
   return prize;
 }
 

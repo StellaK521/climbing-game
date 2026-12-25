@@ -1,0 +1,197 @@
+// The leaderboard: the ten best climbs of everyone on every map, and your own place. The scores are in Supabase, and
+// everything that is checked there is at the end of supabase/setup.sql.
+// Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
+//
+// The start of each climb is noted there, with the time. The answer is a ticket, and it goes back with the metres.
+
+const leaderboard = (() => {
+  const works = online.on && !SETTINGS.startMetres;
+  const GYM = { gymEasy: "Gym: easy", gym: "Gym: medium", gymHard: "Gym: hard" };
+  const BOARDS = MAPS.flatMap((m) => (m.id === "gym" ? Object.entries(GYM).map(([id, name]) => ({ id, name })) : [{ id: m.id, name: m.name }]));
+  const FRESH = 20000;   // milliseconds until a board is asked for again
+  const CROWN = '<svg class="crown" viewBox="0 0 26 20" role="img" aria-label="Highest of all"><path d="M3 17 1.5 5.5 8 10l5-8 5 8 6.5-4.5L23 17z"/></svg>';
+
+  const refused = (e) => e.code === "P0001";   // it got there, and the words are for the player. Otherwise there is no connection
+
+  // ---------- Climbs ----------
+
+  let now = null;        // the climb that is going on: { board, ticket }
+  const waiting = {};    // the best climb on each board that is not on the leaderboard yet: { metres, ticket }
+  const seen = {};       // the last answer about each board, and when it came
+
+  function start() {
+    send();
+    now = null;
+    if (!works || race.on || tutorial.on) return;
+    const board = gymLevels.bestId();
+    now = { board, ticket: online.rpc("climb_start", { board }).catch(() => null) };   // null: no internet
+  }
+  // How high this climb got up to now
+  function note(board, metres) {
+    if (now?.board !== board || metres <= Math.max(save.sent[board] || 0, waiting[board]?.metres || 0)) return;
+    waiting[board] = { metres, ticket: now.ticket };
+  }
+
+  const nameBox = $("party-name");   // the same name as in a race
+  // Sends one climb. Fails with words for the player
+  async function sendOne(board) {
+    const climb = waiting[board], ticket = await climb.ticket;
+    try {
+      if (!ticket) throw Object.assign(new Error("The leaderboard could not be reached when this climb started."), { code: "P0001" });
+      const answer = await online.rpc("climb_add", { start: ticket, metres: climb.metres, name: nameBox.value });
+      if (waiting[board] === climb) delete waiting[board];
+      save.sent[board] = answer.you.metres;
+      seen[board] = { ...answer, at: Date.now() };
+      storeSave();
+      return answer;
+    } catch (e) {
+      if (refused(e) && !/name/.test(e.message)) delete waiting[board];   // it will never work
+      throw refused(e) ? e : new Error("The leaderboard cannot be reached right now.");
+    }
+  }
+  // Everything that waits, for a player who is on the leaderboard already
+  async function send() {
+    if (save.listed && works) await Promise.allSettled(Object.keys(waiting).map(sendOne));
+  }
+  // "Add me"
+  async function add(board) {
+    const answer = await sendOne(board);
+    save.listed = true;
+    storeSave();
+    send();
+    return answer;
+  }
+
+  // ---------- After a climb ----------
+
+  const overBox = $("over-board"), overWords = overBox.querySelector("p"), overForm = overBox.querySelector("form");
+  const placeWords = ({ place }) => `You are number ${place} on the leaderboard!`;
+  async function after() {
+    const board = now?.board, climb = waiting[board];
+    overBox.hidden = true;
+    if (race.on || !climb) return;
+    const still = () => now?.board === board && game.over;
+    const show = (words, form) => { if (!still()) return; overWords.textContent = words; overForm.hidden = !form; overBox.hidden = false; };
+    if (save.listed) {
+      try { show(placeWords((await sendOne(board)).you), false); } catch (e) { show(e.message, /name/.test(e.message)); }
+    } else if (await climb.ticket) {
+      overForm.querySelector("input").value = nameBox.value;
+      show("Put this climb on the leaderboard?", true);
+    }
+  }
+
+  // A name box with "Add me", here and on the board itself
+  function wire(form, board, tell, done) {
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const input = form.querySelector("input"), button = form.querySelector("button");
+      const name = cleanName(input.value);
+      if (!input.value.trim()) { input.focus(); tell("Type a name first."); return; }
+      nameBox.value = input.value = name;
+      nameBox.oninput();   // remembers it: see party.js
+      document.activeElement.blur();
+      button.disabled = true;
+      try {
+        const answer = await add(board());
+        sound.buy();
+        done(answer);
+      } catch (e) {
+        sound.no();
+        tell(e.message);
+      }
+      button.disabled = false;
+    };
+  }
+  wire(overForm, () => now.board, (words) => { overWords.textContent = words; }, ({ you }) => { overWords.textContent = placeWords(you); overForm.hidden = true; });
+
+  // ---------- The board ----------
+
+  const box = $("board"), list = box.querySelector("ol"), youBox = $("board-you");
+  let page = 0;
+  const isOpen = () => box.classList.contains("show");
+
+  function row(kind, place, { name, metres }) {
+    const line = document.createElement(kind === "you" ? "div" : "li"), spot = document.createElement("b"), who = document.createElement("span"), high = document.createElement("em"), coin = document.createElement("i");
+    line.className = "climb " + kind;
+    spot.textContent = place;
+    who.textContent = name;
+    high.textContent = metres + "m";
+    coin.className = "coin";
+    line.append(spot, who, high, coin);
+    if (place === 1) who.insertAdjacentHTML("afterend", CROWN);
+    return line;
+  }
+  const words = (text) => Object.assign(document.createElement("p"), { textContent: text });
+
+  function drawYou(board, you) {
+    if (you) { youBox.replaceChildren(row("you", you.place, you)); return; }
+    const climb = waiting[board];
+    if (!climb || (save.listed && nameBox.value)) { youBox.replaceChildren(words(climb ? "" : "Climb here to get on the list.")); return; }
+    const form = overForm.cloneNode(true), high = document.createElement("em");
+    form.hidden = false;
+    form.querySelector("input").value = nameBox.value;
+    high.textContent = climb.metres + "m";
+    form.prepend(high);
+    const tell = words("");
+    tell.setAttribute("role", "status");
+    wire(form, () => board, (text) => { tell.textContent = text; }, () => { overBox.hidden = true; show(); });
+    youBox.replaceChildren(form, tell);
+  }
+
+  async function show() {
+    const { id, name } = BOARDS[page];
+    box.querySelector("h2").textContent = name;
+    let answer = seen[id];
+    if (!answer || Date.now() - answer.at > FRESH) {
+      list.replaceChildren(words("Loading…"));
+      youBox.replaceChildren();
+      try {
+        answer = seen[id] = { ...await online.rpc("leaderboard", { board: id }, { guest: false }), at: Date.now() };
+      } catch (e) {
+        if (BOARDS[page].id === id) list.replaceChildren(words("The leaderboard cannot be reached right now. Try again later."));
+        return;
+      }
+      if (BOARDS[page].id !== id) return;   // turned to another map in the meantime
+    }
+    list.replaceChildren(...answer.top.map((p, i) => row(i < 3 ? "medal-" + (i + 1) : p.you ? "you" : "", i + 1, p)));
+    if (!answer.top.length) list.append(words("Nobody is on this list yet. Be the first!"));
+    list.scrollTop = 0;
+    drawYou(id, answer.you);
+  }
+  function turn(by) {
+    sound.tick();
+    page = (page + by + BOARDS.length) % BOARDS.length;
+    show();
+  }
+  function open() {
+    page = Math.max(0, BOARDS.findIndex((b) => b.id === gymLevels.bestId(onGym() ? save.gymLevel : undefined)));
+    box.classList.add("show");
+    send().then(() => { if (isOpen()) show(); });
+  }
+  const close = () => box.classList.remove("show");
+
+  for (const b of document.querySelectorAll("[data-board]")) {
+    b.hidden = !works;
+    b.onclick = () => { b.blur(); sound.tick(); open(); };
+  }
+  $("board-before").onclick = (e) => { e.currentTarget.blur(); turn(-1); };
+  $("board-next").onclick = (e) => { e.currentTarget.blur(); turn(1); };
+  $("board-close").onclick = (e) => { e.currentTarget.blur(); sound.tick(); close(); };
+  box.onclick = (e) => { if (e.target === box) close(); };
+  // While it is open, or a name is being typed, keys are not for the game
+  for (const type of ["keydown", "keyup"]) document.addEventListener(type, (e) => {
+    const typing = e.target.closest?.(".add-me");
+    if (!isOpen() && !typing) return;
+    e.stopPropagation();
+    if (type !== "keydown" || !isOpen()) return;
+    if (e.code === "Escape") close();
+    else if (!typing && e.code === "ArrowLeft") turn(-1);
+    else if (!typing && e.code === "ArrowRight") turn(1);
+  }, true);
+  // Fetches the pictures once the game is ready, so that the board is not empty when it opens
+  if (works) window.addEventListener("load", () => setTimeout(() => {
+    for (const name of ["board", "board-row-1", "board-row-2", "board-row-3", "board-row", "board-row-you"]) new Image().src = `buttons/${name}.webp`;
+  }, 3000));
+
+  return { start, note, send, after };
+})();
