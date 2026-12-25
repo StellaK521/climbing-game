@@ -166,7 +166,7 @@ function makeModel() {
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
   const showScalp = () => skin.geometry.setAttribute("bald", style.id === "bald" ? scalps[shape.key] = scalps[shape.key] || new THREE.BufferAttribute(scalpOf(shape), 1) : noScalp);
   // own: what only a character has (see characters.js), like a face or the colour of the eyes
-  function setBuild(who, build, own = {}) {
+  function setBuild(who, build, own = CLIMBER_FACES[who]) {
     shape = bodyShape(who, build, own.face);
     // Two climbers can have the same body, but not the same clothes or skin colour
     if (!skins[shape.key]) {
@@ -192,6 +192,7 @@ function makeModel() {
     brows.material.map = special ? special.map : pictureOf(kind);
     eyeColour.value.set(own.eyes || "#000000");
     lipColour.value.set(own.lips || "#000000");
+    lipsTo = own.lipsTo;
     freckles.value = own.freckles || 0;
     softNose.value = own.softNose || 0;
     browColour = own.brows;
@@ -274,7 +275,7 @@ function makeModel() {
       diffuseColor.rgb = mix(diffuseColor.rgb, eyeColour * min(diffuseColor.r * 5.0, 1.6), brown);`);
   };
   const BROWS = 26;
-  let browColour;
+  let browColour, lipsTo;
   const brows = solid(face, undefined, soft("brows", { transparent: true, depthWrite: false }));
   const lashes = solid(face, undefined, soft("lashes", { transparent: true, depthWrite: false, color: "#2a2020" }));
   for (const m of [eyeballs, brows, lashes]) m.castShadow = m.receiveShadow = false;
@@ -390,6 +391,7 @@ function makeModel() {
   function setLook(look) {
     skinColour = look.skin;
     skin.material.color.set(skinColour).multiplyScalar(1.42);
+    if (lipsTo) lipColour.value.set(skinColour).lerp(new THREE.Color(lipsTo[0]), lipsTo[1]);
     rainbow.value = look.colour === "rainbow" ? 1 : 0;
     hair.color.set(rainbow.value ? "#ffffff" : look.colour);
     if (browColour) brows.material.color.set(browColour);
