@@ -165,7 +165,7 @@ function makeModel() {
 
   // The body has a different shape for each build. Parts under clothes are left out.
   let shape, skinColour = SKINS[2], hem = 0;   // hem: where the top ends, and hides what is under it
-  const skins = {}, lipColour = { value: new THREE.Color("#000000") }, freckles = { value: 0 }, softNose = { value: 0 };   // black: the lips of the picture
+  const skins = {}, lipColour = { value: new THREE.Color("#000000") }, freckles = { value: 0 }, freckleMap = { value: NO_FRECKLES }, softNose = { value: 0 };   // black: the lips of the picture
   const underTheTop = (m) => { m.onBeforeRender = () => { underTop.value = hem; }; return m; };
   const skin = bend(undefined, undefined);
   const noScalp = new THREE.BufferAttribute(new Float32Array(bodyParts.from.length), 1), scalps = {};
@@ -179,7 +179,7 @@ function makeModel() {
       for (const name in shape.geometry.attributes) g.setAttribute(name, name === "position" || name === "normal" ? shape.geometry.attributes[name].clone() : shape.geometry.attributes[name]);   // the hands move, see shapeHands
       Object.assign(g, { morphAttributes: shape.geometry.morphAttributes, morphTargetsRelative: shape.geometry.morphTargetsRelative });
       const m = ownCopy(skinMaterial(who, build)), compile = m.onBeforeCompile;
-      m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, { lipColour, freckles, softNose }); compile(shader); };
+      m.onBeforeCompile = (shader) => { Object.assign(shader.uniforms, { lipColour, freckles, freckleMap, softNose }); compile(shader); };
       if (own.paint) PAINTED[own.face](m, own.paint);
       skins[shape.key] = [g, m];
     }
@@ -199,6 +199,7 @@ function makeModel() {
     lipColour.value.set(own.lips || "#000000");
     lipsTo = own.lipsTo;
     freckles.value = own.freckles || 0;
+    freckleMap.value = own.freckles ? frecklePicture() : NO_FRECKLES;
     softNose.value = own.softNose || 0;
     browColour = own.brows;
     const high = own.browsHigh || 1;   // bigger eyebrows grow from their middle
