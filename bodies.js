@@ -78,7 +78,7 @@ const FACES = {
     [[4, 14.8, -9.4], 3.4, [-0.85, 0.4, 0.1]],        // and a small, round chin
     [[0, 13.8, -11.2], 1.6, [0, 0.3, 0]],
     [[0, 15.2, -11.6], 1.5, [0, 0, -0.2]],
-    [[7.6, 22.4, -5.8], 3.3, [-1.15, 0, 0]],          // and narrower across the cheekbones
+    [[7.6, 22.4, -5.8], 3.3, [-0.6, 0, 0]],           // and narrower across the cheekbones
     [[10.2, 23.8, -1], 2.2, [-0.75, 0, 0]],           // ears that lie close to the head
     [[10, 20.8, -1.5], 2.2, [-0.7, 0, 0]],
   ],
