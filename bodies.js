@@ -321,6 +321,64 @@ function scalpOf({ at }) {
   });
 }
 
+// Freckles over the nose and the cheeks, and a few moles: how much of each colour of the skin stays. They are drawn once, into a
+// picture of a part of the skin (from, size). Drawn anew in every frame, the small ones come and go between the pixels, and seem to move.
+const FRECKLES = { from: [0.79, 0.3552], size: [0.16, 0.256], pixels: [800, 1280] };
+const NO_FRECKLES = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+NO_FRECKLES.needsUpdate = true;
+const FRECKLE_SHADER = `
+  varying vec2 at01;
+  // p is a place in the picture of the skin, that lies on its side: x goes down the face, y to the side
+  vec3 frecklesAt(vec2 p) {
+    vec3 colour = vec3(1.0);
+    // Three layers: tiny, middle and big ones, the bigger the rarer. They lie in loose groups, and each has its own size, shape and colour, from faint tan to brown.
+    vec2 from = p - vec2(0.872, 0.4832);
+    float groups = 0.75 + 0.5 * sin(p.x * 310.0 + 2.0 * sin(p.y * 170.0)) * sin(p.y * 260.0 + 1.7 * sin(p.x * 210.0));
+    for (int i = 0; i < 3; i++) {
+      float grid = i == 0 ? 520.0 : i == 1 ? 330.0 : 215.0, wide = i == 0 ? 1.0 : i == 1 ? 1.5 : 1.2;
+      vec2 at = p * grid + float(i) * 0.37, cell = floor(at);
+      vec4 chance = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(113.5, 271.9)), dot(cell, vec2(246.1, 124.6))) + float(i)) * 43758.5453);
+      float many = groups * exp(-from.x * from.x / (0.0006 * wide) - from.y * from.y / (0.0024 * wide)) * (i == 0 ? 1.2 : i == 1 ? 1.0 : 0.42);
+      vec2 off = fract(at) - 0.3 - chance.xy * 0.4;
+      float turn = chance.w * 6.283, dark = fract(chance.z * 13.7 + chance.x * 3.1), size = mix(0.12, 0.3, pow(fract(chance.w * 7.9 + chance.y), 1.6));
+      off = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * off * vec2(1.0, 1.0 + 0.45 * chance.x);
+      float edge = size * (1.0 + 0.07 * sin(2.0 * atan(off.y, off.x) + turn * 5.0) + 0.05 * sin(5.0 * atan(off.y, off.x) + turn * 9.0));   // not quite round
+      float spot = 1.0 - smoothstep(edge * mix(0.1, 0.55, dark), edge * 1.15, length(off));   // the faint ones have softer edges
+      colour *= mix(vec3(1.0), mix(vec3(0.86, 0.66, 0.5), vec3(0.5, 0.3, 0.2), dark * dark * dark), mix(0.35, 0.95, dark) * spot * step(chance.z, many) * smoothstep(0.026, 0.008, from.x));
+    }
+    float mole = min(min(length(p - vec2(0.8113, 0.4497)), length(p - vec2(0.862, 0.5215))), length(p - vec2(0.947, 0.4538)));
+    colour *= mix(vec3(0.5, 0.36, 0.3), vec3(1.0), smoothstep(0.0006, 0.0011, mole));
+    return colour;
+  }
+  void main() {
+    vec2 pixel = 1.0 / vec2(PIXELS), inside = step(pixel * 2.0, at01) * step(at01, 1.0 - pixel * 2.0);
+    vec3 sum = vec3(0.0);
+    for (int i = 0; i < 16; i++) sum += frecklesAt(vec2(FROM) + vec2(SIZE) * (at01 + pixel * (vec2(i % 4, i / 4) - 1.5) / 4.0));
+    gl_FragColor = vec4(mix(vec3(1.0), sum / 16.0, inside.x * inside.y), 1.0);   // plain skin at the rim, and so all around
+  }`;
+const frecklePicture = (() => {
+  let made;
+  return () => {
+    if (made) return made;
+    const [wide, high] = FRECKLES.pixels, target = new THREE.WebGLRenderTarget(wide, high, { depthBuffer: false }), data = new Uint8Array(wide * high * 4);
+    const material = new THREE.ShaderMaterial({
+      depthTest: false, vertexShader: "varying vec2 at01; void main() { at01 = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+      fragmentShader: FRECKLE_SHADER.replace("PIXELS", FRECKLES.pixels.map((v) => v + ".0")).replace("FROM", FRECKLES.from).replace("SIZE", FRECKLES.size),
+    });
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material), scene = new THREE.Scene(), was = renderer.getRenderTarget();
+    sheet.frustumCulled = false;
+    scene.add(sheet);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, new THREE.Camera());
+    renderer.readRenderTargetPixels(target, 0, 0, wide, high, data);   // a copy that stays when a phone clears its graphics card
+    renderer.setRenderTarget(was);
+    for (const thing of [target, material, sheet.geometry]) thing.dispose();
+    made = new THREE.DataTexture(data, wide, high);
+    Object.assign(made, { magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
+    return made;
+  };
+})();
+
 // The skin takes the chosen colour. Folds are darker and redder.
 const skinMaterial = (() => {
   const made = {};
@@ -332,7 +390,7 @@ const skinMaterial = (() => {
       m.customProgramCacheKey = () => "skin" + ripped;
       m.onBeforeCompile = (shader) => {
         shader.vertexShader = ("attribute float shade, bald; varying float vShade, vBald;\n" + shader.vertexShader).replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = shade; vBald = bald;");
-        shader.fragmentShader = ("uniform vec3 lipColour; uniform float freckles, softNose; varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
+        shader.fragmentShader = ("uniform vec3 lipColour; uniform float freckles, softNose; uniform sampler2D freckleMap; varying float vShade, vBald;\n" + shader.fragmentShader).replace("#include <map_fragment>", `#include <map_fragment>
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * textureLod(map, vec2(0.9, 0.771), 3.0).rgb, vBald);
           // The picture has dark sides painted on the nose, which make it look thin. A character can have a softer one: plain skin there, and paler nostrils
           vec2 onNose = vec2(vMapUv.x, abs(vMapUv.y - 0.4832));
@@ -344,26 +402,10 @@ const skinMaterial = (() => {
           float side = min(abs(fromMouth.y) / 0.0205, 1.0), lipEdge = fromMouth.x > 0.0 ? 0.0118 * (1.0 - side * side * side) : 0.0205 * (1.0 - pow(side, 1.8)) - 0.002 * exp(-side * side * 40.0);
           float lips = 1.0 - smoothstep(-0.0025, 0.0008, abs(fromMouth.x) - lipEdge);
           diffuseColor.rgb = mix(diffuseColor.rgb, lipColour * mix(vec3(0.88, 0.76, 0.88), vec3(1.0), smoothstep(-0.002, 0.002, fromMouth.x)) * (0.4 + texture2D(map, vMapUv).g), 0.8 * lips * step(0.001, lipColour.r));
-          // Freckles over the nose and the cheeks, and a few moles: across the face and down it, as for the lips
-          if (freckles > 0.0) {
-            // Three layers: tiny, middle and big ones, the bigger the rarer. They lie in loose groups, and each has its own size, shape and colour, from faint tan to brown.
-            vec2 from = vMapUv - vec2(0.872, 0.4832);
-            float groups = 0.75 + 0.5 * sin(vMapUv.x * 310.0 + 2.0 * sin(vMapUv.y * 170.0)) * sin(vMapUv.y * 260.0 + 1.7 * sin(vMapUv.x * 210.0));
-            for (int i = 0; i < 3; i++) {
-              float grid = i == 0 ? 520.0 : i == 1 ? 330.0 : 215.0, wide = i == 0 ? 1.0 : i == 1 ? 1.5 : 1.2;
-              vec2 at = vMapUv * grid + float(i) * 0.37, cell = floor(at);
-              vec4 chance = fract(sin(vec4(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)), dot(cell, vec2(113.5, 271.9)), dot(cell, vec2(246.1, 124.6))) + float(i)) * 43758.5453);
-              float many = groups * exp(-from.x * from.x / (0.0006 * wide) - from.y * from.y / (0.0024 * wide)) * (i == 0 ? 1.2 : i == 1 ? 1.0 : 0.42);
-              vec2 off = fract(at) - 0.3 - chance.xy * 0.4;
-              float turn = chance.w * 6.283, dark = fract(chance.z * 13.7 + chance.x * 3.1), size = mix(0.12, 0.3, pow(fract(chance.w * 7.9 + chance.y), 1.6));
-              off = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * off * vec2(1.0, 1.0 + 0.45 * chance.x);
-              float edge = size * (1.0 + 0.07 * sin(2.0 * atan(off.y, off.x) + turn * 5.0) + 0.05 * sin(5.0 * atan(off.y, off.x) + turn * 9.0));   // not quite round
-              float spot = 1.0 - smoothstep(edge * mix(0.1, 0.55, dark), edge * 1.15, length(off));   // the faint ones have softer edges
-              diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(0.86, 0.66, 0.5), vec3(0.5, 0.3, 0.2), dark * dark * dark), freckles * mix(0.35, 0.95, dark) * spot * step(chance.z, many) * smoothstep(0.026, 0.008, from.x));
-            }
-            float mole = min(min(length(vMapUv - vec2(0.8113, 0.4497)), length(vMapUv - vec2(0.862, 0.5215))), length(vMapUv - vec2(0.947, 0.4538)));
-            diffuseColor.rgb *= mix(vec3(0.5, 0.36, 0.3), vec3(1.0), smoothstep(0.0006, 0.0011, mole));
-          }`).replace("#include <color_fragment>", `
+          // From further away they melt into the skin, so there they are darker
+          vec2 onFace = (vMapUv - vec2(${FRECKLES.from})) / vec2(${FRECKLES.size});
+          float perPixel = length(fwidth(onFace) * vec2(${FRECKLES.pixels}));
+          diffuseColor.rgb *= pow(texture2D(freckleMap, onFace).rgb, vec3(freckles * (1.0 + 1.3 * smoothstep(1.5, 7.0, perPixel))));`).replace("#include <color_fragment>", `
           diffuseColor.rgb *= mix(vec3(0.60, 0.42, 0.37), vec3(1.0), smoothstep(0.1, 0.85, vShade));`);
       };
     }
