@@ -91,7 +91,7 @@
       <button id="share" title="Copy the link to the game" aria-label="Copy the link to the game"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="dots"><path d="M17.5 5.5 6.5 12l11 6.5"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/></g><path class="tick" d="m4.5 12.5 5 5L19.5 7"/></svg></button>
       <span id="share-words" role="status"></span>
       <button id="open-shop" class="hooked">Shop</button><button data-code class="tied">Save code</button><button data-account class="tied" hidden>Account</button></div>
-    <div class="row"><button data-board class="bolted">Leaderboard</button></div>
+    <div class="row"><button data-board class="bolted">Leaderboard</button><button id="open-feedback" class="tied" hidden>Feedback</button></div>
     <p id="best"></p>
   </div>
 
@@ -136,6 +136,22 @@
     <form id="account-mail"><label>Or use your email address</label><input type="email" aria-label="Your email address" autocomplete="email" maxlength="200" placeholder="you@example.com" required><button>Send me a code</button></form>
     <form id="account-code"><label>Your code</label><input aria-label="Your code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required><button>Log in</button><button type="button" id="account-other">Use another address</button></form>
     <div class="row"><button data-code>Use a save code</button><button id="account-close">Close</button></div>
+  </div>
+
+  <!-- Players write to the makers of the game: see feedback.js -->
+  <div id="feedback" role="dialog" aria-labelledby="feedback-title">
+    <h2 id="feedback-title">Feedback</h2>
+    <form>
+      <label for="feedback-text">What do you like? What should be better? Did something go wrong?</label>
+      <textarea id="feedback-text" rows="5" maxlength="3000" required></textarea>
+      <label for="feedback-mail">Your email address, only if you want an answer</label>
+      <input id="feedback-mail" type="email" autocomplete="email" maxlength="200" placeholder="you@example.com">
+      <!-- People do not see this box. Only programs that send spam tick it -->
+      <input id="feedback-trap" type="checkbox" tabindex="-1" aria-hidden="true" hidden>
+      <p class="small">We also get the map you are on, and which browser you use.</p>
+      <p id="feedback-words" role="status"></p>
+      <div class="row"><button id="feedback-send" class="bolted">Send</button><button type="button" id="feedback-close">Close</button></div>
+    </form>
   </div>
 
   <!-- How to put the game on the home screen, for browsers that do not let a button do it: see install.js -->
@@ -291,6 +307,7 @@
   <script src="gulls.js"></script>
   <script src="save-code.js"></script>
   <script src="share.js"></script>
+  <script src="feedback.js"></script>
   <script src="install.js"></script>
 </body>
 </html>

@@ -76,6 +76,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `podium.js` | The podium after a race, with the first three climbers on it, and the results |
 | `party.js` | Racing friends: making and joining a party with a code, and starting together |
 | `install.js` | The Install button on phones: it opens the install window of the browser, or shows the steps where a button cannot do that, as on iPhones |
+| `feedback.js` | The Feedback button on the start screen: it sends what a player writes to the email address of the game, once `feedbackKey` in `settings.js` is filled in |
 | `app.webmanifest`, `icons/` | The game as an app on the home screen: its name, icons and full screen. `icons/link.jpg` is the picture that shows when someone shares the link; its text and address are at the top of `index.html` |
 | `fresh.js` | Makes a new version of the game show up at once, instead of after ten minutes |
 | `friends.js` | Seeing your friends climb during a race: sending and showing their poses, and their names |
