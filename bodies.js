@@ -130,6 +130,36 @@ function straightenLegs(at) {
   return at;
 }
 
+// Lean arms for the fit guy. In the data his arms are nearly as thick at the elbow as at the shoulder, like a tube.
+// Each row is a place along the arm, and how much is left there of what is above, below, in front of and behind its middle.
+// Above is the outside of an arm that hangs down. The shoulder and the hand stay as they are.
+const LEAN_ARMS = [
+  [18, 1, 1, 1, 1],
+  [24, 0.95, 0.84, 0.92, 0.92],      // the round end of the shoulder
+  [30, 0.72, 0.76, 0.84, 0.9],       // goes in below it, with the triceps behind
+  [36, 0.66, 0.78, 0.94, 0.84],      // the biceps in front
+  [42, 0.68, 0.74, 0.79, 0.82],
+  [46, 0.72, 0.75, 0.69, 0.92],      // a slim elbow
+  [51, 0.8, 0.83, 0.78, 0.88],       // the thick part of the forearm
+  [57, 0.78, 0.82, 0.79, 0.82],
+  [64, 0.77, 0.79, 0.8, 0.77],
+  [71, 0.87, 0.9, 0.9, 0.87],        // and down to the wrist
+  [77, 1, 1, 1, 1],
+];
+function leanArms(at) {
+  for (let i = 0; i < SPOTS; i++) {
+    const x = Math.abs(at[i * 3]), k = LEAN_ARMS.findIndex((row) => x < row[0]);
+    if (k < 1) continue;
+    const on = smooth((mostlyOn(i, ...ARM_BONES) - 0.3) / 0.5), t = smooth((x - LEAN_ARMS[k - 1][0]) / (LEAN_ARMS[k][0] - LEAN_ARMS[k - 1][0]));
+    const [up, down, front, back] = [1, 2, 3, 4].map((n) => mix(LEAN_ARMS[k - 1][n], LEAN_ARMS[k][n], t));
+    const y = at[i * 3 + 1] - ARM_MIDDLE, z = at[i * 3 + 2], high = (y * y) / (y * y + z * z || 1);
+    const left = mix(1, mix(z < 0 ? front : back, y > 0 ? up : down, high), on);
+    at[i * 3 + 1] = ARM_MIDDLE + y * left;
+    at[i * 3 + 2] = z * left;
+  }
+}
+const ARM_MIDDLE = 3.8, ARM_BONES = ["Left", "Right"].flatMap((s) => ["arm" + s, "fore" + s, "twist" + s, "turn" + s]);
+
 // Characters whose whole body has another shape, with the same spots as the eight bodies
 const WHOLE_BODIES = { jay: JAY_DATA };
 
@@ -142,6 +172,7 @@ const bodyShape = (() => {
     if (made[key]) return made[key];
     const sex = who === "boy" ? "male" : "female", { from, index, uv, bone, weight } = bodyParts;
     const whole = WHOLE_BODIES[face], at = straightenLegs(Float32Array.from(unpack(Int16Array, whole ? whole.at : BODY_DATA.at[sex][build]), (v) => v * BODY_DATA.scale));
+    if (sex === "male" && build === 2 && !whole) leanArms(at);
     const ordinary = RESHAPED[face] && at.slice();
     if (FACES[face]) shapeFace(at, face);
     if (RESHAPED[face]) RESHAPED[face](at);
