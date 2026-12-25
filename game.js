@@ -429,8 +429,9 @@ function land() {
   if (p.kind === "platform" && game.mode !== "mantle" && game.mode !== "stepdown") {
     // A hand is on the edge. Now she mantles up onto it: see mantle.js
     sound.grab();
-    Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds });
+    Object.assign(move, { t: 0, seconds: SETTINGS.mantleSeconds, waits: true });
     game.mode = "mantle";
+    startMantle();
     return;
   }
   game.prev = game.at;
@@ -649,7 +650,7 @@ function update(realDt) {
   } else if (game.mode === "platform") {
     game.strength = Math.min(maxStrength(), game.strength + SETTINGS.restPerSecond * dt);
     game.tired *= Math.exp((-3 / SETTINGS.tiredRestSeconds) * dt);
-  } else if (game.move) {
+  } else if (game.move && !game.move.waits) {
     game.move.t = Math.min(1, game.move.t + dt / game.move.seconds);
   }
 
@@ -657,6 +658,7 @@ function update(realDt) {
   climbLadder();
   wantsDown();   // see mantle.js
   startPress(dt);   // see juts.js
+  startMantle();   // see mantle.js
   updateBoosts(dt);
   superPower.update(dt);
   remote.update(dt);
@@ -666,7 +668,7 @@ function update(realDt) {
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
+  const focus = game.move && (game.move.waits || game.move.t > (game.move.dyno ? 0.3 : 0)) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     if (!remote.on()) view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));

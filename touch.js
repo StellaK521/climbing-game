@@ -100,12 +100,13 @@ $("game").addEventListener("pointerdown", (e) => {
 
 // ---------- Swiping up mantles ----------
 
-// Once she is on her way to the edge of something that juts out, or hangs from it, a swipe up anywhere on the screen
-// takes her over it. Only the first one of every climb needs it. startPress() in juts.js waits for it.
+// Once she is on her way to the edge of a platform or of something that juts out, or hangs from it, a swipe up anywhere
+// on the screen takes her over it. Only the first one of every climb needs it: see waitsForSwipe() in juts.js.
 touch.swiped = null;   // the edge that the swipe was for
 touch.lip = () => {
-  const p = game.move ? game.move.caught && game.move.to : game.at;
-  return p && p.over && !game.aim && !game.over && ["hold", "reach", "dyno"].includes(game.mode) ? p : null;
+  const { move } = game, p = move ? move.caught && move.to : game.at;
+  if (move && move.waits) return p;
+  return p && (p.over || move && p.kind === "platform") && !game.aim && !game.over && ["hold", "reach", "dyno"].includes(game.mode) ? p : null;
 };
 {
   const LONG = 40;   // how far the finger has to go up
