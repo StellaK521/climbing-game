@@ -770,7 +770,7 @@ const coversHair = (hat) => hat !== "none" && hat !== "flower";
 const brimAt = (hat, z) => (hat === "cap" ? capEdge(z) : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
 const underHat = (hat, knot, round) => (x, y, z) => {
   const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + (hat === "cap" ? -0.2 : 0.4)) - y, back = knot && hat !== "cap" ? smooth((z - 8) / 3) : 0;
-  const out = Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11;
+  const out = Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - (hat === "cap" ? 11.4 : 11);
   if (round && below > 0) return (out - 2.6 * Math.sqrt(1 - (1 - Math.min(below / 3.5, 1)) ** 2)) * mix(1, 0.6, smooth(below / 4));
   return out - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };

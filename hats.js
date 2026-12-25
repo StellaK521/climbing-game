@@ -110,7 +110,16 @@ function drawBucket(g, w, h, { color, dark, light, band }) {
 // The edge of the cap: just above the eyebrows, and almost level from there to the back of the head
 const capEdge = (z) => 33.7 - z * 0.02;
 // It stands close to the head and is 11.2 high. The back opens above a strap: "wide" to each side (as an angle) and "high".
-const CAP_SHAPE = { round: 11.8, high: 11.2, wide: 0.52, open: 5.6, strap: 1.9, visor: 1.12, reach: 9.4 };
+const CAP_SHAPE = { round: 11.8, high: 11.2, wide: 0.52, open: 6.2, strap: 1.6, visor: 1.12, reach: 9.4 };
+// A ponytail comes out through the opening, above the strap. TAIL_IN_CAP is where it is tied then. In the opening it is
+// pressed together a little, and below that it hangs outside the strap.
+const TAIL_IN_CAP = [0, 37.4, 13.7];
+function throughCap(p) {
+  const up = p[1] - TAIL_IN_CAP[1];
+  p[1] = TAIL_IN_CAP[1] + up * mix(0.7, 1, smooth((p[2] - 13) / 2.5));
+  p[2] += 0.9 * smooth((-up - 1) / 2);
+}
+
 // Big glasses push the visor up. The cap turns around the strap, by this angle
 const CAP_TIPPED = { goggles: 0.2, alien: 0.29 }, CAP_TURNS = [0, 33.7, 12];
 function tipCap(cap, glasses) {

@@ -330,7 +330,11 @@ function makeModel() {
     const { bulk = 0, back = null } = worn.top ? worn.top.userData : {}, now = [name, shape, hat, bulk, back];
     if (now.every((v, i) => v === fitted[i])) return;
     fitted = now;
-    const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, bulk, back), { roots } = strandParts(name);
+    const toHead = (p) => p.map((v, k) => v * fit.scale[k] + fit.move[k]), through = hat === "cap" && name === "ponytail" && {
+      root: toHead(TAIL_IN_CAP),
+      press(q) { const p = q.map((v, k) => (v - fit.move[k]) / fit.scale[k]); throughCap(p); toHead(p).forEach((v, k) => { q[k] = v; }); },
+    };
+    const g = (sculpted ? sculptedShape : strandShape)(name, shape, squeeze, bulk, back, through), roots = through ? [through.root] : strandParts(name).roots;
     const still = new THREE.Matrix4(), rest = [still, still, still];
     tails.forEach((t, i) => {
       const r = roots[i] || [0, 14, 6];
