@@ -63,7 +63,7 @@ function headReach(body) {
 
 // How far the hat is from the middle of the head where the brim starts. Hair under a hat is pressed to about 10.7
 // (see underHat in clothes.js), so the hat lies on it all around, without a gap.
-const BUCKET_ROUND = 11.5;
+const BUCKET_ROUND = 11.5, BUCKET_ARCH = 1.75;
 
 // The cloth: washed cotton with rows of stitches around the brim. From top to bottom it is the crown, the side and the brim.
 function drawBucket(g, w, h, { color, dark, light, band }) {
@@ -339,6 +339,8 @@ Object.assign(GARMENTS, {
     const cloth = new THREE.MeshStandardMaterial({ map: texture, bumpMap: texture, bumpScale: 1.4, roughness: 0.95, side: THREE.DoubleSide });
     const at = (u, v) => {
       const a = (u - 0.5) * Math.PI * 2, x = -Math.sin(a), z = -Math.cos(a);   // the middle of the picture is the front
+      // Behind the forehead the edge is a little higher, so that it goes over the tips of the ears and the sides of glasses
+      const arch = BUCKET_ARCH * (z < 0 ? mix(0.4, 1, smooth(Math.abs(x) / 0.75)) : 1) * smooth((v - 0.3) / 0.3);
       let r, y, slant;
       if (v <= 0.625) {
         let i = 0;
@@ -350,25 +352,25 @@ Object.assign(GARMENTS, {
         r += soft * (0.2 * Math.sin(a * 3 + v * 9 + 1) + 0.15 * Math.sin(a * 5 - v * 14));
         y += (1 - smooth(v / 0.25)) * 0.25 * Math.sin(x * 4 + z * 3 + v * 9);
       } else {
-        const t = (v - 0.625) / 0.375, sideways = x * x, drop = mix(z < 0 ? front : back, sides, sideways);
+        const t = (v - 0.625) / 0.375, sideways = x * x, drop = mix(z < 0 ? front : back, sides, sideways) + arch;
         r = BUCKET_ROUND + wide * Math.sin(t * 1.35) / Math.sin(1.35);
-        y = 32 - drop * (0.35 * t + 0.65 * t * t) + t * t * (item.wave || 0.5) * (Math.sin(a * 4 + 0.6) + 0.6 * Math.sin(a * 7 + 2));
+        y = 32 - drop * (0.1 * t + 0.9 * t ** 2.5) + t * t * (item.wave || 0.5) * (Math.sin(a * 4 + 0.6) + 0.6 * Math.sin(a * 7 + 2));
         slant = mix(1, 0.75, t);
       }
-      return [x * r, y - 2.4 * slant - z * r * 0.26 * slant + (1 - slant) * -0.6, 1.2 + z * r * 1.03];
+      return [x * r, y + arch - 2.4 * slant - z * r * 0.26 * slant + (1 - slant) * -0.6, 1.2 + z * r * 1.03];
     };
     hatPiece(group, sheetShape(112, 96, at, { round: true }), cloth);
     // The sweatband inside reaches the head all around, also where that is narrower than the hat, like at the temples and the neck
     const inside = new THREE.MeshStandardMaterial({ color: item.dark, roughness: 1, side: THREE.DoubleSide });
-    hatPiece(group, sheetShape(72, 4, (u, v) => {
-      const p = at(u, 0.625), close = mix(1, 0.68, v);
-      return [p[0] * close, p[1] + 0.15 + 0.6 * Math.sqrt(v), 1.2 + (p[2] - 1.2) * close];
+    hatPiece(group, sheetShape(72, 5, (u, v) => {
+      const p = at(u, 0.625), t = v * 1.25 - 0.25, close = mix(1, 0.68, Math.max(0, t));   // first down to the skin, then inwards
+      const level = 29.75 - (p[2] - 1.2) * 0.252;
+      return [p[0] * close, t < 0 ? p[1] : level + 0.6 * Math.sqrt(t), 1.2 + (p[2] - 1.2) * close];
     }, { round: true }), inside);
     // The rolled hem of the brim
     const hem = Array.from({ length: 73 }, (_, i) => at(i / 72, 1));
     hatPiece(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hem.slice(0, 72).map((p) => V(...p)), true), 144, 0.24, 6, true), new THREE.MeshStandardMaterial({ color: item.color, roughness: 0.95 }));
     // The cord: from the sides, along the cheeks, and together under the chin
-    group.userData.overEars = sides > 3;   // see hideCovered in climber.js
     const reach = headReach(body), cord = new THREE.MeshStandardMaterial({ color: item.cord, roughness: 0.9 }), skin = (x, y, z, room) => {
       const long = Math.hypot(x, y, z), far = reach(x / long, y / long, z / long) + room;
       return [x, y, z].map((v, k) => HOOD_MIDDLE[k] + (v / long) * far);
