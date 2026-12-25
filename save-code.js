@@ -49,11 +49,14 @@ const saveCode = (() => {
       save.map = mine.map;
       giveGift();   // progress from before the present
       if (how === "replace") { tidy(); return; }
-      if (how === "my look") for (const k of LOOK) save[k] = mine[k];
+      if (how === "my look") {   // the same account on two devices
+        for (const k of LOOK) save[k] = mine[k];
+        save.listed ||= mine.listed;
+        for (const id in mine.sent) save.sent[id] = Math.max(save.sent[id] || 0, mine.sent[id]);
+      }
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
       most(save.bests, mine.bests);
       save.gymTutorial ||= mine.gymTutorial;
-      Object.assign(save, { listed: mine.listed, sent: mine.sent });   // the leaderboard goes by account, and a code is not one
       most(save.upgrades, mine.upgrades);
       most(save.boostUpgrades, mine.boostUpgrades);
       for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);
@@ -66,7 +69,9 @@ const saveCode = (() => {
   }
 
   function use(data) {
+    const { listed, sent } = structuredClone(save);
     combine(data);
+    Object.assign(save, { listed, sent });   // the leaderboard goes by account, and a code is not one
     storeSave();
     dressClimber();
     sound.mute();
