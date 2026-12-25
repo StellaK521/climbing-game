@@ -55,10 +55,13 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
 // How the faces in body-data.js are changed, for the girl, the boy and some characters. Each line moves the skin around a spot, on both sides of the face:
 // [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
 const FACES = {
-  // The girl and the boy keep their own features. Only their eyes are a little more open, as everyone's are
+  // The girl and the boy keep their own features. Their eyes are a little more open, as everyone's are
   girl: [
     [[2.95, 22.7, -11.2], 0.9, [0, -0.13, 0]],
     [[2.95, 25.5, -11.6], 0.9, [0, 0.17, 0]],
+    [[6.4, 19, -8.2], 3.6, [-0.55, 0, 0.1]],          // slimmer cheeks and jaw, so that the bigger head does not look chubby
+    [[5.6, 15.4, -6.5], 3.4, [-0.4, 0.1, 0]],
+    [[7.6, 18, -4.5], 2.6, [-0.25, 0, 0]],
   ],
   boy: [
     [[3.2, 22.6, -13], 0.95, [0, -0.16, 0]],
