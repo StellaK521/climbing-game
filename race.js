@@ -21,7 +21,7 @@ function landingPlace() {
   let side = a;
   if (!deck.ledge) {
     for (let off = 0; off < Math.PI; off += 0.05) {
-      const free = [a + off, a - off].find((s) => gapNear(deck, s) > 0.42 && (!deck.chest || Math.abs(turnBetween(deck.chest.a, s)) > 0.5));
+      const free = [a + off, a - off].find((s) => gapNear(deck, s) > 0.42 && chestsOn(deck).every((c) => Math.abs(turnBetween(c.a, s)) > 0.5));
       if (free !== undefined) { side = free; break; }
     }
   } else side = clamp((deck.lo + deck.hi) / 2 + turnBetween((deck.lo + deck.hi) / 2, a), deck.lo + 60 / R, deck.hi - 60 / R);
@@ -337,7 +337,11 @@ function newRace() {
 const raceClock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 // Everyone finds the same boost in the same chest. The magnet is only for coins, so it stays out.
-const raceBoost = (deck) => (makeRandom(tree.seed + Math.round(deck.h))() < 0.5 ? "chalk" : "trampoline");
+// A trampoline does not fit on a branch, and the lasso needs somebody to catch: see lasso.js
+function raceBoost(chest) {
+  const some = ["chalk", ...(chest.loose ? [] : ["trampoline"]), ...(party.on ? ["lasso"] : [])];
+  return some[Math.floor(makeRandom(tree.seed + Math.round(chest.h) * 7 + Math.round(chest.a * R))() * some.length)];
+}
 
 // Any hold above the line will do, not only the big ones that are there for it
 const pastFinish = (p) => Boolean(race.on && tree.finish && p.h > tree.finish.h);

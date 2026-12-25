@@ -146,7 +146,7 @@ function drawDragonModel() {
 // Not while she freezes on the snowy mountain, or is about to: then she turns into an ice block and falls off by herself.
 const freezing = () => onSnow() && (iceBlock.on || (game.warmth < 5 && !besideFire()));
 function updateDragon(dt) {
-  if (game.mode === "platform" && !game.at.ground) {
+  if (game.mode === "platform" && !game.at.ground && !lasso.holds()) {
     const { deck } = game.at;
     deck.time += dt;   // kept for each platform, so hopping off and on again does not help
     if (!freezing() && deck.time > SETTINGS.platformSeconds - SETTINGS.dragonWarning && (!game.dragon || game.dragon.state === "leave")) {
@@ -160,7 +160,7 @@ function updateDragon(dt) {
   if (!d) return;
   d.time += dt;
   if (d.state === "dive") {
-    if (game.mode !== "platform" || game.at.deck !== d.prey || freezing()) {
+    if (game.mode !== "platform" || game.at.deck !== d.prey || freezing() || lasso.holds()) {
       // She got away
       Object.assign(d, { state: "leave", time: 0, vx: d.dir * 760, vh: 60 });
     } else {

@@ -178,7 +178,7 @@ for (const b of $("sounds").children) {
 }
 window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
 
-const canMove = () => !game.over && !iceBlock.on && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
+const canMove = () => !game.over && !iceBlock.on && !lasso.holds() && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
 
 // Holds in a direction, best first
 function holdsTowards(dx, dy, widest) {
@@ -368,7 +368,7 @@ function secondsToHold() {
 // On a ladder or in a crack: hold W or S to go up or down. No aiming needed, but in a crack every hand costs strength.
 function climbLadder() {
   const { at } = game;
-  if (game.mode !== "hold" || !(at.kind === "rung" || at.crack) || game.aim || game.swing > 0.8) return;
+  if (game.mode !== "hold" || lasso.holds() || !(at.kind === "rung" || at.crack) || game.aim || game.swing > 0.8) return;
   const up = held.has("KeyW") || held.has("ArrowUp"), down = held.has("KeyS") || held.has("ArrowDown");
   const to = up ? at.up : down ? at.down : null;
   if (!to) return;
@@ -459,7 +459,7 @@ function land() {
       game.pendulum = { t: 0, dir, wide: mix(0.32, 0.95, far) * SETTINGS.dynoSwing };
       if (!pastFinish(p)) game.speed = 0.12;      // the world stops for a blink as she catches it
       cam.shake = 7;
-      say(move.trampoline ? "Boing!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
+      say(move.trampoline ? "Boing!" : move.lasso ? "Yee-haw!" : p.kind === "rung" ? hint("Ladder! Hold W to climb it", "Ladder! Hold the up arrow") : "Dyno!");
       if (p.kind === "rung") sound.rung(1);   // jumping onto a ladder
       else sound.dynoGrab();
       usesPick(p) ? icePicks.strike(p, true) : puff(g, 13, { size: 17, speed: 95 });
@@ -571,9 +571,9 @@ function walk(dt) {
   game.walk.moved = 0;   // how far around the tree she went in this frame
   if (game.mode !== "platform") { game.walk.dir = game.walk.speed = 0; return; }
   const right = held.has("KeyD") || held.has("ArrowRight"), left = held.has("KeyA") || held.has("ArrowLeft");
-  let dir = game.aim || game.bounce || iceBlock.on ? 0 : game.opening ? towardsChest() : right - left;
+  let dir = game.aim || game.bounce || iceBlock.on || lasso.holds() ? 0 : game.opening ? towardsChest() : right - left;
   const overGap = gapNear(at.deck, at.a) < 0.32;
-  if (!dir && overGap && !game.aim && !game.opening && !game.bounce) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
+  if (!dir && overGap && !game.aim && !game.opening && !game.bounce && !lasso.holds()) dir = game.walk.last;   // do not stop beside a gap: go on to the other side
   // Roots, or the ends of a ledge, are in the way of going further
   const [least, most] = at.ground ? [-68 / R, 68 / R] : at.deck.ledge ? [at.deck.lo + 26 / R, at.deck.hi - 26 / R] : [-Infinity, Infinity];
   if (dir > 0 ? at.a >= most : at.a <= least) dir = 0;
@@ -643,7 +643,7 @@ function update(realDt) {
   }
 
   if (game.over && game.mode === "hold");   // she won, and may hang there as long as she likes
-  else if (iceBlock.on);   // nothing runs out any more
+  else if (iceBlock.on || lasso.holds());   // nothing runs out any more
   else if (game.mode === "hold" && wornOut()) stepDown() || fall("You ran out of strength!");
   else if (game.mode === "hold") {
     const goes = game.at.over && touch.on && !waitsForSwipe();   // you swiped, so she goes up as soon as she hangs still
@@ -670,12 +670,13 @@ function update(realDt) {
   growTree(view.h + 2400);
 
   // The camera follows the climber up and around the tree
-  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.at;
+  const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.mode === "lasso" ? { camA: lasso.angle() } : game.at;
   const oldCam = view.cam, oldH = view.h;
   if (!game.over) {
     if (!remote.on()) view.cam += turnBetween(view.cam, focus.camA) * (1 - Math.exp(-4 * dt));
     let goal = body.chest.p.y + (game.mode === "rest" ? 18 : 38);   // a little lower, to see her feet
     if (remote.poseMode() === "platform" || game.mode === "getup") goal = game.at.h + STAND - 10;
+    goal += lasso.lookUp();
     if (remote.on()) {
       const to = remote.focus(game.at.camA, goal);
       view.cam += turnBetween(view.cam, to.a) * (1 - Math.exp(-8 * dt));
@@ -830,6 +831,7 @@ function draw(dt = 1 / 60) {
   drawClimberModel();
   drawPodium();
   drawFriends(dt);   // see friends.js
+  lasso.draw();
   drawDragonModel();
   drawGoats();
   drawChests();

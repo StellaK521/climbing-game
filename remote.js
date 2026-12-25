@@ -30,11 +30,7 @@ const remote = (() => {
     return null;
   }
   // Beside the middle of a thick branch, a rock or a block of ice, where there is still room to stand. The chest is a small one
-  function spotOnJut(jut) {
-    if (chestsOn(jut).length) return null;
-    const s = Math.sign(turnBetween(jut.a, game.at.a)) || me.side;
-    return { a: jut.a + (s * 37) / R, rad: jut.out - 16, h: jut.h - 1, size: 0.7 };
-  }
+  const spotOnJut = (jut) => (chestsOn(jut).length ? null : chestOnJut(jut, Math.sign(turnBetween(jut.a, game.at.a)) || me.side));
   function closest() {
     const { at } = game, here = at.deck || at.under;
     let best = null, least = Infinity;

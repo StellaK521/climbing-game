@@ -524,7 +524,10 @@ function makeSectionModel(section) {
     }
   }
 
-  for (const j of section.juts) addJutBranch(j, add, leaves, makeRandom(j.seed));   // see juts.js
+  for (const j of section.juts) {
+    addJutBranch(j, add, leaves, makeRandom(j.seed));   // see juts.js
+    for (const c of chestsOn(j)) addChest(j, group, c);
+  }
 
   makeVines(section, add, group, makeRandom(Math.floor(section.to) + 5));   // in vines.js
 
@@ -646,6 +649,7 @@ function addChest(deck, group, box = deck.chest) {
   chest.add(lid);
   chest.position.copy(place(box.a, box.rad, box.h = box.h || deck.h));
   chest.rotation.y = box.a;
+  chest.scale.setScalar(box.size || 1);
   group.add(chest);
   box.model = { root: chest, lid };   // boosts.js opens it
 }
@@ -686,7 +690,7 @@ function makePlatform(p, add, group) {
     }
   }
 
-  if (p.chest) addChest(p, group);
+  for (const c of chestsOn(p)) addChest(p, group, c);
 
   if (p.top) {
     // The flag on the finish platform
