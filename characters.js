@@ -22,7 +22,7 @@ const CHARACTERS = [
     look: {
       who: "girl", build: 2, skin: "#b0754f", colour: "#110e0f", hair: "lowpony", shoes: 5,
       wearing: { pants: "kit-nishka-pants", top: "kit-nishka-top", hat: "hat-none", eyes: "eyes-none" },
-      own: { face: "nishka", eyes: "#3b2116", lips: "#bd5367", brows: "#0b0706", thickBrows: true, browsHigh: 1.22, browsFull: 1.45, browsStraight: 0.95, lashes: 1.32, jewels: ["earrings", "necklaces"] },
+      own: { face: "nishka", eyes: "#3b2116", lips: "#bd5367", brows: "#0b0706", thickBrows: true, browsHigh: 1.22, browsFull: 1.45, browsStraight: 0.95, lashes: 1.32, nod: 0.2, jewels: ["earrings", "necklaces"] },
     },
   },
   {
