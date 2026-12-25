@@ -111,7 +111,7 @@ function takePicture(source, from) {
   const m = long ? model.armsDown(source) : group ? source.clone() : new THREE.Mesh(source.geometry, source.material);
   if (group) { m.position.set(0, 0, 0); m.visible = true; }
   const box = group ? new THREE.Box3().setFromObject(m) : m.geometry.boundingBox || (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
-  const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * (group && from.x > 0 ? 0.62 : 0.54);
+  const middle = (long ? m.boundingBox : box).getCenter(new THREE.Vector3()), size = (long ? m.boundingBox : box).getSize(new THREE.Vector3()), half = Math.max(from.x > 0 ? size.z : size.x, size.y) * (!group ? 0.54 : from.x > 0 ? 0.62 : 0.58);
   Object.assign(eye, { left: -half, right: half, top: half, bottom: -half });
   eye.updateProjectionMatrix();
   eye.position.copy(middle).add(from);

@@ -639,17 +639,6 @@ const GARMENTS = {
     blend: 0.6, step: 0.4,
     material: patternMaterial({ ...item, scale: 1, roughness: 0.22 }),
   }),
-
-  cap: ({ color, brim }) => ({
-    parts: [
-      { a: [0, 34.2, 1.4], ra: 13, squash: [1, 1.02, 1.03] },
-      { a: [-5.5, 35.4, -13], b: [5.5, 35.4, -13], ra: 9.4, squash: [1, 0.13, 1.1] },
-      { a: [0, 47.6, 1.4], ra: 1.5 },
-    ],
-    carve: [{ box: [0, 21, 4], size: [30, 11.6, 30] }],
-    blend: 1.2,
-    paint: (x, y, z) => (z < -12.4 || y > 47.4 ? brim : color),
-  }),
 };
 
 // Six bumps on the front of the belly: the six pack of the strongest build shows through a close top
@@ -708,7 +697,7 @@ const CLOTHES = [
   { id: "hat-none", slot: "hat", name: "No hat", price: 0, make: "none" },
   { id: "hat-beanie", slot: "hat", name: "Orange beanie", price: 45, make: "foldedBeanie", color: "#e9743a", above: true },
   { id: "hat-teal", slot: "hat", name: "Teal beanie", price: 45, make: "foldedBeanie", color: "#2c8d8a", above: true },
-  { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", color: "#3b4f8f", brim: "#f2b63d" },
+  { id: "hat-cap", slot: "hat", name: "Climbing cap", price: 65, make: "cap", top: "#7d9b9a", sides: "#c0bdb4", front: "#77736a", brim: "#1f4644", strap: "#1b1c1d", letters: "#23282a" },
   { id: "hat-dragon", slot: "hat", name: "Dragon beanie", price: 50, make: "beanie", knit: "dragon", color: "#8d8f84", ink: "#e2ddd0" },
   { id: "hat-fern", slot: "hat", name: "Fern beanie", price: 50, make: "beanie", knit: "fern", color: "#8c1f2e", ink: "#f08c98" },
   { id: "hat-star", slot: "hat", name: "Star beanie", price: 50, make: "beanie", knit: "star", color: "#a8323a", ink: "#dcbf9c" },
@@ -778,10 +767,10 @@ const HAIRS = [
 // A "round" style bulges out right under the edge, and keeps some of its bumps.
 // The frog hood covers the ears and the back of the head too. The flower covers nothing.
 const coversHair = (hat) => hat !== "none" && hat !== "flower";
-const brimAt = (hat, z) => (hat === "cap" ? 32.2 : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
+const brimAt = (hat, z) => (hat === "cap" ? capEdge(z) : hat === "frog" ? mix(37, 19, smooth((z + 9.5) / 6)) : hatEdge(z) - (hat === "bucket" ? 2.4 : 0));
 const underHat = (hat, knot, round) => (x, y, z) => {
-  const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + 0.4) - y, back = knot ? smooth((z - 8) / 3) : 0;
-  const out = Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - 11;
+  const below = (hat === "frog" || (hat === "fur" && Math.abs(z) < 8) ? 21 : brimAt(hat, z) + (hat === "cap" ? -0.2 : 0.4)) - y, back = knot && hat !== "cap" ? smooth((z - 8) / 3) : 0;
+  const out = Math.hypot(x, (y - 33.2) / 1.09, z - 1.2) - (hat === "cap" ? 11.4 : 11);
   if (round && below > 0) return (out - 2.6 * Math.sqrt(1 - (1 - Math.min(below / 3.5, 1)) ** 2)) * mix(1, 0.6, smooth(below / 4));
   return out - Math.max(0, below + back * 3) * (1.1 + back * 3);
 };

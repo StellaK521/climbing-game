@@ -159,7 +159,8 @@ function headMover(body, round) {
     q[0] += x / all; q[1] += y / all; q[2] += z / all;
   };
 }
-function sculptedShape(name, body, press, bulk, back) {
+// through: for a ponytail that comes out of a cap, where it is tied ("root") and how each spot of it moves ("press")
+function sculptedShape(name, body, press, bulk, back, through) {
   const { at, shade, tail, index, roots, cap } = strandParts(name), { round, tied, share } = HAIR_DATA.styles[name], skin = body.at, move = headMover(body, round), distance = skinDistance(body), q = [0, 0, 0];
   const spots = tied && unpack(Uint16Array, tied), shares = tied && unpack(Uint8Array, share);
   const position = [], colour = [], bone = [], weight = [], hidden = [];
@@ -177,18 +178,19 @@ function sculptedShape(name, body, press, bulk, back) {
     put(cap.shade, onFace);
   });
   // A tail keeps its shape, and moves along with the spot where it is tied
-  const shifts = roots.map((root) => { const spot = [...root]; move(spot); return spot.map((v, k) => v - root[k]); });
+  const shifts = roots.map((root) => { const spot = through ? through.root : [...root]; if (!through) move(spot); return spot.map((v, k) => v - root[k]); });
   shade.forEach((light, i) => {
     const root = roots[tail[i] - 1], shift = shifts[tail[i] - 1];
     for (let k = 0; k < 3; k++) q[k] = at[i * 3 + k] / 500 + (shift ? shift[k] : 0);
+    if (root && through) through.press(q);
     // Very short hair is tied to the four spots of the skin next to it. All bodies have the same spots.
     // A style with short sides and long hair on top has the short part first.
     const short = tied && i * 4 < spots.length;
     if (short) for (let n = i * 4; n < i * 4 + 4; n++) for (let k = 0; k < 3; k++) q[k] += skin[spots[n] * 3 + k] * shares[n] / 255;
     else if (!root) move(q);
-    const hold = tail[i] === 3 ? onBack(q[1]) : root ? onTail(q[1], root, tail[i] - 1) : onFace;
+    const hold = tail[i] === 3 ? onBack(q[1]) : root ? onTail(q[1], through ? through.root : root, tail[i] - 1) : onFace;
     // Very short hair is thin enough to keep its place under a hat
-    hidden.push(Boolean(press) && !(root && q[1] < root[1] - 3) && press(short ? [...q] : q, Boolean(root)));
+    hidden.push(Boolean(press) && !(root && (through || q[1] < root[1] - 3)) && press(short ? [...q] : q, Boolean(root)));
     if (tail[i] === 3 && q[1] < 23) {
       // Loose locks lie on the shoulders, and over the collar and the back of a jacket
       const down = smooth((17 - q[1]) / 6), far = distance(...q), behind = back ? smooth((q[2] + 1) / 5) : 0, on = mix(far, lieOn(far, 0.4 + bulk * (1 - behind)), down);

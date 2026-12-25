@@ -1,4 +1,4 @@
-// Hats that are made of several pieces, and the flower. The beanies and the cap are in clothes.js.
+// Hats that are made of several pieces, and the flower. The beanies are in clothes.js.
 //
 // Measurements are those of the beanies: the middle of the head is at 0, 33.2, 1.2, the head is about 11 wide to each side,
 // y is up and -z is the front. bodies.js makes every hat fit every head.
@@ -103,6 +103,111 @@ function drawBucket(g, w, h, { color, dark, light, band }) {
   for (const x of [0.2, 0.3, 0.7, 0.8]) {
     for (const [r, c] of [[13, dark], [10, band ? "#4c4a45" : light], [5, "#15130f"]]) { g.fillStyle = c; g.beginPath(); g.ellipse(x * w, row(0.4), r * 0.8, r, 0, 0, 7); g.fill(); }
   }
+}
+
+// ---------- The cap ----------
+
+// The edge of the cap: just above the eyebrows, and almost level from there to the back of the head
+const capEdge = (z) => 33.7 - z * 0.02;
+// It stands close to the head and is 11.2 high. The back opens above a strap: "wide" to each side (as an angle) and "high".
+const CAP_SHAPE = { round: 11.8, high: 11.2, wide: 0.52, open: 6.2, strap: 1.6, visor: 1.12, reach: 9.4 };
+// A ponytail comes out through the opening, above the strap. TAIL_IN_CAP is where it is tied then. In the opening it is
+// pressed together a little, and below that it hangs outside the strap.
+const TAIL_IN_CAP = [0, 37.4, 13.7];
+function throughCap(p) {
+  const up = p[1] - TAIL_IN_CAP[1];
+  p[1] = TAIL_IN_CAP[1] + up * mix(0.7, 1, smooth((p[2] - 13) / 2.5));
+  p[2] += 0.9 * smooth((-up - 1) / 2);
+}
+
+// Big glasses push the visor up. The cap turns around the strap, by this angle
+const CAP_TIPPED = { goggles: 0.2, alien: 0.29 }, CAP_TURNS = [0, 33.7, 12];
+function tipCap(cap, glasses) {
+  const [, y, z] = CAP_TURNS, a = CAP_TIPPED[glasses] || 0, c = Math.cos(a), s = Math.sin(a);
+  cap.rotation.x = a;
+  cap.position.set(0, y - y * c + z * s, z - y * s - z * c).multiplyScalar(SIZE);
+}
+
+// The panels: one goes from the front over the top to the back, with one on each side, and a strip above the visor.
+// CAP_TOP is how far the side seams are from the middle, for a height above the edge. CAP_FRONT is how high the strip is.
+const CAP_TOP = (up) => mix(8.8, 6.7, smooth(up / 9)), CAP_FRONT = 5.4;
+
+// Soft fleece: small tufts, light and dark
+function drawFleece(g, w, h, color) {
+  const rnd = makeRandom(23);
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < (w * h) / 55; i++) {
+    g.fillStyle = rnd() < 0.5 ? "rgba(0,0,0,.05)" : "rgba(255,255,255,.075)";
+    g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 1.5 + rnd() * 3.5, 1.5 + rnd() * 3.5, rnd() * 3, 0, 7); g.fill();
+  }
+}
+// Smooth, tightly woven nylon
+function drawNylon(g, w, h, color) {
+  g.fillStyle = color; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += 4) { g.fillStyle = (x / 4) % 2 ? "rgba(0,0,0,.07)" : "rgba(255,255,255,.045)"; g.fillRect(x, 0, 2, h); }
+  for (let y = 0; y < h; y += 4) { g.fillStyle = "rgba(0,0,0,.05)"; g.fillRect(0, y, w, 1.5); }
+}
+// The cloth of the crown. From left to right it goes around the head, with the front in the middle, and from top to bottom
+// from the middle of the top to the edge. crownAt(a, t) gives the spot on the cap.
+function drawCapCloth(g, w, h, { top, sides, front, letters }, crownAt) {
+  const X = (a) => (a / (Math.PI * 2) + 0.5) * w, HALF = Math.PI / 2;
+  const search = (lo, hi, low) => { for (let i = 0; i < 22; i++) { const m = (lo + hi) / 2; if (low(m)) lo = m; else hi = m; } return lo; };
+  const height = (a, t) => { const p = crownAt(a, t); return p[1] - capEdge(p[2]); }, level = (a, up) => search(0, 1, (t) => height(a, t) > up);
+  const past = (a, t) => Math.abs(crownAt(a, t)[0]) > CAP_TOP(height(a, t));   // on a side panel
+  const start = search(0, 1, (t) => !past(HALF, t)) + 0.0005, rows = Array.from({ length: 49 }, (_, i) => mix(start, 1, (i / 48) ** 2));
+  // The seam of the right side panel, from the visor up over the ear and down to the strap
+  const seam = [...rows.map((t) => [search(0, HALF, (a) => !past(a, t)), t]).reverse(), ...rows.map((t) => [search(HALF, Math.PI, (a) => past(a, t)), t])];
+  const corner = seam[0][0], strip = Array.from({ length: 41 }, (_, i) => { const a = mix(-HALF, HALF, i / 40); return [a, level(a, CAP_FRONT)]; });
+  const line = (points, { down = 0, style = "rgba(0,0,0,.34)", wide = 5, dash = [] } = {}) => {
+    g.strokeStyle = style; g.lineWidth = wide; g.setLineDash(dash); g.beginPath();
+    for (const [a, t] of points) g.lineTo(X(a), t * h + down);
+    g.stroke(); g.setLineDash([]);
+  };
+  const stitches = { style: "rgba(255,255,255,.3)", wide: 2.5, dash: [9, 5] }, mirror = (points) => points.map(([a, t]) => [-a, t]);
+
+  drawFleece(g, w, h, top);
+  for (const x of [-13, 0, 13]) for (const a of [0, Math.PI, -Math.PI]) line([[a + (x / w) * 6.28, 0.12], [a + (x / w) * 6.28, 1]], { wide: x ? 2.5 : 5, style: x ? "rgba(0,0,0,.24)" : undefined });
+  // The strip, which the side panels cover at its ends
+  const inside = strip.filter(([a, t]) => Math.abs(a) < HALF * 0.9 && !past(a, t));
+  g.save();
+  g.beginPath();
+  for (const [a, t] of [[-corner - 0.1, 1.01], ...inside, [corner + 0.1, 1.01]]) g.lineTo(X(a), t * h);
+  g.clip();
+  drawNylon(g, w, h, front);
+  g.restore();
+  line(inside); line(inside, { down: 11, ...stitches });
+  // Our own words, small and dark, beside the middle
+  if (letters) {
+    const at = 0.4, up = 2.35, unit = (level(at, up - 1) - level(at, up + 1)) * h / 2;
+    g.save();
+    g.translate(X(at), level(at, up) * h);
+    g.scale(w / (Math.PI * 2 * CAP_SHAPE.round), unit);
+    g.fillStyle = letters; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "900 1.7px 'Lilita One', 'Arial Black', sans-serif";
+    g.fillText("GURTH", 0, -0.8, 4.8);
+    g.fillText("BOSSES", 0, 0.85, 4.8);
+    g.restore();
+  }
+  for (const points of [seam, mirror(seam)]) {
+    g.save();
+    g.beginPath();
+    for (const [a, t] of points) g.lineTo(X(a), t * h * (t === 1 ? 1.01 : 1));
+    g.clip();
+    drawFleece(g, w, h, sides);
+    g.restore();
+    line(points);
+    // Two sewn holes on each side, to let air in
+    for (const a of [1.15, 1.6]) for (const [r, c] of [[13, "rgba(0,0,0,.4)"], [10, sides], [5.5, "#1b1c1c"]]) {
+      g.fillStyle = c; g.beginPath(); g.ellipse(X(Math.sign(points[0][0]) * a), level(a, 4.7) * h, r, r * 1.15, 0, 0, 7); g.fill();
+    }
+  }
+}
+// The visor from above: rows of stitches that follow its edge
+function drawVisor(g, w, h, color) {
+  drawNylon(g, w, h, color);
+  g.strokeStyle = "rgba(0,0,0,.42)"; g.lineWidth = 2.5; g.setLineDash([10, 5]);
+  for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(0, h * (1 - i * 0.11)); g.lineTo(w, h * (1 - i * 0.11)); g.stroke(); }
+  g.setLineDash([]);
 }
 
 // ---------- The fur hat ----------
@@ -263,6 +368,67 @@ Object.assign(GARMENTS, {
     toggle.position.set(...chin);
     toggle.scale.set(1, 1.25, 0.9);
     for (const s of [-1, 1]) hatPiece(group, ropeAlong([chin, [s * 0.7, chin[1] - 1.6, chin[2] - 0.3], [s * 0.45, chin[1] - 3.1, chin[2] - 0.3], [0, chin[1] - 3.5, chin[2] - 0.3]], 0.26, 16), cord);
+    return { object: group };
+  },
+
+  // A fleece cap with a flat visor, and at the back an opening above a strap
+  cap: (item) => {
+    const group = new THREE.Group(), { round, high, wide, open, strap, visor, reach } = CAP_SHAPE, HALF = Math.PI / 2, BACK = 2.35;   // BACK: how round the back is; the front is squarer
+    // A spot on the crown. a: around the head from the front, t: from the button (0) to the edge (1), out: away from the cloth
+    const crownAt = (a, t, out = 0) => {
+      const front = (Math.cos(a) + 1) / 2, bend = mix(BACK, 2.8, front ** 0.6), up = Math.cos(t * HALF), r = round * Math.sin(t * HALF) ** (2 / bend) + out;
+      const z = -Math.cos(a) * r, low = capEdge(1.2 + z);
+      const x = -Math.sin(a) * r, y = low + high * Math.max(0, up) ** (2 / bend);
+      // The cloth goes in a little at the seams
+      const near = (d) => Math.exp(-((d / 0.8) ** 2)), dip = 0.2 * smooth(t * 3) * Math.max(near(Math.abs(x) - CAP_TOP(y - low)), z < 0 && Math.abs(x) < CAP_TOP(y - low) ? near(y - low - CAP_FRONT) : 0);
+      return [x + Math.sin(a) * dip, y, 1.2 + z + Math.cos(a) * dip];
+    };
+    // How far down the cloth goes there: around the opening it ends in an arch
+    const levelAt = (up) => (Math.acos(clamp(up / high, 0, 1) ** (BACK / 2)) / HALF);
+    const endAt = (a) => {
+      const side = (Math.PI - Math.abs(a)) / wide;
+      return side >= 1 ? 1 : levelAt(open * (1 - side ** 2.4) ** (1 / 2.4));
+    };
+    // Around the head there are more spots at the sides of the arch, where the edge is steep
+    const back = Math.PI - wide, turns = [];
+    for (let i = 0; i <= 14; i++) turns.push(-Math.PI + wide * Math.sin((i / 14) * HALF));
+    for (let i = 1; i <= 144; i++) turns.push(mix(-back, back, i / 144));
+    for (let i = 1; i <= 14; i++) turns.push(Math.PI - wide * Math.cos((i / 14) * HALF));
+    const ACROSS = turns.length - 1, DOWN = 48;
+    const crown = sheetShape(ACROSS, DOWN, (u, v) => { const a = turns[Math.round(u * ACROSS)]; return crownAt(a, v * endAt(a)); }, { round: true });
+    const { uv } = crown.attributes;
+    for (let i = 0; i < uv.count; i++) { const a = turns[i % (ACROSS + 1)]; uv.setXY(i, a / (Math.PI * 2) + 0.5, 1 - (1 - uv.getY(i)) * endAt(a)); }
+    const cloth = (c, draw, w, h) => { const map = makeTexture(makeCanvas(w, h, draw)); return new THREE.MeshStandardMaterial({ color: c, map, bumpMap: map, bumpScale: 1, roughness: 0.92, side: THREE.DoubleSide }); };
+    const plain = (c, more) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.92, ...more });
+    const outside = cloth("#ffffff", (g, w, h) => drawCapCloth(g, w, h, item, crownAt), 2048, 1024);
+    hatPiece(group, crown, outside);
+    // Once more with the right letters, if those had not loaded yet
+    if (document.fonts && !document.fonts.check("40px 'Lilita One'")) document.fonts.load("40px 'Lilita One'").then(() => {
+      const { image } = outside.map;
+      drawCapCloth(image.getContext("2d"), image.width, image.height, item, crownAt);
+      outside.map.needsUpdate = true;
+    }, () => {});
+    // The hem along the edge and around the arch, each part in the colour of its panel
+    const ends = turns.map((a) => crownAt(a, endAt(a))), onTop = ends.map((p) => Math.abs(p[0]) < CAP_TOP(0)), first = onTop.indexOf(false), last = onTop.lastIndexOf(false);
+    const hem = (points, c) => hatPiece(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p)), false, "centripetal"), points.length * 2, 0.17, 6), plain(c));
+    hem(ends.slice(first, last + 1), item.sides);
+    hem([...ends.slice(last, -1), ...ends.slice(0, first + 1)], item.top);
+    // The strap, with a buckle
+    const band = plain(item.strap, { roughness: 0.6, side: THREE.DoubleSide }), WAY = wide + 0.1;
+    hatPiece(group, sheetShape(24, 1, (u, v) => { const p = crownAt(Math.PI + mix(-WAY, WAY, u), 1, 0.12); return [p[0], p[1] + mix(strap, 0.1, v), p[2]]; }), band);
+    const p = crownAt(Math.PI - 0.24, 1, 0.3), buckle = hatPiece(group, new THREE.BoxGeometry(1.5, strap + 0.5, 0.5), plain(item.strap, { roughness: 0.35 }));
+    buckle.position.set(p[0], p[1] + strap / 2, p[2]);
+    buckle.rotation.y = -0.24;
+
+    // The visor is flat in the middle and bends down a little to the sides. "side" is the upper (1) or the lower (-1) face
+    const corner = crownAt(visor, 1), visorAt = (u, v, side) => {
+      const s = u * 2 - 1, from = crownAt(s * visor, 1, -0.25), turn = s * HALF, x = -Math.sign(s) * (Math.abs(Math.sin(turn)) ** 0.8 + 0.09 * Math.sin(Math.abs(turn) * 2)) * Math.abs(corner[0]);
+      const far = [x, 0, corner[2] - (reach + corner[2] + round - 1.2) * Math.cos(turn) ** 0.62], to = [mix(from[0], far[0], v), mix(from[2], far[2], v)];
+      return [to[0], capEdge(-round) + 0.1 + side * 0.2 - (1.2 * (to[0] / round) ** 2 * smooth(v * 2.5) + v * 0.35) * (1 - s ** 6), to[1]];
+    };
+    const above = cloth("#ffffff", (g, w, h) => drawVisor(g, w, h, item.brim), 1024, 512);
+    for (const side of [1, -1]) hatPiece(group, sheetShape(64, 16, (u, v) => visorAt(u, v, side), { flip: side < 0 }), above);
+    hatPiece(group, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 65 }, (_, i) => V(...visorAt(i / 64, 1, 0)))), 128, 0.25, 8), plain(item.brim));
     return { object: group };
   },
 
