@@ -55,27 +55,14 @@ function roundElbows({ attributes: { skinIndex, skinWeight } }) {
 // How the faces in body-data.js are changed, for the girl, the boy and some characters. Each line moves the skin around a spot, on both sides of the face:
 // [across, height, depth], how far around it, and how much it moves. Across 0 is the middle, and -z is the front.
 const FACES = {
+  // The girl and the boy keep their own features. Only their eyes are a little more open, as everyone's are
   girl: [
-    [[2.95, 22.7, -11.2], 0.9, [0, -0.16, 0]],        // big eyes
-    [[2.95, 25.5, -11.6], 0.9, [0, 0.2, 0]],
-    [[0, 21.6, -14.5], 1.5, [0, 0.12, 0.25]],         // a softer nose
-    [[0.8, 17.2, -12.7], 0.9, [0, -0.12, -0.24]],     // full lips
-    [[1.4, 17.1, -12.4], 0.9, [0, -0.13, -0.08]],
-    [[0.8, 18.5, -13], 0.7, [0, 0.06, -0.15]],
-    [[5.4, 15.2, -6.5], 3.4, [-0.45, 0.3, 0]],        // a soft jaw, and a small, round chin
-    [[4, 14.8, -9.4], 3.4, [-0.55, 0.4, 0.1]],
-    [[0, 13.8, -11.2], 1.8, [0, 0.45, 0]],
+    [[2.95, 22.7, -11.2], 0.9, [0, -0.13, 0]],
+    [[2.95, 25.5, -11.6], 0.9, [0, 0.17, 0]],
   ],
   boy: [
-    [[3.2, 22.6, -13], 0.95, [0, -0.24, 0]],          // big eyes, more open than in body-data.js
-    [[3.2, 25, -13.4], 1.1, [0, 0.5, 0]],
-    [[2.4, 16.9, -14], 1.3, [0, 0.3, 0]],             // a mouth that does not look down
-    [[0, 20.2, -17], 1.7, [0, 0.25, 0.6]],            // a shorter nose
-    [[0.8, 16.1, -15.2], 0.9, [0, -0.08, -0.16]],     // fuller lips
-    [[0, 13, -14], 3.4, [0, 1.15, -0.25]],            // and a shorter, rounder chin and jaw
-    [[0, 11, -9], 3.6, [0, 1.3, 0]],
-    [[4.2, 13.2, -11], 3.6, [-0.4, 0.8, 0.1]],
-    [[6.4, 15, -7], 3.6, [-0.45, 0.5, 0]],
+    [[3.2, 22.6, -13], 0.95, [0, -0.16, 0]],
+    [[3.2, 25.2, -13.4], 1, [0, 0.32, 0]],
   ],
   nishka: [
     [[0, 25.4, -12.7], 1.6, [0, 0, 0.35]],            // a strong nose, that goes in beside the eyes
@@ -106,7 +93,7 @@ const FACES = {
 };
 // Bigger heads, so that everyone's is about as big as Jay's. They grow from the top of the neck, so the chin stays where it is.
 // The girl and the boy have one number for each build. The ripped guy grows more: his head is smaller in body-data.js.
-const HEAD_SIZE = { nishka: 1.2, girl: [1.2, 1.2, 1.2, 1.2], boy: [1.18, 1.18, 1.18, 1.41] }, HEAD_FROM = [0, 13, 0];
+const HEAD_SIZE = { nishka: 1.2, girl: [1.2, 1.2, 1.2, 1.2], boy: [1.13, 1.13, 1.13, 1.35] }, HEAD_FROM = [0, 13, 0];
 function growHead(at, size, collar) {
   for (let i = 0; i < at.length; i += 3) {
     // After the spots of the skin come some inside the head and neck, that hold the eyes. Those have no bones
@@ -357,8 +344,8 @@ const skinMaterial = (() => {
 // What else the girl's and the boy's faces have. Characters have their own, see "own" in characters.js.
 // lipsTo: the colour that the lips go to from the colour of the skin, and how far
 const CLIMBER_FACES = {
-  girl: { thickBrows: true, browsFull: 1.15, lashes: 1.22, lashesSide: 0.8, softNose: 0.6, lipsTo: ["#c44a60", 0.5] },
-  boy: { browsFull: 1.2, browsUp: 0.12, lashes: 0.9, lashesSide: 0.6, softNose: 0.85, lipsTo: ["#b8565a", 0.32] },
+  girl: { browsFull: 1.15, lashes: 1.12, lashesSide: 0.9, softNose: 0.4, lipsTo: ["#c44a60", 0.35] },
+  boy: { browsFull: 1.2, lashes: 0.9, lashesSide: 0.6, softNose: 0.4, lipsTo: ["#b8565a", 0.22] },
 };
 // Makes eyelashes longer: what is far from the middle of the eye moves out. The roots stay where they are.
 // sides: the same for the upper ones at the outer corners of the eyes
