@@ -39,12 +39,17 @@ const saveCode = (() => {
     tidyBoosts();
   }
 
-  // The look comes from the code. Of the rest the best of both is kept, so an old code never takes anything away.
-  function use(data) {
+  // Puts progress from somewhere else in the game. The look comes from there ("their look") or stays ("my look"). Of the rest the
+  // best of both is kept, so old progress never takes anything away. "replace" takes all of it as it is there.
+  const LOOK = ["who", "character", "winter", "look", "build", "wearing", "boosts", "sounds", "gymLevel"];
+  function combine(data, how = "their look") {
     const mine = structuredClone(save);
     try {
       readSave(data);
-      giveGift();   // a code from before the present
+      save.map = mine.map;
+      giveGift();   // progress from before the present
+      if (how === "replace") { tidy(); return; }
+      if (how === "my look") for (const k of LOOK) save[k] = mine[k];
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
       most(save.bests, mine.bests);
       save.gymTutorial ||= mine.gymTutorial;
@@ -57,12 +62,11 @@ const saveCode = (() => {
       Object.assign(save, mine);
       throw e;
     }
+  }
+
+  function use(data) {
+    combine(data);
     storeSave();
-    if (map.id !== save.map) {
-      useMap(save.map);
-      newGame();
-      game.mode = "title";
-    }
     dressClimber();
     sound.mute();
     drawMute();
@@ -106,5 +110,5 @@ const saveCode = (() => {
     e.stopPropagation();
     if (type === "keydown" && e.code === "Escape") close();
   }, true);
-  return { make, read, use };
+  return { make, read, use, combine };
 })();

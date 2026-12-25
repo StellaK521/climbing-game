@@ -87,7 +87,7 @@
       <!-- Copies the address of the game: see share.js -->
       <button id="share" title="Copy the link to the game" aria-label="Copy the link to the game"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="dots"><path d="M17.5 5.5 6.5 12l11 6.5"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/></g><path class="tick" d="m4.5 12.5 5 5L19.5 7"/></svg></button>
       <span id="share-words" role="status"></span>
-      <button id="open-shop" class="hooked">Shop</button><button data-code class="tied">Save code</button></div>
+      <button id="open-shop" class="hooked">Shop</button><button data-code class="tied">Save code</button><button data-account class="tied" hidden>Account</button></div>
     <p id="best"></p>
   </div>
 
@@ -98,6 +98,7 @@
     <div id="first-look" class="look"></div>
     <button id="chosen" class="big">Let's go <small>Space</small></button>
     <button data-code class="tied">I have a save code</button>
+    <button data-account class="tied" hidden>I have played before</button>
   </div>
 
   <!-- The snowy mountain needs a jacket or fleece, snow pants, goggles and snow boots: see askForWarm in shop.js -->
@@ -120,6 +121,15 @@
     <textarea id="code-paste" rows="4" aria-label="Paste a save code" autocomplete="off" spellcheck="false"></textarea>
     <p id="code-words" role="status"></p>
     <div class="row"><button id="code-use">Use this code</button><button id="code-close">Close</button></div>
+  </div>
+
+  <!-- Logging in, to have the same progress on every device: see online.js -->
+  <div id="account" role="dialog" aria-label="Account">
+    <h2>Account</h2>
+    <p id="account-who"></p>
+    <p id="account-words" role="status"></p>
+    <button id="account-log" class="bolted"></button>
+    <div class="row"><button data-code>Use a save code</button><button id="account-close">Close</button></div>
   </div>
 
   <!-- How to put the game on the home screen, for browsers that do not let a button do it: see install.js -->
@@ -249,6 +259,7 @@
   <script src="relay.js"></script>
   <script src="party.js"></script>
   <script src="friends.js"></script>
+  <script src="online.js"></script>
   <script src="tutorial.js"></script>
   <script src="gym-levels.js"></script>
   <script src="game.js"></script>
