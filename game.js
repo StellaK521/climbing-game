@@ -646,7 +646,8 @@ function update(realDt) {
   else if (iceBlock.on);   // nothing runs out any more
   else if (game.mode === "hold" && wornOut()) stepDown() || fall("You ran out of strength!");
   else if (game.mode === "hold") {
-    if (touch.on || !(game.at.jut && game.at.jut.big)) game.holdLeft -= dt / secondsToHold();   // with keys she gets over the big roof by herself
+    const goes = game.at.over && touch.on && !waitsForSwipe();   // you swiped, so she goes up as soon as she hangs still
+    if (!goes && (touch.on || !(game.at.jut && game.at.jut.big))) game.holdLeft -= dt / secondsToHold();   // with keys she gets over the big roof by herself
     if (game.holdLeft < 0.32 && view.time > game.heart) { game.heart = view.time + 0.62; sound.heart(); }
     if (game.holdLeft <= 0) { game.holdLeft = 0; stepDown() || fall("You ran out of time!"); }
   } else if (game.mode === "platform") {

@@ -373,9 +373,11 @@ function startPress(dt) {
   touch.swiped = null;
 }
 
-// Says so above the edge when she has waited until her time is almost up, with two arrows that move up
+// Says so above the edge when she has waited until her time is almost up, with two arrows that move up. It goes by
+// seconds: barefoot or tired, a part of her time would be too short to read the words. Also while she still swings.
 function drawSwipe() {
-  if (!onLip() || game.over || game.holdLeft > SETTINGS.swipeSign || !waitsForSwipe()) return;
+  if (!SETTINGS.swipeSignMaps.includes(map.id) || game.mode !== "hold" || game.at.kind !== "jut" || game.aim || game.over) return;
+  if (game.holdLeft * secondsToHold() > SETTINGS.swipeSign || !waitsForSwipe()) return;
   $("touch-help").classList.add("gone");   // on a small phone it would hide the words
   const s = spotOf(game.at), y = s.y - 62;
   ctx.font = "900 27px 'Roboto Condensed', sans-serif";
