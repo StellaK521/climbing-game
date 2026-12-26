@@ -1,6 +1,7 @@
 // The leaderboard: the ten best climbs of everyone on every map, and your own place. The scores are in Supabase, and
 // everything that is checked there is at the end of supabase/setup.sql.
 // Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
+// On the board they can click their own name to change it.
 //
 // The start of each climb is noted there, with the time. The answer is a ticket, and it goes back with the metres. An account is only made
 // when someone presses "Add me".
@@ -34,6 +35,10 @@ const leaderboard = (() => {
   }
 
   const nameBox = $("party-name");   // the same name as in a race
+  function setName(name) {
+    nameBox.value = name;
+    nameBox.oninput();   // remembers it: see party.js
+  }
   // Sends one climb. Fails with words for the player
   async function sendOne(board) {
     const climb = waiting[board], ticket = await climb.ticket;
@@ -62,6 +67,19 @@ const leaderboard = (() => {
     send();
     return answer;
   }
+  // Changes the name of a player who is on this board already. A name goes along with a climb, so this sends a climb of one metre:
+  // the database takes the new name, and keeps the best climb.
+  async function rename(board, name) {
+    try {
+      const ticket = await online.rpc("climb_start", { board }, { guest: false });
+      const answer = await online.rpc("climb_add", { ticket, metres: 1, name }, { guest: false });
+      for (const id in seen) delete seen[id];   // the old name is on those
+      seen[board] = { ...answer, at: Date.now() };
+      setName(answer.you.name);
+    } catch (e) {
+      throw refused(e) ? e : new Error("The leaderboard cannot be reached right now.");
+    }
+  }
 
   // ---------- After a climb ----------
 
@@ -81,19 +99,18 @@ const leaderboard = (() => {
     }
   }
 
-  // A name box with "Add me", here and on the board itself
-  function wire(form, board, tell, done) {
+  // A name box with a button, here and on the board itself. "work" gets the name
+  function wire(form, work, tell, done) {
     form.onsubmit = async (e) => {
       e.preventDefault();
       const input = form.querySelector("input"), button = form.querySelector("button");
       const name = cleanName(input.value);
       if (!input.value.trim()) { input.focus(); tell("Type a name first."); return; }
-      nameBox.value = input.value = name;
-      nameBox.oninput();   // remembers it: see party.js
+      input.value = name;
       document.activeElement.blur();
       button.disabled = true;
       try {
-        const answer = await add(board());
+        const answer = await work(name);
         sound.buy();
         done(answer);
       } catch (e) {
@@ -103,19 +120,29 @@ const leaderboard = (() => {
       button.disabled = false;
     };
   }
-  wire(overForm, () => now.board, (words) => { overWords.textContent = words; }, ({ you }) => { overWords.textContent = placeWords(you); overForm.hidden = true; });
+  const addAs = (board) => (name) => { setName(name); return add(board()); };
+  wire(overForm, addAs(() => now.board), (words) => { overWords.textContent = words; }, ({ you }) => { overWords.textContent = placeWords(you); overForm.hidden = true; });
 
   // ---------- The board ----------
 
   const box = $("board"), list = box.querySelector("ol"), youBox = $("board-you");
-  let page = 0;
+  const PENCIL = '<svg class="pencil" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4.5L13.5 3 17 6.5 7.5 16z"/></svg>';
+  let page = 0, renaming = false;
   const isOpen = () => box.classList.contains("show");
 
-  function row(kind, place, { name, metres }) {
-    const line = document.createElement(kind === "you" ? "div" : "li"), spot = document.createElement("b"), who = document.createElement("span"), high = document.createElement("em"), coin = document.createElement("i");
+  // "mine" makes the name a button that changes it
+  function row(kind, place, { name, metres }, mine) {
+    const line = document.createElement(kind === "you" ? "div" : "li"), spot = document.createElement("b"), who = document.createElement(mine ? "button" : "span"), high = document.createElement("em"), coin = document.createElement("i");
     line.className = "climb " + kind;
     spot.textContent = place;
     who.textContent = name;
+    if (mine) {
+      who.className = "flat my-name";
+      who.title = "Change your name";
+      who.setAttribute("aria-label", name + ", change your name");
+      who.insertAdjacentHTML("beforeend", PENCIL);
+      who.onclick = () => { sound.tick(); drawRename(BOARDS[page].id, name); };
+    }
     high.textContent = metres + "m";
     coin.className = "coin";
     line.append(spot, who, high, coin);
@@ -124,19 +151,31 @@ const leaderboard = (() => {
   }
   const words = (text) => Object.assign(document.createElement("p"), { textContent: text });
 
+  // Your own row becomes a name box
+  function drawForm(name, work, done) {
+    const form = overForm.cloneNode(true), tell = words("");
+    form.hidden = false;
+    form.querySelector("input").value = name;
+    tell.setAttribute("role", "status");
+    wire(form, work, (text) => { tell.textContent = text; }, done);
+    youBox.replaceChildren(form, tell);
+    return form;
+  }
+  function drawRename(board, name) {
+    renaming = true;
+    const form = drawForm(name, (typed) => rename(board, typed), show), input = form.querySelector("input");
+    form.querySelector("button").textContent = "Save";
+    input.focus();
+    input.select();
+  }
   function drawYou(board, you) {
-    if (you) { youBox.replaceChildren(row("you", you.place, you)); return; }
+    renaming = false;
+    if (you) { youBox.replaceChildren(row("you", you.place, you, true)); return; }
     const climb = waiting[board];
     if (!climb || (save.listed && nameBox.value)) { youBox.replaceChildren(words(climb ? "" : "Climb here to get on the list.")); return; }
-    const form = overForm.cloneNode(true), high = document.createElement("em");
-    form.hidden = false;
-    form.querySelector("input").value = nameBox.value;
+    const form = drawForm(nameBox.value, addAs(() => board), () => { overBox.hidden = true; show(); }), high = document.createElement("em");
     high.textContent = climb.metres + "m";
     form.prepend(high);
-    const tell = words("");
-    tell.setAttribute("role", "status");
-    wire(form, () => board, (text) => { tell.textContent = text; }, () => { overBox.hidden = true; show(); });
-    youBox.replaceChildren(form, tell);
   }
 
   async function show() {
@@ -154,7 +193,7 @@ const leaderboard = (() => {
       }
       if (BOARDS[page].id !== id) return;   // turned to another map in the meantime
     }
-    list.replaceChildren(...answer.top.map((p, i) => row(i < 3 ? "medal-" + (i + 1) : p.you ? "you" : "", i + 1, p)));
+    list.replaceChildren(...answer.top.map((p, i) => row(i < 3 ? "medal-" + (i + 1) : p.you ? "you" : "", i + 1, p, p.you)));
     if (!answer.top.length) list.append(words("Nobody is on this list yet. Be the first!"));
     list.scrollTop = 0;
     drawYou(id, answer.you);
@@ -185,7 +224,7 @@ const leaderboard = (() => {
     if (!isOpen() && !typing) return;
     e.stopPropagation();
     if (type !== "keydown" || !isOpen()) return;
-    if (e.code === "Escape") close();
+    if (e.code === "Escape") { if (renaming) show(); else close(); }
     else if (!typing && e.code === "ArrowLeft") turn(-1);
     else if (!typing && e.code === "ArrowRight") turn(1);
   }, true);
