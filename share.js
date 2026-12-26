@@ -1,4 +1,4 @@
-// The small share button under "Race friends": it copies the address of the game, to send to a friend.
+// The small share button on the start screen: it copies the address of the game, to send to a friend.
 {
   const button = $("share"), words = $("share-words");
   // The same address as on the picture that chats show, so it is written down in one place only (og:url in index.html)

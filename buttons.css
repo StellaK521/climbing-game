@@ -105,7 +105,7 @@ body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("but
   #lasso svg { width: 44px; height: 44px; }
 }
 
-/* The share button on the start screen (share.js). Its words float above it, so that nothing moves */
+/* The share button on the start screen (share.js). Its words float below it, so that nothing moves */
 #title .row:has(#share) { position: relative; }
 #share { display: grid; place-items: center; width: 50px; padding: 0; }
 #share svg { width: 25px; height: 25px; fill: currentColor; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -113,14 +113,14 @@ body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("but
 #share .tick { stroke-width: 3.4; }
 #share .tick, .copied #share .dots { display: none; }
 .copied #share .tick { display: inline; }
-#share-words { position: absolute; left: 0; bottom: calc(100% + 7px); z-index: 1; width: max-content; max-width: 88vw; padding: 8px 14px; border-radius: 10px; background: #2b190e; box-shadow: 0 0 0 2px #6d4326; color: var(--sun); font-size: 17px; -webkit-user-select: text; user-select: text; }
+#share-words { position: absolute; left: 0; top: calc(100% + 9px); z-index: 1; width: max-content; max-width: 88vw; padding: 8px 14px; border-radius: 10px; background: #2b190e; box-shadow: 0 0 0 2px #6d4326; color: var(--sun); font-size: 17px; -webkit-user-select: text; user-select: text; }
 #share-words:empty { display: none; }
 .touch #share-words { left: 50%; transform: translateX(-50%); }
 .copied #share-words { pointer-events: none; }   /* the buttons behind it still work */
 
-/* The install button at the top of the start screen, on phones and tablets only, and the steps it can show (install.js) */
-#install, #install-help { display: none; }
-.touch .on-title #install:not([hidden]), .touch .on-choose #install:not([hidden]) { display: flex; align-items: center; gap: 7px; position: fixed; z-index: 2; top: calc(var(--high) + 4px); left: var(--left); height: 44px; padding: 0 12px 2px 9px; font-size: 18px; }
+/* The install button in the settings, on phones and tablets only, and the steps it can show (install.js) */
+#install-help, html:not(.touch) #install { display: none; }
+#install:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 7px; grid-column: 1 / -1; }
 #install svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 #install-help { position: fixed; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(430px, 92vw); max-height: 94vh; max-height: 94dvh; overflow-y: auto; padding: 22px 24px; border: 3px solid #6d4326; border-radius: 12px; background: #2b1a11; box-shadow: 0 0 0 2px #26130a, 0 14px 44px rgba(20, 10, 0, .5); }
 #install-help.show { display: block; }
@@ -132,11 +132,3 @@ body::after { content: url("buttons/tan.webp") url("buttons/gold.webp") url("but
 #install-help li svg { width: 21px; height: 21px; margin: 0 2px; vertical-align: -4px; fill: none; stroke: var(--sun); stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
 #install-help li b { color: var(--sun); }
 #install-code { margin: 12px 0 16px; padding: 2px 14px 14px; border-radius: 10px; background: rgba(255, 246, 223, .1); }
-/* A phone on its side: the question who is climbing is at the left there */
-@media (max-height: 500px) and (orientation: landscape) {
-  .touch .on-choose #install:not([hidden]) { left: auto; right: calc(var(--right) + 54px); }
-}
-@media (max-width: 360px) {
-  .touch body #install:not([hidden]) { gap: 4px; padding: 0 9px 2px 7px; font-size: 15px; }
-}
-@media (max-width: 340px) { #install svg { display: none; } }

@@ -45,9 +45,9 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - Choose a boy or a girl, a skin colour, a hair style and a hair colour. You can change them later under **Climber** in the shop
 - There are four builds: fat, chubby, fit and ripped. You start out fat, and strength has six tiers: every two open the next build. Pick any open build under Strength in the upgrade shop
 - You start barefoot, in a tank top and skinny jeans. The boy can also go shirtless. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
-- **Account** on the start screen logs in with Google, or with a code sent by email, and keeps your progress there, the same on every device. It shows up once `google` or `email` is true under `online` in `settings.js`
-- **Save code** (on the start screen, or under Account) turns your progress into a code. Paste it on another device to go on there
-- The button at the top right has two switches: **sound effects** and **background noise**. **M** turns both off or on, **R** starts again
+- **Account** (under the cog on the start screen) logs in with Google, or with a code sent by email, and keeps your progress there, the same on every device. It shows up once `google` or `email` is true under `online` in `settings.js`
+- **Save code** (under the cog, or under Account) turns your progress into a code. Paste it on another device to go on there
+- The cog at the top right has two switches: **sound effects** and **background noise**. On the start screen it also has the tutorial (new players see that button on the start screen itself too, until they have climbed, bought something or logged in), the leaderboard, the account, feedback, and on phones the Install button. **M** turns both off or on, **R** starts again
 
 ## Which file does what
 
@@ -76,6 +76,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `podium.js` | The podium after a race, with the first three climbers on it, and the results |
 | `party.js` | Racing friends: making and joining a party with a code, and starting together |
 | `install.js` | The Install button on phones: it opens the install window of the browser, or shows the steps where a button cannot do that, as on iPhones |
+| `feedback.js` | The Feedback button, under the cog on the start screen: it sends what a player writes to the email address of the game, once `feedbackKey` in `settings.js` is filled in |
 | `app.webmanifest`, `icons/` | The game as an app on the home screen: its name, icons and full screen. `icons/link.jpg` is the picture that shows when someone shares the link; its text and address are at the top of `index.html` |
 | `fresh.js` | Makes a new version of the game show up at once, and keeps the big files on the phone so that it opens fast |
 | `stamp.js` | After changing a big file (over 80 KB, such as `hair-data.js`), run `node stamp.js`, or phones keep the old one |
@@ -92,7 +93,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `sea.js` | The sea cliff: its rock, the sea and its waves, and what is around it |
 | `gym.js` | The training gym: its plywood tower, holds, ledges, and the hall around it |
 | `gym-levels.js` | How hard the wall in the climbing gym is: easy, medium or hard, how fast the dotted line moves there, and the Exit button |
-| `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them. The Tutorial button on the start screen goes there from every map |
+| `tutorial.js` | The tutorial in the climbing gym: its steps, and the card that explains them. The Tutorial button, under the cog on the start screen, goes there from every map |
 | `shark.js` | The great white shark, and splashes |
 | `gulls.js` | The giant seagulls |
 | `snow.js` | The snowy mountain: its rock, snow and ice, and what is around it |

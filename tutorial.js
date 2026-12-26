@@ -210,6 +210,6 @@ const tutorial = (() => {
 
   $("tutor").querySelector("div").innerHTML = STEPS.slice(0, -1).map(() => "<i></i>").join("");
   $("skip-tutorial").onclick = (e) => { e.currentTarget.blur(); me.skip(); };
-  $("open-tutorial").onclick = (e) => { e.currentTarget.blur(); me.again(); };
+  for (const b of document.querySelectorAll("[data-tutorial]")) b.onclick = (e) => { e.currentTarget.blur(); me.again(); };
   return me;
 })();
