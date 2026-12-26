@@ -165,6 +165,7 @@ function closePodium() {
   podium.racers = [];
   if (podium.group) podium.group.visible = false;
   document.documentElement.classList.remove("race-over");
+  drawAgain("Climb again ");
 }
 
 const asRacer = (r, act) => (r.you ? act() : asClimber(r.climber, act));
@@ -249,6 +250,14 @@ function drawNames() {
   });
 }
 
+// The big button is the same one as after a normal climb, so closePodium puts it back
+function drawAgain(words, waits = false) {
+  const button = $("again");
+  button.disabled = waits;
+  button.firstChild.textContent = words;
+  button.lastElementChild.hidden = waits;
+}
+
 function showResults() {
   const { racers } = podium, mine = racers.findIndex((r) => r.you), you = racers[mine], [first] = racers, box = $("over");
   const behind = Math.floor(you.seconds) - Math.floor(first.seconds);
@@ -266,8 +275,6 @@ function showResults() {
     return line;
   }));
   const waits = party.on && !party.host;
-  $("again").disabled = waits;
-  $("again").firstChild.textContent = waits ? "Waiting for the next race" : "Race again ";
-  $("again").lastElementChild.hidden = waits;
+  drawAgain(waits ? "Waiting for the next race" : "Race again ", waits);
   $("over-leave").hidden = !party.on;
 }
