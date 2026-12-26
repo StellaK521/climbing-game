@@ -23,6 +23,10 @@
 #board .climb em, #board form em { margin-left: auto; font-style: normal; }
 #board .coin { flex: none; margin-left: calc(10 * var(--u)); width: calc(25 * var(--u)); height: calc(25 * var(--u)); }
 #board .crown { width: calc(26 * var(--u)); height: calc(20 * var(--u)); margin-left: calc(9 * var(--u)); fill: #ffd84f; stroke: #7a480c; stroke-width: 1.6; stroke-linejoin: round; }
+/* Your own name is a button, to change it */
+#board .my-name { align-self: stretch; padding: 0; border: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: none; text-shadow: inherit; cursor: pointer; }
+#board .my-name:hover, #board .my-name:focus-visible { text-decoration: underline; }
+#board .pencil { width: calc(18 * var(--u)); height: calc(18 * var(--u)); margin-left: calc(8 * var(--u)); vertical-align: calc(-1 * var(--u)); fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: .8; }
 #board p { margin: calc(110 * var(--u)) calc(30 * var(--u)) 0; font-size: max(13px, calc(21 * var(--u))); text-align: center; text-shadow: 0 2px 2px rgba(20, 8, 0, .8); }
 /* Your own place, or the box to get one */
 #board-you { position: absolute; left: calc(55 * var(--u)); top: calc(458 * var(--u)); width: calc(440 * var(--u)); height: calc(58 * var(--u)); }
