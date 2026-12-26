@@ -510,7 +510,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #party-leave, #over-leave { margin-top: 12px; }
 #over-leave { display: none; }
 .race-over #over-leave:not([hidden]) { display: inline-block; }
-#count { position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); font: 900 clamp(90px, 22vh, 190px)/1 var(--letters); text-transform: uppercase; color: var(--sun); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); pointer-events: none; opacity: 0; }
+#count { position: fixed; left: 50%; top: 47%; transform: translate(-50%, -50%); font: 900 min(clamp(90px, 22vh, 190px), 24vw)/1 var(--letters); text-transform: uppercase; color: var(--sun); text-shadow: 0 6px 0 var(--bark), 0 14px 34px rgba(20, 10, 0, .5); pointer-events: none; opacity: 0; }
 #count.show { animation: count .95s both; }
 @keyframes count { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); } 20%, 75% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.8); } }
 #race-bar { display: none; position: fixed; right: 26px; top: 50%; transform: translateY(-50%); text-align: right; pointer-events: none; }
@@ -528,6 +528,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
   #race-bar div { height: 30vh; }
   .touch #race-bar { top: calc(var(--high) + 128px); transform: none; }   /* below the strength bar, and above the round button */
   .touch #race-bar div { height: 24vh; }
+  .touch #count { top: calc(var(--high) + 24vh + 12vw + 200px); }   /* just below the button to leave the race */
 }
 @media (max-height: 520px) and (orientation: landscape) {
   #party { padding: 12px 20px; }
