@@ -77,7 +77,8 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `party.js` | Racing friends: making and joining a party with a code, and starting together |
 | `install.js` | The Install button on phones: it opens the install window of the browser, or shows the steps where a button cannot do that, as on iPhones |
 | `app.webmanifest`, `icons/` | The game as an app on the home screen: its name, icons and full screen. `icons/link.jpg` is the picture that shows when someone shares the link; its text and address are at the top of `index.html` |
-| `fresh.js` | Makes a new version of the game show up at once, instead of after ten minutes |
+| `fresh.js` | Makes a new version of the game show up at once, and keeps the big files on the phone so that it opens fast |
+| `stamp.js` | After changing a big file (over 80 KB, such as `hair-data.js`), run `node stamp.js`, or phones keep the old one |
 | `friends.js` | Seeing your friends climb during a race: sending and showing their poses, and their names |
 | `relay.js`, `relay/` | Passing the messages of a race on when browsers cannot connect directly, and the small server that does it |
 | `peerjs.js` | [PeerJS](https://peerjs.com) (MIT), which connects the players' browsers directly |
