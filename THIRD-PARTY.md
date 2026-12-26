@@ -9,6 +9,7 @@ These parts were made by others. They keep their own licences, and the licence o
 | [Supabase library](https://github.com/supabase/supabase-js) | `supabase.js` (version 2.121.0) | MIT, see `supabase-LICENSE.txt` |
 | [three-procedural-locomotion](https://github.com/PabloMesquida/three-procedural-locomotion) by Pablo Mesquida | `walk.js` is based on it | MIT, see `walk-LICENSE.txt` |
 | [MakeHuman](https://github.com/makehumancommunity/makehuman) models | The original shapes and pictures behind `body-data.js`, `hand-data.js` and `jay-data.js` | CC0 (public domain) |
+| The tree bark pictures | `textures.js` | Used with permission. The licence of the game does not cover them, so ask us before you use them in something else |
 | Roboto Condensed and Lilita One | Loaded from Google Fonts, not stored here | SIL Open Font License |
 | Tinos Bold and Pinyon Script | The words on one top, drawn as shapes in `prints.js` | SIL Open Font License |
 
