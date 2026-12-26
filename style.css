@@ -182,6 +182,8 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 .on-title #more { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
 #more button { min-width: 0; padding: 7px 4px 9px; }
 #more button[hidden] { display: none; }
+#testing { display: none; margin: 2px 6px 6px; color: var(--sun); font-size: 15px; line-height: 1.25; text-align: center; text-wrap: balance; }
+.on-title #testing { display: block; }
 #settings [data-sound] { display: flex; justify-content: space-between; align-items: center; min-width: 0; padding: 10px 12px; font-size: 17px; border-image: none; background: none; color: var(--cream); text-shadow: none; }
 #settings [data-sound]:hover { background: rgba(255, 246, 223, .1); }
 #settings i { position: relative; width: 46px; height: 26px; border-radius: 13px; background: rgba(255, 246, 223, .25); transition: background .15s; }
@@ -452,7 +454,8 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
   .touch #settings { padding: 6px; }
   .touch #more { gap: 5px; margin: 0; }
   .touch #more button { padding: 2px 4px 4px; font-size: 16px; }
-  .touch #settings [data-sound] { padding: 4px 12px; }
+  .touch #settings [data-sound] { padding: 1px 12px; }
+  .touch #testing { margin: 0 4px; font-size: 13px; line-height: 1.15; }
   .touch .on-shop #purse { right: auto; left: calc(var(--left) + 96px); }
   .touch #close { position: fixed; left: var(--left); right: auto; top: 14px; }
   .touch #turn { left: 21vw; top: auto; bottom: 14px; transform: translateX(-50%); }
