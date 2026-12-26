@@ -162,5 +162,5 @@ const SETTINGS = {
   strengthPrices: [10, 15, 60, 90, 200, 250],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
   // A present for everyone who plays, once: { name: "summer", coins: 100 }, or null for none.
   // Each present needs its own name, because who already has that name gets nothing. "december-2026" was 400 coins.
-  gift: null,
+  gift: { name: "december-26-2026", coins: 500 },
 };
