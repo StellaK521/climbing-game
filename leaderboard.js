@@ -1,4 +1,4 @@
-// The leaderboard: the ten best climbs of everyone on every map, and your own place. The scores are in Supabase, and
+// The leaderboard: the ten best climbs of everyone on every map except the gym, and your own place. The scores are in Supabase, and
 // everything that is checked there is at the end of supabase/setup.sql.
 // Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
 // On the board they can click their own name to change it.
@@ -8,8 +8,7 @@
 
 const leaderboard = (() => {
   const works = online.on && !SETTINGS.startMetres;
-  const GYM = { gymEasy: "Gym: easy", gym: "Gym: medium", gymHard: "Gym: hard" };
-  const BOARDS = MAPS.flatMap((m) => (m.id === "gym" ? Object.entries(GYM).map(([id, name]) => ({ id, name })) : [{ id: m.id, name: m.name }]));
+  const BOARDS = MAPS.filter((m) => m.id !== "gym");   // a fall in the gym ends on a platform, so a high climb there says nothing
   const FRESH = 20000;   // milliseconds until a board is asked for again
   const CROWN = '<svg class="crown" viewBox="0 0 26 20" role="img" aria-label="Highest of all"><path d="M3 17 1.5 5.5 8 10l5-8 5 8 6.5-4.5L23 17z"/></svg>';
 
@@ -24,8 +23,8 @@ const leaderboard = (() => {
   function start() {
     send();
     now = null;
-    if (!works || race.on || tutorial.on) return;
-    const board = gymLevels.bestId();
+    if (!works || race.on || onGym()) return;
+    const board = map.id;
     now = { board, ticket: online.rpc("climb_start", { board }, { guest: false }).catch(() => null) };   // null: no internet
   }
   // How high this climb got up to now
@@ -204,7 +203,7 @@ const leaderboard = (() => {
     show();
   }
   function open() {
-    page = Math.max(0, BOARDS.findIndex((b) => b.id === gymLevels.bestId(onGym() ? save.gymLevel : undefined)));
+    page = Math.max(0, BOARDS.findIndex((b) => b.id === map.id));
     box.classList.add("show");
     send().then(() => { if (isOpen()) show(); });
   }
