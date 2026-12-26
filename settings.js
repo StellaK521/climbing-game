@@ -97,7 +97,7 @@ const SETTINGS = {
   // The Feedback button on the start screen (see feedback.js). Web3Forms (web3forms.com, free up to 250 messages a month) sends what players
   // write to the email address that this key was made for. The key can only send to that address, so it may be public.
   // Without a key there is no button.
-  feedbackKey: "",
+  feedbackKey: "57122ac4-e9c2-402a-b046-a8df4d0562c5",
 
   // Warmth on the snowy mountain. Without any left you freeze, and fall.
   warmthSeconds: 70,       // seconds until all the warmth is gone, at the bottom
