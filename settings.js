@@ -114,7 +114,7 @@ const SETTINGS = {
   raceBranchChests: 0.6,   // races: how often there is one on a thick branch too (0 to 1)
 
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
-  // two upgrades of that boost get the next one. In races everyone has the first.
+  // two upgrades of that boost get the next one. In races everyone has the first, but the last for the trampoline.
   chalkSeconds: [5, 10, 15, 20],    // chalk: how long it lasts. It only runs while she is climbing
   chalkGrip: 2,            // chalk: holds last this many times as long, and moves cost no strength
   magnetSeconds: [5, 15, 25, 40],   // magnet: how long it lasts. It only runs while she is climbing

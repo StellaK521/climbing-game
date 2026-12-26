@@ -3,7 +3,7 @@
 
 const whileClimbing = () => !["platform", "mantle", "stepdown", "chute"].includes(game.mode);   // no time is lost while she rests, or hangs from her parachute
 
-// How far a boost is upgraded: every two upgrades are one level. In a race everyone has the same boosts.
+// How far a boost is upgraded: every two upgrades are one level. In a race everyone has the same boosts, without upgrades.
 const boostLevel = (id) => (race.on ? 0 : Math.floor(save.boostUpgrades[id] / SETTINGS.upgradesPerBoostLevel));
 
 // "levels" has a number for every level, and "says" puts one in words for the shop
@@ -54,7 +54,11 @@ const RACE_BOOSTS = [
   { id: "lasso", name: "Lasso", get text() { return hint("A lasso! Press F to catch the player above you", "A lasso! Tap its button to catch the player above you"); }, keep: true, start: () => lasso.get() },
 ];
 const boostById = (id) => [...BOOSTS, ...RACE_BOOSTS].find((b) => b.id === id);
-const boostPower = (id) => boostById(id).levels[boostLevel(id)];   // the seconds it lasts, or the metres it throws you
+// The seconds it lasts, or the metres it throws you. In a race every trampoline throws as high as a fully upgraded one
+const boostPower = (id) => {
+  const { levels } = boostById(id);
+  return race.on && id === "trampoline" ? levels[levels.length - 1] : levels[boostLevel(id)];
+};
 
 const ownsBoost = (b) => !b.price || save.boostsBought.includes(b.id);
 
