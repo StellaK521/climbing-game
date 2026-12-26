@@ -1,0 +1,19 @@
+# Players' phones keep the big files of the game until their stamp in index.html changes: see stamp.js.
+# This fails when a big file was changed without a new stamp. To fix it, run: node stamp.js
+name: Stamps of the big files
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: node stamp.js check
