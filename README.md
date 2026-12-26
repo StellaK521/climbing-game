@@ -139,4 +139,18 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `title.webp` | The stone "Dyno Dash" name on the start screen |
 | `shapes.js`, `textures.js`, `map-pictures.js`, `three.js` | Helpers. You will rarely need to change these. |
 
-Three.js is free to use; its licence is in `three-LICENSE.txt`. So is the Supabase library, `supabase.js` (version 2.121.0), with its licence in `supabase-LICENSE.txt`.
+## Licence
+
+Copyright (c) 2026 Alice Keers and [StellaK521](https://github.com/StellaK521). The game is shared under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). In short (the licence itself is what counts):
+
+- **You may** play it, fork it, change it and share your version, for anything noncommercial: for yourself, for fun, for study, or at a school or a charity
+- **You must** pass on the licence and its "Required Notice" lines with every copy
+- **You need our permission first** for any commercial use, such as selling the game, putting ads or paid extras in it, or using parts of it in a paid product. Ask by [opening an issue](https://github.com/StellaK521/climbing-game/issues), and wait for a yes in writing from both of us
+- There is no warranty: you use it at your own risk
+
+If you publish your own version:
+
+- Give it another name and title picture, so that nobody takes it for ours. The licence gives no trademark rights in the name "Dyno Dash"
+- Use your own online services. In `settings.js`, change or empty `partyRelay`, the `url` and `key` under `online`, and `feedbackKey`: they belong to our game
+
+Parts made by other people, such as Three.js, keep their own licences: see [THIRD-PARTY.md](THIRD-PARTY.md). To help with the game, see [CONTRIBUTING.md](CONTRIBUTING.md).
