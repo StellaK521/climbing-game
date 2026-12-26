@@ -53,12 +53,6 @@
 @media (max-height: 700px) { #over-board:has(+ #prize:not([hidden])) { display: none; } }
 /* A phone on its side: "Climb again" and the row under it a little closer */
 @media (max-height: 460px) { .touch #over .row { margin-top: 8px; } .touch #over .big { padding-top: 4px; padding-bottom: 7px; } }
-/* A short phone held upright: the start screen has one row more than it had, so the name is smaller and everything sits higher */
-@media (max-height: 700px) and (orientation: portrait) {
-  .touch #title { --art: min(84vw, 43dvh); --menu: calc(50dvh + min(23.4vw, 13.3dvh) - 124px); }
-  .touch #title:has(.levels:not([hidden])) { --art: min(70vw, 38dvh); --menu: calc(50dvh - 92px); }
-  .touch #title .row { margin-top: 11px; }
-}
 @media (max-height: 600px) and (orientation: portrait) {
   .touch #over { padding: 16px 20px; }
   .touch #over h2 { font-size: 24px; }

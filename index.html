@@ -70,14 +70,20 @@
   </div>
 
   <div id="purse"><i class="coin"></i><em>Coins ×2</em><b>0</b></div>
-  <button id="mute" title="Sound (M turns everything on or off)"></button>
-  <div id="sounds">
-    <button data-sound="effects" role="switch">Sound effects <i></i></button>
-    <button data-sound="background" role="switch">Background noise <i></i></button>
+  <!-- The settings: on the start screen also the buttons that are not needed every time. While climbing it is only the sound -->
+  <button id="cog" title="Settings" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.0 4.7L10.2 1.6L13.8 1.6L14.0 4.7L15.7 5.4L18.1 3.3L20.7 5.9L18.6 8.3L19.3 10.0L22.4 10.2L22.4 13.8L19.3 14.0L18.6 15.7L20.7 18.1L18.1 20.7L15.7 18.6L14.0 19.3L13.8 22.4L10.2 22.4L10.0 19.3L8.3 18.6L5.9 20.7L3.3 18.1L5.4 15.7L4.7 14.0L1.6 13.8L1.6 10.2L4.7 10.0L5.4 8.3L3.3 5.9L5.9 3.3L8.3 5.4zM12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8z"/></svg></button>
+  <div id="settings">
+    <div id="more">
+      <button data-tutorial>Tutorial</button>
+      <button data-board>Leaderboard</button>
+      <button data-code>Save code</button><button data-account hidden>Account</button>
+      <button id="open-feedback" hidden>Feedback</button>
+      <!-- Puts the game on the home screen of a phone: see install.js -->
+      <button id="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 17v3.5h15V17"/></svg>Install</button>
+    </div>
+    <button data-sound="effects" role="switch" title="M turns all sound on or off">Sound effects <i></i></button>
+    <button data-sound="background" role="switch" title="M turns all sound on or off">Background noise <i></i></button>
   </div>
-
-  <!-- Puts the game on the home screen of a phone: see install.js -->
-  <button id="install" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7 10l5 5 5-5M4.5 17v3.5h15V17"/></svg>Install</button>
 
   <!-- Start screen -->
   <div id="title">
@@ -85,13 +91,14 @@
       <svg id="sign" viewBox="0 0 880 720" role="img"><path id="sign-line" d="M80 679Q402 585 852 591" fill="none"/><image href="buttons/plank.webp" y="460" width="880" height="260"/><text><textPath href="#sign-line" startOffset="50%"></textPath></text></svg></h1>
     <div class="levels choices" hidden></div>
     <button id="play" class="big">Climb <small>Space</small></button>
-    <div class="row"><button id="open-party" class="bolted">Race friends</button><button id="open-tutorial">Tutorial</button></div>
+    <!-- Only for players who have just started: see justStarted in save.js. It is always in the settings too -->
+    <div class="row" id="first" hidden><button data-tutorial>Tutorial</button></div>
     <div class="row">
+      <button id="open-party" class="bolted">Race friends</button><button id="open-shop" class="hooked">Shop</button>
       <!-- Copies the address of the game: see share.js -->
       <button id="share" title="Copy the link to the game" aria-label="Copy the link to the game"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="dots"><path d="M17.5 5.5 6.5 12l11 6.5"/><circle cx="17.5" cy="5.5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="18.5" r="2.6"/></g><path class="tick" d="m4.5 12.5 5 5L19.5 7"/></svg></button>
       <span id="share-words" role="status"></span>
-      <button id="open-shop" class="hooked">Shop</button><button data-code class="tied">Save code</button><button data-account class="tied" hidden>Account</button></div>
-    <div class="row"><button data-board class="bolted">Leaderboard</button><button id="open-feedback" class="tied" hidden>Feedback</button></div>
+    </div>
     <p id="best"></p>
   </div>
 

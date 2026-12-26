@@ -135,8 +135,8 @@ const online = (() => {
   const isOpen = () => box.classList.contains("show");
   const close = () => box.classList.remove("show");
   function draw() {
-    // With accounts, the save code is in the Account window, so that the start screen does not get another button
-    for (const b of document.querySelectorAll("#title [data-code], #choose [data-code]")) b.hidden = canLogIn;
+    // With accounts, the save code is in the Account window, so that there is one button less
+    for (const b of document.querySelectorAll("#more [data-code], #choose [data-code]")) b.hidden = canLogIn;
     for (const b of document.querySelectorAll("[data-account]")) b.hidden = !canLogIn;
     $("account-who").textContent = known() ? `You are logged in as ${user.email}. Your progress is saved in your account.`
       : "Log in to keep your coins, clothes, upgrades and best climbs safe, and to play on with them on any device.";
@@ -147,6 +147,7 @@ const online = (() => {
     mail.querySelector("label").textContent = canGoogle ? "Or use your email address" : "Your email address";
     code.hidden = known() || !asked;
     words.textContent = trouble;
+    drawFirst();
   }
   function open() { trouble = ""; draw(); box.classList.add("show"); }
   function tell(text) { trouble = text; draw(); box.classList.add("show"); }
@@ -265,5 +266,5 @@ const online = (() => {
       addEventListener("storage", (e) => { if (e.key === NOTE_KEY && !e.newValue && !leaving) location.reload(); });
     }
   }
-  return { on, rpc, sync };
+  return { on, rpc, sync, loggedIn: () => Boolean(known()) };
 })();

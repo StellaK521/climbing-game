@@ -1,4 +1,4 @@
-// The Install button on phones: it puts the game on the home screen, with its own icon and in full screen (see app.webmanifest).
+// The Install button on phones, under the cog on the start screen: it puts the game on the home screen, with its own icon and in full screen (see app.webmanifest).
 //
 // Chrome and most other browsers on Android let a button open their install window, once they have sent "beforeinstallprompt".
 // Chrome only does that after a tap and about half a minute on the page. Until then, and on iPhones, where no button can
@@ -59,7 +59,7 @@
   button.onclick = () => { button.blur(); sound.tick(); if (ask) install(); else open(); };
   now.onclick = install;
   $("install-close").onclick = close;
-  $("install-code").querySelector("button").onclick = () => { close(); document.querySelector("#title [data-code]").click(); };
+  $("install-code").querySelector("button").onclick = () => { close(); document.querySelector("#more [data-code]").click(); };
   copy.onclick = async () => {
     const link = document.querySelector('meta[property="og:url"]').content;
     try { await navigator.clipboard.writeText(link); copy.textContent = "Copied!"; } catch (e) { copy.textContent = link; }

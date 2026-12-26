@@ -27,13 +27,17 @@ const game = {
 };
 
 function showScreen(name) {
+  showSettings(false);
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
   $("purse").lastElementChild.textContent = save.coins;
   drawSign(onSnow() && missingWarm().length ? "Dress warm! Glowing coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
   $("best").textContent = most ? `Best climb: ${most}m` : "";
   gymLevels.draw();
+  drawFirst();
 }
+// The Tutorial button on the start screen itself, for new players without an account
+function drawFirst() { $("first").hidden = !justStarted() || online.loggedIn(); }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
 if (document.fonts) document.fonts.load("40px 'Lilita One'").catch(() => {});
@@ -129,6 +133,7 @@ const DIRECTIONS = {
 const held = new Set();
 
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") showSettings(false);
   if (e.code in DIRECTIONS || e.code === "Space") e.preventDefault();
   if (e.repeat) return;
   sound.start();
@@ -163,20 +168,22 @@ function setSounds(effects, background) {
 }
 const toggleMute = () => { const on = !save.sounds.effects && !save.sounds.background; setSounds(on, on); };
 function drawMute() {
-  const { effects, background } = save.sounds;
-  $("mute").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/>' +
-    (!effects && !background ? '<path d="M17 9l5 6M22 9l-5 6"/>' : '<path d="M17 9a4 4 0 010 6' + (effects && background ? 'M19.5 6.5a8 8 0 010 11' : '') + '"/>') + "</svg>";
-  for (const b of $("sounds").children) b.setAttribute("aria-checked", save.sounds[b.dataset.sound]);
+  for (const b of $("settings").querySelectorAll("[data-sound]")) b.setAttribute("aria-checked", save.sounds[b.dataset.sound]);
 }
-$("mute").onclick = () => { $("sounds").classList.toggle("show"); document.activeElement.blur(); };
-for (const b of $("sounds").children) {
+function showSettings(open) {
+  $("settings").classList.toggle("show", open);
+  $("cog").setAttribute("aria-expanded", open);
+}
+$("cog").onclick = () => { showSettings(!$("settings").classList.contains("show")); document.activeElement.blur(); };
+for (const b of $("settings").querySelectorAll("[data-sound]")) {
   b.onclick = () => {
     const now = { ...save.sounds, [b.dataset.sound]: !save.sounds[b.dataset.sound] };
     setSounds(now.effects, now.background);
     b.blur();
   };
 }
-window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#sounds, #mute")) $("sounds").classList.remove("show"); });
+$("more").addEventListener("click", (e) => { if (e.target.closest("button")) showSettings(false); });   // they open something of their own
+window.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#settings, #cog")) showSettings(false); });
 
 const canMove = () => !game.over && !iceBlock.on && !lasso.holds() && !(race.wait > 0) && (game.mode === "platform" || game.mode === "hold");
 

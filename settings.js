@@ -94,7 +94,7 @@ const SETTINGS = {
     email: true,           // true = players can log in with a code sent to their email address, once Supabase has a mailbox to send from
   },
 
-  // The Feedback button on the start screen (see feedback.js). Web3Forms (web3forms.com, free up to 250 messages a month) sends what players
+  // The Feedback button, under the cog on the start screen (see feedback.js). Web3Forms (web3forms.com, free up to 250 messages a month) sends what players
   // write to the email address that this key was made for. The key can only send to that address, so it may be public.
   // Without a key there is no button.
   feedbackKey: "57122ac4-e9c2-402a-b046-a8df4d0562c5",

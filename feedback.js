@@ -1,4 +1,4 @@
-// The Feedback button on the start screen: what a player writes there arrives in the mailbox of the game.
+// The Feedback button, under the cog on the start screen: what a player writes there arrives in the mailbox of the game.
 //
 // A page in a browser cannot send an email by itself, so Web3Forms does it. It knows the address by the key in settings.js.
 {

@@ -24,7 +24,7 @@ const newSave = () => ({
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
   sent: {},       // and the best climb on each board that was sent there, in metres
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
-  sounds: { effects: true, background: true },   // the two switches under the sound button
+  sounds: { effects: true, background: true },   // the two switches under the cog
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought
   build: null,   // the chosen build (see BUILDS), or null for the strongest one that is open
@@ -129,6 +129,13 @@ function giveGift() {
 }
 const newGift = giveGift();
 if (newGift) storeSave();
+
+// Is this a player who has done nothing yet: no climb, nothing bought, and the tutorial not done or skipped either?
+function justStarted() {
+  const some = (all) => Object.values(all).some((n) => n > 0);
+  return !(save.gymTutorial || some(save.bests) || some(save.upgrades) || some(save.boostUpgrades) || save.boostsBought.length || save.won.length ||
+    save.maps.length > 1 || save.owned.length > newSave().owned.length);
+}
 
 // Is this map open? While maps are free, climbing one does not count as buying it.
 function canClimb(id) {
