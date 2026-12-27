@@ -849,22 +849,46 @@ function neckCollar(body) {
   };
 }
 
+// Where the neck ends and the shoulders begin at the sides: [how far from the middle, how high]
+const NECK_SIDE = { up: 1.3, sleeves: 2.1, least: 6.2, most: 7.6, over: 0.6 };   // how far up the neck a neckline may come, how far with sleeves, how far out it may go, and how much the cloth lies above the skin
+function neckSide(body, up) {
+  body.neckSide = body.neckSide || {};
+  if (body.neckSide[up]) return body.neckSide[up];
+  const distance = skinDistance(body), top = (x, z) => { let y = 13; while (y > -6 && distance(x, y, z) > 0) y -= 0.1; return y; };
+  const ends = [-1, 0, 1, 2].map((z) => {
+    const heights = Array.from({ length: 33 }, (_, k) => top(4 + k * 0.25, z)), low = Math.min(...heights);
+    return [4 + heights.findIndex((y) => y < low + up) * 0.25, low + up];
+  });
+  const [wide, high] = [0, 1].map((k) => ends.reduce((sum, e) => sum + e[k], 0) / ends.length);
+  return (body.neckSide[up] = [clamp(wide, NECK_SIDE.least, NECK_SIDE.most), high + NECK_SIDE.over]);
+}
+// A neckline is drawn from the front, so at the sides it would climb up the neck. This lowers it there, to where the neck ends,
+// in a wide curve from its lowest spot at the back.
+function besideNeck(body, edge, up) {
+  const [wide, high] = neckSide(body, up);
+  let low = high - 0.4;
+  while (low > 0 && edge(0, low, 8) < 0) low -= 0.1;
+  const curve = (x) => low + (high - low) * (x / wide) ** 2.2;
+  return (x, y, z) => -softMax(-edge(x, y, z), y - curve(Math.min(Math.abs(x), wide)) - Math.max(Math.abs(x) - wide, 0) * 2, 0.8);
+}
+
 function fitTop(body, garment) {
   const neck = garment.collar && neckCollar(body);
   if (neck) garment = { ...garment, carve: [neck.hole] };
-  const { close, sleeveless, parts, edge, rests } = garment, distance = skinDistance(body);
+  const { close, sleeveless, parts, rests } = garment, distance = skinDistance(body);
   const ease = garment.ease ?? (close ? 0.6 : 1.3), collar = Boolean(neck), past = 2;
   const sloping = body.key === "boy3", lies = sloping ? 0.95 : 0.45;   // his shoulders slope up to the neck, so a top lies a little higher there and ends a little lower
   const bottom = Math.max(...parts.filter((p) => p.cut && !p.fixed && !p.b[0]).map((p) => p.b[1]));
   const wide = parts.filter((p) => !p.fixed).map((p) => (p.cut && !p.b[0] ? { ...p, b: [0, p.b[1] - 14, p.b[2]] } : p)).map((p) => (p.box ? { ...p, size: p.size.map((v) => v + 4) } : { ...p, ra: p.ra + 9, rb: (p.rb ?? p.ra) + 9 }));
   const reach = (x, y, z) => wide.reduce((d, p) => Math.min(d, partDistance(p, x, y, z * 0.5)), 1e9);   // a belly may stick out
   // Where the cloth ends. The shape goes on a little past that, so the end is a clean line on the skin.
-  const fixed = parts.filter((p) => p.fixed), holes = sleeveless ? garment.carve || [] : [];
+  const fixed = parts.filter((p) => p.fixed), cutOut = garment.edge || (!sleeveless && ((x, y) => Math.hypot(x, (y - 14.6) / 1.15) - 7.4));
+  const edge = cutOut && !neck && !fixed.length && !garment.more ? besideNeck(body, cutOut, sleeveless ? NECK_SIDE.up : NECK_SIDE.sleeves) : cutOut;
+  const holes = sleeveless ? garment.carve || [] : [];
   const trim = (x, y, z) => {
     let d = Math.min((close ? 0 : 0.4) - reach(x, y, z), y - bottom);
     if (sleeveless) d = Math.min(d, Math.hypot(Math.abs(x) - 20.2, (y - 2.6) / (y > 2.6 ? 4 : 1.35)) - (y > 2.6 ? 9.8 : 8.4 + 1.4 * smooth((y + 5) / 7.6)));
     if (edge) d = Math.min(d, edge(x, y, z));
-    else if (!sleeveless) d = Math.min(d, Math.hypot(x, (y - 14.6) / 1.15) - 7.4);
     if (sloping) d = Math.min(d, 11.2 - y);
     return holes.reduce((least, p) => Math.min(least, partDistance(p, x, y, z)), d);
   };
@@ -888,14 +912,18 @@ function fitTop(body, garment) {
     return trimmed ? Math.max(d, -trim(x, y, z) - past) : d;
   };
   const straps = !garment.more ? [] : garment.more.flatMap((p) => {
-    const bits = p.squash ? 1 : 3, at = (t) => onSkin(distance, p.a.map((v, k) => mix(v, p.b[k], t)));
+    const bits = p.squash ? 1 : 3, at = (t) => {
+      const spot = p.a.map((v, k) => mix(v, p.b[k], t));
+      if (!p.squash) while (spot[1] > 4 && distance(...spot) > 0.4) spot[1] -= 0.2;   // down onto the shoulder, not sideways onto the neck
+      return onSkin(distance, spot);
+    };
     // Straps lie flat on the skin. They are made wider than they are, and then cut to a clean line by the trim.
     return Array.from({ length: bits }, (_, i) => ({ ...p, a: at(i / bits), b: at((i + 1) / bits), ...(!p.squash && { width: p.ra * 1.3, ra: p.ra + 1.9, rb: p.ra + 1.9, flat: (x, y, z) => distance(x, y, z) - 0.6 }) }));
   });
   const ended = (x, y, z) => straps.reduce((d, p) => Math.max(d, p.width ? p.width - p.ra - partDistance({ ...p, flat: null }, x, y, z) : 0.5 - partDistance(p, x, y, z)), trim(x, y, z));
   const held = (x, y, z) => (trimmed ? 0.15 + 0.85 * smooth((trim(x, y, z) - 0.5) / 5) : 1) * smooth(((rests ? 3 : 9) - y) / 6) * (collar ? smooth((4 - y) / 4) : 1);
   return {
-    ...garment, around, more: neck ? [neck.wall] : straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close ? 0.95 : 1.2),
+    ...garment, ...(edge && { edge }), around, more: neck ? [neck.wall] : straps, weigh: skinWeights(body), room: [8, 6, 15], step: Math.min(garment.step || 1.2, close ? 0.95 : 1.2),
     ...(neck && { lining: (x, y, z) => Math.min(0.35 - neck.inside(x, y, z), y - 7) }),   // patterns use this for the inside of the collar
     ...(sleeveless && { carve: [] }), ...(trimmed && { trim: ended }),
     hang: { ...(close ? { slack: [0.025, 0.008], size: 6, most: 0.6, ease: 0.48 } : { slack: [0.03, 0.05], size: 11, most: 1.8, ease: 0.6 }), ...garment.hang, held },
@@ -947,12 +975,103 @@ function softenShoulders(garment, body) {
   garment.computeVertexNormals();
 }
 
+// The cloth on top of the shoulders is made from a rough measure of the body, that rounds off the corner between the neck and the
+// shoulders. Cloth stood up from the skin there. This lays it down on the real skin: the edges close to it, and the rest just above it.
+// It moves with that skin too, so that it stays there in every pose.
+const LAID = { cell: 3, edge: 0.3, ripped: 0.5, cloth: 0.75 };   // how far above the skin the edges and the rest of the cloth lie. Muscles have sharper corners, that need more room
+function layOnShoulders(garment, body) {
+  const { at } = body, { from, index, bone, weight } = bodyParts, { cell } = LAID, low = body.build === 3 ? LAID.ripped : LAID.edge, boxes = new Map(), boxOf = (v) => Math.floor(v / cell);
+  const near = (x, y) => Math.abs(x) < 24 && y > -7 && y < 18;
+  for (let i = 0; i < index.length; i += 3) {
+    const t = [0, 1, 2].map((k) => from[index[i + k]]);
+    if (!t.some((s) => near(at[s * 3], at[s * 3 + 1]))) continue;
+    const [lo, hi] = [Math.min, Math.max].map((most) => [0, 1, 2].map((k) => boxOf(most(...t.map((s) => at[s * 3 + k])))));
+    for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
+      const key = [x, y, z].join();
+      if (!boxes.has(key)) boxes.set(key, new Set());
+      boxes.get(key).add(i);
+    }
+  }
+  const { position, trim, skinIndex, skinWeight } = garment.attributes, p = position.array;
+  const spot = V(), on = V(), best = V(), out = V(), way = V(), share = V(), triangle = new THREE.Triangle(), corners = (i) => [0, 1, 2].map((k) => from[index[i + k]]);
+  const set = (i) => { const [a, b, c] = corners(i); triangle.a.fromArray(at, a * 3); triangle.b.fromArray(at, b * 3); triangle.c.fromArray(at, c * 3); };
+  // Finds the skin closest to "spot": puts it in "best", and the way out of the body there in "out". Gives the triangle it is on, or -1.
+  const findSkin = () => {
+    let far = 1e9, which = -1;
+    const [bx, by, bz] = [boxOf(spot.x), boxOf(spot.y), boxOf(spot.z)], looked = new Set();
+    for (let x = bx - 1; x <= bx + 1; x++) for (let y = by - 1; y <= by + 1; y++) for (let z = bz - 1; z <= bz + 1; z++) for (const t of boxes.get([x, y, z].join()) || []) {
+      if (looked.has(t)) continue;
+      looked.add(t);
+      set(t);
+      triangle.closestPointToPoint(spot, on);
+      const d = on.distanceToSquared(spot);
+      if (d < far) { far = d; which = t; best.copy(on); }
+    }
+    if (which < 0) return -1;
+    set(which);
+    triangle.getBarycoord(best, share);
+    out.set(0, 0, 0);
+    corners(which).forEach((s, k) => out.addScaledVector(way.fromArray(body.normal, s * 3), share.getComponent(k)));
+    out.normalize();
+    return which;
+  };
+  // How much every bone pulls at every spot
+  const bones = LIMBS.length + ELBOWS.length, pull = new Float32Array(position.count * bones);
+  for (let i = 0; i < skinIndex.array.length; i++) pull[(i >> 2) * bones + skinIndex.array[i]] += skinWeight.array[i];
+  const moved = new Float32Array(p.length), laid = new Map();   // how far each spot moves, and how much it is on top of the shoulders
+  for (let i = 0; i < position.count; i++) {
+    spot.fromArray(p, i * 3).divideScalar(SIZE);
+    const there = smooth((spot.y - 1) / 4) * smooth((19 - Math.abs(spot.x)) / 5), which = there ? findSkin() : -1;
+    if (which < 0) continue;
+    const mine = corners(which), part = share.toArray();
+    const gap = way.copy(spot).sub(best).dot(out), end = there * smooth((3.5 - trim.array[i]) / 3);
+    const to = mix(Math.min(gap, LAID.cloth), low, end);
+    laid.set(i, there);
+    way.copy(best).addScaledVector(out, to).sub(spot).multiplyScalar(there).toArray(moved, i * 3);
+    // Follow the skin right under it
+    for (let j = 0; j < 4; j++) pull[i * bones + skinIndex.array[i * 4 + j]] *= 1 - there;
+    mine.forEach((s, k) => { for (let j = 0; j < 4; j++) pull[i * bones + bone[s * 4 + j]] += (weight[s * 4 + j] / 255) * part[k] * there; });
+  }
+  // Neighbours move together, so that the edge stays a smooth line
+  const { array: corner } = garment.index, count = new Uint16Array(position.count);
+  const even = (list, size, turns) => {
+    const sum = new Float32Array(list.length);
+    for (let turn = 0; turn < turns; turn++) {
+      sum.fill(0); count.fill(0);
+      for (let c = 0; c < corner.length; c += 3) for (let e = 0; e < 3; e++) {
+        const i = corner[c + e], j = corner[c + (e + 1) % 3];
+        if (!laid.has(i) && !laid.has(j)) continue;
+        for (let k = 0; k < size; k++) { sum[i * size + k] += list[j * size + k]; sum[j * size + k] += list[i * size + k]; }
+        count[i]++; count[j]++;
+      }
+      for (const i of laid.keys()) if (count[i]) for (let k = 0; k < size; k++) list[i * size + k] = mix(list[i * size + k], sum[i * size + k] / count[i], 0.6);
+    }
+  };
+  even(moved, 3, 3);
+  even(pull, bones, body.build === 3 ? 6 : 2);
+  for (const i of laid.keys()) {
+    const most = Array.from(pull.subarray(i * bones, (i + 1) * bones), (w, b) => [b, w]).sort((a, b) => b[1] - a[1]).slice(0, 4), total = most.reduce((sum, b) => sum + b[1], 0);
+    most.forEach(([b, w], k) => { skinIndex.array[i * 4 + k] = b; skinWeight.array[i * 4 + k] = w / total; });
+  }
+  for (const [i, there] of laid) {
+    spot.fromArray(p, i * 3).divideScalar(SIZE).add(way.fromArray(moved, i * 3));
+    // Never into the skin, where that shows
+    if ((body.who === "boy" || trim.array[i] < 2 || Math.abs(spot.x) < 9) && findSkin() >= 0) {
+      const gap = way.copy(spot).sub(best).dot(out);
+      if (gap < low) spot.addScaledVector(out, (low - gap) * there);
+    }
+    spot.multiplyScalar(SIZE).toArray(p, i * 3);
+  }
+  position.needsUpdate = true;
+  garment.computeVertexNormals();
+}
+
 // Which spots of the body are under a garment. They are not drawn, so skin can never poke through.
 function coveredSpots(body, garment, trim) {
   const deep = trim ? 0.5 : -0.45, inside = garment.userData.field, { at } = body;
   return Uint8Array.from({ length: SPOTS }, (_, i) => {
     const [x, y, z] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]];
-    if (onHead[i] > 0.6 || onHand[i] > 0.6 || (trim && trim(x, y, z) < (y > 0 ? 1.4 : 1))) return 0;
+    if (onHead[i] > 0.6 || onHand[i] > 0.6 || (trim && trim(x, y, z) < (y > 0 ? 0.4 : 1))) return 0;
     return inside(x, y, z) < (Math.abs(x) < 3 && y > -70 && y < -40 ? 0.9 : deep) ? 1 : 0;
   });
 }

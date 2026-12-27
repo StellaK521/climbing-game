@@ -127,6 +127,7 @@ Object.assign(PATTERNS, {
     c = over(c, B, 1.7 - arm);
     c = line(c, B * 0.6, arm - 1.8, 0.1);
     float neck = length(vec2(p.x / 0.95, (p.y - 14.0) / 1.35)) - 7.4;
+    if (ax < 9.8) neck = min(neck, edge);   // the sides of the neckline are cut for each body
     c = over(c, mix(B, diffuseColor.rgb, 0.3), 1.7 - neck);
     c = line(c, B * 0.6, neck - 1.8, 0.1);
     c = line(c, c * 0.8, p.y + 33.6, 0.13);`,
@@ -213,7 +214,7 @@ const SIDE_PANEL = `
 Object.assign(PATTERNS, {
   // A ribbed collar, seams at the shoulders, bands around the sleeves, and the striped panel under the arms
   kitTop: `
-    float ax = abs(p.x), neck = length(vec2(p.x, (p.y - 14.6) / 1.15)) - 7.4;
+    float ax = abs(p.x), neck = edge;
     c *= 0.985 + 0.03 * sin(p.y * 7.0) * sin((p.x + p.z) * 7.0);
     float at = clamp(-(p.z + 0.9) / 4.6, -1.3, 1.3), down = -8.0 - p.y, bottom = 18.0, slant = 2.6;
     float panel = min(min(4.6 - abs(p.z + 0.9), down), min(19.0 - ax, ax - 6.0));` + SIDE_PANEL + `

@@ -103,7 +103,7 @@ Object.assign(PATTERNS, {
     c = over(c, A, -13.6 - p.y);`,
   // A ribbed collar, seams at the shoulders, and double stitches at the sleeves and the bottom
   tee: `
-    float ax = abs(p.x), neck = length(vec2(p.x, (p.y - 14.6) / 1.15)) - 7.4;
+    float ax = abs(p.x), neck = edge;
     c = over(c, A * (0.95 + 0.05 * sin(atan(p.x, p.z) * 90.0)), 1.7 - neck);
     if (p.y > -6.0) c = line(c, c * 0.72, ax - 15.6 - (4.0 - p.y) * 0.1, 0.16);
     c = line(c, c * 0.8, abs(p.y + 36.6) - 0.3, 0.1);
@@ -521,8 +521,8 @@ const GARMENTS = {
     ],
     more: [
       ...both((s) => [
-        { a: [s * 7.4, 0, -8.8], b: [s * 7.4, 6.6, -6.9], ra: 0.95 }, { a: [s * 7.4, 6.6, -6.9], b: [s * 7, 11.1, -1.6], ra: 0.95 },
-        { a: [s * 7, 11.1, -1.6], b: [s * 6, 10.4, 4], ra: 0.95 }, { a: [s * 6, 10.4, 4], b: [s * 3, 5.6, 8.2], ra: 0.95 },
+        { a: [s * 7.4, 0, -8.8], b: [s * 8.2, 6.6, -6.9], ra: 0.95 }, { a: [s * 8.2, 6.6, -6.9], b: [s * 9, 11.1, -1.6], ra: 0.95 },
+        { a: [s * 9, 11.1, -1.6], b: [s * 7.6, 10.4, 4], ra: 0.95 }, { a: [s * 7.6, 10.4, 4], b: [s * 3, 5.6, 8.2], ra: 0.95 },
         { a: [s * 3, 5.6, 8.2], b: [s * 0.8, 0.4, 9.2], ra: 1 },
       ]),
       { a: [0, 0.8, 9], b: [0, -4, 9], ra: 2, rb: 4, squash: [1, 1, 0.4] },
@@ -533,7 +533,7 @@ const GARMENTS = {
 
   // A short, close-fitting tee
   fitted: ({ color }) => ({
-    close: true, ease: 0.8,
+    close: true, softShoulders: true, ease: 0.8,
     parts: [
       { a: [-7, 0.4, 0.4], b: [7, 0.4, 0.4], ra: 11.4, squash: [1, 1, 0.77] },
       { a: [-4.5, -14, 0.4], b: [4.5, -14, 0.4], ra: 11.6, squash: [1, 1, 0.79] },
@@ -586,7 +586,7 @@ const GARMENTS = {
 
   // A T-shirt that goes in at the waist (see FITTED in more-clothes.js)
   tee: ({ color, trim = color, print }) => ({
-    ...FITTED, fabric: "jersey",
+    ...FITTED, softShoulders: true, fabric: "jersey",
     parts: [
       { a: [-7.5, 0.5, 0.4], b: [7.5, 0.5, 0.4], ra: 10.6, squash: [1, 1, 0.76] },
       { a: [-4.5, -15, 0.4], b: [4.5, -15, 0.4], ra: 10.2, squash: [1, 1, 0.76] },

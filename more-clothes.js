@@ -500,8 +500,8 @@ Object.assign(GARMENTS, {
     });
     top.more = [
       ...both((s) => [
-        { a: [s * 7.6, 0.6, -8.7], b: [s * 7.5, 6.6, -6.9], ra: 0.95 }, { a: [s * 7.5, 6.6, -6.9], b: [s * 7, 11.1, -1.6], ra: 0.95 },
-        { a: [s * 7, 11.1, -1.6], b: [s * 6, 10.4, 4], ra: 0.95 }, { a: [s * 6, 10.4, 4], b: [s * 2.8, 5.8, 8], ra: 0.95 },
+        { a: [s * 7.6, 0.6, -8.7], b: [s * 8.2, 6.6, -6.9], ra: 0.95 }, { a: [s * 8.2, 6.6, -6.9], b: [s * 9, 11.1, -1.6], ra: 0.95 },
+        { a: [s * 9, 11.1, -1.6], b: [s * 7.6, 10.4, 4], ra: 0.95 }, { a: [s * 7.6, 10.4, 4], b: [s * 2.8, 5.8, 8], ra: 0.95 },
         { a: [s * 2.8, 5.8, 8], b: [s * 2.6, 0, 9], ra: 0.95 },
       ]),
       { a: [0, 5.4, 7.9], b: [0, -5, 9], ra: 2.2, rb: 4, squash: [1, 1, 0.4] },
@@ -516,7 +516,7 @@ Object.assign(GARMENTS, {
   slimTee: ({ color, trim = color, print }) => ({ ...GARMENTS.tee({ color, trim }), parts: slimParts(-37, [{ a: 12, b: 32, ra: 5.8, rb: 6.2, cut: true }]), material: patternMaterial({ pattern: "tee", color, A: trim, print }) }),
   // The same with long sleeves
   longTop: (item) => ({
-    ...FITTED, longSleeves: true, fabric: "jersey",
+    ...FITTED, softShoulders: true, longSleeves: true, fabric: "jersey",
     edge: (x, y) => Math.hypot(x, (y - 14.6) / 1.12) - 7,
     parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.6 }, { a: 45, b: 74, ra: 3.6, rb: 2.6, cut: true }]),
     material: patternMaterial(item),
@@ -525,7 +525,7 @@ Object.assign(GARMENTS, {
   // Sleeves that are too long: they come over the wrists to the start of the fingers, and lie in folds on the lower arm.
   // The fingers stay free, so that hands look right on a hold.
   extraLongTop: (item) => ({
-    ...GARMENTS.longTop(item), softShoulders: true,
+    ...GARMENTS.longTop(item),
     parts: slimParts(-37, [{ a: 11, b: 45, ra: 4.9, rb: 3.8 }, { a: 45, b: 81.5, ra: 3.8, rb: 3.8, cut: true }]),
     ripple: (x, y, z) => {
       const ax = Math.abs(x), low = smooth((ax - 50) / 20), folds = Math.sin(ax * 1.15 + z * 0.35 + 0.9 * Math.sin(y * 0.5 + ax * 0.21) + (x > 0 ? 1.7 : 0));
