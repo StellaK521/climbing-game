@@ -372,9 +372,9 @@ function releaseSpace() {
   const aim = game.aim;
   if (!aim) return;
   // If the computer stood still just now, the line on the screen did too. Then letting go is right if the line would have
-  // been on green at any moment of that pause
+  // been on green at any moment of that pause. Not on a phone: there you move the arrow yourself, and it stays where you saw it
   const pause = Math.min((performance.now() - lastTime) / 1000, 0.5);
-  if (pause > 0.08) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
+  if (pause > 0.08 && !aim.steer) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
   game.aim = null;
   if (!canMove()) return;
   if (aim.t < SETTINGS.aimExtendSeconds || aim.steer && aim.steer.out < STEER_LEAST) { tutorial.early(); return; }   // let go before the line got there: no move
