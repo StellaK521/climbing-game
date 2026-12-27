@@ -1033,7 +1033,7 @@ function updateClimber(dt) {
       _t.subVectors(hips.p, chest.p);
       hips.p.copy(chest.p).addScaledVector(_t, clamp(_t.length(), 40, 47) / _t.length());
     } else hipsFollow(dt, tuck, swinging ? 70 : 120, swinging ? 4 : 11);
-    glide(lead, _grip, 38, dt);
+    glide(lead, _grip, aim && aim.swapped ? mix(12, 38, smooth(aim.t / 0.35)) : 38, dt);   // not in a flash if it comes from the hold before
     if (aim && !aim.dyno && hands[aim.hand] === free) {
       handToAim(free, dt);
     } else {
