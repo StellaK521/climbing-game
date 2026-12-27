@@ -84,3 +84,39 @@
   .touch #over .metres b { font-size: 48px; }
   .touch #over h2 { font-size: 22px; }
 }
+
+/* How the player did last week (week-result.js). Everything is measured in --w, so that it fits on every screen */
+#week-result { --w: min(100vw / 380, 100vh / 500, 1.35px); --w: min(100vw / 380, 100dvh / 500, 1.35px); display: none; position: fixed; inset: 0; z-index: 5; place-items: center; overflow: hidden; background: rgba(18, 9, 2, .66); }
+#week-result.show { display: grid; animation: fade .3s; }
+@keyframes fade { from { opacity: 0; } }
+/* The purse stays bright, because the prize goes there */
+body:has(#week-result.show) #purse { z-index: 6; }
+#week-result .card { position: relative; box-sizing: border-box; width: calc(340 * var(--w)); padding: calc(26 * var(--w)) calc(20 * var(--w)) calc(24 * var(--w)); border: 3px solid #6d4326; border-radius: 14px; background: #2b1a11; box-shadow: 0 0 0 2px #26130a, 0 14px 44px rgba(20, 10, 0, .6); text-align: center; animation: board .35s; }
+#week-result h2 { margin: 0; font-size: calc(24 * var(--w)); line-height: 1.1; }
+#week-result .medal { height: calc(165 * var(--w)); margin: calc(12 * var(--w)) 0 calc(6 * var(--w)); animation: medal .55s .4s both; }
+#week-result .medal svg { height: 100%; filter: drop-shadow(0 5px 4px rgba(10, 4, 0, .6)); }
+#week-result .medal text { font: 900 62px var(--letters); fill: #fff6df; stroke: rgba(30, 12, 0, .75); stroke-width: 6; paint-order: stroke; stroke-linejoin: round; }
+@keyframes medal { 0% { opacity: 0; transform: scale(3) rotate(-18deg); } 55% { opacity: 1; transform: scale(.88) rotate(3deg); } 78% { transform: scale(1.07); } 100% { transform: none; } }
+#week-result p { margin: 0; }
+#week-result p:empty { display: none; }
+#week-result .place { font-size: calc(27 * var(--w)); font-weight: 900; line-height: 1.2; color: var(--sun); animation: pop .4s .95s both; }
+#week-result .won { display: flex; justify-content: center; gap: calc(24 * var(--w)); margin: calc(8 * var(--w)) 0; font-size: calc(32 * var(--w)); font-weight: 900; animation: pop .4s 1.35s both; }
+#week-result .won span { display: flex; align-items: center; white-space: pre; }
+#week-result .won b { min-width: 1.1em; text-align: left; }
+#week-result .won .gem { width: calc(52 * var(--w)); height: calc(42 * var(--w)); margin-right: calc(10 * var(--w)); }
+#week-result .more { margin: calc(6 * var(--w)) 0; font-size: max(14px, calc(17 * var(--w))); animation: pop .4s 1.35s both; }
+#week-result .big { margin-top: calc(12 * var(--w)); font-size: calc(28 * var(--w)); animation: pop .4s 1.7s both; }
+#week-result.won .big { animation-delay: 2.4s; }
+#week-result .big:focus { outline: none; }   /* the only button there */
+@keyframes pop { 0% { opacity: 0; transform: scale(.4); } 65% { opacity: 1; transform: scale(1.12); } 100% { transform: none; } }
+/* Light that turns behind the card, for who won */
+#week-result .rays { display: none; position: absolute; left: calc(50% - 80vmax); top: calc(50% - 80vmax); width: 160vmax; height: 160vmax; background: repeating-conic-gradient(rgba(255, 214, 100, .3) 0 10deg, transparent 10deg 20deg); -webkit-mask: radial-gradient(closest-side, #000, transparent 72%); mask: radial-gradient(closest-side, #000, transparent 72%); }
+#week-result.winner .rays { display: block; animation: rays 40s linear infinite, fade .8s .5s backwards; }
+@keyframes rays { to { transform: rotate(360deg); } }
+#week-result .confetti { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+#week-result .confetti i { position: absolute; top: -20px; width: 9px; height: 14px; border-radius: 2px; animation: confetti 3s ease-in both; }
+@keyframes confetti { to { transform: translate(var(--side), 106vh) rotateX(var(--turn)) rotate(var(--turn)); } }
+.prize-bit { position: fixed; z-index: 7; display: grid; place-items: center; pointer-events: none; }
+.prize-bit svg { width: 100%; height: 100%; }
+.prize-bit .coin { font-size: 24px; }
+@media (prefers-reduced-motion: reduce) { #week-result *, #week-result.show { animation: none !important; } #week-result .confetti { display: none; } }
