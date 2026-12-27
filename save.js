@@ -46,7 +46,7 @@ const save = newSave();
 function tiersFromSteps(steps) {
   const tiers = Math.floor((steps / 5) * TIERS), sum = (prices) => prices.reduce((a, b) => a + b, 0);
   const paid = sum([5, 30, 90].flatMap((price) => Array(5).fill(price)).slice(0, steps));
-  save.coins += Math.max(0, paid - sum(SETTINGS.strengthPrices.slice(0, tiers)));
+  save.coins += Math.max(0, paid - sum([10, 15, 60, 90, 200, 250].slice(0, tiers)));   // what the tiers cost back then
   return tiers;
 }
 
