@@ -41,10 +41,12 @@ function showScreen(name) {
   $("best").textContent = most ? `Best climb: ${most}m` : "";
   gymLevels.draw();
   drawFirst();
+  tutorial.drawNote(name === "title");
   if (name === "title") leaderboard.tell();
 }
-// The Tutorial button on the start screen itself, for new players without an account
-function drawFirst() { $("first").hidden = !justStarted() || online.loggedIn(); }
+// New players without an account: their first climb is the tutorial, and the start screen itself has a button for it
+const isNew = () => justStarted() && !online.loggedIn();
+function drawFirst() { $("first").hidden = !isNew(); }
 
 // The signs in the shop room and the snack bar still use the old round letters. No button does, so fetch them here
 if (document.fonts) document.fonts.load("40px 'Lilita One'").catch(() => {});
@@ -98,7 +100,7 @@ function toTitle() {
 function startClimb() {
   if (party.on) { party.again(); return; }   // in a party everyone starts together: see party.js
   sound.start();
-  if (tutorial.on) { tutorial.again(); return; }   // R starts it over
+  if (tutorial.on || (isNew() && !race.on)) { tutorial.again(); return; }   // R starts it over
   tutorial.leave();
   if (onSnow() && missingWarm().length) { askForWarm(); return; }   // see shop.js
   const fromTitle = game.mode === "title";

@@ -47,7 +47,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - You start barefoot, in a tank top and skinny jeans. The boy can also go shirtless. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
 - **Account** (under the cog on the start screen) logs in with Google, or with a code sent by email, and keeps your progress there, the same on every device. It shows up once `google` or `email` is true under `online` in `settings.js`
 - **Save code** (under the cog, or under Account) turns your progress into a code. Paste it on another device to go on there
-- The cog at the top right has two switches: **sound effects** and **background noise**. On the start screen it also has the tutorial (new players see that button on the start screen itself too, until they have climbed, bought something or logged in), the leaderboard (with a board for this week that has prizes and starts again on Sundays), the account, feedback, and on phones the Install button. **M** turns both off or on, **R** starts again
+- The cog at the top right has two switches: **sound effects** and **background noise**. On the start screen it also has the tutorial (new players start in it, right after they chose their climber, and see that button on the start screen itself too, until they have climbed, bought something or logged in), the leaderboard (with a board for this week that has prizes and starts again on Sundays), the account, feedback, and on phones the Install button. **M** turns both off or on, **R** starts again
 
 ## Which file does what
 

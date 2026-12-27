@@ -567,12 +567,20 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #tutor button { pointer-events: auto; padding: 8px 16px; font-size: 16px; }
 #tutor button[hidden] { display: none; }
 #first[hidden] { display: none; }
+/* Where to find it again: under the cog, with a point towards it */
+#find-tutorial { position: fixed; z-index: 3; top: 74px; right: 18px; width: 250px; margin: 0; padding: 12px 16px; border: 3px solid #6d4326; border-radius: 10px; background: #2b1a11; box-shadow: 0 0 0 2px #26130a, 0 12px 34px rgba(20, 10, 0, .45); font-size: 17px; line-height: 1.3; pointer-events: none; }
+#find-tutorial[hidden] { display: none; }
+#find-tutorial::before { content: ""; position: absolute; right: 9px; bottom: 100%; border: 10px solid transparent; border-top: 0; border-bottom: 12px solid #6d4326; }
+.touch #find-tutorial { top: calc(var(--high) + 62px); right: var(--right); }
+/* On a phone on its side it goes beside the coins, so that it does not cover the Climb button */
+@media (max-height: 500px) and (orientation: landscape) { .touch #find-tutorial { top: var(--high); right: calc(var(--right) + 136px); width: 224px; padding: 5px 10px; border-width: 2px; font-size: 14px; } .touch #find-tutorial::before { display: none; } }
+#cog.look { box-shadow: 0 0 0 4px var(--sun), 0 0 30px rgba(255, 201, 60, .7); }
 #strength.look { box-shadow: 0 0 0 4px var(--sun), 0 0 30px rgba(255, 201, 60, .7); }
 #grab.look::after { animation: look .7s ease-in-out infinite alternate; }
 @keyframes look { to { box-shadow: 0 0 0 17px rgba(255, 201, 60, .55); } }
 /* In a narrow window, and on a phone held upright, it goes under the strength bar */
 @media (max-width: 1000px) { #tutor { left: 50%; top: 142px; transform: translateX(-50%); width: min(430px, 92vw); padding: 12px 16px; font-size: 16px; } #tutor p { margin: 9px 0; } #tutor em { margin-bottom: 9px; } }
-.touch #tutor { padding: 11px 14px; font-size: 15px; line-height: 1.3; }
+.touch #tutor { z-index: 1; padding: 11px 14px; font-size: 15px; line-height: 1.3; }
 .touch #tutor p { margin: 8px 0; }
 .touch #tutor em { margin-bottom: 8px; }
 .touch #tutor button { padding: 8px 14px; font-size: 15px; }
@@ -585,7 +593,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
   #tutor.wrong p { visibility: hidden; }
 }
 @media (max-width: 1000px) and (orientation: portrait) { .touch #tutor { top: calc(var(--high) + 112px); } }
-/* On its side: at the left, above the arrows */
+/* On its side: at the left, above the arrows. The z-index keeps their touch area, which is larger than they look, off the Skip button */
 @media (max-height: 500px) and (orientation: landscape) { .touch #tutor { left: var(--left); top: calc(var(--high) + 58px); transform: none; width: min(265px, 33vw); padding: 9px 13px; font-size: 14px; } #tutor.wrong p { display: none; } }
 @media (max-height: 340px) and (orientation: landscape) { .touch #tutor { font-size: 12px; padding: 8px 11px; } .touch #tutor button { padding: 5px 10px; font-size: 13px; } }
 
