@@ -142,8 +142,8 @@ function planChest(deck, spots) {
   if (chest) deck.chest = places[Math.floor(luck() * places.length)];
 }
 
-// In a race every platform has a few, on different sides, and many of the thick branches have a small one. There are also
-// more where nobody expects them, because all players open their own chests
+// In a race every platform has a few, on different sides, and the thick branches have a small one. Everyone opens their own
+// chests, so nobody can take a boost away from someone else
 function planRaceChests(deck, spots) {
   const luck = makeRandom(deck.seed + 7), places = spots.map((a) => ({ a, rad: chestRad(a, deck.h), order: luck() })).filter((p) => p.rad < R + 30);
   const [first, ...more] = places.sort((p, q) => p.order - q.order).slice(0, SETTINGS.raceChests).map(({ a, rad }) => ({ a, rad }));
@@ -434,6 +434,8 @@ function addSection() {
   section.snacks = planSnacks(section);
   tree.snacks.push(...section.snacks);
   section.coins = section.coins.filter((c) => c.ladder || !section.snacks.some((s) => barkDistance(s.at, c.a, c.h) < 48));   // not in the same spot
+
+  if (race.on) section.coins = [];   // races are about the boosts, see planRaceChests
 
   tree.points.push(...section.points);
   for (const c of section.coins) c.worth = coinWorth(tree.coinsMade++);

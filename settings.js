@@ -45,6 +45,7 @@ const SETTINGS = {
   snackBelowPlatform: 2.5, // and none this many metres below one, because she is about to rest
 
   // Moves (40 = 1 metre)
+  sameSideReach: 20,       // a hold this far to the left or right is taken with the hand on that side
   reachDistance: 97,       // up to here a move is a reach, past it a dyno
   dynoDistance: 165,       // the farthest dyno when you start out fat
   smallDynoDistance: 165,  // the farthest dyno to a small hold or a vine: everything this close can be grabbed
@@ -115,7 +116,7 @@ const SETTINGS = {
 
   chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
   raceChests: 2,           // races: how many chests every platform has
-  raceBranchChests: 0.6,   // races: how often there is one on a thick branch too (0 to 1)
+  raceBranchChests: 1,     // races: how often there is a chest on a thick branch too (0 to 1)
 
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
   // two upgrades of that boost get the next one. In races everyone has the first, but the last for the trampoline.
