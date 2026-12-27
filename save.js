@@ -25,7 +25,7 @@ const newSave = () => ({
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
   sent: {},       // and the best climb on each board that was sent there: see "score" in leaderboard.js
   week: { end: 0, sent: {} },   // the same for this week only, and when that is over
-  gifts: [],   // the names of the presents that were given, see "gift" in settings.js, and the weeks whose prize was given
+  gifts: [],   // the names of the presents that were given, see "gift" in settings.js, and the weeks whose result was shown
   sounds: { effects: true, background: true },   // the two switches under the cog
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought

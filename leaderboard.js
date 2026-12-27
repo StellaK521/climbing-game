@@ -101,8 +101,7 @@ const leaderboard = (() => {
 
   // ---------- The prizes of the week ----------
 
-  const ordinal = (n) => n + (["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || "th");
-  let news = "";   // what was won, until it is told
+  let news = null;   // the last place and everything that was won, until it is shown
   // Gives the prizes of the weeks that are over, each one once
   async function prizes() {
     if (!save.listed || !works) return;
@@ -111,24 +110,21 @@ const leaderboard = (() => {
       results = await online.rpc("week_results", {}, { guest: false });
       await online.sync();   // another device may have given them already
     } catch (e) { return; }   // the next time
-    const won = results.map((r) => ({ ...r, gift: "week-" + r.week, prize: SETTINGS.weekPrizes[r.place - 1] })).filter((r) => r.prize && !save.gifts.includes(r.gift));
+    const won = results.map((r) => ({ ...r, gift: "week-" + r.week, prize: SETTINGS.weekPrizes[r.place - 1] || {} })).filter((r) => !save.gifts.includes(r.gift));
     if (!won.length) return;
     const sum = (kind) => won.reduce((all, r) => all + (r.prize[kind] || 0), 0), coins = sum("coins"), diamonds = sum("diamonds");
     save.coins += coins;
     save.diamonds += diamonds;
     save.gifts.push(...won.map((r) => r.gift));
     storeSave();
-    $("purse").lastElementChild.textContent = save.coins - coinBurst.onTheWay();
-    drawDiamonds();
-    const all = [diamonds && `${diamonds} diamonds`, coins && `${coins} coins`].filter(Boolean).join(" and ");
-    news = won.length > 1 ? `Your leaderboard prizes: ${all}!`
-      : `You were ${ordinal(won[0].place)} on the weekly leaderboard! You win ${all}!`;
-    if (!isOpen()) tellPrize();
+    news = { place: won.at(-1).place, coins: coins + (news?.coins || 0), diamonds: diamonds + (news?.diamonds || 0), weeks: won.length };
+    tell();
   }
-  // Under the coins, so it waits until the board is closed
-  function tellPrize() {
-    if (news) tellGift(news);
-    news = "";
+  // Shows it as soon as the start screen is there and the board is closed: see week-result.js
+  function tell() {
+    if (!news || isOpen() || !document.body.classList.contains("on-title")) return;
+    weekResult.show(news);
+    news = null;
   }
 
   // ---------- After a climb ----------
@@ -184,8 +180,6 @@ const leaderboard = (() => {
   const PENCIL = '<svg class="pencil" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17l1-4.5L13.5 3 17 6.5 7.5 16z"/></svg>';
   const ask = $("board-ask");
   const HOURGLASS = '<svg class="hourglass" viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1.5h12M2 18.5h12M3.5 2c0 5 3.5 5.5 3.5 8S3.5 13 3.5 18M12.5 2c0 5-3.5 5.5-3.5 8s3.5 3 3.5 8"/><path class="sand" d="M8 11.5 11 17.5H5zM5.5 5.5h5L8 9z"/></svg>';
-  const DIAMOND = '<svg class="gem" viewBox="0 0 40 32" role="img" aria-label="Diamonds"><path fill="#4fc3f7" d="M9 2h22l8 9-19 20L1 11z"/><path fill="#b9ecff" d="M9 2h22l-5 9H14z"/><path fill="#81d8ff" d="M9 2l5 9H1zM14 11h12l-6 20z"/><path fill="#2a9fe0" d="M31 2l8 9H26zM26 11h13L20 31z"/><path class="line" d="M9 2h22l8 9-19 20L1 11z"/></svg>';
-  const PILE = '<svg class="gem" viewBox="0 0 40 32" role="img" aria-label="Coins">' + [[12, 27], [12, 22], [28, 27], [28, 22], [28, 17], [19, 12], [19, 7]].map(([x, y]) => `<path fill="#c47f0c" d="M${x - 10} ${y - 3}v3a10 4 0 0 0 20 0v-3z"/><ellipse fill="#ffd24a" cx="${x}" cy="${y - 3}" rx="10" ry="4"/><ellipse fill="#ffeb9c" cx="${x}" cy="${y - 3}" rx="5.5" ry="2"/>`).join("") + "</svg>";
   let page = 0, renaming = false, asking = false;
   const isOpen = () => box.classList.contains("show");
 
@@ -217,7 +211,7 @@ const leaderboard = (() => {
     coin.remove();
     high.textContent = prize ? "x " + (prize.diamonds || prize.coins) : "";
     if (!prize) return;
-    if (prize.diamonds || prize.coins >= 50) high.insertAdjacentHTML("afterbegin", prize.diamonds ? DIAMOND : PILE);
+    if (prize.diamonds || prize.coins >= 50) high.insertAdjacentHTML("afterbegin", PRIZE_PICTURES[prize.diamonds ? "diamonds" : "coins"]);
     else high.prepend(coin);
   }
   const words = (text) => Object.assign(document.createElement("p"), { textContent: text });
@@ -316,7 +310,7 @@ const leaderboard = (() => {
     prizes();
     send().then(() => { if (isOpen()) show(); });
   }
-  const close = () => { box.classList.remove("show"); tellPrize(); };
+  const close = () => { box.classList.remove("show"); tell(); };
 
   for (const b of document.querySelectorAll("[data-board]")) {
     b.hidden = !works;
@@ -343,5 +337,5 @@ const leaderboard = (() => {
     for (const name of ["board", "board-row-1", "board-row-2", "board-row-3", "board-row", "board-row-you"]) new Image().src = `buttons/${name}.webp`;
   }, 3000));
 
-  return { start, note, send, after };
+  return { start, note, send, after, tell };
 })();

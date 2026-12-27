@@ -42,6 +42,7 @@ function showScreen(name) {
   $("best").textContent = most ? `Best climb: ${most}m` : "";
   gymLevels.draw();
   drawFirst();
+  if (name === "title") leaderboard.tell();
 }
 // The Tutorial button on the start screen itself, for new players without an account
 function drawFirst() { $("first").hidden = !justStarted() || online.loggedIn(); }
@@ -950,16 +951,14 @@ if (save.who) {
   showScreen("choose");
 }
 
-// Tells about a present under the coins, the first time the title is on the screen
-function tellGift(words) {
-  $("gift")?.remove();
+// Tells about the present under the coins, the first time the title is on the screen
+if (newGift) {
   const note = document.createElement("div");
   note.id = "gift";
-  note.textContent = words;
+  note.textContent = `A gift for you: ${SETTINGS.gift.coins} coins!`;
   note.onanimationend = () => note.remove();
   $("purse").prepend(note);
 }
-if (newGift) tellGift(`A gift for you: ${SETTINGS.gift.coins} coins!`);
 
 let lastTime = performance.now();
 function loop(now) {
