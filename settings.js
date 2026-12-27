@@ -61,6 +61,7 @@ const SETTINGS = {
   aimSwingPerUnit: 0.235,  // extra swing width for extra distance
   aimSpeed: 4.1,           // swing speed for the closest target
   aimSpeedPerUnit: 0.0175, // extra swing speed for extra distance
+  steerSway: 0.95,        // on a phone you move the arrow yourself, and it sways this much of the swing width while you do. Higher is harder
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
   // The dragon comes if you stay on a platform too long
