@@ -168,7 +168,7 @@ const TENDRILS = [[34, 7, 1], [52, 9, -1], [24, 6, -1]].map(([long, curl, side],
 
 // ---------- All vines of one part of the tree ----------
 
-function makeVines(section, add, group, rnd) {
+function* makeVines(section, add, group, rnd) {
   const lots = new Map(), o = new THREE.Object3D(), shade = new THREE.Color();
   o.rotation.order = "YXZ";
   const spread = () => rnd() * 2 - 1;
@@ -198,7 +198,8 @@ function makeVines(section, add, group, rnd) {
 
   const vines = [{ angle: vinePlace, from: section.from - 6, to: section.to + 14 }, ...section.vines.map((v) => ({ angle: v.swing, from: v.from, to: v.to, hangs: true }))];
   for (const v of vines) {
-    VINE_STEMS.forEach((s, n) => {
+    for (const [n, s] of VINE_STEMS.entries()) {
+      yield;
       const points = [], from = v.from + (v.hangs ? n * 13 : 0);
       for (let h = from; ; h += VINE_STEP) {
         const y = Math.min(h, v.to), t = y * s.twist + s.start;
@@ -207,10 +208,11 @@ function makeVines(section, add, group, rnd) {
         if (y === v.to) break;
       }
       add(makeTube(points, s.thick, s.thick, Math.round(points.length * 1.4), s.young ? 5 : 8, v.hangs ? -s.thick * 0.75 : 0), s.young ? youngStemMaterial : vineStemMaterial, true);
-    });
+    }
 
     let side = 1;
     for (let h = v.from + 8; h < v.to - 12; h += 12 + rnd() * 9) {
+      yield;
       leaf(v.angle, h, side, 19 + rnd() * 12);
       if (rnd() < 0.6) leaf(v.angle, h + 5, side, 15 + rnd() * 8);
       side = -side;
@@ -222,6 +224,7 @@ function makeVines(section, add, group, rnd) {
     }
   }
 
+  yield;
   // The knots, straight across the stem they are on
   for (const p of section.points) {
     if (p.kind !== "vine") continue;
@@ -229,6 +232,7 @@ function makeVines(section, add, group, rnd) {
     put(vineKnot, vineKnotMaterial, place(p.a, trunkRadius(p.a, p.h) + 5, p.h), [0, p.a, -vineLean(own ? own.swing : vinePlace, p.h) + Math.sin(p.turn) * 0.12], 1);
   }
 
+  yield;
   for (const [shape, { material, list }] of lots) {
     const m = new THREE.InstancedMesh(shape, material, list.length);
     list.forEach(([matrix, colour], i) => { m.setMatrixAt(i, matrix); if (colour) m.setColorAt(i, colour); });

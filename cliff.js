@@ -38,7 +38,7 @@ function cliffRadius(a, h) {
 
 // Plans one section, from the last ledge up to the next one: first a route that can always be climbed,
 // then more ledges, goats, and holds on every side.
-function planCliff() {
+function* planCliff() {
   const { rnd } = tree, from = tree.last;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const points = [], coins = [], platforms = [], goats = [], bare = [], juts = [];
@@ -92,6 +92,7 @@ function planCliff() {
     } else if (rnd() < 0.34) coins.push({ a: cur.a, h: cur.h + 26, rad: R + 34 });
   }
   const route = [...points];
+  yield;
 
   // A ledge starts beside a hold, and there is a way up at both ends
   const s = rnd() < 0.5 ? -1 : 1, top = cur.h + 55 >= finish;
@@ -136,12 +137,15 @@ function planCliff() {
     !NEAR.some(([i, j]) => (boxes.get(box(a, h, i, j)) || []).some((p) => barkDistance(p, a, h) < (p.goat ? Math.max(space, 92) : space))) &&
     !ledges.some((d) => h > d.h - 60 && h < d.h + 135 && coveredBy(d, a, 0.2)) && !withIgloo.some((d) => overIgloo(d, a, h)) && !nearJut(juts, a, h, space) && !nearJut(tree.juts, a, h, space) && !bare.some((b) => barkDistance(b, a, h) < 62);
 
+  yield;
   jutsAround({ rnd, from: from.h, to: deck.h, addHold, points, juts, note, free: (a, h, space) => free(a, h, space) && !(onSnow() && onIce(a, h)) });
 
   // Places to grab on the long sheets of ice, like those on the vines of the tree: see ice-sheets.js
   if (onSnow()) alongIce(from.h + (from.ground ? 150 : 30), deck.h, (a, h) => {
     if (free(a, h, 40)) Object.assign(note(addHold("vine", a, h)), { extra: true });
   });
+
+  yield;
 
   // Goats, each on its own flat rock
   const herd = !onCliff() ? 0 : clamp((deck.h / PX - SETTINGS.goatsFromMetres) / 12, 0, 1) * mix(SETTINGS.goatsLow, SETTINGS.goatsHigh, hard);
@@ -157,7 +161,10 @@ function planCliff() {
     goats.push({ rock });
   }
 
-  const cracks = hasCracks() ? planCracks({ rnd, from: from.h, to: deck.h, route, free, note, addHold, points }) : [];   // see cracks.js
+  yield;
+  const cracks = hasCracks() ? yield* planCracks({ rnd, from: from.h, to: deck.h, route, free, note, addHold, points }) : [];   // see cracks.js
+
+  yield;
 
   // A hold above both ends of every ledge
   for (const p of [...below, ...points.filter((q) => q.kind === "platform")]) {
@@ -176,7 +183,9 @@ function planCliff() {
 
   // Holds all the way around
   const seed = rnd() * 6, [close, wide] = level ? level.apart : [60, 74];
+  yield;
   for (let i = 0; i < 7500; i++) {
+    if (i % 100 === 0) yield;
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), deck.h + 10);
     const thin = Math.sin(a * 6 + h * 0.004 + seed) + Math.sin(a * 9 - h * 0.009 + seed) > 0.9;   // some parts have fewer holds
     if (!free(a, h, thin ? wide : close) || (onSnow() && (onIce(a, h) || inSpikes(spikes, a, h)))) continue;
@@ -265,19 +274,21 @@ function rockTint(a, h, radius, out, up) {
   out.push(mix(light * mix(1, 1.06, rust) * mix(1, 0.8, moss), 1.7, cold * 0.75), mix(light * mix(1, 0.84, rust), 1.75, cold * 0.75), mix(light * mix(1, 0.68, rust) * mix(1, 0.65, moss), 1.85, cold * 0.75));
 }
 
-function makeWall(from, to, cracks) {
+function* makeWall(from, to, cracks) {
   // The first and the last corner of each row are the same place, where the wall closes
   const fine = onSea() || onSnow(), wide = onSnow() ? 341 : fine ? 401 : 271, angles = Array.from({ length: wide }, (_, i) => (i / (wide - 1) - 0.5) * Math.PI * 2);
   const up = Math.max(2, Math.ceil((to - from) / (fine ? 9 : 11))), pos = [], normal = [], uv = [], colour = [], index = [];
   // Every spot once, with one extra row below and above, so that each spot knows its neighbours
   const spots = [], out = [];
   for (let j = -1; j <= up + 1; j++) {
+    yield;
     const h = mix(from, to, j / up);
     // The rock stays behind the sheets of ice
     for (const a of angles) { const r = cliffRadius(a, h) - (onSnow() ? iceAt(a, h) * 7 : 0); out.push(r); spots.push(place(a, r, h)); }
   }
   const across = new THREE.Vector3(), rise = new THREE.Vector3();
   for (let j = 0; j <= up; j++) {
+    yield;
     const h = mix(from, to, j / up);
     for (let i = 0; i < wide; i++) {
       const at = (j + 1) * wide + i;
@@ -330,7 +341,7 @@ function makeLedge(d, most = PLATFORM_RAD) {
   return g;
 }
 
-function makeCliffModel(section) {
+function* makeCliffModel(section) {
   const group = new THREE.Group(), own = [], sides = [], { rock, small, big, perch, holds = holdMaterial } = onSnow() ? getSnowParts() : onSea() ? getSeaParts() : onCap() ? getCapParts() : getCliffParts(), rnd = makeRandom(Math.floor(section.to));
   const add = (shape, material = rock) => {
     const m = new THREE.Mesh(shape, material);
@@ -339,18 +350,21 @@ function makeCliffModel(section) {
     group.add(m);
   };
   if (onCap()) makeCapWall(section, group, own);
-  else add(makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
-  for (const c of section.cracks || []) add(makeCrack(c));
-  for (const d of section.platforms) if (!d.small) add(makeLedge(d));
+  else add(yield* makeWall(section.from === 0 ? (onSea() ? -110 : -40) : section.from, section.to, section.cracks));
+  yield;
+  for (const c of section.cracks || []) add(yield* makeCrack(c));
+  for (const d of section.platforms) if (!d.small) { add(makeLedge(d)); yield; }
   for (const j of section.juts) if (j.big) add(capRoof(j));   // see cap.js
   const juts = section.juts.filter((j) => !j.big);
   if (juts.length) add(joinShapes(juts.map(onSnow() ? iceJut : rockJut)), onSnow() ? getSheetParts().ice : rock);   // see juts.js
+  yield;
   for (const d of section.platforms) if (d.chest) addChest(d, group);
   for (const d of section.platforms) if (d.fire) addIgloo(d, group);
 
   // Many copies of one shape are drawn together, which is much faster. The holds are in groups by
   // side and height, so that the ones around the back or out of the picture are not drawn: see hideBack()
   const copies = new Map(), o = new THREE.Object3D();
+  let copied = 0;
   const copy = (shape, material, position, a, tilt, size = 1, part = "") => {
     const id = shape.uuid + part;
     if (!copies.has(id)) copies.set(id, { shape, material, list: [], a: part && a });
@@ -363,6 +377,7 @@ function makeCliffModel(section) {
   for (const p of section.points) {
     if (p.kind === "platform" || p.kind === "jut" || p.crack) continue;
     const shapes = p.shape ? getCapParts().shapes[p.shape] : p.kind === "vine" ? [getSheetParts().knob] : p.kind === "big" ? big : small;
+    if (++copied % 20 === 0) yield;
     copy(p.goat ? perch : shapes[p.look % shapes.length], holds, place(p.a, cliffRadius(p.a, p.h) - 1, p.h), p.a, p.turn * 0.6, 1, `${sideOf(p.a)},${Math.floor(p.h / 400)}`);
   }
   if (onCap()) {
@@ -370,11 +385,13 @@ function makeCliffModel(section) {
     const { blocks } = getCapParts();
     for (const d of section.platforms) if (d.small) { const a = (d.lo + d.hi) / 2; copy(blocks[d.seed % 3], rock, place(a, R + 6, d.h), a, 0, 1, `${sideOf(a)},little`); }
   }
+  yield;
   // Grass on the ledges and in the cracks, or icicles under the ledges
   const tuft = getTuft();
   if (onSnow()) {
     for (const d of section.platforms) hangIcicles(d, copy, rnd);
-    addSheets(section, group, own, sides, copy);
+    yield;
+    yield* addSheets(section, group, own, sides, copy);
     addSpikes(section, group, sides);
   } else for (const d of section.platforms) {
     for (let i = 0; i < (d.small ? 3 : onCap() ? 7 : 26); i++) {
@@ -383,10 +400,12 @@ function makeCliffModel(section) {
     }
   }
   if (!onSnow() && !onCap()) for (let i = 0; i < 60; i++) {
+    if (i % 4 === 0) yield;
     const a = rnd() * Math.PI * 2, h = mix(section.from, section.to, rnd());
     if (h / PX > 150 || section.points.some((p) => barkDistance(p, a, h) < 48) || pushedIn(section.cracks, a, h)) continue;
     for (let k = 0; k < 3; k++) copy(tuft, grassMaterial, place(a + (k - 1) * 0.012, cliffRadius(a, h) - 2, h), a + k, 0, 20 + rnd() * 14);
   }
+  yield;
   for (const { shape, material, list, a } of copies.values()) {
     const m = new THREE.InstancedMesh(shape, material, list.length);
     list.forEach((matrix, i) => m.setMatrixAt(i, matrix));
@@ -395,8 +414,10 @@ function makeCliffModel(section) {
     if (a !== "") { m.userData.side = (sideOf(a) + 0.5) * SIDE; sides.push(m); }
     group.add(m);
   }
+  yield;
   addCoinModels(section, group);
   addSnackModels(section, group);
+  yield;
   for (const g of section.goats) startGoat(g, group);
   group.userData = { own, sides };
   treeGroup.add(group);

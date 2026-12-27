@@ -311,7 +311,7 @@ const gym = (() => {
     return g;
   }
 
-  function makeModel(section) {
+  function* makeModel(section) {
     const { ply, hold, volume, vinyl, small, big } = getParts(), group = new THREE.Group(), own = [], sides = [];
     const add = (list, material) => {
       if (!list.pos.length) return;
@@ -320,11 +320,14 @@ const gym = (() => {
       own.push(shape);
       group.add(m);
     };
-    const panels = makePanels(section.from, section.to), ledges = makeLedges(section.platforms);
+    const panels = makePanels(section.from, section.to);
+    yield;
+    const ledges = makeLedges(section.platforms);
     for (const k in ledges.wood) ledges.wood[k].forEach((v) => panels.ply[k].push(v));
     add(panels.ply, ply);
     add(panels.volume, volume);
     add(ledges.mats, vinyl);
+    yield;
 
     // Holds with the same shape on the same side are drawn together: see hideBack() in cliff.js
     const copies = new Map(), o = new THREE.Object3D(), x = new THREE.Vector3(), y = new THREE.Vector3(), basis = new THREE.Matrix4(), rnd = makeRandom(Math.floor(section.to));

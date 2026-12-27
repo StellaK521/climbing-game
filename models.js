@@ -53,11 +53,12 @@ const BARK_AROUND = 2;     // and this many times around the trunk
 // A place on the tree as a real 3D position
 const place = (a, rad, h) => new THREE.Vector3(axisX(h) + Math.sin(a) * rad, h, axisZ(h) + Math.cos(a) * rad);
 
-function makeTrunk(from, to) {
+function* makeTrunk(from, to) {
   const around = 128, up = Math.max(2, Math.ceil((to - from) / 24));
   const pos = [], uv = [], index = [], normal = [], colour = [];
   const at = (a, h) => place(a, trunkRadius(a, h), h);
   for (let j = 0; j <= up; j++) {
+    yield;
     const h = mix(from, to, j / up);
     for (let i = 0; i <= around; i++) {
       const a = (i / around) * Math.PI * 2;
@@ -455,7 +456,7 @@ function updateSnacks() {
 
 const treeGroup = new THREE.Group();
 
-function makeSectionModel(section) {
+function* makeSectionModel(section) {
   const group = new THREE.Group();
   const own = [];     // shapes only used here, thrown away later
   const leaves = [];
@@ -471,7 +472,7 @@ function makeSectionModel(section) {
   }
 
   const bottom = section.from === 0 ? -40 : section.from;
-  add(makeTrunk(bottom, section.to), barkMaterial, true);
+  add(yield* makeTrunk(bottom, section.to), barkMaterial, true);
 
   // Many copies of one shape are drawn together, which is much faster
   const copies = new Map(), o = new THREE.Object3D();
@@ -484,7 +485,9 @@ function makeSectionModel(section) {
     copies.get(shape).list.push(o.matrix.clone());
   }
 
+  yield;
   for (const deck of section.platforms) makePlatform(deck, add, group);
+  yield;
   for (const p of section.points) {
     if (p.kind === "small" || p.kind === "big") {
       const shapes = HOLD_SHAPES[p.kind];
@@ -497,6 +500,7 @@ function makeSectionModel(section) {
   }
 
   for (const b of section.branches) {
+    yield;
     const base = R - 30, hue = 0.23 + rnd() * 0.05;
     const rise = (rad) => b.rise * Math.pow(Math.max(0, rad - base) / b.length, 1.6) + Math.sin(rad * 0.02 + b.seed) * 7;
     const lift = b.grab ? -10 - rise(R + 62) : 0;   // so that it passes under the hand
@@ -525,13 +529,15 @@ function makeSectionModel(section) {
   }
 
   for (const j of section.juts) {
+    yield;
     addJutBranch(j, add, leaves, makeRandom(j.seed));   // see juts.js
     for (const c of chestsOn(j)) addChest(j, group, c);
   }
 
-  makeVines(section, add, group, makeRandom(Math.floor(section.to) + 5));   // in vines.js
+  yield* makeVines(section, add, group, makeRandom(Math.floor(section.to) + 5));   // in vines.js
 
   for (const l of section.ladders) {
+    yield;
     const rail = (s) => {
       const points = [];
       for (let h = l.from - 26; h <= l.to + 40; h += 22) points.push(place(l.a + s * 0.155, trunkRadius(l.a, h) + 17, h));
@@ -556,8 +562,10 @@ function makeSectionModel(section) {
     const out = new THREE.Vector3(Math.sin(a), 0.5, Math.cos(a));
     for (let k = 0; k < 3; k++) leaves.push({ p: place(a + spread() * 0.08, trunkRadius(a, h) + 4, h + spread() * 14), size: 20 + rnd() * 14, out, colour: new THREE.Color().setHSL(0.22, 0.45, 0.66) });
   }
+  yield;
   const leafMesh = makeLeaves(leaves, true);
   group.add(leafMesh);
+  yield;
 
   addCoinModels(section, group);
   addSnackModels(section, group);

@@ -118,13 +118,14 @@ function icicleFront(a, h) {
 }
 // At its lower end the ice splits up, and every part of it gets round and narrow until it is an icicle. This adds
 // them to the shape of the sheet, below its first row of points, so that there is no edge between the two.
-function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
+function* growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
   const EACH = 2, ACROSS = 12, ROWS = 16, middle = laneMiddle(lane, from), c = new THREE.Color(), above = new THREE.Color(), TIP = new THREE.Color("#9fdaf3");
   const some = (k) => Math.abs(Math.sin(k * 2.3 + lane * 1.3 + 0.4)), split = (i) => 5 + 22 * some(i * 1.7 + 3);   // how far down two of them come apart
   const at = (list, size, i, k) => list[i * size + k], point = new THREE.Vector3(), round = new THREE.Vector3(), out = new THREE.Vector3();
   const left = sheetHalf(lane, from, -1), right = sheetHalf(lane, from, 1);
   const spot = (i) => { const x = mix(-left, right, i / columns); return { x, r: snowRadius(middle + x / R, from) + (i % columns ? END_OUT : END_OUT * 0.5 - 7) }; };   // the same points as in makeSheet
   for (let n = 0; n * EACH < columns; n++) {
+    yield;
     const first = n * EACH, long = icicleLong(from, 40 + 52 * some(n)), start = pos.length / 3, l = spot(first), m = spot(first + 1), r = spot(first + 2);
     const cx = m.x, lean = Math.sin(n * 3.1 + lane) * 1.5, shape = new THREE.BufferGeometry(), points = [], tris = [], round01 = [];
     // How far the rock comes out behind every row, and just above and below it
@@ -167,12 +168,13 @@ function growIcicles(lane, from, columns, { pos, normal, uv, colour, index }) {
 }
 
 // The ice of one lane between two heights ("lowest" is its lower end, with the icicles), or nothing where it has none
-function makeSheet(lane, from, to, lowest) {
+function* makeSheet(lane, from, to, lowest) {
   const COLUMNS = 16, rows = Math.max(1, Math.ceil((to - from) / 10)), wide = COLUMNS + 1, spots = [], pos = [], normal = [], uv = [], colour = [], index = [];
   const c = new THREE.Color();
   if (lowest) from += 0.1;   // so that it is surely on the ice
   // One extra row below and above, so that every spot knows its neighbours and the parts fit together
   for (let j = -1; j <= rows + 1; j++) {
+    if (j % 4 === 0) yield;
     const h = mix(from, to, Math.max(j, lowest ? 0 : -1) / rows), left = sheetHalf(lane, h, -1), right = sheetHalf(lane, h, 1), middle = laneMiddle(lane, h);
     for (let i = 0; i < wide; i++) {
       const x = mix(-left, right, i / COLUMNS), a = middle + x / R, end = i === 0 || i === COLUMNS;
@@ -181,6 +183,7 @@ function makeSheet(lane, from, to, lowest) {
   }
   const across = new THREE.Vector3(), rise = new THREE.Vector3();
   for (let j = 0; j <= rows; j++) {
+    if (j % 4 === 0) yield;
     for (let i = 0; i < wide; i++) {
       const at = (j + 1) * wide + i, { p, x, h, a } = spots[at];
       across.subVectors(spots[at + (i < COLUMNS ? 1 : 0)].p, spots[at - (i ? 1 : 0)].p);
@@ -201,19 +204,19 @@ function makeSheet(lane, from, to, lowest) {
       }
     }
   }
-  if (lowest) growIcicles(lane, from, COLUMNS, { pos, normal, uv, colour, index });
+  if (lowest) yield* growIcicles(lane, from, COLUMNS, { pos, normal, uv, colour, index });
   return meshData(pos, normal, uv, colour, index);
 }
 
 // All the ice of one section. "add" keeps a shape, so that it can be thrown away later, and "sides" is for hideBack()
-function addSheets(section, group, own, sides, copy) {
+function* addSheets(section, group, own, sides, copy) {
   const parts = getSheetParts();
   for (let lane = 0; lane < SHEET.lanes; lane++) {
     const first = Math.floor((section.from - laneStart(lane)) / SHEET.every);
     for (let n = first; laneStart(lane) + n * SHEET.every < section.to; n++) {
       const low = laneStart(lane) + n * SHEET.every, from = Math.max(low, section.from, SHEET.ground), to = Math.min(low + SHEET.long, section.to);
       if (to - from < 1) continue;
-      const lowest = from === low || from === SHEET.ground, shape = makeSheet(lane, from, to, lowest), m = new THREE.Mesh(shape, parts.ice);
+      const lowest = from === low || from === SHEET.ground, shape = yield* makeSheet(lane, from, to, lowest), m = new THREE.Mesh(shape, parts.ice);
       m.receiveShadow = true;
       m.userData.side = laneMiddle(lane, (from + to) / 2);
       own.push(shape);
