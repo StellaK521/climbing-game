@@ -540,8 +540,10 @@ function drawShop() {
       if (on) make("em", "", pickedCharacter() ? "Take off" : "Wearing", b);
       else if (owned) make("em", "", "Wear", b);
       else if (locked) make("em", "", `Chalk level ${item.level || 1}`, b);
-      else if (trying === item) price(b, tooDear(item) ? "Need" : "Click to buy", item);
-      else make("em", "", "Try on", b);   // the price shows once she has it on
+      else {   // the price is on a line of its own
+        const e = make("em", "", trying === item ? "Buy" : "Try on", b);
+        e.append(document.createElement("br"), trying === item ? "Need " : "", priceIcon(item), " " + item.price);
+      }
       b.onclick = () => pickClothes(item);
     }
     // On a narrow phone the row of shelves scrolls sideways: keep the chosen one in view.
