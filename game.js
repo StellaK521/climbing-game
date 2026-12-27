@@ -371,6 +371,10 @@ function releaseSpace() {
   game.walk.aimNext = false;
   const aim = game.aim;
   if (!aim) return;
+  // If the computer stood still just now, the line on the screen did too. Then letting go is right if the line would have
+  // been on green at any moment of that pause. Not on a phone: there you move the arrow yourself, and it stays where you saw it
+  const pause = Math.min((performance.now() - lastTime) / 1000, 0.5);
+  if (pause > 0.08 && !aim.steer) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
   game.aim = null;
   if (!canMove()) return;
   if (aim.t < SETTINGS.aimExtendSeconds || aim.steer && aim.steer.out < STEER_LEAST) { tutorial.early(); return; }   // let go before the line got there: no move
@@ -713,7 +717,8 @@ function update(realDt) {
   walk(dt);
   tutorial.update(dt);
   if (game.mode === "platform") game.rested = game.at.deck;   // where a fall in the gym takes her
-  growTree(view.h + 2400);
+  growTree(view.h + 1700);   // at once, if she went up very fast
+  growSoon(view.h + 2600);   // little by little, so that it is there long before she can see it
 
   // The camera follows the climber up and around the tree
   const focus = game.move && game.move.t > (game.move.dyno ? 0.3 : 0) ? game.move.to : game.chute ? { camA: game.chute.a } : game.mode === "rest" ? { camA: superPower.middle() } : game.mode === "lasso" ? { camA: lasso.angle() } : game.at;
@@ -986,6 +991,21 @@ if (newGift) {
   $("purse").prepend(note);
 }
 
+// The graphics card has to get ready for everything it draws for the first time, and on some computers that takes a while. So
+// it gets ready for a whole map at once, in the background, before she climbs. That includes things that are not there yet.
+let readyFor = "";
+function readyGraphics() {
+  if (game.shopping || readyFor === map.id || document.readyState === "loading") return;   // the files after this one are needed too
+  readyFor = map.id;
+  const some = new THREE.Group();
+  addChest({ h: 0 }, some, { a: 0, rad: R });
+  some.add(makeCoin(3), makeDiamond(), new THREE.Mesh(snackShape, snackMaterial));
+  if (onCliff()) startGoat({}, some);
+  if (onSea()) gull.ready();
+  renderer.compileAsync(scene, camera);
+  renderer.compileAsync(some, camera, scene);
+}
+
 let lastTime = performance.now();
 function loop(now) {
   requestAnimationFrame(loop);   // first, so that one mistake in a frame never stops the game
@@ -996,6 +1016,7 @@ function loop(now) {
   lastTime = now;
   update(dt);
   draw(dt);
+  readyGraphics();
 }
 requestAnimationFrame(loop);
 

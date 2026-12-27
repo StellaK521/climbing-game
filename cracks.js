@@ -18,9 +18,10 @@ const sameCrack = (p, q) => Boolean(p && q && p.crack && p.crack === q.crack);
 
 // Adds cracks to a section of the cliff: three close to the way up if there is room, and more around the cliff.
 // "free" says if there is room at a spot, and "note" keeps other holds away from it.
-function planCracks({ rnd, from, to, route, free, note, addHold, points }) {
+function* planCracks({ rnd, from, to, route, free, note, addHold, points }) {
   const cracks = [], between = (lo, hi) => mix(lo, hi, rnd()), steps = route.filter((p) => p.h > from + 150 && p.h < to - 260);
   for (let tries = 0; tries < 1500 && cracks.length < SETTINGS.cracksPerSection; tries++) {
+    if (tries % 20 === 0) yield;
     const beside = cracks.length < 3 && tries < 900 && steps.length ? steps[Math.floor(rnd() * steps.length)] : null;
     const count = tries % 3 ? 6 : tries < 300 ? 9 : 3, a = beside ? beside.a + ((rnd() < 0.5 ? -1 : 1) * between(66, 200)) / R : rnd() * Math.PI * 2;
     const first = beside ? beside.h + between(-20, 60) : between(from + 230, to - 420), last = first + count * CRACK.step;
@@ -79,13 +80,14 @@ function wallFacing(a, h, out) {
   return out.subVectors(at(13 / R, 0), at(-13 / R, 0)).cross(at(0, 11).sub(at(0, -11))).normalize();
 }
 
-function makeCrack(c) {
+function* makeCrack(c) {
   // Across: the edge goes into the wall, then flat rock, a rounded lip, and down into the dark
   const half = [[-CRACK.bed, -7, 0], [-CRACK.bed + 9, 0.5, 0], [-34, 1, 0], [-23, 1, 0], [-17, 1, 0], [-12, 0.7, 0], [-8, 0.5, 0], [-4.5, 0.4, 1], [-1.6, -0.8, 1], [0, -4, 1], [0, -13, 0.94], [0, -28, 0.7], [0, -CRACK.deep, 0.3]];
   const columns = [...half, ...half.map(([x, out, wide]) => [-x, out, -wide]).reverse()].map(([x, out, wide], i, all) => ({ x, out, wide: i < all.length / 2 ? -wide : -wide }));
   const wide = columns.length, from = c.from - 24, to = c.to + 24, up = Math.ceil((to - from) / 7), pos = [], normal = [], uv = [], colour = [], index = [], lip = [];
   const face = new THREE.Vector3(), tint = [], jamAt = (h) => c.jams.reduce((n, p) => Math.max(n, 1.15 - Math.abs(p.h - 4 - h) / 30), 0);
   for (let j = 0; j <= up; j++) {
+    if (j % 4 === 0) yield;
     const h = mix(from, to, j / up), middle = c.path(h), open = crackWide(c, h), end = j === 0 || j === up ? 7 : 0, chalk = smooth(jamAt(h));
     const room = c.wide > 1 ? 1 - Math.max(0, open - 1) / CRACK.bed : 1;   // beside a wide crack there is less room for the lip
     columns.forEach(({ x: beside, out, wide: w }, i) => {

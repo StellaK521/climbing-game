@@ -120,8 +120,9 @@ const gull = { on: false, state: "", t: 0, long: 1, next: 0, from: new THREE.Vec
   const goal = new THREE.Vector3(), before3 = new THREE.Vector3(), way = new THREE.Vector3();
   const wait = () => SETTINGS.gullEvery * (0.6 + Math.random() * 0.8);
 
+  gull.ready = () => { bird = bird || makeGull(); };   // it takes a while to make: see readyGraphics() in game.js
   function startGull() {
-    if (!bird) bird = makeGull();
+    gull.ready();
     const side = Math.random() < 0.5 ? -1 : 1, c = body.chest.p;
     // From far beside the cliff, and a little above her
     const wide = clamp(camera.aspect, 0.6, 1.8);

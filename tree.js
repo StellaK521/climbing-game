@@ -77,16 +77,25 @@ function buildTree(seed) {
   const ground = { kind: "platform", ground: true, a: 0, h: 0, rad: R + 70, camA: 0, r: 25, deck: { ground: true, h: 0, gaps: [], time: 0 } };
   tree.points.push(ground);
   tree.last = ground;
-  tree.next = planNext();
+  tree.next = finish(planNext());
   growTree(2000);
 }
 
-const planNext = () => (onCap() ? cap.plan() : onRock() ? planCliff() : planSection());
+// A "function*" does its work in small steps, with a pause at every "yield". Planning a section and making its model takes
+// 50 to 250 milliseconds. In one go the game would stand still for that long, in the middle of a climb: see growSoon().
+function* planNext() { return onCap() ? cap.plan() : onRock() ? yield* planCliff() : yield* planSection(); }
+// All the steps at once
+function finish(work) {
+  for (;;) { const { done, value } = work.next(); if (done) return value; }
+}
 
 // Adds more tree until it is at least this high, and takes away what is far below.
 // The game calls this all the time, so the tree never runs out.
 function growTree(h) {
-  while (tree.top < h && tree.next) addSection();
+  while (tree.top < h && (tree.work || tree.next)) {
+    finish(tree.work || addSection());
+    tree.work = null;
+  }
   // The bottom always stays, because that is where she lands
   // In the gym the platform she falls back to stays too, however far below it is
   const low = Math.min(view.h, onGym() && game.rested ? game.rested.h : Infinity) - (onCap() ? 3000 : 1800);   // the pitches of El Capitan are long
@@ -103,6 +112,18 @@ function growTree(h) {
     tree.goats = tree.goats.filter((g) => above(g.rock));
     tree.snacks = tree.snacks.filter((s) => above(s.at));
   }
+}
+
+// Works on the next section for a few milliseconds, if the tree is not this high yet. The game calls it in every frame, long
+// before she gets there, so that the picture never stops for it.
+const WORK_TIME = 3;
+function growSoon(h) {
+  if (tree.top >= h || !(tree.work || tree.next)) return;
+  tree.work = tree.work || addSection();
+  const until = performance.now() + WORK_TIME;
+  do {
+    if (tree.work.next().done) { tree.work = null; return; }
+  } while (performance.now() < until);
 }
 
 // The difference between two angles, the short way around
@@ -160,7 +181,7 @@ const vinePlace = (h) => vineAngle(h) + Math.sin(h * 0.024) * 0.1;
 
 // Plans one section of tree, from the last platform up to the next one.
 // First comes a route that can always be climbed. Then holds, vines and ladders all around it.
-function planSection() {
+function* planSection() {
   const { rnd } = tree;
   const between = (lo, hi) => lo + rnd() * (hi - lo);
   const side = () => (rnd() < 0.5 ? -1 : 1);
@@ -293,6 +314,7 @@ function planSection() {
       points.some((p) => (p.kind === "branch" && Math.abs(p.h - h) < 130) || barkDistance(p, a, h) < 110) ||
       platforms.some((p) => Math.abs(p.h - h) < 150 && coveredBy(p, a, 0.4));
     if (!blocked) addBranch(a, h, false);
+    yield;
   }
 
   // Is there room on the bark for a hold here?
@@ -336,6 +358,7 @@ function planSection() {
   for (let h = from.h + (from.ground ? 150 : 30); h < roof; h += 52) {
     const a = vinePlace(h);
     if (free(a, h, 40) && !nearLadder(a, h)) addVine(a, h);
+    yield;
   }
   for (let tries = 0; tries < 24 && vines.length < 2; tries++) {
     const count = Math.floor(between(4, 8)), a = rnd() * Math.PI * 2, h = from.h + between(170, 700), seed = rnd() * 9;
@@ -350,6 +373,7 @@ function planSection() {
   // Holds all the way around the tree
   const seedA = rnd() * 6, seedB = rnd() * 6;
   for (let i = 0; i < 900; i++) {
+    if (i % 20 === 0) yield;
     const a = rnd() * Math.PI * 2, h = between(from.h + (from.ground ? 165 : 20), roof + 10);
     const thick = Math.sin(a * 2 + h * 0.004 + seedA) + Math.sin(a * 3 - h * 0.009 + seedB);   // some sides have fewer holds
     if (bare.some((b) => barkDistance(b, a, h) < 62) || nearLadder(a, h) || !free(a, h, thick > 0.9 ? 86 : 62)) continue;
@@ -388,13 +412,13 @@ function planSnacks(section) {
 
 // Finishes the planned section and makes its 3D model.
 // The one above it is planned first, to know which holds lead on.
-function addSection() {
+function* addSection() {
   const section = tree.next;
   const last = tree.last;
   tree.platforms.push(...section.platforms);
   tree.branches.push(...section.branches.filter((b) => !b.grab));   // those are only in the way
   tree.juts.push(...section.juts);
-  tree.next = last.top ? null : planNext();
+  tree.next = last.top ? null : yield* planNext();
 
   // Take out extra places that lead nowhere, working down from the top
   if (tree.next) { tree.platforms.push(...tree.next.platforms); tree.juts.push(...tree.next.juts); }
@@ -403,7 +427,10 @@ function addSection() {
     p.crack ? points.some((q) => q.h > p.h + 12 && !q.goat && canReach(p, q, SETTINGS.reachDistance, 0)) : goesUp(p, points);   // out of a crack without a dyno
   // The extra places at the top of the next section may still be taken out later, so nothing here can count on them
   let above = tree.next ? tree.next.points.filter((p) => !p.extra || p.h < tree.next.to - 200) : [];
-  for (const p of [...above].reverse()) if (p.extra && !goesOn(p, above)) above = above.filter((q) => q !== p);
+  for (const p of [...above].reverse()) {
+    if (p.extra && !goesOn(p, above)) above = above.filter((q) => q !== p);
+    yield;
+  }
   let all = [...section.points, ...above.filter((p) => p.h < section.to + 420)];
   const canGetOn = (rung) => [...section.points, ...tree.points].some((q) => q.ladder !== rung.ladder && canReach(q, rung, SETTINGS.dynoDistance + SETTINGS.dynoNotFat));
   const leadsOn = (p) => (!p.first || canGetOn(p)) && goesOn(p, all);
@@ -412,6 +439,7 @@ function addSection() {
     all = all.filter((p) => !gone(p));
   };
   for (const p of [...section.points].reverse()) {
+    yield;
     if (!p.extra || leadsOn(p) || !all.includes(p)) continue;
     if (p.kind === "rung") {
       remove((q) => q.ladder === p.ladder);
@@ -432,23 +460,25 @@ function addSection() {
     tree.juts = tree.juts.filter((j) => !tree.next.juts.includes(j));
   }
   section.snacks = planSnacks(section);
-  tree.snacks.push(...section.snacks);
+  yield;
   section.coins = section.coins.filter((c) => c.ladder || !section.snacks.some((s) => barkDistance(s.at, c.a, c.h) < 48));   // not in the same spot
 
   if (race.on) section.coins = [];   // races are about the boosts, see planRaceChests
 
-  tree.points.push(...section.points);
   for (const c of section.coins) c.worth = coinWorth(tree.coinsMade++);
   if (!race.on) {
     const gems = planDiamond(section);   // see diamonds.js
     section.coins = [...section.coins.filter((c) => !gems.some((g) => barkDistance(g, c.a, c.h) < 48)), ...gems];
   }
-  tree.coins.push(...section.coins);
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
+  if (race.on) section.juts.forEach(planBranchChest);
+  section.model = yield* (onGym() ? gym.makeModel(section) : onRock() ? makeCliffModel(section) : makeSectionModel(section));
+  // Now everything has its model, and from here on it is part of the game
+  tree.points.push(...section.points);
+  tree.snacks.push(...section.snacks);
+  tree.coins.push(...section.coins);
   tree.goats.push(...section.goats);
   tree.top = section.to;
-  if (race.on) section.juts.forEach(planBranchChest);
-  section.model = onGym() ? gym.makeModel(section) : onRock() ? makeCliffModel(section) : makeSectionModel(section);
   if (section.finish) addTape(section);   // see race.js
   tree.sections.push(section);
 }
