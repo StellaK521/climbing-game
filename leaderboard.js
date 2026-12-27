@@ -1,5 +1,6 @@
 // The leaderboard: the ten best climbs of everyone on every map except the gym, and your own place. The scores are in Supabase, and
 // everything that is checked there is at the end of supabase/setup.sql.
+// On El Capitan, which has a top, the fastest times to the top come first, and then the highest climbs of everyone else.
 // Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
 // On the board they can click their own name to change it.
 //
@@ -17,7 +18,7 @@ const leaderboard = (() => {
   // ---------- Climbs ----------
 
   let now = null;        // the climb that is going on: { board, ticket }
-  const waiting = {};    // the best climb on each board that is not on the leaderboard yet: { metres, ticket }
+  const waiting = {};    // the best climb on each board that is not on the leaderboard yet: { metres, seconds, ticket }. Only a climb to the top has seconds
   const seen = {};       // the last answer about each board, and when it came
 
   function start() {
@@ -27,10 +28,14 @@ const leaderboard = (() => {
     const board = map.id;
     now = { board, ticket: online.rpc("climb_start", { board }, { guest: false }).catch(() => null) };   // null: no internet
   }
-  // How high this climb got up to now
-  function note(board, metres) {
-    if (now?.board !== board || metres <= Math.max(save.sent[board] || 0, waiting[board]?.metres || 0)) return;
-    waiting[board] = { metres, ticket: now.ticket };
+  // How good a climb is, as one number, the same as in the database: every time to the top is better than any climb without one
+  const score = ({ metres, seconds }) => (seconds ? 1000000 - seconds : metres);
+  const result = ({ metres, seconds }) => (seconds ? raceClock(seconds) : metres + "m");
+  // How high this climb got up to now, and in how many seconds if that is the top
+  function note(board, metres, seconds) {
+    const climb = { metres, seconds, ticket: now?.ticket };
+    if (now?.board !== board || score(climb) <= Math.max(save.sent[board] || 0, waiting[board] ? score(waiting[board]) : 0)) return;
+    waiting[board] = climb;
   }
 
   const nameBox = $("party-name");   // the same name as in a race
@@ -43,9 +48,9 @@ const leaderboard = (() => {
     const climb = waiting[board], ticket = await climb.ticket;
     try {
       if (!ticket) throw Object.assign(new Error("The leaderboard could not be reached when this climb started."), { code: "P0001" });
-      const answer = await online.rpc("climb_add", { ticket, metres: climb.metres, name: nameBox.value });
+      const answer = await online.rpc("climb_add", { ticket, metres: climb.metres, name: nameBox.value, ...(climb.seconds && { seconds: climb.seconds }) });
       if (waiting[board] === climb) delete waiting[board];
-      save.sent[board] = answer.you.metres;
+      save.sent[board] = score(answer.you);
       seen[board] = { ...answer, at: Date.now() };
       storeSave();
       return answer;
@@ -130,7 +135,7 @@ const leaderboard = (() => {
   const isOpen = () => box.classList.contains("show");
 
   // "mine" makes the name a button that changes it
-  function row(kind, place, { name, metres }, mine) {
+  function row(kind, place, { name, metres, seconds }, mine) {
     const line = document.createElement(kind === "you" ? "div" : "li"), spot = document.createElement("b"), who = document.createElement(mine ? "button" : "span"), high = document.createElement("em"), coin = document.createElement("i");
     line.className = "climb " + kind;
     spot.textContent = place;
@@ -142,7 +147,7 @@ const leaderboard = (() => {
       who.insertAdjacentHTML("beforeend", PENCIL);
       who.onclick = () => { sound.tick(); drawRename(BOARDS[page].id, name); };
     }
-    high.textContent = metres + "m";
+    high.textContent = result({ metres, seconds });
     coin.className = "coin";
     line.append(spot, who, high, coin);
     if (place === 1) who.insertAdjacentHTML("afterend", CROWN);
@@ -173,7 +178,7 @@ const leaderboard = (() => {
     const climb = waiting[board];
     if (!climb || (save.listed && nameBox.value)) { youBox.replaceChildren(words(climb ? "" : "Climb here to get on the list.")); return; }
     const form = drawForm(nameBox.value, addAs(() => board), () => { overBox.hidden = true; show(); }), high = document.createElement("em");
-    high.textContent = climb.metres + "m";
+    high.textContent = result(climb);
     form.prepend(high);
   }
 

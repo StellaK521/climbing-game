@@ -22,7 +22,7 @@ const newSave = () => ({
   coins: 0, runs: 0,
   won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
-  sent: {},       // and the best climb on each board that was sent there, in metres
+  sent: {},       // and the best climb on each board that was sent there: see "score" in leaderboard.js
   gifts: [],   // the names of the presents that were given, see "gift" in settings.js
   sounds: { effects: true, background: true },   // the two switches under the cog
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
