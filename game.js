@@ -282,10 +282,18 @@ function pressSpace() {
   if (game.walk.aimNext || !game.target) return;
   tutorial.chose();
   const dyno = isDyno(game.at, game.target);
-  const s = flat(game.at), e = flat(game.target);
+  const s = flat(game.at), e = flat(game.target), right = e.x > s.x ? 1 : 0;
+  let hand = game.at.kind === "platform" ? right : 1 - game.hand, swapped = false;
+  // Her hands take turns. But for a hold to the side she takes the hand on that side, and the other one holds on:
+  // otherwise her arm would go across her face, and her body all the way past the hold
+  if (!dyno && hand !== right && Math.abs(e.x - s.x) > SETTINGS.sameSideReach && ["small", "big", "vine"].includes(game.at.kind) && !game.at.crack && !game.target.crack && !game.at.under) {
+    hand = right;
+    game.hand = 1 - right;
+    swapped = true;
+  }
   game.aim = {
     t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
-    hand: game.at.kind === "platform" ? (e.x > s.x ? 1 : 0) : 1 - game.hand, on: false, lastOn: -1,
+    hand, swapped, on: false, lastOn: -1,
   };
   updateAim(0);
 }
