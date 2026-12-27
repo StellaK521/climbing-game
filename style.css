@@ -362,7 +362,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #pad [data-key="KeyS"] { top: 85px; transform: rotate(180deg); }
 #pad .down { background: var(--sun); }
 .touch .on-play #grab { display: block; position: fixed; right: var(--right); bottom: var(--low); width: 156px; height: 156px; padding: 0; border-radius: 50%; background: rgba(38, 22, 14, .55); }
-#grab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 9px rgba(255, 246, 223, .2); }
+#grab::after { content: ""; position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: var(--cream); box-shadow: 0 0 0 9px rgba(255, 246, 223, .2); translate: var(--thumb, 0 0); }
 #grab.down::after { background: var(--sun); }
 #grab.green::after { background: #7dff5a; box-shadow: 0 0 0 9px rgba(125, 255, 90, .4); }
 #grab.idle::after { opacity: .45; }
