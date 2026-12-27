@@ -449,6 +449,7 @@ function makeModel() {
         if (cut.trim) openEnds(garment);
         drape(garment, figure, cut.hang);
         if (g.softShoulders) softenShoulders(garment, shape);
+        if (slot === "top" && cut.trim && !g.parts.some((p) => p.fixed)) layOnShoulders(garment, shape);
         if (slot === "top") liftSleeves(garment, shape);
         if (cut.leg) garment.setAttribute("leg", new THREE.BufferAttribute(cut.leg(garment.attributes.rest.array), 2));
         if (cut.lining) { const { array } = garment.attributes.rest; garment.setAttribute("edge", new THREE.BufferAttribute(Float32Array.from({ length: array.length / 3 }, (_, i) => cut.lining(...array.subarray(i * 3, i * 3 + 3))), 1)); }
