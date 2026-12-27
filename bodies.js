@@ -467,6 +467,10 @@ const ownBrows = (() => {
     return (made[name] = { geometry, map });
   };
 })();
+// Getting a picture ready takes a moment, and until then the skin is black. So all of them are made ready when the game opens,
+// not when a climber is first picked.
+Object.keys(BODY_DATA.pictures).forEach(pictureOf);
+Object.keys(WHOLE_BODIES).forEach(ownBrows);
 // Every spot of these hangs between three spots of the body, so they fit any face
 const headThing = (() => {
   const parts = {}, made = {};
