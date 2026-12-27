@@ -80,6 +80,7 @@ function doneChoosing() {
   storeSave();
   sound.start();
   showScreen("title");
+  installing.askNewPlayer();
 }
 $("chosen").onclick = doneChoosing;
 

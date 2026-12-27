@@ -3,6 +3,10 @@
 // Chrome and most other browsers on Android let a button open their install window, once they have sent "beforeinstallprompt".
 // Chrome only does that after a tap and about half a minute on the page. Until then, and on iPhones, where no button can
 // install anything, it shows the steps instead.
+//
+// New players on a phone are asked once, right after they chose their climber: installing.askNewPlayer(), called in shop.js.
+// Asking that early means that nobody on an iPhone, where the app starts afresh, leaves coins behind in the browser.
+const installing = {};
 {
   const button = $("install"), help = $("install-help"), now = $("install-now"), copy = $("install-link");
   const agent = navigator.userAgent, android = /Android/.test(agent);
@@ -24,11 +28,22 @@
   let ask = null;   // the browser's install window, once it lets us open it
   const draw = () => {
     button.hidden = isApp() || !(ask || ((android || apple) && !installed()));
-    now.hidden = !ask;
-    help.querySelector("ol").hidden = Boolean(ask);
+    const asking = help.classList.contains("asking");
+    now.hidden = !ask && !asking;
+    help.querySelector("ol").hidden = Boolean(ask) || asking;
+    $("install-later").hidden = !asking;
+    $("install-close").textContent = asking ? "Not now" : "Close";
   };
-  const close = () => help.classList.remove("show");
+  const close = () => help.classList.remove("show", "asking");
+  installing.askNewPlayer = () => {
+    draw();
+    if (!touch.on || button.hidden) return;   // on a computer, in the app itself, or installed already
+    copy.hidden = $("install-code").hidden = true;
+    help.classList.add("show", "asking");
+    draw();
+  };
   const open = () => {
+    help.classList.remove("asking");
     help.querySelector("ol").innerHTML = steps().map((step) => `<li>${step}</li>`).join("");
     copy.hidden = !inOtherApp;
     copy.textContent = "Copy the link";
@@ -57,7 +72,9 @@
   addEventListener("appinstalled", () => { ask = null; remember(true); close(); draw(); });
 
   button.onclick = () => { button.blur(); sound.tick(); if (ask) install(); else open(); };
-  now.onclick = install;
+  now.onclick = () => { if (ask) install(); else open(); };
+  // A tap beside the question means "not now", so that it never stays in front of the climb
+  window.addEventListener("pointerdown", (e) => { if (help.classList.contains("asking") && !help.contains(e.target)) close(); }, true);
   $("install-close").onclick = close;
   $("install-code").querySelector("button").onclick = () => { close(); document.querySelector("#more [data-code]").click(); };
   copy.onclick = async () => {
