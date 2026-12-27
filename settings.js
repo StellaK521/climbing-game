@@ -110,8 +110,7 @@ const SETTINGS = {
   platformGapEnd: 42,
 
   chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
-  raceChests: 3,           // races: how many chests every platform has
-  raceBranches: 5,         // races: how many thick branches around the tree, away from the way up, there can be between two platforms
+  raceChests: 2,           // races: how many chests every platform has
   raceBranchChests: 1,     // races: how often there is a chest on a thick branch too (0 to 1)
 
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every

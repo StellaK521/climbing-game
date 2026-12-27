@@ -56,22 +56,19 @@ function jutAbove(cur, { rnd, room, addHold, points, taken }) {
   return !far(h) && jutFits(a, h, taken) ? planJut(a, h, addHold, points) : null;
 }
 
-// Now and then one more somewhere around the tree or the cliff, with a hold under it to get there from. A race has more of them, for their chests
+// Now and then one more somewhere around the tree or the cliff, with a hold under it to get there from
 function jutsAround({ rnd, from, to, free, addHold, points, juts, note = (p) => p }) {
   if (!hasJuts() || rnd() >= SETTINGS.jutsAround) return;
-  let more = race.on ? SETTINGS.raceBranches : 1;
-  // In a race the chests on the platform below can be trampolines, so it stays free above those
-  const jumps = race.on && tree.last.deck ? chestsOn(tree.last.deck) : [];
   for (let tries = 0; tries < 500; tries++) {
     const a = rnd() * Math.PI * 2, h = mix(from + 240, to - 270, rnd());
-    if (h > to - 270 || jumps.some((c) => Math.abs(turnBetween(c.a, a)) * R < jutHalf() + 60) || !free(a, h - 60, 50) || juts.some((j) => Math.abs(j.h - h) < (race.on ? 280 : 330) && Math.abs(turnBetween(j.a, a)) * R < 300) || !jutFits(a, h, (b, y) => !free(b, y, 46))) continue;
+    if (h > to - 270 || !free(a, h - 60, 50) || juts.some((j) => Math.abs(j.h - h) < 330 && Math.abs(turnBetween(j.a, a)) * R < 300) || !jutFits(a, h, (b, y) => !free(b, y, 46))) continue;
     const jut = planJut(a, h, addHold, points);
     jut.lip.extra = jut.lip.over.extra = true;
     note(jut.lip);
     note(jut.lip.over);
     note(addHold("small", a, h - 60)).extra = true;
     juts.push(jut);
-    if (!--more) return;
+    return;
   }
 }
 
