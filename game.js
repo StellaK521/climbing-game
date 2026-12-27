@@ -26,9 +26,9 @@ const game = {
   swing: 0, speed: 1, earned: 0, diamonds: 0, moves: 0,
 };
 
-// Diamonds are beside the coins on the start screen, for who has any, and in a climb once she has found one
+// Diamonds are beside the coins on the start screen, for who has any, always in the shop, and in a climb once she has found one
 function drawDiamonds() {
-  $("diamonds").hidden = !save.diamonds;
+  $("diamonds").hidden = !save.diamonds && !game.shopping;
   $("diamonds").classList.toggle("found", game.diamonds > 0);
   $("diamonds").lastElementChild.textContent = save.diamonds;
 }

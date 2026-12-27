@@ -20,7 +20,7 @@ const newSave = () => ({
   winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
-  diamonds: 0,   // from winning a week on the leaderboard, and very rarely from a climb, see diamonds.js. There is nothing to buy with them yet
+  diamonds: 0,   // from winning a week on the leaderboard, and very rarely from a climb, see diamonds.js. Some clothes cost diamonds: the ones with "gems" in clothes.js and chalk-bag.js
   won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
   sent: {},       // and the best climb on each board that was sent there: see "score" in leaderboard.js
@@ -46,7 +46,7 @@ const save = newSave();
 function tiersFromSteps(steps) {
   const tiers = Math.floor((steps / 5) * TIERS), sum = (prices) => prices.reduce((a, b) => a + b, 0);
   const paid = sum([5, 30, 90].flatMap((price) => Array(5).fill(price)).slice(0, steps));
-  save.coins += Math.max(0, paid - sum(SETTINGS.strengthPrices.slice(0, tiers)));
+  save.coins += Math.max(0, paid - sum([10, 15, 60, 90, 200, 250].slice(0, tiers)));   // what the tiers cost back then
   return tiers;
 }
 

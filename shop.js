@@ -219,26 +219,25 @@ function askForWarm() {
   showScreen("warm");
 }
 function drawWarm() {
+  $("purse").lastElementChild.textContent = save.coins;
+  drawDiamonds();
   const missing = missingWarm(), { one, name, are } = WARM[missing[0]];
-  const items = CLOTHES.filter((c) => c.slot === missing[0] && isWarm(c)), had = items.some(ownsItem), least = Math.min(...items.map((c) => c.price));
+  const items = CLOTHES.filter((c) => c.slot === missing[0] && isWarm(c)), had = items.some(ownsItem);
+  const [least] = [...items].sort((a, b) => Boolean(a.gems) - Boolean(b.gems) || a.price - b.price), purse = purseFor(least);   // the cheapest for coins, if there is one
   $("warm-title").textContent = `You need ${new Intl.ListFormat("en-GB").format(missing.map((slot) => WARM[slot].one))}!`;
   $("warm-words").textContent = had ? `It is freezing on the snowy mountain. Put on your ${name}${missing[1] ? " first." : " to start the climb."}`
-    : save.coins >= least ? `It is freezing on the snowy mountain. ${missing[1] ? `First pick ${one}.` : `Pick ${one} and the climb starts.`}`
-    : `It is freezing on the snowy mountain. ${one[0].toUpperCase() + one.slice(1)} ${are} ${least} coins and you have ${save.coins}. Collect more on another map.`;
+    : !items.every(tooDear) ? `It is freezing on the snowy mountain. ${missing[1] ? `First pick ${one}.` : `Pick ${one} and the climb starts.`}`
+    : `It is freezing on the snowy mountain. ${one[0].toUpperCase() + one.slice(1)} ${are} ${least.price} ${purse} and you have ${save[purse]}. ${least.gems ? "Find more high up on the cliffs." : "Collect more on another map."}`;
   $("warm-items").classList.toggle("three", items.length % 3 === 0);
   $("warm").classList.toggle("many", items.length > 3);
   $("warm-items").replaceChildren(...items.map((item) => {
     const b = document.createElement("button"), swatch = document.createElement("div"), label = document.createElement("span"), todo = document.createElement("em"), owned = ownsItem(item);
-    b.className = "item" + (!owned && save.coins < item.price ? " poor" : "");
+    b.className = "item" + (!owned && tooDear(item) ? " poor" : "");
     swatch.className = "swatch";
     showThumb(item, swatch);
     label.textContent = item.name;
-    todo.textContent = owned ? `Put ${item.slot === "top" ? "it" : "them"} on` : save.coins < item.price ? "Need " : "Buy for ";
-    if (!owned) {
-      const coin = document.createElement("i");
-      coin.className = "coin";
-      todo.append(coin, " " + item.price);
-    }
+    todo.textContent = owned ? `Put ${item.slot === "top" ? "it" : "them"} on` : tooDear(item) ? "Need " : "Buy for ";
+    if (!owned) todo.append(priceIcon(item), " " + item.price);
     b.append(swatch, label, todo);
     b.onclick = () => wearWarm(item);
     return b;
@@ -246,7 +245,7 @@ function drawWarm() {
 }
 function wearWarm(item) {
   if (!ownsItem(item)) {
-    if (!pay(item.price)) return;
+    if (!pay(item.price, purseFor(item))) return;
     save.owned.push(item.id);
   }
   clothesOn()[item.slot] = item.id;
@@ -267,9 +266,22 @@ function closeShop() {
   showScreen("title");
 }
 
-function pay(price) {
-  if (save.coins < price) { sound.no(); return false; }
-  save.coins -= price;
+// Clothes with "gems" cost diamonds, and everything else costs coins
+const purseFor = (item) => (item.gems ? "diamonds" : "coins");
+const tooDear = (item) => save[purseFor(item)] < item.price;
+function priceIcon(item) {
+  if (item.gems) {
+    const gem = document.querySelector("#diamonds svg").cloneNode(true);
+    gem.setAttribute("class", "gem");
+    return gem;
+  }
+  const coin = document.createElement("i");
+  coin.className = "coin";
+  return coin;
+}
+function pay(price, purse = "coins") {
+  if (save[purse] < price) { sound.no(); return false; }
+  save[purse] -= price;
   sound.buy();
   return true;
 }
@@ -286,7 +298,7 @@ function pickClothes(item) {
     sound.tick();
   } else if (trying === item) {
     // The second click buys it
-    if (!pay(item.price)) return;
+    if (!pay(item.price, purseFor(item))) return;
     save.owned.push(item.id);
     clothesOn()[item.slot] = item.id;
     trying = null;
@@ -377,6 +389,7 @@ function dressSoon() {
 
 function drawShop() {
   $("purse").lastElementChild.textContent = save.coins;
+  drawDiamonds();
   for (const t of document.querySelectorAll(".tab")) t.classList.toggle("on", t.dataset.tab === shopTab);
   const goods = $("goods");
   goods.replaceChildren();
@@ -387,10 +400,9 @@ function drawShop() {
     parent.append(e);
     return e;
   };
-  const price = (parent, words, amount) => {
+  const price = (parent, words, item) => {
     const e = make("em", "", words + " ", parent);
-    make("i", "coin", undefined, e);
-    e.append(" " + amount);
+    e.append(priceIcon(item), " " + item.price);
   };
   // Two bars, see climberStats() in save.js. The outline is how far you can upgrade
   const drawStats = (stats, parent) => {
@@ -429,7 +441,7 @@ function drawShop() {
       const b = make("button", "pick", undefined, box);
       if (map === m) make("em", "", "You climb this one", b);
       else if (owned) make("em", "", !m.price || save.maps.includes(m.id) ? "Click to climb this one" : "Free for now! Click to climb", b);
-      else price(b, save.coins < m.price ? "Need" : "Buy for", m.price);
+      else price(b, save.coins < m.price ? "Need" : "Buy for", m);
       b.setAttribute("aria-label", `${m.name}: ${b.textContent}${owned ? "" : " coins"}`);
       b.onclick = () => pickMap(m);
     }
@@ -521,14 +533,14 @@ function drawShop() {
     const row = make("div", "goods");
     for (const item of CLOTHES.filter((c) => c.slot === slot && (pickedCharacter() ? isWarm(c) : canWear(c, save.who))).sort((a, b) => wanted(b) - wanted(a))) {   // the warm ones first when she needs them
       const owned = ownsItem(item), locked = item.slot === "bag" && !owned && (item.level || !hasBag()), on = !(trying && trying.slot === slot) && clothesOn()[slot] === item.id;
-      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || (trying === item && save.coins < item.price)) ? " poor" : ""), undefined, row);
+      const b = make("button", "item" + (on || trying === item ? " on" : "") + (!owned && (locked || (trying === item && tooDear(item))) ? " poor" : ""), undefined, row);
       showThumb(item, make("div", "swatch", undefined, b));
       make("span", "", item.name, b);
       if (wanted(item)) b.classList.add("wanted");
       if (on) make("em", "", pickedCharacter() ? "Take off" : "Wearing", b);
       else if (owned) make("em", "", "Wear", b);
       else if (locked) make("em", "", `Chalk level ${item.level || 1}`, b);
-      else if (trying === item) price(b, save.coins < item.price ? "Need" : "Click to buy", item.price);
+      else if (trying === item) price(b, tooDear(item) ? "Need" : "Click to buy", item);
       else make("em", "", "Try on", b);   // the price shows once she has it on
       b.onclick = () => pickClothes(item);
     }
