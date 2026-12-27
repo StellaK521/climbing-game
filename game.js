@@ -26,10 +26,16 @@ const game = {
   swing: 0, speed: 1, earned: 0, moves: 0,
 };
 
+// Diamonds are beside the coins on the start screen, for who has any
+function drawDiamonds() {
+  $("diamonds").hidden = !save.diamonds;
+  $("diamonds").lastElementChild.textContent = save.diamonds;
+}
 function showScreen(name) {
   showSettings(false);
   document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
   $("purse").lastElementChild.textContent = save.coins;
+  drawDiamonds();
   drawSign(onSnow() && missingWarm().length ? "Dress warm! Glowing coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
   $("best").textContent = most ? `Best climb: ${most}m` : "";
@@ -934,14 +940,16 @@ if (save.who) {
   showScreen("choose");
 }
 
-// Tells about the present under the coins, the first time the title is on the screen
-if (newGift) {
+// Tells about a present under the coins, the first time the title is on the screen
+function tellGift(words) {
+  $("gift")?.remove();
   const note = document.createElement("div");
   note.id = "gift";
-  note.textContent = `A gift for you: ${SETTINGS.gift.coins} coins!`;
+  note.textContent = words;
   note.onanimationend = () => note.remove();
   $("purse").prepend(note);
 }
+if (newGift) tellGift(`A gift for you: ${SETTINGS.gift.coins} coins!`);
 
 let lastTime = performance.now();
 function loop(now) {

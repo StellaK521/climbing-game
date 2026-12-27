@@ -34,7 +34,7 @@ grant execute on function public.ping() to anon, authenticated;
 -- ---------- The leaderboard ----------
 -- The best climb of every player on each map. Only players who typed a name and pressed "Add me" are on it (leaderboard.js).
 --
--- Nobody can read or change these tables from the game. It can only call the three functions at the end, and they check everything.
+-- Nobody can read or change these tables from the game. It can only call the functions that are granted at the end, and they check everything.
 -- A game in a browser can always be fooled, so a made-up score cannot be ruled out. What is checked: every climb needs its own
 -- ticket, with the time of the start on it, and the time since then has to be long enough for the metres.
 --
@@ -66,10 +66,22 @@ alter table public.climbs add column if not exists score integer generated alway
 drop index if exists public.climbs_best;
 create index if not exists climbs_score on public.climbs (board, score desc, at);
 
+-- The best climb of every player on each map in one week, for the board that starts again every week. The old weeks stay, for the prizes
+create table if not exists public.week_climbs (
+  week date not null,   -- see week_of
+  board text not null,
+  player uuid not null references public.players on delete cascade,
+  score integer not null,   -- the same as in climbs
+  at timestamptz not null default now(),
+  ticket text not null unique,   -- so that one climb counts in one week, for one player
+  primary key (week, board, player)
+);
+
 alter table public.players enable row level security;
 alter table public.ticket_secret enable row level security;
 alter table public.climbs enable row level security;
-revoke all on public.players, public.ticket_secret, public.climbs from anon, authenticated;
+alter table public.week_climbs enable row level security;
+revoke all on public.players, public.ticket_secret, public.climbs, public.week_climbs from anon, authenticated;
 
 -- Before there were times it had no "seconds"
 drop function if exists public.climb_add(text, integer, text);
@@ -128,8 +140,58 @@ create or replace function public.leaderboard(board text) returns jsonb language
       where c.board = leaderboard.board and c.player = auth.uid() and not p.removed))
 $$;
 
+-- ---------- This week ----------
+-- All maps together. On every map the players get points for the place of their best climb of the week, and those are added up.
+-- What the first ones win is in settings.js (weekPrizes).
+
+-- When it starts again: Sunday at 18:00 UTC, which is 6 hours before Monday. A week goes by the date of that Monday.
+-- To change it, change the 6 hours in both of these
+create or replace function public.week_of(t timestamptz) returns date language sql immutable set search_path = '' as $$
+  select date_trunc('week', (t at time zone 'UTC') + interval '6 hours')::date
+$$;
+create or replace function public.week_end(week date) returns timestamptz language sql immutable set search_path = '' as $$
+  select (week + 7 - interval '6 hours') at time zone 'UTC'
+$$;
+
+-- The points for a place on one map: everyone after the 7th gets 1. The question mark on the board tells this too (leaderboard.js)
+create or replace function public.place_points(place bigint) returns integer language sql immutable set search_path = '' as $$
+  select coalesce((array[10, 8, 6, 5, 4, 3, 2])[place], 1)
+$$;
+
+-- Everyone's points and place in a week. With as many points, who is first on more maps is higher, and then who got there first
+create or replace function public.week_places(week date) returns table (player uuid, points bigint, place bigint) language sql stable set search_path = '' as $$
+  with places as (
+    select c.player, c.at, row_number() over (partition by c.board order by c.score desc, c.at, c.player) as place
+    from public.week_climbs c join public.players p on p.id = c.player
+    where c.week = week_places.week and not p.removed
+  )
+  select p.player, sum(public.place_points(p.place)),
+    row_number() over (order by sum(public.place_points(p.place)) desc, count(*) filter (where p.place = 1) desc, max(p.at), p.player)
+  from places p group by p.player
+$$;
+
+-- The ten best of this week, the place of the player who asks, and how many seconds are left
+create or replace function public.week_board() returns jsonb language sql stable security definer set search_path = '' as $$
+  with places as (select w.player, w.points, w.place, p.name from public.week_places(public.week_of(now())) w join public.players p on p.id = w.player)
+  select jsonb_build_object(
+    'week', public.week_of(now()),
+    'left', ceil(extract(epoch from public.week_end(public.week_of(now())) - now()))::integer,
+    'top', coalesce((select jsonb_agg(jsonb_build_object('name', t.name, 'points', t.points, 'you', t.player is not distinct from auth.uid()) order by t.place) from places t where t.place <= 10), '[]'),
+    'you', (select jsonb_build_object('name', t.name, 'points', t.points, 'place', t.place) from places t where t.player = auth.uid()))
+$$;
+
+-- The places of the player who asks in the weeks that are over, for the prizes. The game remembers which ones it gave.
+-- Who does not play for eight weeks misses the prizes from before that
+create or replace function public.week_results() returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('week', w.week, 'place', r.place) order by w.week), '[]')
+  from (select distinct c.week from public.week_climbs c where c.player = auth.uid() and c.week < public.week_of(now()) and c.week >= public.week_of(now()) - 56) w
+  cross join lateral public.week_places(w.week) r
+  where r.player = auth.uid()
+$$;
+
 -- A climb, for a player who is on the leaderboard or wants to be. Only the best one on each board is kept.
--- "seconds" is how long it took, for who got to the top of El Capitan. The answer is the new board
+-- "seconds" is how long it took, for who got to the top of El Capitan. The answer is the new board, and the one of this week.
+-- A climb counts for the week in which it ends, from 20 metres up, so that nobody gets points for only touching every map
 create or replace function public.climb_add(ticket text, metres integer, name text, seconds integer default null) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   me constant uuid := auth.uid();
@@ -153,10 +215,15 @@ begin
   insert into public.players as p (id, name) values (me, clean) on conflict (id) do update set name = excluded.name where p.name <> excluded.name;
   insert into public.climbs as c (board, player, metres, seconds, ticket) values (climbed, me, climb_add.metres, climb_add.seconds, part[3])
     on conflict (board, player) do update set metres = excluded.metres, seconds = excluded.seconds, at = excluded.at, ticket = excluded.ticket where coalesce(1000000 - excluded.seconds, excluded.metres) > c.score;
-  return public.leaderboard(climbed);
+  if climb_add.metres >= 20 and not exists (select 1 from public.week_climbs w where w.ticket = part[3]) then
+    insert into public.week_climbs as w (week, board, player, score, ticket) values (public.week_of(now()), climbed, me, coalesce(1000000 - climb_add.seconds, climb_add.metres), part[3])
+      on conflict (week, board, player) do update set score = excluded.score, at = excluded.at, ticket = excluded.ticket where excluded.score > w.score;
+  end if;
+  return public.leaderboard(climbed) || jsonb_build_object('week', public.week_board());
 end $$;
 
 -- Supabase lets everyone call a new function, so take that away first
-revoke execute on function public.board_top(text), public.rude_name(text), public.sign_ticket(text), public.climb_start(text), public.climb_add(text, integer, text, integer), public.leaderboard(text) from public, anon, authenticated;
-grant execute on function public.climb_add(text, integer, text, integer) to authenticated;
-grant execute on function public.climb_start(text), public.leaderboard(text) to anon, authenticated;
+revoke execute on function public.board_top(text), public.rude_name(text), public.sign_ticket(text), public.climb_start(text), public.climb_add(text, integer, text, integer), public.leaderboard(text),
+  public.week_of(timestamptz), public.week_end(date), public.place_points(bigint), public.week_places(date), public.week_board(), public.week_results() from public, anon, authenticated;
+grant execute on function public.climb_add(text, integer, text, integer), public.week_results() to authenticated;
+grant execute on function public.climb_start(text), public.leaderboard(text), public.week_board() to anon, authenticated;

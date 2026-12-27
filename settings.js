@@ -94,6 +94,10 @@ const SETTINGS = {
     email: true,           // true = players can log in with a code sent to their email address, once Supabase has a mailbox to send from
   },
 
+  // The board of the week, for all maps together: what the first, second, third... win when the week is over. The points and the day are in
+  // supabase/setup.sql. Diamonds are kept beside the coins.
+  weekPrizes: [{ diamonds: 10 }, { coins: 100 }, { coins: 50 }, { coins: 10 }, { coins: 10 }],
+
   // The Feedback button, under the cog on the start screen (see feedback.js). Web3Forms (web3forms.com, free up to 250 messages a month) sends what players
   // write to the email address that this key was made for. The key can only send to that address, so it may be public.
   // Without a key there is no button.

@@ -20,10 +20,12 @@ const newSave = () => ({
   winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
+  diamonds: 0,   // only from winning a week on the leaderboard. There is nothing to buy with them yet
   won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
   sent: {},       // and the best climb on each board that was sent there: see "score" in leaderboard.js
-  gifts: [],   // the names of the presents that were given, see "gift" in settings.js
+  week: { end: 0, sent: {} },   // the same for this week only, and when that is over
+  gifts: [],   // the names of the presents that were given, see "gift" in settings.js, and the weeks whose prize was given
   sounds: { effects: true, background: true },   // the two switches under the cog
   bests: { tree: 0, cliff: 0, sea: 0, snow: 0, cap: 0, gymEasy: 0, gym: 0, gymHard: 0 },   // the best climb on each map, in metres
   map: "tree", maps: ["tree"],      // the map to climb, which is the giant tree again every time the game opens, and the maps that were bought
@@ -58,7 +60,7 @@ const NEW_BOOTS = {
 // Fills in what was remembered. It also understands saves from older versions of the game.
 function readSave(old) {
   Object.assign(save, newSave());
-  for (const k of ["coins", "runs"]) if (Number.isFinite(old[k])) save[k] = old[k];
+  for (const k of ["coins", "runs", "diamonds"]) if (Number.isFinite(old[k])) save[k] = old[k];
   if (Array.isArray(old.gifts)) save.gifts = [...new Set(old.gifts)];
   save.bests.tree = whole(old.bests ? old.bests.tree : old.best, 1e6);
   for (const id of ["cliff", "sea", "snow", "cap"]) {
@@ -72,6 +74,8 @@ function readSave(old) {
   if (Array.isArray(old.won)) save.won = [...new Set(old.won)];
   save.listed = old.listed === true;
   for (const id in save.bests) if (old.sent?.[id]) save.sent[id] = whole(old.sent[id], 1e6);
+  if (Number.isFinite(old.week?.end)) save.week.end = old.week.end;
+  for (const id in save.bests) if (old.week?.sent?.[id]) save.week.sent[id] = whole(old.week.sent[id], 1e6);
   if (Array.isArray(old.boosts)) save.boosts = old.boosts;
   if (Array.isArray(old.boostsBought)) save.boostsBought = [...new Set(old.boostsBought)];
   for (const id in save.boostUpgrades) save.boostUpgrades[id] = whole(old.boostUpgrades?.[id], SETTINGS.boostPrices.length);

@@ -47,7 +47,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 - You start barefoot, in a tank top and skinny jeans. The boy can also go shirtless. Coins buy clothes and upgrades. The first shoe upgrade gets you climbing shoes, more of them get you better pairs, and every 5 chalk upgrades a new chalk bag. More bags are for sale in the clothes shop
 - **Account** (under the cog on the start screen) logs in with Google, or with a code sent by email, and keeps your progress there, the same on every device. It shows up once `google` or `email` is true under `online` in `settings.js`
 - **Save code** (under the cog, or under Account) turns your progress into a code. Paste it on another device to go on there
-- The cog at the top right has two switches: **sound effects** and **background noise**. On the start screen it also has the tutorial (new players see that button on the start screen itself too, until they have climbed, bought something or logged in), the leaderboard, the account, feedback, and on phones the Install button. **M** turns both off or on, **R** starts again
+- The cog at the top right has two switches: **sound effects** and **background noise**. On the start screen it also has the tutorial (new players see that button on the start screen itself too, until they have climbed, bought something or logged in), the leaderboard (with a board for this week that has prizes and starts again on Sundays), the account, feedback, and on phones the Install button. **M** turns both off or on, **R** starts again
 
 ## Which file does what
 
@@ -131,7 +131,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
-| `leaderboard.js`, `leaderboard.css` | The leaderboard with the best climbs on every map except the gym, and how it looks. On El Capitan the fastest times to the top come first, and then the highest climbs. Players click their own name on it to change it. The scores are in Supabase: see the end of `supabase/setup.sql` |
+| `leaderboard.js`, `leaderboard.css` | The leaderboard with the best climbs on every map except the gym, and how it looks. Its first board is for this week: points for your place on every map added up, with prizes, also diamonds, (`weekPrizes` in `settings.js`) and a new start every Sunday at 18:00 UTC. On El Capitan the fastest times to the top come first, and then the highest climbs. Players click their own name on it to change it. The scores are in Supabase: see the end of `supabase/setup.sql` |
 | `online.js` | Player accounts and everything else that asks Supabase: logging in with Google or by email, and a copy of the progress in the account |
 | `supabase/setup.sql` | Makes the tables and rules in the Supabase project. After a change, run it there again: SQL Editor > New query > paste > Run |
 | `.github/workflows/keep-awake.yml` | Asks the database something three times a day, because Supabase pauses free projects after a week without use |

@@ -36,6 +36,7 @@ const saveCode = (() => {
     for (const who in first.look.hair) if (!HAIRS.some((h) => h.id === save.look.hair[who])) save.look.hair[who] = first.look.hair[who];
     save.coins = whole(save.coins, 1e9);
     save.runs = whole(save.runs, 1e9);
+    save.diamonds = whole(save.diamonds, 1e9);
     tidyBoosts();
   }
 
@@ -52,6 +53,7 @@ const saveCode = (() => {
       if (how === "my look") {   // the same account on two devices
         for (const k of LOOK) save[k] = mine[k];
         save.listed ||= mine.listed;
+        save.week = mine.week;
         for (const id in mine.sent) save.sent[id] = Math.max(save.sent[id] || 0, mine.sent[id]);
       }
       const most = (now, had) => { for (const k in now) now[k] = Math.max(now[k], had[k]); };
@@ -59,7 +61,7 @@ const saveCode = (() => {
       save.gymTutorial ||= mine.gymTutorial;
       most(save.upgrades, mine.upgrades);
       most(save.boostUpgrades, mine.boostUpgrades);
-      for (const k of ["coins", "runs"]) save[k] = Math.max(save[k], mine[k]);
+      for (const k of ["coins", "runs", "diamonds"]) save[k] = Math.max(save[k], mine[k]);
       for (const k of ["maps", "owned", "boostsBought", "gifts", "won"]) save[k] = [...new Set([...save[k], ...mine[k]])];
       tidy();
     } catch (e) {
@@ -69,9 +71,9 @@ const saveCode = (() => {
   }
 
   function use(data) {
-    const { listed, sent } = structuredClone(save);
+    const { listed, sent, week } = structuredClone(save);
     combine(data);
-    Object.assign(save, { listed, sent });   // the leaderboard goes by account, and a code is not one
+    Object.assign(save, { listed, sent, week });   // the leaderboard goes by account, and a code is not one
     storeSave();
     dressClimber();
     sound.mute();
