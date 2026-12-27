@@ -157,7 +157,7 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => { held.clear(); game.aim = null; });
 // Inside another page, keys only arrive after a click
 window.addEventListener("pointerdown", () => { window.focus(); sound.start(); });
-$("play").onclick = $("again").onclick = () => { document.activeElement.blur(); startClimb(); };
+$("play").onclick = $("again").onclick = () => { document.activeElement.blur(); installing.before(startClimb); };   // see install.js
 
 // Two switches: sound effects, and background noise. M turns both on or off.
 function setSounds(effects, background) {
