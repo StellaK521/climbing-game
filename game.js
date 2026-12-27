@@ -68,7 +68,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h, rested: null,
-    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, heart: 0, fallTurn: 1,
+    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, clock: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
   superPower.reset();
@@ -157,7 +157,7 @@ window.addEventListener("keyup", (e) => {
 window.addEventListener("blur", () => { held.clear(); game.aim = null; });
 // Inside another page, keys only arrive after a click
 window.addEventListener("pointerdown", () => { window.focus(); sound.start(); });
-$("play").onclick = $("again").onclick = () => { document.activeElement.blur(); startClimb(); };
+$("play").onclick = $("again").onclick = () => { document.activeElement.blur(); installing.before(startClimb); };   // see install.js
 
 // Two switches: sound effects, and background noise. M turns both on or off.
 function setSounds(effects, background) {
@@ -544,7 +544,9 @@ function endGame(reason) {
   const metres = heightMetres(), id = gymLevels.bestId(), best = !race.on && metres > save.bests[id];
   if (best) save.bests[id] = metres;
   save.runs++;
-  if (!race.on) leaderboard.note(id, metres);
+  // On the leaderboard of El Capitan the time to the top counts
+  const seconds = onCap() && game.mode === "won" ? Math.max(1, Math.round(game.clock)) : undefined;
+  if (!race.on) leaderboard.note(id, metres, seconds);
   // The character that is won by getting here. Who was up here before there were prizes gets to see it too
   const prize = (!race.on && CHARACTERS.find((c) => c.prize && c.prize.map === id && metres >= c.prize.metres && !save.won.includes(c.id))) || null;
   if (prize) save.won.push(prize.id);
@@ -554,7 +556,7 @@ function endGame(reason) {
   box.querySelector("h2").textContent = reason;
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
-  box.querySelector(".record").textContent = best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
+  box.querySelector(".record").textContent = seconds ? `Your time: ${raceClock(seconds)}` : best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
   box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
   game.newBest = best && metres > 0;
   leaderboard.after();
@@ -645,6 +647,7 @@ function update(realDt) {
     return;
   }
   game.swing = Math.max(0, game.swing - dt);
+  if (!game.over) game.clock += realDt;   // seconds since the start
 
   if (game.over) {
     game.overTime += realDt;
