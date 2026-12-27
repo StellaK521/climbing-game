@@ -71,7 +71,7 @@
     <button id="grab" aria-label="Hold to aim"></button>
   </div>
 
-  <div id="purse"><i class="coin"></i><em>Coins ×2</em><b>0</b></div>
+  <div id="purse"><span id="diamonds" hidden><svg viewBox="0 0 40 32" role="img" aria-label="Diamonds"><path fill="#4fc3f7" d="M9 2h22l8 9-19 20L1 11z"/><path fill="#b9ecff" d="M9 2h22l-5 9H14z"/><path fill="#81d8ff" d="M9 2l5 9H1zM14 11h12l-6 20z"/><path fill="#2a9fe0" d="M31 2l8 9H26zM26 11h13L20 31z"/><path class="line" d="M9 2h22l8 9-19 20L1 11z"/></svg><b></b></span><i class="coin"></i><em>Coins ×2</em><b>0</b></div>
   <!-- The settings: on the start screen also the buttons that are not needed every time. While climbing it is only the sound -->
   <button id="cog" title="Settings" aria-label="Settings" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.0 4.7L10.2 1.6L13.8 1.6L14.0 4.7L15.7 5.4L18.1 3.3L20.7 5.9L18.6 8.3L19.3 10.0L22.4 10.2L22.4 13.8L19.3 14.0L18.6 15.7L20.7 18.1L18.1 20.7L15.7 18.6L14.0 19.3L13.8 22.4L10.2 22.4L10.0 19.3L8.3 18.6L5.9 20.7L3.3 18.1L5.4 15.7L4.7 14.0L1.6 13.8L1.6 10.2L4.7 10.0L5.4 8.3L3.3 5.9L5.9 3.3L8.3 5.4zM12 8.6a3.4 3.4 0 100 6.8 3.4 3.4 0 000-6.8z"/></svg></button>
   <div id="settings">
@@ -212,12 +212,13 @@
     <div class="row"><button id="over-shop" class="hooked">Shop</button><button data-board class="bolted">Leaderboard</button></div>
   </div>
 
-  <!-- The best climbs of everyone, for each map: see leaderboard.js -->
+  <!-- The best climbers of the week, and the best climbs of everyone for each map: see leaderboard.js -->
   <div id="board" role="dialog" aria-label="Leaderboard">
     <div>
       <button id="board-before" class="flat" aria-label="The map before"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8"/></svg></button>
       <h2 aria-live="polite"></h2>
       <button id="board-next" class="flat" aria-label="The next map"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 2 8 8-8 8"/></svg></button>
+      <button id="board-ask" class="flat" aria-label="How does this work?" aria-expanded="false">?</button>
       <ol tabindex="0" aria-label="The best climbs"></ol>
       <div id="board-you"></div>
       <button id="board-close" class="big">Back</button>
