@@ -20,6 +20,14 @@ window.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" &&
 window.addEventListener("keydown", () => { if (touch.on && window.matchMedia("(pointer: fine)").matches) { touch.use(false); resize(); } });
 window.addEventListener("touchend", () => sound.start());   // iPhones only allow sound when the finger comes up
 window.addEventListener("contextmenu", (e) => { if (touch.on) e.preventDefault(); });   // no menu after a long press
+// Safari on iPhones can take quick taps for a double tap, or two thumbs for a pinch, and zoom in. It ignores the limit in index.html,
+// so while she climbs the game keeps those touches for itself. A page that is zoomed in already is left alone, so that it can go back.
+// Only for what works on pointerdown: this stops clicks.
+{
+  const keep = (e) => { if (e.cancelable && document.body.classList.contains("on-play") && !(window.visualViewport && visualViewport.scale > 1.02)) e.preventDefault(); };
+  for (const id of ["pad", "grab", "open-chest", "game"]) $(id).addEventListener("touchend", keep, { passive: false });
+  document.addEventListener("gesturestart", keep, { passive: false });
+}
 
 // ---------- The arrows ----------
 // Left and right are there to walk on a platform, up and down to climb a ladder or a crack, and down to step down onto a platform. Everywhere else you tap the holds.
