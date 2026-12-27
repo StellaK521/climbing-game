@@ -165,9 +165,11 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
 /* Only on the start screen, and in a climb where she found one. In the shop on a phone there is no room for them */
 #diamonds { display: none; }
-:is(.on-title #diamonds, .on-play #diamonds.found, .on-over #diamonds.found):not([hidden]) { display: flex; align-items: center; gap: 6px; margin-right: 5px; }
+:is(.on-title #diamonds, .on-shop #diamonds, .on-warm #diamonds, .on-play #diamonds.found, .on-over #diamonds.found):not([hidden]) { display: flex; align-items: center; gap: 6px; margin-right: 5px; }
 @media (max-width: 380px) { .on-play #diamonds.found:not([hidden]) { display: none; } }   /* it would be over the height */
 #diamonds svg { width: 1.45em; height: 1.16em; }
+@media (max-width: 420px) { .on-shop #purse { gap: 5px; padding: 9px 9px 9px 7px; font-size: 16px; } }   /* room for both beside Done */
+.item svg.gem { width: 1.45em; height: 1.16em; vertical-align: -.2em; }
 #diamonds .line, .gem .line { fill: none; stroke: #10507c; stroke-width: 1.6; stroke-linejoin: round; }
 .coin.rich { box-shadow: 0 0 .5em .22em #ffc21c; margin: 0 .35em; }
 #purse em { display: none; padding: 1px 7px; border-radius: 7px; background: var(--sun); color: #4a2606; font: 800 14px var(--letters); }
