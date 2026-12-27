@@ -112,7 +112,7 @@ const SETTINGS = {
 
   chestChance: 0.6,        // how often there is a chest on a platform (0 to 1)
   raceChests: 2,           // races: how many chests every platform has
-  raceBranchChests: 0.6,   // races: how often there is one on a thick branch too (0 to 1)
+  raceBranchChests: 1,     // races: how often there is a chest on a thick branch too (0 to 1)
 
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
   // two upgrades of that boost get the next one. In races everyone has the first, but the last for the trampoline.

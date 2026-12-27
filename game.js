@@ -28,7 +28,7 @@ const game = {
 
 function showScreen(name) {
   showSettings(false);
-  document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "");
+  document.body.className = "ready on-" + name + (onSnow() ? " snowy" : onGym() ? " in-gym" : "") + (race.on ? " in-race" : "");
   $("purse").lastElementChild.textContent = save.coins;
   drawSign(onSnow() && missingWarm().length ? "Dress warm! Glowing coins ×3" : map.words);
   const most = save.bests[gymLevels.bestId(save.gymLevel)];
