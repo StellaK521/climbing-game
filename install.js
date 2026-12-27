@@ -4,7 +4,7 @@
 // Chrome only does that after a tap and about half a minute on the page. Until then, and on iPhones, where no button can
 // install anything, it shows the steps instead.
 //
-// New players on a phone are asked once, right after they chose their climber: installing.askNewPlayer(), called in shop.js.
+// New players on a phone are asked once, right after they chose their climber: installing.askNewPlayer(), called in shop.js. The tutorial starts after "Not now".
 // Asking that early means that nobody on an iPhone, where the app starts afresh, leaves coins behind in the browser.
 // Who keeps playing in the browser is asked again every few climbs or minutes, when they tap Climb: installing.before(), called in game.js.
 const installing = { climbs: 3, minutes: 5 };   // ask again after so many climbs, or so many minutes of play, whichever comes first
@@ -56,7 +56,7 @@ const installing = { climbs: 3, minutes: 5 };   // ask again after so many climb
     draw();
     return true;
   };
-  installing.askNewPlayer = () => { question(false); };
+  installing.askNewPlayer = (climb) => { if (question(false)) goOn = climb; else climb(); };
   // Starts the climb, or asks first when it is time to. The climb then starts after "Not now"
   installing.before = (climb) => {
     const start = () => { since.climbs++; store(); climb(); };

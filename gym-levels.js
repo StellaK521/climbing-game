@@ -58,6 +58,7 @@ const gymLevels = (() => {
   }
   function exit() {
     noteBest();
+    if (tutorial.on) tutorial.stop();   // the same as skipping it
     sound.tick();
     toTitle();
   }

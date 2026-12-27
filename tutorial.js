@@ -1,4 +1,4 @@
-// The tutorial in the climbing gym. It comes with the first climb there, and from the Tutorial button on the start
+// The tutorial in the climbing gym. New players start in it, right after they chose their climber. It also comes with the first climb there, and from the Tutorial button on the start
 // screen. From another map the button goes to the gym for one climb, and the next climb is on that map again. A card says what to do, one thing at a time, and the next step comes as soon as it is done.
 // Until it is over she cannot fall: a miss is just another try, and time and strength never run out.
 
@@ -13,13 +13,14 @@ const tutorial = (() => {
     { id: "strength", keys: () => "Every move uses strength, the bar at the top. Climb up to the grey ledge to rest. The white ring shows the way.", touch: null },
     { id: "rest", keys: () => `Your strength comes back here. Walk with ${key("A", "D")}. Don't stay too long, or a dragon takes you!`, touch: () => "Your strength comes back here. Walk with the arrows. Don't stay too long, or a dragon takes you!" },
     { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! It works the same way: keep it pressed, and let go on green.", touch: null },
-    { id: "end", keys: () => "You can climb! Now the line is faster, and a miss takes you back to the last platform. Press Exit when you are done.", touch: null },
+    { id: "end", keys: () => "You can climb! Now the line is faster, and a miss takes you back to the last platform. Press Exit when you are done. You can find this tutorial again in the settings.", touch: null },
   ];
   // The wall up to the first ledge, with the same numbers as GYM_LEVELS in gym-levels.js: only big holds, close to each
   // other, and the ledge is soon there. Above it is the easy wall
   const WALL = { rest: [13, 13], ledges: 4, long: [210, 300], good: [1, 1], step: [38, 52], apart: [56, 64], dynos: 0 };
-  const END_SECONDS = 7;
+  const END_SECONDS = 10;
   let step = 0, misses = 0, grabbed = 0, walked = 0, rested = 0, oops = "", oopsTime = 0, endTime = 0, shown = "", wanted = false;
+  let tell = false;   // on the start screen, say where the tutorial is from now on
   let away = null;   // the map to go back to, while the tutorial has taken her to the gym
   const now = () => STEPS[step].id, left = () => (grabbed ? "one more hold" : "two more holds");
 
@@ -50,6 +51,7 @@ const tutorial = (() => {
     },
     stop() {
       me.on = false;
+      if (!save.gymTutorial) tell = true;
       save.gymTutorial = true;
       storeSave();
       game.holdLeft = 1;
@@ -59,6 +61,12 @@ const tutorial = (() => {
       endTime = 0;
       if (!away) { suggestTarget(); return; }
       toTitle();   // on her own map
+    },
+
+    // The note under the cog, the first time she is back on the start screen. It goes away with the next tap or key
+    drawNote(onTitle) {
+      $("find-tutorial").hidden = !(tell && onTitle);
+      $("cog").classList.toggle("look", tell && onTitle);
     },
 
     // ---------- What the player does ----------
@@ -209,6 +217,13 @@ const tutorial = (() => {
   }
 
   $("tutor").querySelector("div").innerHTML = STEPS.slice(0, -1).map(() => "<i></i>").join("");
+  const noteSeen = () => {
+    if ($("find-tutorial").hidden) return;
+    tell = false;
+    me.drawNote(false);
+  };
+  addEventListener("pointerdown", noteSeen);
+  addEventListener("keydown", noteSeen);
   $("skip-tutorial").onclick = (e) => { e.currentTarget.blur(); me.skip(); };
   for (const b of document.querySelectorAll("[data-tutorial]")) b.onclick = (e) => { e.currentTarget.blur(); me.again(); };
   return me;

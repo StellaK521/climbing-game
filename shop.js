@@ -80,7 +80,7 @@ function doneChoosing() {
   storeSave();
   sound.start();
   showScreen("title");
-  installing.askNewPlayer();
+  installing.askNewPlayer(startClimb);   // for a new player that is the tutorial
 }
 $("chosen").onclick = doneChoosing;
 
