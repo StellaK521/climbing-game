@@ -42,6 +42,7 @@ function showScreen(name) {
   gymLevels.draw();
   drawFirst();
   tutorial.drawNote(name === "title");
+  if (name === "title") leaderboard.tell();
 }
 // New players without an account: their first climb is the tutorial, and the start screen itself has a button for it
 const isNew = () => justStarted() && !online.loggedIn();
@@ -950,16 +951,14 @@ if (save.who) {
   showScreen("choose");
 }
 
-// Tells about a present under the coins, the first time the title is on the screen
-function tellGift(words) {
-  $("gift")?.remove();
+// Tells about the present under the coins, the first time the title is on the screen
+if (newGift) {
   const note = document.createElement("div");
   note.id = "gift";
-  note.textContent = words;
+  note.textContent = `A gift for you: ${SETTINGS.gift.coins} coins!`;
   note.onanimationend = () => note.remove();
   $("purse").prepend(note);
 }
-if (newGift) tellGift(`A gift for you: ${SETTINGS.gift.coins} coins!`);
 
 let lastTime = performance.now();
 function loop(now) {
