@@ -109,6 +109,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `power.js` | The super powers of the characters, and the button for them: Nish's rest on the wall |
 | `remote.js` | Jay's super power: a game controller that calls a spaceship, whose laser makes a chest |
 | `double-coins.js` | The double coins boost: the glowing star, and the "+2" at every coin |
+| `diamonds.js` | The rare diamonds high up on the cliffs and the snowy mountain. How high and how rare: `diamondsFromMetres` and `diamondEvery` in `settings.js` |
 | `lasso.js` | The lasso, a boost for races with friends: catching a player, the way up to them, and the rope |
 | `banana.js` | The banana peel, a boost for races with friends: leaving it on a hold, and slipping on it |
 | `parachute.js` | The parachute boost: the backpack, and the way down to the platform below |
