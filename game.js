@@ -23,12 +23,13 @@ const game = {
   warmth: 100,      // on the snowy mountain, see campfire.js
   tired: 0,         // metres climbed since the last rest
   holdLeft: 1,     // part of the time on this hold that is left, 1 to 0
-  swing: 0, speed: 1, earned: 0, moves: 0,
+  swing: 0, speed: 1, earned: 0, diamonds: 0, moves: 0,
 };
 
-// Diamonds are beside the coins on the start screen, for who has any
+// Diamonds are beside the coins on the start screen, for who has any, and in a climb once she has found one
 function drawDiamonds() {
   $("diamonds").hidden = !save.diamonds;
+  $("diamonds").classList.toggle("found", game.diamonds > 0);
   $("diamonds").lastElementChild.textContent = save.diamonds;
 }
 function showScreen(name) {
@@ -77,7 +78,7 @@ function newGame(seed = Math.floor(Math.random() * 1e9)) {
     walk: { dir: 0, last: 1, speed: 0, moved: 0, look: 0, aimNext: false },
     mode: "platform", shopping: false, over: false, overTime: 0, at: start, prev: null, target: null, aim: null, move: null,
     hand: 1, strength: maxStrength(), warmth: 100, tired: 0, holdLeft: 1, swing: 0, speed: 1, highest: start.h, startH: start.h, rested: null,
-    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, moves: 0, clock: 0, heart: 0, fallTurn: 1,
+    dragon: null, landed: false, landTime: 0, scored: false, skip: 0, reason: "", lastDirection: "", earned: 0, diamonds: 0, moves: 0, clock: 0, heart: 0, fallTurn: 1,
   });
   clearBoosts();
   superPower.reset();
@@ -406,6 +407,7 @@ function climbLadder() {
 
 function takeCoin(c, n = 0) {
   c.taken = true;
+  if (c.gem) { takeDiamond(c); return; }   // see diamonds.js
   const worth = c.worth * coinTimes();   // see double-coins.js
   save.coins += worth;
   game.earned += worth;
@@ -566,7 +568,7 @@ function endGame(reason) {
   box.querySelector(".metres").innerHTML = "<b></b>m";
   box.querySelector(".metres b").textContent = metres;
   box.querySelector(".record").textContent = seconds ? `Your time: ${raceClock(seconds)}` : best ? "New best climb!" : `Best climb: ${save.bests[id]}m`;
-  box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"} picked up`;
+  box.querySelector(".earned").textContent = onCap() ? (game.mode === "won" ? `${SETTINGS.capTopCoins} coins for reaching the top!` : `Reach the top to get ${SETTINGS.capTopCoins} coins`) : `${game.earned} ${game.earned === 1 ? "coin" : "coins"}${game.diamonds ? ` and ${game.diamonds} ${game.diamonds === 1 ? "diamond" : "diamonds"}` : ""} picked up`;
   game.newBest = best && metres > 0;
   leaderboard.after();
   return prize;

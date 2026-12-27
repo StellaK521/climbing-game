@@ -163,9 +163,10 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #purse, #cog { z-index: 2; }
 #purse { position: fixed; top: 18px; right: 76px; display: flex; align-items: center; gap: 9px; padding: 7px 16px 7px 9px; border-radius: 10px; background: var(--panel); font-size: 21px; }
 .coin { display: inline-block; width: 1.25em; height: 1.25em; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #ffe486 0 28%, #ffc62e 30% 62%, #ffe486 65%); box-shadow: 0 2px 0 #a86a00; vertical-align: -.22em; }
-/* Only on the start screen: while climbing, and in the shop on a phone, there is no room for them */
+/* Only on the start screen, and in a climb where she found one. In the shop on a phone there is no room for them */
 #diamonds { display: none; }
-.on-title #diamonds:not([hidden]) { display: flex; align-items: center; gap: 6px; margin-right: 5px; }
+:is(.on-title #diamonds, .on-play #diamonds.found, .on-over #diamonds.found):not([hidden]) { display: flex; align-items: center; gap: 6px; margin-right: 5px; }
+@media (max-width: 380px) { .on-play #diamonds.found:not([hidden]) { display: none; } }   /* it would be over the height */
 #diamonds svg { width: 1.45em; height: 1.16em; }
 #diamonds .line, .gem .line { fill: none; stroke: #10507c; stroke-width: 1.6; stroke-linejoin: round; }
 .coin.rich { box-shadow: 0 0 .5em .22em #ffc21c; margin: 0 .35em; }

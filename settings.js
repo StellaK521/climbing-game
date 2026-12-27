@@ -118,6 +118,10 @@ const SETTINGS = {
   raceChests: 2,           // races: how many chests every platform has
   raceBranchChests: 1,     // races: how often there is a chest on a thick branch too (0 to 1)
 
+  // Diamonds, on the maps with "diamonds" in maps.js. See diamonds.js
+  diamondsFromMetres: 100, // none below this
+  diamondEvery: 200,       // metres between them above that, more or less
+
   // Boosts, from the chests. Where there are four numbers, the first is what everyone starts with, and every
   // two upgrades of that boost get the next one. In races everyone has the first, but the last for the trampoline.
   chalkSeconds: [5, 10, 15, 20],    // chalk: how long it lasts. It only runs while she is climbing

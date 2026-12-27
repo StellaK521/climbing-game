@@ -20,7 +20,7 @@ const newSave = () => ({
   winter: { top: null, pants: null, eyes: null, boots: null },   // the warm clothes a character has on over her own
   look: { skin: 2, colour: 2, hair: { girl: "braids", boy: "buzz" } },   // see SKINS, HAIR_COLOURS and HAIRS in clothes.js
   coins: 0, runs: 0,
-  diamonds: 0,   // only from winning a week on the leaderboard. There is nothing to buy with them yet
+  diamonds: 0,   // from winning a week on the leaderboard, and very rarely from a climb, see diamonds.js. There is nothing to buy with them yet
   won: [],     // the characters that jumped out of the chest on a summit, see summit.js
   listed: false,  // has this player pressed "Add me" for the leaderboard? See leaderboard.js
   sent: {},       // and the best climb on each board that was sent there: see "score" in leaderboard.js

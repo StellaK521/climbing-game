@@ -439,6 +439,10 @@ function addSection() {
 
   tree.points.push(...section.points);
   for (const c of section.coins) c.worth = coinWorth(tree.coinsMade++);
+  if (!race.on) {
+    const gems = planDiamond(section);   // see diamonds.js
+    section.coins = [...section.coins.filter((c) => !gems.some((g) => barkDistance(g, c.a, c.h) < 48)), ...gems];
+  }
   tree.coins.push(...section.coins);
   section.goats = (section.goats || []).filter((g) => section.points.includes(g.rock));
   tree.goats.push(...section.goats);

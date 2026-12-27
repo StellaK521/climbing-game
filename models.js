@@ -569,7 +569,7 @@ function makeSectionModel(section) {
 
 function addCoinModels(section, group) {
   for (const c of section.coins) {
-    c.model = makeCoin(c.worth);
+    c.model = c.gem ? makeDiamond() : makeCoin(c.worth);
     c.model.position.copy(place(c.a, c.rad, c.h));
     c.model.rotation.y = c.a;
     group.add(c.model);
@@ -729,7 +729,7 @@ function updateTreeModel() {
       c.model.rotation.y = c.a + view.time * 2.2 + c.h * 0.02;
       if (c.pulled) c.model.position.copy(place(c.a, c.rad, c.h));
       c.model.position.y = c.h + Math.sin(view.time * 2.4 + c.h) * 2.5;
-      c.model.scale.setScalar(big);
+      c.model.scale.setScalar(c.gem ? 1 : big);
     }
   }
 }
