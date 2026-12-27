@@ -269,7 +269,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 .upgrade .swatch.bag { background-size: contain; background-position: left; }
 .item .swatch { height: 92px; border-radius: 9px; background: rgba(255, 246, 223, .14) center / contain no-repeat; }
 .item span { font-size: 15px; line-height: 1.2; }
-.item em { font-style: normal; font-size: 15px; color: var(--sun); }
+.item em { font-style: normal; font-size: 15px; line-height: 1.5; color: var(--sun); }
 .item.on em { color: var(--leaf); }
 .item.wanted { border-color: var(--sun); }
 .item.poor em { color: #ff9b85; }
