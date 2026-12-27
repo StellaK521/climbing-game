@@ -173,7 +173,7 @@ body:not(.on-play) #frost, body:not(.on-play) #cold { display: none; }
 #purse.double em { display: block; }
 .on-shop #purse.double em { display: none; }
 .map .worth { display: block; margin-top: 3px; color: #9fe6ff; font-weight: 800; }
-#gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; max-width: min(340px, 80vw); padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
+#gift { display: none; position: absolute; top: calc(100% + 12px); right: 0; width: max-content; padding: 10px 16px; border-radius: 10px; background: var(--sun); color: var(--bark); font-size: 19px; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); pointer-events: none; animation: gift 10s forwards; }
 .on-title #gift { display: block; }
 @keyframes gift { 0% { opacity: 0; transform: scale(.7); } 4% { transform: scale(1.08); } 6%, 94% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 #purse.bump { animation: bump .22s; }

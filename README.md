@@ -131,6 +131,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 | `recordings.js` | The recordings themselves |
 | `save.js` | Coins and clothes remembered in the browser |
 | `save-code.js` | The save code: progress as text, to copy to another device |
+| `week-result.js` | The animation on the start screen after a week is over: the player's place on the weekly leaderboard, and the prize that flies to the coins |
 | `leaderboard.js`, `leaderboard.css` | The leaderboard with the best climbs on every map except the gym, and how it looks. Its first board is for this week: points for your place on every map added up, with prizes, also diamonds, (`weekPrizes` in `settings.js`) and a new start every Sunday at 18:00 UTC. On El Capitan the fastest times to the top come first, and then the highest climbs. Players click their own name on it to change it. The scores are in Supabase: see the end of `supabase/setup.sql` |
 | `online.js` | Player accounts and everything else that asks Supabase: logging in with Google or by email, and a copy of the progress in the account |
 | `supabase/setup.sql` | Makes the tables and rules in the Supabase project. After a change, run it there again: SQL Editor > New query > paste > Run |
