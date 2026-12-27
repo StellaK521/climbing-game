@@ -6,7 +6,8 @@
 //
 // New players on a phone are asked once, right after they chose their climber: installing.askNewPlayer(), called in shop.js.
 // Asking that early means that nobody on an iPhone, where the app starts afresh, leaves coins behind in the browser.
-const installing = {};
+// Who keeps playing in the browser is asked again every few climbs or minutes, when they tap Climb: installing.before(), called in game.js.
+const installing = { climbs: 3, minutes: 5 };   // ask again after so many climbs, or so many minutes of play, whichever comes first
 {
   const button = $("install"), help = $("install-help"), now = $("install-now"), copy = $("install-link");
   const agent = navigator.userAgent, android = /Android/.test(agent);
@@ -34,16 +35,39 @@ const installing = {};
     $("install-later").hidden = !asking;
     $("install-close").textContent = asking ? "Not now" : "Close";
   };
-  const close = () => help.classList.remove("show", "asking");
-  installing.askNewPlayer = () => {
+  const close = () => { help.classList.remove("show", "asking"); $("install-have").hidden = true; goOn = null; };
+
+  // What was played since the last time they were asked. "never" is for players who say that they have the app: an iPhone does not tell us
+  const ASKED = "dyno-dash-install-asked";
+  const since = { climbs: 0, seconds: 0, never: false };
+  try { Object.assign(since, JSON.parse(localStorage.getItem(ASKED))); } catch (e) { /* counting starts now */ }
+  const store = () => { try { localStorage.setItem(ASKED, JSON.stringify(since)); } catch (e) { /* then it counts until the page is closed */ } };
+  setInterval(() => { if (!document.hidden) { since.seconds += 10; store(); } }, 10000);
+
+  let goOn = null;   // the climb that waits for the answer
+  const question = (again) => {
     draw();
-    if (!touch.on || button.hidden) return;   // on a computer, in the app itself, or installed already
+    if (!touch.on || button.hidden || since.never) return false;   // on a computer, in the app itself, or installed already
+    since.climbs = since.seconds = 0;
+    store();
+    $("install-have").hidden = !again;
     copy.hidden = $("install-code").hidden = true;
     help.classList.add("show", "asking");
     draw();
+    return true;
   };
+  installing.askNewPlayer = () => { question(false); };
+  // Starts the climb, or asks first when it is time to. The climb then starts after "Not now"
+  installing.before = (climb) => {
+    const start = () => { since.climbs++; store(); climb(); };
+    const due = since.climbs >= installing.climbs || since.seconds >= installing.minutes * 60;
+    if (due && !party.on && question(true)) goOn = start; else start();
+  };
+  const answer = () => { const next = goOn; close(); if (next) next(); };
   const open = () => {
     help.classList.remove("asking");
+    $("install-have").hidden = true;
+    goOn = null;
     help.querySelector("ol").innerHTML = steps().map((step) => `<li>${step}</li>`).join("");
     copy.hidden = !inOtherApp;
     copy.textContent = "Copy the link";
@@ -75,7 +99,8 @@ const installing = {};
   now.onclick = () => { if (ask) install(); else open(); };
   // A tap beside the question means "not now", so that it never stays in front of the climb
   window.addEventListener("pointerdown", (e) => { if (help.classList.contains("asking") && !help.contains(e.target)) close(); }, true);
-  $("install-close").onclick = close;
+  $("install-close").onclick = answer;
+  $("install-have").onclick = () => { since.never = true; store(); answer(); };
   $("install-code").querySelector("button").onclick = () => { close(); document.querySelector("#more [data-code]").click(); };
   copy.onclick = async () => {
     const link = document.querySelector('meta[property="og:url"]').content;
