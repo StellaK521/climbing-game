@@ -1,0 +1,20 @@
+/* Only on the test page */
+#open-party, #share, #install, #over-board, [data-board], [data-code], [data-account] { display: none !important; }   /* these need the real game */
+#try { position: fixed; z-index: 3; left: max(18px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); }
+.on-play #try { top: auto; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 172px); }
+.on-shop #try, .on-choose #try, .on-top #try { display: none; }
+#try button { font: 800 14px/1.25 var(--letters); color: var(--cream); background: rgba(38, 22, 14, .88); border: 2px solid #6d4326; border-radius: 10px; box-shadow: 0 0 0 1.5px #26130a; text-shadow: none; text-transform: none; letter-spacing: 0; touch-action: manipulation; }
+#try button::before { content: none; }
+#try-open { min-height: 44px; max-width: 118px; padding: 6px 11px; text-align: left; }
+#try-list { position: absolute; left: 0; top: calc(100% + 8px); display: grid; gap: 7px; width: min(290px, calc(100vw - 36px)); }
+#try-list[hidden] { display: none; }
+.on-play #try-list { top: auto; bottom: calc(100% + 8px); }
+#try-list button { padding: 10px 13px; text-align: left; }
+#try-list b, #try-list span { display: block; }
+#try-list b { font-size: 16px; }
+#try-list span { font-weight: 700; opacity: .85; }
+#try-list [aria-pressed="true"] { border-color: var(--sun); }
+@media (max-height: 480px) {
+  .on-play #try { bottom: auto; top: 96px; }
+  .on-play #try-list { bottom: auto; top: 0; left: calc(100% + 8px); }
+}

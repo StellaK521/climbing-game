@@ -67,9 +67,36 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
 // ---------- The big button (Space) and the button for chests (E) ----------
 {
   const grab = $("grab");
-  let finger = null;
+  let finger = null, x = 0, y = 0;
+  const follow = (e) => { x = e.clientX; y = e.clientY; };
+  grab.addEventListener("pointermove", (e) => { if (e.pointerId === finger) follow(e); });
+
+  // While the button is pressed, sliding the thumb moves the arrow. It starts at her hand, and goes as far on the screen as the thumb does
+  touch.startSteering = () => (touch.pressed && SETTINGS.steer ? { fromX: x, fromY: y, x: 0, h: 0, out: 0, perPixel: 0 } : null);
+  // d: how far the hold is, (ux, uh): which way
+  touch.moveSteer = (steer, d, ux, uh, dt) => {
+    if (!steer.perPixel) {
+      // The button is in a corner. When there is no room for the whole way, the arrow goes faster than the thumb
+      const across = (ux > 0 ? window.innerWidth - x : x) / Math.max(0.01, Math.abs(ux)), upright = (uh > 0 ? y : window.innerHeight - y) / Math.max(0.01, Math.abs(uh));
+      const room = Math.min(across, upright) - 14, same = d * unitSize() * window.innerHeight / H;
+      steer.perPixel = d / clamp(Math.max(same, 60), 34, Math.max(34, room));
+    }
+    let toX = (x - steer.fromX) * steer.perPixel, toH = (steer.fromY - y) * steer.perPixel;
+    const far = Math.hypot(toX, toH), most = d * 1.3;   // her arm is only so long
+    if (far > most) { toX *= most / far; toH *= most / far; }
+    const quick = 1 - Math.exp(-24 * dt);   // takes the shaking out of the thumb
+    steer.x += (toX - steer.x) * quick;
+    steer.h += (toH - steer.h) * quick;
+  };
+  // The light spot on the button goes along with the thumb
+  touch.drawThumb = () => {
+    const { steer } = game.aim || {}, dx = steer ? x - steer.fromX : 0, dy = steer ? y - steer.fromY : 0, short = Math.min(1, 45 / (Math.hypot(dx, dy) || 1));
+    grab.style.setProperty("--thumb", `${Math.round(dx * short)}px ${Math.round(dy * short)}px`);
+  };
+
   grab.addEventListener("pointerdown", (e) => {
     if (finger !== null) return;
+    follow(e);
     finger = e.pointerId;
     grab.setPointerCapture(finger);
     touch.pressed = true;
@@ -78,7 +105,7 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
   const up = (e) => {
     if (e.pointerId !== finger) return;
     finger = null;
-    touch.pressed = false;
+    touch.pressed = false;   // the arrow stays where it was in the last picture, because that is what you saw
     // When the phone takes the finger away, for a call or a swipe, she does not jump
     if (e.type === "pointercancel") { game.aim = null; game.walk.aimNext = false; } else releaseSpace();
   };
@@ -141,6 +168,7 @@ touch.draw = () => {
   pad.classList.toggle("ladder", touch.onLadder() || touch.overFloor());
   pad.classList.toggle("only-down", !touch.onLadder() && touch.overFloor());
   grab.classList.toggle("down", touch.pressed);
+  touch.drawThumb();
   grab.classList.toggle("green", Boolean(game.aim && game.aim.on));
   grab.classList.toggle("idle", !goat && !jump && !game.aim && !game.target);
   $("open-chest").hidden = !summit.waiting() && (!chest || Boolean(jump));
