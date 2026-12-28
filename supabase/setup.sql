@@ -122,7 +122,7 @@ begin
   return words || '.' || public.sign_ticket(words);
 end $$;
 
--- The ten best on a board, and the place of the player who asks. Of two climbs that are as good, the first one stays on top
+-- Everyone on a board, the best first, and the place of the player who asks. Of two climbs that are as good, the first one stays on top
 create or replace function public.leaderboard(board text) returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'board', leaderboard.board,
@@ -130,7 +130,7 @@ create or replace function public.leaderboard(board text) returns jsonb language
       select jsonb_agg(jsonb_build_object('name', t.name, 'metres', t.metres, 'seconds', t.seconds, 'you', t.player is not distinct from auth.uid()) order by t.score desc, t.at)
       from (
         select p.name, c.metres, c.seconds, c.score, c.at, c.player from public.climbs c join public.players p on p.id = c.player
-        where c.board = leaderboard.board and not p.removed order by c.score desc, c.at limit 10
+        where c.board = leaderboard.board and not p.removed
       ) t), '[]'),
     'you', (
       select jsonb_build_object('name', p.name, 'metres', c.metres, 'seconds', c.seconds, 'place', 1 + (
@@ -170,13 +170,13 @@ create or replace function public.week_places(week date) returns table (player u
   from places p group by p.player
 $$;
 
--- The ten best of this week, the place of the player who asks, and how many seconds are left
+-- Everyone of this week, the best first, the place of the player who asks, and how many seconds are left
 create or replace function public.week_board() returns jsonb language sql stable security definer set search_path = '' as $$
   with places as (select w.player, w.points, w.place, p.name from public.week_places(public.week_of(now())) w join public.players p on p.id = w.player)
   select jsonb_build_object(
     'week', public.week_of(now()),
     'left', ceil(extract(epoch from public.week_end(public.week_of(now())) - now()))::integer,
-    'top', coalesce((select jsonb_agg(jsonb_build_object('name', t.name, 'points', t.points, 'you', t.player is not distinct from auth.uid()) order by t.place) from places t where t.place <= 10), '[]'),
+    'top', coalesce((select jsonb_agg(jsonb_build_object('name', t.name, 'points', t.points, 'you', t.player is not distinct from auth.uid()) order by t.place) from places t), '[]'),
     'you', (select jsonb_build_object('name', t.name, 'points', t.points, 'place', t.place) from places t where t.player = auth.uid()))
 $$;
 
