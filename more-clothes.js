@@ -551,7 +551,8 @@ Object.assign(GARMENTS, {
     const top = GARMENTS.jacket(item), distance = skinDistance(body);
     // The fur lies on top of the shoulders, however wide they are
     const above = ([x, y, z]) => { for (let i = 0; i < 40 && distance(x, y, z) < 3.4; i++) { y += 0.2; x *= 1.008; z += (z - 1) * 0.012; } return [x, y, z]; };
-    const ruff = RUFF.map((p) => ({ ...p, a: above(p.a), b: above(p.b) }));
+    const lower = COLLAR_LOWER[body.key] || 0, from = ([x, y, z]) => above([x, y - lower, z]);   // as low as the collar
+    const ruff = RUFF.map((p) => ({ ...p, a: from(p.a), b: from(p.b) }));
     return {
       ...top, bulk: 5, ease: 1.7,
       parts: [...top.parts, ...ruff.map((p) => ({ ...p, fixed: true }))],
