@@ -67,14 +67,23 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
 // ---------- The big button (Space) and the button for chests (E) ----------
 {
   const grab = $("grab");
-  let finger = null, x = 0, y = 0;
+  let finger = null, x = 0, y = 0, fromX = 0, fromY = 0, waits = false;   // waits: pressed, but she was not ready to aim yet
   const follow = (e) => { x = e.clientX; y = e.clientY; };
   grab.addEventListener("pointermove", (e) => { if (e.pointerId === finger) follow(e); });
 
   // While the button is pressed, sliding the thumb moves the end of the line. It starts at her hand, and goes as far on the screen as the thumb does
-  touch.startSteering = () => (touch.pressed && SETTINGS.steer ? { fromX: x, fromY: y, x: 0, h: 0, out: 0, perPixel: 0 } : null);
+  touch.startSteering = () => {
+    waits = false;
+    return touch.pressed && SETTINGS.steer ? { fromX, fromY, x: 0, h: 0, out: 0, perPixel: 0, stick: touch.stick(), pushed: false } : null;
+  };
   // d: how far the hold is, (ux, uh): which way
   touch.moveSteer = (steer, d, ux, uh, dt) => {
+    if (steer.stick) {   // the line goes to the hold by itself, and back to her hand when the joystick is in the middle again
+      const out = steer.pushed ? d : 0, glide = 1 - Math.exp(-13 * dt);
+      steer.x += (ux * out - steer.x) * glide;
+      steer.h += (uh * out - steer.h) * glide;
+      return;
+    }
     if (!steer.perPixel) {
       // The button is in a corner. When there is no room for the whole way, it goes faster than the thumb
       const across = (ux > 0 ? window.innerWidth - x : x) / Math.max(0.01, Math.abs(ux)), upright = (uh > 0 ? y : window.innerHeight - y) / Math.max(0.01, Math.abs(uh));
@@ -88,6 +97,32 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
     steer.x += (toX - steer.x) * quick;
     steer.h += (toH - steer.h) * quick;
   };
+
+  // The round button as a joystick: the hold that is most in the direction of the thumb is the target.
+  // If there is another one behind it, pushing past the edge of the button picks that one.
+  const LEAST = 14, WIDEST = 0.8, SAME_WAY = 0.14;   // pixels, and angles
+  touch.stick = () => touch.pressed && SETTINGS.steer === "stick";
+  touch.anyHold = () => (game.at.over ? null : holdsTowards(0, -1, 4)[0]?.p || null);
+  touch.point = (steer) => {
+    if (!steer.stick) return;
+    const dx = x - steer.fromX, dy = y - steer.fromY, push = Math.hypot(dx, dy);
+    steer.pushed = push > LEAST;
+    if (!steer.pushed) return;
+    const all = holdsTowards(dx, dy, WIDEST).filter((o, i, list) => !o.p.crack || list.findIndex((q) => q.p.crack === o.p.crack) === i);   // each crack only once
+    if (!all.length) { steer.pushed = false; return; }
+    for (const o of all) if (o.p === game.target) o.turn -= 0.08;   // a shaking thumb does not go to and fro between two
+    const least = Math.min(...all.map((o) => o.turn)), row = all.filter((o) => o.turn < least + SAME_WAY).sort((a, b) => a.far - b.far);
+    const room = Math.min(dx > 0 ? (window.innerWidth - steer.fromX) / (dx / push) : dx < 0 ? steer.fromX / (-dx / push) : Infinity, dy > 0 ? (window.innerHeight - steer.fromY) / (dy / push) : Infinity);
+    const edge = clamp(room - 12, 50, 92) + (row[1] && row[1].p === game.target ? -8 : 0);
+    const { p } = row[push > edge && row[1] ? 1 : 0];
+    if (p === game.target) return;
+    game.target = p;
+    game.lastDirection = "";
+    aimAtTarget();
+    sound.choose();
+  };
+  // Pressed while she was still on her way: she aims as soon as she holds on
+  touch.waiting = () => { if (waits && touch.stick() && !game.aim && game.mode === "hold" && canMove() && !duel) pressSpace(); };
   // The light spot on the button goes along with the thumb
   touch.drawThumb = () => {
     const { steer } = game.aim || {}, dx = steer ? x - steer.fromX : 0, dy = steer ? y - steer.fromY : 0, short = Math.min(1, 45 / (Math.hypot(dx, dy) || 1));
@@ -97,6 +132,9 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
   grab.addEventListener("pointerdown", (e) => {
     if (finger !== null) return;
     follow(e);
+    fromX = x;
+    fromY = y;
+    waits = !["title", "platform"].includes(game.mode) && !game.over;
     finger = e.pointerId;
     grab.setPointerCapture(finger);
     touch.pressed = true;
@@ -118,7 +156,7 @@ touch.arrows = () => game.mode === "platform" || touch.onLadder() || touch.overF
 // ---------- Tapping a hold picks it ----------
 
 $("game").addEventListener("pointerdown", (e) => {
-  if (e.pointerType !== "touch" || !canMove() || game.aim || game.opening || game.bounce || (duel && duel.result !== "won")) return;
+  if (e.pointerType !== "touch" || SETTINGS.steer === "stick" || !canMove() || game.aim || game.opening || game.bounce || (duel && duel.result !== "won")) return;
   const box = canvas.getBoundingClientRect(), x = ((e.clientX - box.left) / box.width) * W, y = ((e.clientY - box.top) / box.height) * H;
   const finger = (26 / box.height) * H;   // a fingertip is less exact than a mouse
   let best = null, least = Infinity;
@@ -161,6 +199,7 @@ touch.lip = () => {
 
 touch.draw = () => {
   if (!touch.on) return;
+  touch.waiting();
   const grab = $("grab"), chest = chestHere(), goat = duel && !duel.result, jump = chest && chest.trampoline;
   const pad = $("pad"), away = !touch.arrows();
   if (away && !pad.classList.contains("away")) touch.letGo();   // a thumb still on them no longer counts

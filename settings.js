@@ -61,7 +61,9 @@ const SETTINGS = {
   aimSwingPerUnit: 0.235,  // extra swing width for extra distance
   aimSpeed: 4.1,           // swing speed for the closest target
   aimSpeedPerUnit: 0.0175, // extra swing speed for extra distance
-  steer: false,           // on a phone: false = the line finds the hold by itself, true = you move it there with your thumb. Being tried out: see try/
+  // Aiming on a phone. false: tap a hold, and the line finds it by itself. "slide": tap a hold, and move the line there with your thumb.
+  // "stick": the round button is a joystick, push it towards a hold to pick it and the line goes there. Being tried out: see try/
+  steer: false,
   steerSway: 0.5,         // then you move the end of the line yourself, and it sways this much of the swing width while you do. Higher is harder
   steerSpeed: 0.8,        // and how fast it sways, compared with the line on a computer
   aimForgive: 0.06,        // letting go this many seconds after green still counts

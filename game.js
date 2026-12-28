@@ -206,7 +206,8 @@ function holdsTowards(dx, dy, widest) {
     let turn = Math.abs(Math.atan2(from.h - s.h, s.x - from.x) - wanted);
     if (turn > Math.PI) turn = Math.PI * 2 - turn;
     const hard = isSmall(p) && isDyno(game.at, p) ? 1.5 : 1;   // dynos to small holds come after the easier moves
-    return { p, turn, cost: Math.hypot(s.x - from.x, s.h - from.h) * (1 + turn * 1.3) * hard };
+    const far = Math.hypot(s.x - from.x, s.h - from.h) * hard;
+    return { p, turn, far, cost: far * (1 + turn * 1.3) };
   }).filter((o) => o.turn < widest).sort((a, b) => a.cost - b.cost);
 }
 
@@ -289,10 +290,21 @@ function pressSpace() {
   if (chest && chest.trampoline) { stepOn(chest); return; }   // beside a trampoline, Space jumps on it
   game.walk.aimNext = game.mode === "platform" && gapNear(game.at.deck, game.at.a) < 0.32;   // beside a gap: aim after the next step
   if (game.walk.speed) suggestTarget();   // from where she is now, not from a few steps back
+  if (!game.target && touch.stick()) game.target = touch.anyHold();   // the joystick will say which one
   if (game.walk.aimNext || !game.target) return;
   tutorial.chose();
-  const dyno = isDyno(game.at, game.target);
+  game.aim = { t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, on: false, lastOn: -1, holdsWith: game.hand,
+    steer: touch.startSteering(),   // on a phone: your thumb moves the end of the line. With keys: null
+  };
+  aimAtTarget();
+  updateAim(0);
+}
+
+// How far the target is, and which hand goes to it. With the joystick the target can change while she aims
+function aimAtTarget() {
+  const { aim } = game, dyno = isDyno(game.at, game.target);
   const s = flat(game.at), e = flat(game.target), right = e.x > s.x ? 1 : 0;
+  game.hand = aim.holdsWith;
   let hand = game.at.kind === "platform" ? right : 1 - game.hand, swapped = false;
   // Her hands take turns. But for a hold to the side she takes the hand on that side, and the other one holds on:
   // otherwise her arm would go across her face, and her body all the way past the hold
@@ -301,12 +313,8 @@ function pressSpace() {
     game.hand = 1 - right;
     swapped = true;
   }
-  game.aim = {
-    t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
-    hand, swapped, on: false, lastOn: -1,
-    steer: touch.startSteering(),   // on a phone: your thumb moves the end of the line. With keys: null
-  };
-  updateAim(0);
+  if (hand !== aim.hand) aim.handFrom = null;   // this hand starts from where it is now
+  Object.assign(aim, { distance: moveDistance(game.at, game.target), dyno, hand, swapped });
 }
 
 const STEER_LEAST = 0.3;   // a line that is still this close to her hand does not count: she stays where she is
@@ -320,6 +328,7 @@ function updateAim(dt) {
   // A fast line would jump over the hold between two frames, so it goes there in small steps
   if (capLine() && dt > 0.005) { for (let n = Math.ceil(dt / 0.005), i = 0; i < n; i++) updateAim(dt / n); return; }
   const aim = game.aim;
+  if (aim.steer) touch.point(aim.steer);   // before anything else: it can pick another hold
   const before = aim.t;
   aim.t += dt;
   const s = flat(moveOrigin(game.at)), e = flat(game.target);
@@ -341,7 +350,7 @@ function updateAim(dt) {
     aim.x = s.x + steer.x + ux * along - uh * side;
     aim.h = s.h + steer.h + uh * along + ux * side;
     aim.z = mix(s.z + 16, e.z + 18, steer.out);
-    if (aim.t > 0.9 && steer.out < STEER_LEAST && !steer.told && !tutorial.on) { steer.told = true; say("Slide your thumb to move the circle"); }
+    if (aim.t > 0.9 && steer.out < STEER_LEAST && !steer.told && !tutorial.on) { steer.told = true; say(aim.steer.stick ? "Push the round button towards a hold" : "Slide your thumb to move the circle"); }
   } else {
     aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
     aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
