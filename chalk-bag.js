@@ -14,13 +14,13 @@ const BAGS = [
   { id: "bag-4", name: "Lightning", level: 4, draw: drawLightning },
   { id: "bag-5", name: "Gold", level: 5, shiny: true, draw: drawGold },
   // These seven are made from Stella's pictures
-  { id: "bag-blue", name: "Blue", price: 90, rim: "#2a56cf", draw: drawBlue, parts: blueParts },
-  { id: "bag-pink", name: "Gurth Bosses pink", price: 120, rim: "#93707a", strap: "#7d7679", draw: drawPink, parts: pinkParts },
-  { id: "bag-lime", name: "Lime and grey", price: 120, rim: "#3a3b3e", draw: drawLime, parts: limeParts },
-  { id: "bag-brown", name: "Brown and purple", price: 135, rim: "#e0222c", strap: "#c81e28", draw: drawBrown, parts: brownParts },
-  { id: "bag-girthteryx", name: "Gurthteryx", price: 150, rim: "#94b0b6", draw: drawGurthteryx, parts: gurthteryxParts },
-  { id: "bag-frog", name: "Frog", price: 5, gems: true, shape: "frog", fluffy: true, draw: drawFrog, parts: frogParts },
-  { id: "bag-poo", name: "Happy poo", price: 5, gems: true, shape: "poo", fluffy: true, rim: "#7a4a2a", draw: drawPoo, parts: pooParts },
+  { id: "bag-blue", name: "Blue", price: 180, rim: "#2a56cf", draw: drawBlue, parts: blueParts },
+  { id: "bag-pink", name: "Gurth Bosses pink", price: 240, rim: "#93707a", strap: "#7d7679", draw: drawPink, parts: pinkParts },
+  { id: "bag-lime", name: "Lime and grey", price: 240, rim: "#3a3b3e", draw: drawLime, parts: limeParts },
+  { id: "bag-brown", name: "Brown and purple", price: 270, rim: "#e0222c", strap: "#c81e28", draw: drawBrown, parts: brownParts },
+  { id: "bag-girthteryx", name: "Gurthteryx", price: 300, rim: "#94b0b6", draw: drawGurthteryx, parts: gurthteryxParts },
+  { id: "bag-frog", name: "Frog", price: 10, gems: true, shape: "frog", fluffy: true, draw: drawFrog, parts: frogParts },
+  { id: "bag-poo", name: "Happy poo", price: 10, gems: true, shape: "poo", fluffy: true, rim: "#7a4a2a", draw: drawPoo, parts: pooParts },
 ];
 CLOTHES.push(...BAGS.map((b) => ({ slot: "bag", make: "bag", ...b })));
 
