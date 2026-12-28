@@ -649,7 +649,7 @@ const abs = (x, y, z) => {
   return 0.75 * inside * (0.55 - 1.4 * rows * line);
 };
 
-// The snowy mountains that you see in the glass of the goggles
+// The clear mirror in the glass of the goggles
 const goggleView = (colours) => ({ draw: (g, w, h) => drawGoggleView(g, w, h, colours), size: [1024, 512], front: true, low: 24.2, wide: 25.6, tall: 12.8, rim: 0.7 });
 
 const CLOTHES = [
@@ -722,9 +722,9 @@ const CLOTHES = [
   { id: "eyes-cola", slot: "eyes", name: "Cola wraps", price: 6, gems: true, make: "wrap", pattern: "wrap", color: "#5f2913", A: "#24130d", B: "#5b3423", C: "#b98a6a" },
   { id: "eyes-alien", slot: "eyes", name: "Alien shades", price: 10, gems: true, make: "alien", pattern: "alien", color: "#3fe02a", A: "#2b2fb0", B: "#4a2a5c", C: "#39607a" },
   { id: "eyes-purple", slot: "eyes", name: "Purple wraps", price: 6, gems: true, make: "oval", pattern: "oval", color: "#3b0f63", A: "#8a3fae", B: "#b06acb", C: "#17131b" },
-  { id: "eyes-goggles-pink", slot: "eyes", name: "Pink Gurthley goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#202327", A: "#e9ecf0", B: "#aab0ba", C: "#d3d7de", print: goggleView({ high: "#9fb0a8", sun: "#f6dfa6", low: "#dc8fc4", snow: "#c873b4", rock: "#6d4a45", word: "GURTHLEY" }) },
-  { id: "eyes-goggles-blue", slot: "eyes", name: "Blue mirror goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#35b6c4", A: "#f3f6f8", B: "#3b2f86", C: "#35b6c4", print: goggleView({ high: "#0a5fc4", sun: "#e6fbff", low: "#2fb4f2", snow: "#1690dd", rock: "#07447f" }) },
-  { id: "eyes-goggles-silver", slot: "eyes", name: "Silver mirror goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#17181a", A: "#2c2e31", B: "#0f1011", C: "#1c1d20", print: goggleView({ high: "#23435f", sun: "#ffffff", low: "#a9bccb", snow: "#c9ced4", rock: "#33475a" }) },
+  { id: "eyes-goggles-pink", slot: "eyes", name: "Pink Gurthley goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#202327", A: "#e9ecf0", B: "#aab0ba", C: "#d3d7de", print: goggleView({ high: "#9fb0a8", shine: "#f6dfa6", low: "#dc8fc4", edge: "#c873b4", word: "GURTHLEY" }) },
+  { id: "eyes-goggles-blue", slot: "eyes", name: "Blue mirror goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#35b6c4", A: "#f3f6f8", B: "#3b2f86", C: "#35b6c4", print: goggleView({ high: "#0a5fc4", shine: "#e6fbff", low: "#2fb4f2", edge: "#1690dd" }) },
+  { id: "eyes-goggles-silver", slot: "eyes", name: "Silver mirror goggles", price: 6, gems: true, make: "goggles", pattern: "goggles", color: "#17181a", A: "#2c2e31", B: "#0f1011", C: "#1c1d20", print: goggleView({ high: "#23435f", shine: "#ffffff", low: "#a9bccb", edge: "#c9ced4" }) },
   { id: "eyes-leather", slot: "eyes", name: "Leather head goggles", price: 8, gems: true, make: "headGoggles", color: "#5a3a26", strap: "#3a261a", high: 0.64 },
   { id: "eyes-wire", slot: "eyes", name: "Pink wire shades", price: 6, gems: true, make: "wire", pattern: "wire", color: "#a3a8b0", A: "#eeaab8", B: "#41695c", C: "#d8324f" },
 ];
