@@ -371,30 +371,20 @@ PATTERNS.goggles = `
       c = over(c, B, 0.14 - abs(slant - 0.72));
       c = line(c, C * 0.6, 1.75 - abs(p.y - 31.0), 0.1);
     }`;
-function drawGoggleView(g, w, h, { high, sun, low, snow, rock, word }) {
-  const rnd = makeRandom(9), sky = g.createLinearGradient(0, 0, w * 0.12, h * 0.62);
-  sky.addColorStop(0, high); sky.addColorStop(1, low);
-  g.fillStyle = sky; g.fillRect(0, 0, w, h);
-  // The sun, with rays
-  const x = w * 0.33, y = h * 0.24, glow = g.createRadialGradient(x, y, 0, x, y, h * 0.55);
-  glow.addColorStop(0, sun); glow.addColorStop(0.12, sun); glow.addColorStop(1, sun + "00");
+function drawGoggleView(g, w, h, { high, shine, low, edge, word }) {
+  // The colour of the mirror runs smoothly from the top to the bottom
+  const mirror = g.createLinearGradient(0, 0, w * 0.1, h);
+  mirror.addColorStop(0, high); mirror.addColorStop(0.62, low); mirror.addColorStop(1, edge);
+  g.fillStyle = mirror; g.fillRect(0, 0, w, h);
+  // Soft light from above on one side
+  const x = w * 0.27, y = h * 0.2, glow = g.createRadialGradient(x, y, 0, x, y, h * 0.6);
+  glow.addColorStop(0, shine + "b0"); glow.addColorStop(0.4, shine + "48"); glow.addColorStop(1, shine + "00");
   g.fillStyle = glow; g.fillRect(0, 0, w, h);
-  g.fillStyle = sun;
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, far = h * (i % 2 ? 0.16 : 0.26); g.beginPath(); g.moveTo(x + Math.cos(a + 0.18) * 14, y + Math.sin(a + 0.18) * 14); g.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far); g.lineTo(x + Math.cos(a - 0.18) * 14, y + Math.sin(a - 0.18) * 14); g.fill(); }
-  // Mountains, with snow on one side of every top
-  const tops = Array.from({ length: 9 }, (_, i) => [(i / 8) * w, h * (0.52 - rnd() * 0.17 - (i > 5 ? 0.06 : 0))]);
-  for (const [tx, ty] of tops) {
-    const wide = w * 0.12;
-    g.fillStyle = rock; g.beginPath(); g.moveTo(tx - wide, h * 0.66); g.lineTo(tx, ty); g.lineTo(tx + wide, h * 0.66); g.fill();
-    g.fillStyle = low; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - wide * 0.8, h * 0.62); g.lineTo(tx - wide * 0.25, h * 0.55); g.lineTo(tx - wide * 0.1, h * 0.6); g.fill();
-  }
-  // Snow in soft hills
-  for (let i = 0; i < 4; i++) {
-    const hill = g.createLinearGradient(0, h * (0.56 + i * 0.1), 0, h * (0.8 + i * 0.1));
-    hill.addColorStop(0, i % 2 ? low : sun); hill.addColorStop(0.35, i % 2 ? snow : low); hill.addColorStop(1, snow);
-    g.fillStyle = hill; g.beginPath(); g.moveTo(0, h);
-    for (let k = 0; k <= 40; k++) g.lineTo((k / 40) * w, h * (0.6 + i * 0.1 + 0.035 * Math.sin(k * 0.21 + i * 2.1) + 0.015 * Math.sin(k * 0.5 + i)));
-    g.lineTo(w, h); g.fill();
+  // Two slanted streaks of light side by side, a wide one and a narrow one, with soft sides
+  for (const [from, wide, light] of [[0.68, 0.12, 0.3], [0.83, 0.04, 0.22]]) {
+    const streak = g.createLinearGradient(w * from, 0, w * (from + wide), w * wide * 0.4);
+    for (const [at, much] of [[0, 0], [0.3, 1], [0.7, 1], [1, 0]]) streak.addColorStop(at, `rgba(255, 255, 255, ${light * much})`);
+    g.fillStyle = streak; g.fillRect(0, 0, w, h);
   }
   if (!word) return;
   g.fillStyle = "#2f2d33"; g.textAlign = "center";
