@@ -1,8 +1,8 @@
 // Only on the test page: a button to change how aiming on a phone works, also in the middle of a climb.
 {
   const WAYS = [
-    { id: "slide", name: "Slide", words: "Hold the round button and slide your thumb to move the arrow to the hold. It sways a little.", steer: true, steerSway: 0.5, steerSpeed: 0.8 },
-    { id: "hard", name: "Slide, harder", words: "The same, but the arrow sways more and faster.", steer: true, steerSway: 0.95, steerSpeed: 1 },
+    { id: "slide", name: "Slide", words: "Hold the round button and slide your thumb to move the little circle to the hold. It sways a little.", steer: true, steerSway: 0.5, steerSpeed: 0.8 },
+    { id: "hard", name: "Slide, harder", words: "The same, but the circle sways more and faster.", steer: true, steerSway: 0.95, steerSpeed: 1 },
     { id: "now", name: "As it is now", words: "Hold the round button. The line finds the hold by itself.", steer: false },
   ];
   const KEY = "dyno-dash-try-aim";

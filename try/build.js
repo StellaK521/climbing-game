@@ -12,7 +12,7 @@ page = page.replace(/^ *<(meta (property|name)="(og:(?!url)|twitter:)|link rel="
 page = page.replace(/\?v=\w+"/g, '"');   // the stamps are for fresh.js, which this page does not have
 page = swap(page, ", viewport-fit=cover", "");
 page = swap(page, "<title>Dyno Dash</title>", "<title>Dyno Dash controls test</title>");
-page = page.replace(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="A test copy of a 3D climbing game, for trying other touch controls on a phone. You hold a round button, slide your thumb to move an arrow to the next hold, and let go on green. A button changes between three ways of aiming.">');
+page = page.replace(/<meta name="claude:search" content="[^"]*">/, '<meta name="claude:search" content="A test copy of a 3D climbing game, for trying other touch controls on a phone. You hold a round button, slide your thumb to move a small circle to the next hold, and let go on green. A button changes between three ways of aiming.">');
 page = swap(page, '<link rel="stylesheet" href="leaderboard.css">', '<link rel="stylesheet" href="leaderboard.css">\n  <link rel="stylesheet" href="try.css">');
 page = swap(page, '<script src="save.js"></script>', '<script src="save.js"></script>\n  <script src="before.js"></script>');
 page = swap(page, "</body>", '  <script src="try.js"></script>\n</body>');

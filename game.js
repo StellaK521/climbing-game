@@ -304,12 +304,12 @@ function pressSpace() {
   game.aim = {
     t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
     hand, swapped, on: false, lastOn: -1,
-    steer: touch.startSteering(),   // on a phone: your thumb moves the arrow. With keys: null
+    steer: touch.startSteering(),   // on a phone: your thumb moves the end of the line. With keys: null
   };
   updateAim(0);
 }
 
-const STEER_LEAST = 0.3;   // an arrow that is still this close to her hand does not count: she stays where she is
+const STEER_LEAST = 0.3;   // a line that is still this close to her hand does not count: she stays where she is
 
 // How much faster the line is on El Capitan. 0 on the other maps
 const capLine = () => (onCap() ? mix(SETTINGS.capLine, SETTINGS.capLineHard, cap.hard(game.at.h)) : 0);
@@ -335,13 +335,13 @@ function updateAim(dt) {
   if (aim.steer) {
     const { steer } = aim;
     touch.moveSteer(steer, d, ux, uh, dt);
-    steer.out = clamp(Math.hypot(steer.x, steer.h) / d, 0, 1);   // how far out the arrow is. It sways more the farther it gets
+    steer.out = clamp(Math.hypot(steer.x, steer.h) / d, 0, 1);   // how far out the end of the line is. It sways more the farther it gets
     side *= SETTINGS.steerSway * steer.out;
     along *= SETTINGS.steerSway * steer.out;
     aim.x = s.x + steer.x + ux * along - uh * side;
     aim.h = s.h + steer.h + uh * along + ux * side;
     aim.z = mix(s.z + 16, e.z + 18, steer.out);
-    if (aim.t > 0.9 && steer.out < STEER_LEAST && !steer.told && !tutorial.on) { steer.told = true; say("Slide your thumb to move the arrow"); }
+    if (aim.t > 0.9 && steer.out < STEER_LEAST && !steer.told && !tutorial.on) { steer.told = true; say("Slide your thumb to move the circle"); }
   } else {
     aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
     aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
@@ -372,7 +372,7 @@ function releaseSpace() {
   const aim = game.aim;
   if (!aim) return;
   // If the computer stood still just now, the line on the screen did too. Then letting go is right if the line would have
-  // been on green at any moment of that pause. Not on a phone: there you move the arrow yourself, and it stays where you saw it
+  // been on green at any moment of that pause. Not on a phone: there you move the line yourself, and it stays where you saw it
   const pause = Math.min((performance.now() - lastTime) / 1000, 0.5);
   if (pause > 0.08 && !aim.steer) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
   game.aim = null;
@@ -828,13 +828,6 @@ function drawTargets() {
   }
 }
 
-// The end of the line on a phone, where you move it yourself. The middle of it is what has to be on the hold
-function arrowHead(at, angle) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  for (const [x, y] of [[17, 0], [-11, -14], [-5, 0], [-11, 14]]) ctx.lineTo(at.x + x * c - y * s, at.y + x * s + y * c);
-  ctx.closePath();
-}
-
 function drawAimLine() {
   const aim = game.aim;
   if (!aim) return;
@@ -848,8 +841,7 @@ function drawAimLine() {
   for (let i = 1; i <= count; i++) {
     const t = i / count, last = i === count;
     ctx.beginPath();
-    if (last && aim.steer) arrowHead(b, Math.atan2(b.y - a.y, b.x - a.x));
-    else ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 10 : 3 + t * 2, 0, 7);
+    ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 10 : 3 + t * 2, 0, 7);
     ctx.stroke();
     ctx.fill();
   }

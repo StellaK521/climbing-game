@@ -7,12 +7,12 @@ const tutorial = (() => {
   // Each step: what the card says with keys, and on a touch screen
   const STEPS = [
     { id: "choose", keys: () => `You can't fall here, so take your time. The white ring is your next hold. Press ${key("W")} to pick another one.`, touch: () => "You can't fall here, so take your time. The white ring is your next hold. Tap one with a dotted ring to pick that instead." },
-    { id: "aim", keys: () => `Press ${key("Space")} and keep it pressed. A line swings over the hold. When it turns green, let go!`, touch: () => (SETTINGS.steer ? "Press the round button, keep it pressed and slide your thumb to move the arrow to the hold. It sways. When it turns green, let go!" : "Press the round button and keep it pressed. A line swings over the hold. When it turns green, let go!") },
+    { id: "aim", keys: () => `Press ${key("Space")} and keep it pressed. A line swings over the hold. When it turns green, let go!`, touch: () => (SETTINGS.steer ? "Press the round button, keep it pressed and slide your thumb to move the little circle to the hold. It sways. When it turns green, let go!" : "Press the round button and keep it pressed. A line swings over the hold. When it turns green, let go!") },
     { id: "again", keys: () => `You did it! Now grab ${left()} the same way. ${key("W", "A", "S", "D")} pick a hold in any direction.`, touch: () => `You did it! Now grab ${left()} the same way.` },
     { id: "time", keys: () => "The ring around your hand is your time on a hold. In a real climb you fall when it is empty. Grab the next hold.", touch: null },
     { id: "strength", keys: () => "Every move uses strength, the bar at the top. Climb up to the grey ledge to rest. The white ring shows the way.", touch: null },
     { id: "rest", keys: () => `Your strength comes back here. Walk with ${key("A", "D")}. Don't stay too long, or a dragon takes you!`, touch: () => "Your strength comes back here. Walk with the arrows. Don't stay too long, or a dragon takes you!" },
-    { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! It works the same way: keep it pressed, and let go on green.", touch: () => `Orange is too far to reach, so you jump: a dyno! It works the same way: ${SETTINGS.steer ? "slide the arrow to the hold" : "keep it pressed"}, and let go on green.` },
+    { id: "dyno", keys: () => "Orange is too far to reach, so you jump: a dyno! It works the same way: keep it pressed, and let go on green.", touch: () => `Orange is too far to reach, so you jump: a dyno! It works the same way: ${SETTINGS.steer ? "slide the circle to the hold" : "keep it pressed"}, and let go on green.` },
     { id: "end", keys: () => "You can climb! Now the line is faster, and a miss takes you back to the last platform. Press Exit when you are done. You can find this tutorial again in the settings.", touch: null },
   ];
   // The wall up to the first ledge, with the same numbers as GYM_LEVELS in gym-levels.js: only big holds, close to each
@@ -76,13 +76,13 @@ const tutorial = (() => {
     },
     missed(aim) {
       misses++;
-      oops = aim.lastOn > 0 ? "Just too late! Let go as soon as it is green. The line is slower now." : aim.steer ? "Slide the arrow to the hold first, and let go when it is green." : "Too early! Wait until it says LET GO.";
+      oops = aim.lastOn > 0 ? "Just too late! Let go as soon as it is green. The line is slower now." : aim.steer ? "Slide the circle to the hold first, and let go when it is green." : "Too early! Wait until it says LET GO.";
       oopsTime = 3.5;
       sound.no();
     },
     early() {
       if (!me.on) return;
-      oops = hint("Too early! Keep Space pressed until it says LET GO.", SETTINGS.steer ? "Keep it pressed, slide your thumb to move the arrow, and let go when it is green." : "Too early! Keep it pressed until it says LET GO.");
+      oops = hint("Too early! Keep Space pressed until it says LET GO.", SETTINGS.steer ? "Keep it pressed, slide your thumb to move the circle, and let go when it is green." : "Too early! Keep it pressed until it says LET GO.");
       oopsTime = 3.5;
     },
     // A tap on something she cannot pick
@@ -157,7 +157,7 @@ const tutorial = (() => {
         [...box.querySelectorAll("i")].forEach((dot, i) => dot.classList.toggle("on", i <= step));
       }
       if (me.on && game.target && !game.aim && canMove() && ["choose", "aim", "dyno"].includes(now())) arrow();
-      if (me.on && game.aim && game.target) say(game.aim.on ? "LET GO!" : game.aim.steer ? "SLIDE THE ARROW HERE" : "KEEP HOLDING", game.aim.on ? "#7dff5a" : "#fffbe6");
+      if (me.on && game.aim && game.target) say(game.aim.on ? "LET GO!" : game.aim.steer ? "SLIDE THE CIRCLE HERE" : "KEEP HOLDING", game.aim.on ? "#7dff5a" : "#fffbe6");
     },
   };
 

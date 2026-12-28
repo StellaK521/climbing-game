@@ -62,7 +62,7 @@ const SETTINGS = {
   aimSpeed: 4.1,           // swing speed for the closest target
   aimSpeedPerUnit: 0.0175, // extra swing speed for extra distance
   steer: false,           // on a phone: false = the line finds the hold by itself, true = you move it there with your thumb. Being tried out: see try/
-  steerSway: 0.5,         // then you move the arrow yourself, and it sways this much of the swing width while you do. Higher is harder
+  steerSway: 0.5,         // then you move the end of the line yourself, and it sways this much of the swing width while you do. Higher is harder
   steerSpeed: 0.8,        // and how fast it sways, compared with the line on a computer
   aimForgive: 0.06,        // letting go this many seconds after green still counts
 
