@@ -304,18 +304,14 @@ function pressSpace() {
   game.aim = {
     t: 0, turn: Math.PI / 2, flip: Math.random() < 0.5 ? -1 : 1, distance: moveDistance(game.at, game.target), dyno,
     hand, swapped, on: false, lastOn: -1,
-    steer: touch.startSteering(),   // on a phone: your thumb moves the arrow. With keys: null
   };
   updateAim(0);
 }
-
-const STEER_LEAST = 0.3;   // an arrow that is still this close to her hand does not count: she stays where she is
 
 // How much faster the line is on El Capitan. 0 on the other maps
 const capLine = () => (onCap() ? mix(SETTINGS.capLine, SETTINGS.capLineHard, cap.hard(game.at.h)) : 0);
 
 // The end of the line loops through the middle of the target in a figure of eight.
-// On a phone it does not go to the target by itself: it loops around the spot where your thumb takes it.
 function updateAim(dt) {
   // A fast line would jump over the hold between two frames, so it goes there in small steps
   if (capLine() && dt > 0.005) { for (let n = Math.ceil(dt / 0.005), i = 0; i < n; i++) updateAim(dt / n); return; }
@@ -327,26 +323,14 @@ function updateAim(dt) {
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
   const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
-  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower(aim.on) * (capLine() || gymLevels.now()?.line || 1) * (aim.steer ? SETTINGS.steerSpeed : 1);
+  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower(aim.on) * (capLine() || gymLevels.now()?.line || 1);
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   aim.turn += (Math.max(aim.t, SETTINGS.aimExtendSeconds) - Math.max(before, SETTINGS.aimExtendSeconds)) * speed;
-  let side = Math.sin(aim.turn) * swing * aim.flip, along = Math.sin(aim.turn * 2) * swing * 0.45;
-  if (aim.steer) {
-    const { steer } = aim;
-    touch.moveSteer(steer, d, ux, uh, dt);
-    steer.out = clamp(Math.hypot(steer.x, steer.h) / d, 0, 1);   // how far out the arrow is. It sways more the farther it gets
-    side *= SETTINGS.steerSway * steer.out;
-    along *= SETTINGS.steerSway * steer.out;
-    aim.x = s.x + steer.x + ux * along - uh * side;
-    aim.h = s.h + steer.h + uh * along + ux * side;
-    aim.z = mix(s.z + 16, e.z + 18, steer.out);
-    if (aim.t > 0.9 && steer.out < STEER_LEAST && !steer.told && !tutorial.on) { steer.told = true; say("Slide your thumb to move the arrow"); }
-  } else {
-    aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
-    aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
-    aim.z = mix(s.z + 16, e.z + 18, grow);
-  }
+  const side = Math.sin(aim.turn) * swing * aim.flip, along = Math.sin(aim.turn * 2) * swing * 0.45;
+  aim.x = mix(s.x, e.x + ux * along - uh * side, grow);
+  aim.h = mix(s.h, e.h + uh * along + ux * side, grow);
+  aim.z = mix(s.z + 16, e.z + 18, grow);
   aim.on = aim.t >= SETTINGS.aimExtendSeconds && Math.hypot(aim.x - e.x, aim.h - e.h) <= game.target.r;
   if (aim.on) aim.lastOn = aim.t;
 }
@@ -372,12 +356,12 @@ function releaseSpace() {
   const aim = game.aim;
   if (!aim) return;
   // If the computer stood still just now, the line on the screen did too. Then letting go is right if the line would have
-  // been on green at any moment of that pause. Not on a phone: there you move the arrow yourself, and it stays where you saw it
+  // been on green at any moment of that pause
   const pause = Math.min((performance.now() - lastTime) / 1000, 0.5);
-  if (pause > 0.08 && !aim.steer) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
+  if (pause > 0.08) for (let t = 0; t < pause && !aim.on; t += 0.01) updateAim(0.01);
   game.aim = null;
   if (!canMove()) return;
-  if (aim.t < SETTINGS.aimExtendSeconds || aim.steer && aim.steer.out < STEER_LEAST) { tutorial.early(); return; }   // let go before the line got there: no move
+  if (aim.t < SETTINGS.aimExtendSeconds) { tutorial.early(); return; }   // let go before the line got there: no move
 
   const caught = aim.on || aim.t - aim.lastOn <= SETTINGS.aimForgive / (capLine() ? Math.sqrt(capLine()) : 1) && aim.lastOn > 0;
   if (!caught && tutorial.on) { tutorial.missed(aim); return; }   // she stays where she is and can try again
@@ -828,13 +812,6 @@ function drawTargets() {
   }
 }
 
-// The end of the line on a phone, where you move it yourself. The middle of it is what has to be on the hold
-function arrowHead(at, angle) {
-  const c = Math.cos(angle), s = Math.sin(angle);
-  for (const [x, y] of [[17, 0], [-11, -14], [-5, 0], [-11, 14]]) ctx.lineTo(at.x + x * c - y * s, at.y + x * s + y * c);
-  ctx.closePath();
-}
-
 function drawAimLine() {
   const aim = game.aim;
   if (!aim) return;
@@ -848,8 +825,7 @@ function drawAimLine() {
   for (let i = 1; i <= count; i++) {
     const t = i / count, last = i === count;
     ctx.beginPath();
-    if (last && aim.steer) arrowHead(b, Math.atan2(b.y - a.y, b.x - a.x));
-    else ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 10 : 3 + t * 2, 0, 7);
+    ctx.arc(mix(a.x, b.x, t), mix(a.y, b.y, t), last ? 10 : 3 + t * 2, 0, 7);
     ctx.stroke();
     ctx.fill();
   }
