@@ -327,7 +327,7 @@ function updateAim(dt) {
   const ux = (e.x - s.x) / d, uh = (e.h - s.h) / d;
   const hard = aim.distance * (aim.dyno ? Math.min(1, (SETTINGS.dynoDistance + SETTINGS.dynoNotFat) / dynoReach()) : 1);   // stronger climbers aim long dynos as well as short ones
   const swing = SETTINGS.aimSwing + hard * SETTINGS.aimSwingPerUnit;
-  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower(aim.on) * (capLine() || gymLevels.now()?.line || 1);
+  const speed = (SETTINGS.aimSpeed + hard * SETTINGS.aimSpeedPerUnit) * tutorial.slower(aim.on) * (capLine() || gymLevels.now()?.line || 1) * (aim.steer ? SETTINGS.steerSpeed : 1);
   const grow = smooth(aim.t / SETTINGS.aimExtendSeconds);
   // Starts at the widest point, so the first pass over the target takes a moment
   aim.turn += (Math.max(aim.t, SETTINGS.aimExtendSeconds) - Math.max(before, SETTINGS.aimExtendSeconds)) * speed;
