@@ -824,18 +824,20 @@ function fitUnderwear(body) {
   };
 }
 
+// The fit girl's neck is short, so her collars are this much lower. Then some of the neck shows under her chin.
+const COLLAR_LOWER = { girl2: 2.2 };
 // A collar that stands around the neck of a body. In front it ends under the chin, with room to look down, and at the back it is higher.
 function neckCollar(body) {
-  const { at } = body;
+  const { at } = body, lower = COLLAR_LOWER[body.key] || 0, neck = 8.5 - lower * 0.7;   // neck: the height where the neck is measured
   let [chin, front, back, side] = [99, 0, 0, 0];
   const each = (look) => { for (let i = 0; i < SPOTS; i++) look(Math.abs(at[i * 3]), at[i * 3 + 1], at[i * 3 + 2]); };
   each((x, y, z) => {
-    if (x < 4 && Math.abs(y - 8.5) < 1) { front = Math.min(front, z); back = Math.max(back, z); }
+    if (x < 4 && Math.abs(y - neck) < 1) { front = Math.min(front, z); back = Math.max(back, z); }
     if (x < 9 && Math.abs(y - 13) < 1 && Math.abs(z) < 3) side = Math.max(side, x);
   });
   each((x, y, z) => { if (x < 5 && y > 9 && z < front - 2 && z > front - 5) chin = Math.min(chin, y); });   // the skin right above the front of the collar
-  const low = clamp(chin - 0.6, 10, 13), middle = (front + back) / 2;
-  const top = (z) => mix(low, 14.5, smooth((z - front + 1) / (back - front + 1)));
+  const low = clamp(chin - 0.6, 10, 13) - lower, middle = (front + back) / 2;
+  const top = (z) => mix(low, 14.5 - lower, smooth((z - front + 1) / (back - front + 1)));
   // How far a spot is outside an oval around the neck, that opens out a little to the top
   const oval = (room) => (x, y, z) => {
     const more = room + (y - 8) * 0.1, wide = side + more, deep = (back - front) / 2 + more;
@@ -844,8 +846,8 @@ function neckCollar(body) {
   const outside = oval(3.5), inside = oval(1.1), where = { a: [0, 4, middle], b: [0, 16, middle], ra: Math.max(side, (back - front) / 2) + 4 };
   return {
     top, inside,
-    wall: { ...where, round: 6, shape: (x, y, z) => softMax(softMax(outside(x, y, z), -inside(x, y, z), 0.8), Math.max(y - top(z), 5 - y), 1) },
-    hole: { ...where, shape: (x, y, z) => Math.max(inside(x, y, z), 6 - y) },
+    wall: { ...where, round: 6, shape: (x, y, z) => softMax(softMax(outside(x, y, z), -inside(x, y, z), 0.8), Math.max(y - top(z), 5 - lower - y), 1) },
+    hole: { ...where, shape: (x, y, z) => Math.max(inside(x, y, z), 6 - lower - y) },
   };
 }
 
