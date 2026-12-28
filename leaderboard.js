@@ -1,4 +1,4 @@
-// The leaderboard: the ten best climbs of everyone on every map except the gym, and your own place. The scores are in Supabase, and
+// The leaderboard: the best climb of everyone on every map except the gym, and your own place. The scores are in Supabase, and
 // everything that is checked there is at the end of supabase/setup.sql.
 // On El Capitan, which has a top, the fastest times to the top come first, and then the highest climbs of everyone else.
 // Only players who type a name and press "Add me" are on it. After that their best climbs go there by themselves.
