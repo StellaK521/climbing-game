@@ -99,7 +99,7 @@ function mantlePose(dt) {
   // first foot goes on to her knee to make room, and at the end they are at her sides
   hands.forEach((w, i) => {
     const s = i ? 1 : -1, first = i === move.hand, inside = i !== firstFoot(), flatter = smooth((t - (first ? 0.17 : 0.23)) / 0.13);
-    const leave = smooth((t - (inside ? 0.78 : 0.82)) / 0.18), push = inside ? 0 : smooth((t - 0.575) / 0.11);
+    const leave = handsLeave(i, t), push = onKnee(i, t);
     _grip.set(aside + s * 16, picks ? 5 - PICK.up : 4, picks ? PICK.out - 9 : 0).lerp(_aim.set(aside * 0.5 + s * 20, picks ? 13 : 4, picks ? -3 : -17), flatter);
     if (!first) { const late = 1 - smooth((t - 0.05) / 0.1); _grip.y += 8 * late; _grip.z += 14 * late; }   // around the edge, not through it
     if (picks && first) _grip.z += 14 * (1 - smooth(t / 0.1));
@@ -107,10 +107,11 @@ function mantlePose(dt) {
     else _grip.y += Math.sin(flatter * Math.PI) * 5;
     w.wantFlat = (picks ? flatter : 1) * (1 - smooth(leave * 2.5));
     fromEdge(_grip, turn);
-    if (push > 0) _grip.lerp(_aim.set(s * 4, 5, -4).applyAxisAngle(UP, turn).add(model.bones["shin" + SIDES[i]].position), push);   // on her knee, to push herself up
+    if (push > 0) _grip.lerp(_aim.copy(model.bones["shin" + SIDES[i]].position).setY(_aim.y + 14), push);   // on her knee, to push herself up: see mantleHand()
     if (leave > 0) {
       const down = ARM * armRelaxed() * 1.97;
       _grip.lerp(_aim.set(s * 31, 5 - down, -4).applyAxisAngle(UP, turn).add(chest.p), leave);
+      _grip.addScaledVector(inside ? _aim.set(s * 18, 12, -20).applyAxisAngle(UP, turn) : _aim.set(s * 25, 0, 0).applyAxisAngle(UP, turn), Math.sin(leave * Math.PI));   // around her leg: in front of the second knee, and beside the first
     }
     glide(w, _grip, mix(first ? 20 : 9, 34, smooth((t - 0.04) / 0.16)), dt);
   });
@@ -162,7 +163,8 @@ const _knee = V();
 function mantleKnee(side, yaw, hip, foot, out) {
   const s = side ? 1 : -1, { t } = game.move, go = clamp((t - FOOT_UP) / (FOOT_DOWN - FOOT_UP), 0, 1);
   out.set(s * 0.2, 0, -1).applyAxisAngle(UP, yaw);
-  if (side !== firstFoot() || !go) return out;
+  if (side !== firstFoot()) return out.lerp(_knee.set(s * -0.15, 0, -1).applyAxisAngle(UP, yaw), smooth((t - 0.6) / 0.08) * (1 - smooth((t - 0.86) / 0.12)));   // the second knee stays away from the hand beside it
+  if (!go) return out;
   _knee.set(s * alongRows(FIRST_KNEE, go, 1), alongRows(FIRST_KNEE, go, 2), alongRows(FIRST_KNEE, go, 3));
   fromEdge(_knee, mantleTurn()).addScaledVector(hip, -0.5).addScaledVector(foot, -0.5).normalize();
   return out.lerp(_knee, smooth(go / 0.3) * (1 - smooth((t - FOOT_DOWN) / 0.2)));
@@ -177,12 +179,42 @@ function mantleHips(yaw, out) {
   const { t } = game.move, s = firstFoot() ? 1 : -1;
   return out.set(-0.5 * alongRows(MANTLE, t, 3), yaw, s * 0.3 * onArm(t), "YXZ");
 }
+// When a hand leaves the platform or her knee: the one on the inside goes before her second knee comes up there
+const handsLeave = (i, t) => (i === firstFoot() ? smooth((t - 0.82) / 0.18) : smooth((t - 0.66) / 0.18));
+// The hand on the side of the first foot goes out to the side, before the knee comes up there, and then lies down on it
+const handOut = (i, t) => (i === firstFoot() ? smooth((t - 0.49) / 0.11) : 0);
+const onKnee = (i, t) => (i === firstFoot() ? smooth((t - 0.665) / 0.08) : 0);
+// Puts that hand on top of her leg, just behind the knee, as thick as the leg is there with what she wears.
+// It comes after the legs, so that the hand is never a frame behind. "out" is where the hand would be without this.
+let legWide = 0;
+const _legAlong = V(), _legTop = V(), _legWay = new THREE.Quaternion();
+function mantleHand(i, yaw, out) {
+  const { t } = game.move, stays = 1 - handsLeave(i, t), side = handOut(i, t) * stays, on = onKnee(i, t) * stays;
+  if (!side) return;
+  out.lerp(_aim.set((i ? 1 : -1) * 56, -16, -13).applyAxisAngle(UP, yaw).add(body.chest.p), side);
+  if (!on) return;
+  const thigh = model.bones["thigh" + SIDES[i]], knee = model.bones["shin" + SIDES[i]].position, { rows } = model.thickness().find((p) => p.name === "thigh" + SIDES[i]);
+  _legAlong.subVectors(knee, thigh.position);
+  const long = _legAlong.length(), behind = 9;
+  _legAlong.divideScalar(long);
+  _legTop.copy(UP).addScaledVector(_legAlong, -_legAlong.y).normalize();
+  _aim.copy(_legTop).applyQuaternion(_legWay.copy(thigh.quaternion).invert());
+  legWide = widthAt(rows, (behind - long) / LEG_SLICE + 40, (Math.atan2(_aim.z, _aim.x) / (Math.PI * 2) + 1) * AROUND_LEG);
+  _aim.copy(knee).addScaledVector(_legAlong, -behind).addScaledVector(_legTop, legWide + KNEE_ROOM + (icePicks.shown() ? 12 : 0));
+  out.lerp(_aim, on);
+  out.y += 3 * Math.sin(on * Math.PI);   // from above
+}
+const KNEE_ROOM = 2;
+// The way of that elbow: back and out, and higher above wide trousers
+const kneeElbow = (s, out) => out.set(s * 0.8, 0.05 + 0.9 * clamp((legWide - 15) / 8, 0, 1), 0.9);
 // The palm lies on top with the fingers forward, and the elbow is out
 const _flatWay = V(), _flatBack = V();
 function turnFlat(i, fingers, back, turn) {
   const w = body.hands[i], s = i ? 1 : -1;
   fingers.lerp(_flatWay.set(-s * 0.28, 0.02, -1).normalize().applyAxisAngle(UP, turn), w.flat).normalize();
   back.lerp(_flatBack.set(0, 1, 0.05), w.flat).normalize();
+  const on = game.mode === "mantle" && game.move ? onKnee(i, game.move.t) * w.flat : 0;
+  if (on) { fingers.lerp(_legAlong, on * 0.8).normalize(); back.lerp(_legTop, on).normalize(); }
 }
 
 // ---------- Stepping down ----------

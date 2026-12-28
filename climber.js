@@ -1406,7 +1406,7 @@ function drawClimberModel() {
     if (mantling) {
       // Elbows back beside her ribs while she pulls, clear of the edge, out and back while she pushes, and behind her when she stands
       const pull = smooth((w.p.y - c.y + 10) / 40);
-      _w.set(s * mix(0.8, 0.15, pull), mix(0.12, -0.5, pull), mix(0.75, 1, pull)).applyAxisAngle(UP, yaw);
+      _w.set(s * mix(0.8, 0.15, pull), mix(0.12, -0.5, pull), mix(0.75, 1, pull)).lerp(kneeElbow(s, _t), handOut(side, game.move.t)).applyAxisAngle(UP, yaw);   // and out while a hand goes to her knee
     }
     const held = remote.loose(side);   // the hand with the controller, see remote.js
     if (held) remote.elbow(_w);
@@ -1419,8 +1419,9 @@ function drawClimberModel() {
       const back = mix(6 * wrist, 8, w.flat || 0), turn = mantling ? yaw : 0;
       _b.add(_t.set(Math.sin(turn) * back, mix(-11 * wrist, 3, w.flat || 0), Math.cos(turn) * back));
     }
+    if (mantling) mantleHand(i, yaw, _b);   // see mantle.js
     if (w.jam) placeJam(side, _b);   // see cracks.js
-    if (!clap) besideLegs(_b, i, grip || w.jam > 0 || w.flat > 0, 1 - Math.exp(-14 * step));
+    if (!clap) besideLegs(_b, i, grip || w.jam > 0 || w.flat > 0, 1 - Math.exp(-(mantling ? 40 : 14) * step));
     poseLimb("arm" + bone, bones["arm" + bone], bones["fore" + bone], restArm[i], restArm[i], _a, _b, _w, ARM, bones.chest.quaternion, ease, armRelaxed());
     const hand = hands[i];
     hand.position.copy(_b);
