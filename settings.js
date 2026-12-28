@@ -132,11 +132,11 @@ const SETTINGS = {
   magnetMetres: 5,         // magnet: how far away it pulls coins from
   boostSlots: 3,           // how many boosts can be equipped at a time. Only those turn up in chests
   parachuteSeconds: [10, 20, 30, 45],   // parachute: how long the backpack stays on her back. It only runs while she is climbing
-  parachutePrice: 300,                  // and what it costs to get this boost in the shop
+  parachutePrice: 600,                  // and what it costs to get this boost in the shop
   doubleSeconds: [10, 20, 30, 45],      // double coins: how long every coin counts for two. It only runs while she is climbing
-  doublePrice: 300,                     // and what it costs in the shop
+  doublePrice: 600,                     // and what it costs in the shop
   trampolineMetres: [10, 14, 18, 22],   // trampoline: how high it throws you (10 is about five holds). The next platform is 24 or more up, and she cannot go through it
-  boostPrices: [10, 30, 150, 270, 600, 750],   // what the six upgrades of a boost cost, the same for each boost
+  boostPrices: [20, 60, 300, 540, 1200, 1500],   // what the six upgrades of a boost cost, the same for each boost
   upgradesPerBoostLevel: 2,
 
   lassoMetres: 30,         // lasso (only in races): how far away the player above her can be
@@ -167,10 +167,10 @@ const SETTINGS = {
   dynoPerTier: 15,         // strength: dynos reach this much farther
   // What one step costs, for each big level: a pair of shoes, or a chalk level
   stepPrices: {
-    chalk: [5, 40, 75, 120, 180],
-    shoes: [5, 40, 90, 180],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
+    chalk: [10, 80, 150, 240, 360],
+    shoes: [10, 80, 180, 360],       // the first step gets the first pair, and 10, 15 and 20 steps the next ones
   },
-  strengthPrices: [10, 30, 150, 270, 600, 750],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
+  strengthPrices: [20, 60, 300, 540, 1200, 1500],   // one for each tier: the 2nd opens chubby, the 4th fit and the 6th ripped
   // A present for everyone who plays, once: { name: "summer", coins: 100 }, or null for none.
   // Each present needs its own name, because who already has that name gets nothing. "december-2026" was 400 coins, and "december-26-2026" was 500.
   gift: null,
