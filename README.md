@@ -6,7 +6,7 @@ A 3D climbing game in the browser. Climb a giant tree from the forest floor to s
 
 - **W A S D** choose a hold (or a direction)
 - **Space** hold to aim, let go when the ring is green
-- On a phone or a tablet, tap a hold (or use the arrows) to choose it, keep the big button pressed and slide your thumb to move the arrow to the hold. The arrow sways, so let go when it is green. If you let go with the arrow still at her hand, nothing happens. The same buttons walk, climb ladders, jump on trampolines and push goats
+- On a phone or a tablet, tap a hold (or use the arrows) to choose it, keep the big button pressed to aim, and let go on green. The same buttons walk, climb ladders, jump on trampolines and push goats
 - If you miss, you fall
 - If your time on a hold runs out, you fall
 - On a platform, **A** and **D** walk around the whole tree, and **W** picks another hold
