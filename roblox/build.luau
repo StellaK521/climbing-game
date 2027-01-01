@@ -14,9 +14,9 @@ local function load(path) return luau.load(luau.compile(fs.readFile(path)), { en
 
 local place = roblox.deserializePlace(fs.readFile(args[1]))
 local workspace_ = place:GetService("Workspace")
-load("src/server/Lobby.luau").build(workspace_, load("src/shared/Maps.luau").list)
+load("src/server/Lobby.luau").build(workspace_, load("src/shared/Maps.luau").list, load("src/shared/Catalog.luau"))
 local camera = roblox.Instance.new("Camera")
-camera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(0, 24, 72), roblox.Vector3.new(0, 6, -10))
+camera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(6, 13, 50), roblox.Vector3.new(-6, 9, -10))
 camera.Parent = workspace_
 workspace_.CurrentCamera = camera
 fs.writeFile(args[2], roblox.serializePlace(place))

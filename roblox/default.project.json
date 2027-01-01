@@ -16,7 +16,9 @@
         "EnvironmentSpecularScale": 0.4
       },
       "Sky": { "$className": "Sky", "$properties": { "StarCount": 5000 } },
-      "Atmosphere": { "$className": "Atmosphere" }
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.1, "Haze": 0.3 } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.35, "Size": 20, "Threshold": 1.6 } },
+      "Colours": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.06, "Saturation": 0.05 } }
     },
     "StarterPlayer": {
       "$properties": { "CameraMaxZoomDistance": 30 },

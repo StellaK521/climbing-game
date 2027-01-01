@@ -26,7 +26,7 @@ PhysicsService:CollisionGroupSetCollidable("Climber", "Climber", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Tree", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Edge", false)
 
-if not workspace:FindFirstChild("Lobby") then Lobby.build(workspace, Maps.list) end
+if not workspace:FindFirstChild("Lobby") then Lobby.build(workspace, Maps.list, Catalog) end
 World.build()
 
 -- Everyone on this server climbs the same maps. El Capitan is the same on every server

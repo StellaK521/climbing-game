@@ -9,7 +9,7 @@ local ITEMS = {
 	{ id = "top-white", slot = "top", name = "White tee", price = 120, make = "tee", color = hex("fbfaf5") },
 	{ id = "top-blue", slot = "top", name = "Cobalt tee", price = 180, make = "tee", color = hex("1f62d6") },
 	{ id = "top-keep", slot = "top", name = "Keep climbing tee", price = 240, make = "tee", color = hex("dd9a3a"), back = "KEEP\nCLIMBING" },
-	{ id = "top-bosses", slot = "top", name = "Girth Bosses tee", price = 240, make = "tee", color = hex("fbfaf5"), front = "GIRTH\nBOSSES", ink = hex("2b2b2b") },
+	{ id = "top-bosses", slot = "top", name = "Gurth Bosses tee", price = 240, make = "tee", color = hex("fbfaf5"), front = "GURTH\nBOSSES", ink = hex("2b2b2b") },
 	{ id = "top-mustard", slot = "top", name = "Mustard tank", price = 150, make = "tank", color = hex("a67f1c") },
 	{ id = "top-pink", slot = "top", name = "Pink racer tank", price = 160, make = "tank", color = hex("f3b3ba"), A = hex("4d1f2a") },
 	{ id = "top-murphy", slot = "top", name = "Gurthy Murphy top", price = 500, make = "long", color = hex("6c9a37"), front = "GURTHY\nMURPHY" },

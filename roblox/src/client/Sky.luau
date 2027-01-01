@@ -9,7 +9,7 @@ local rgb = Color3.fromRGB
 
 -- What the air is like at the bottom of each map
 local LOW = {
-	lobby = { clock = 14, density = 0.3, haze = 1.2, colour = rgb(210, 226, 210) },
+	lobby = { clock = 15, density = 0.1, haze = 0.3, colour = rgb(210, 226, 210) },
 	gym = { clock = 13, density = 0, haze = 0, colour = rgb(230, 230, 230) },
 	tree = { clock = 14, density = 0.34, haze = 1.6, colour = rgb(206, 224, 200) },
 	cliff = { clock = 15, density = 0.26, haze = 0.8, colour = rgb(206, 224, 244) },
@@ -46,6 +46,10 @@ function Sky.use(map)
 	if folder then folder:Destroy() end
 	folder = nil
 	LOW[if map then map.id else "lobby"].at = 0
+	-- Inside, the lamps and the windows make the light
+	local inside = not map or map.id == "gym"
+	Lighting.Ambient = if inside then rgb(128, 120, 110) else rgb(115, 115, 115)
+	Lighting.OutdoorAmbient = if inside then rgb(120, 118, 114) else rgb(128, 133, 140)
 	steps = { LOW[if map then map.id else "lobby"] }
 	-- The gym has a roof, and El Capitan is a real place without a way to space
 	if not map or map.id == "gym" or map.pitches then return end

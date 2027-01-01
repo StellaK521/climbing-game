@@ -164,8 +164,8 @@ local function copy(from, to)
 		if not database:GetClass(kid.ClassName) then continue end
 		local own = new(kid.ClassName)
 		own.Name = kid.Name
-		if kid:IsA("Part") then
-			for _, name in { "Size", "CFrame", "Color", "Material", "Transparency", "Shape" } do own[name] = (kid :: any)[name] end
+		if kid:IsA("Part") or kid:IsA("WedgePart") then
+			for _, name in { "Size", "CFrame", "Color", "Material", "Transparency", "Shape" } do if name == "Shape" and not kid:IsA("Part") then continue end own[name] = (kid :: any)[name] end
 			for name, value in kid:GetAttributes() do own:SetAttribute(name, value) end
 		end
 		if kid:IsA("LuaSourceContainer") then sources[own] = kid.Source end

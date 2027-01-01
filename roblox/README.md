@@ -1,6 +1,6 @@
 # Dyno Dash for Roblox
 
-The game for Roblox, separate from the browser game: nothing there changes. You start in a lobby and walk into the teleport of a map: the training gym, the giant tree, the goat cliff, the Shark cliff, the snowy mountain or El Capitan. The shop in the lobby has clothes and the three upgrades.
+The game for Roblox, separate from the browser game: nothing there changes. You start in the climbing gym of the browser game and walk through the doorway of a map: the training gym, the giant tree, the goat cliff, the Shark cliff, the snowy mountain or El Capitan. The climbing shop there has clothes and the three upgrades.
 
 **To play:** download [dyno-dash.rbxl](dyno-dash.rbxl), double-click it so that it opens in Roblox Studio, and press **F5**.
 

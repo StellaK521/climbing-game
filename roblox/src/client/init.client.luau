@@ -902,7 +902,7 @@ local touch = UserInputService.TouchEnabled
 local function helpWords(): string
 	if not map then
 		if os.clock() < (me.tellUntil or 0) then return me.tell end
-		return if Shop.isOpen then "" else "Walk into a teleport to go to a map. The shop is on the left"
+		return if Shop.isOpen then "" else "Walk through a doorway to go to a map. The climbing shop is on the left"
 	end
 	if me.duel then return if touch then "Tap STOP when the arrow is on the red" else "Press SPACE when the arrow is on the red" end
 	if me.gull then return "Click the seagull!" end
