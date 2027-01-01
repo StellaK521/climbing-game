@@ -27,7 +27,10 @@
       "Remotes": {
         "$className": "Folder",
         "TakeCoin": { "$className": "RemoteEvent" },
-        "Pose": { "$className": "RemoteEvent" }
+        "Pose": { "$className": "RemoteEvent" },
+        "Go": { "$className": "RemoteEvent" },
+        "Bonus": { "$className": "RemoteEvent" },
+        "Shop": { "$className": "RemoteFunction" }
       }
     },
     "ServerScriptService": { "Server": { "$path": "src/server" } }

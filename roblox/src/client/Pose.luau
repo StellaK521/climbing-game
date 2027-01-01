@@ -4,9 +4,7 @@
 -- fit. It turns the joints itself: that works with the old joints (Motor6D) and with the new ones (AnimationConstraint).
 
 local RunService = game:GetService("RunService")
-local Settings = require(game:GetService("ReplicatedStorage").Shared.Settings)
-
-local R = Settings.trunkRadius
+local Maps = require(game:GetService("ReplicatedStorage").Shared.Maps)
 
 local Pose = {}
 Pose.__index = Pose
@@ -26,13 +24,6 @@ local function smooth(t: number): number
 	return t * t * (3 - 2 * t)
 end
 local function ease(speed: number, dt: number): number return 1 - math.exp(-speed * dt) end
-
--- Somewhere on the bark: as high as "spot", and this far out
-local function onBark(spot: Vector3, out: number): Vector3
-	local flat = Vector3.new(spot.X, 0, spot.Z)
-	return (if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis) * (R + out) + Vector3.new(0, spot.Y, 0)
-end
-Pose.onBark = onBark
 
 -- ---------- Joints ----------
 
@@ -119,7 +110,7 @@ function Pose.new(character: Model)
 	local root = character:WaitForChild("HumanoidRootPart", 20) :: BasePart?
 	if not humanoid or not root then return nil end
 	local self = setmetatable({
-		character = character, root = root, humanoid = humanoid, joints = {}, ready = false, mode = "none", time = 0, modeTime = 0,
+		character = character, root = root, humanoid = humanoid, joints = {}, ready = false, mode = "none", time = 0, modeTime = 0, map = Maps.byId.tree,
 		arm = 2.2, leg = 2.4, shoulder = Vector3.new(1, 0.8, 0), hip = Vector3.new(0.5, -1, 0), -- sizes of a normal body, in studs
 		goals = { [-1] = Vector3.zero, [1] = Vector3.zero }, hands = {}, feet = {}, bendX = 0, bendY = 0, bendZ = 0,
 	}, Pose)
@@ -177,7 +168,7 @@ end
 function Pose:handSpot(side: number, shoulder: Vector3, body: CFrame): Vector3
 	local goal = self.goals[side]
 	if (goal - shoulder).Magnitude <= self.arm * 1.12 then return goal end
-	return onBark(shoulder + Vector3.new(0, self.arm * 0.62, 0) + body.RightVector * side * 0.2, 0.3)
+	return self.map:onWall(shoulder + Vector3.new(0, self.arm * 0.62, 0) + body.RightVector * side * 0.2, 0.3)
 end
 
 -- Steps up the bark. Only one foot moves at a time, and it lifts off on the way
@@ -185,7 +176,7 @@ function Pose:stepFeet(body: CFrame, dt: number)
 	for _, side in { -1, 1 } do
 		local hip = body * (self.hip * Vector3.new(side, 1, 1))
 		-- One foot stands higher than the other
-		local best = onBark(hip + body.RightVector * side * 0.55 - Vector3.new(0, self.leg * (0.74 - side * (self.high or 1) * 0.1), 0), 0.35)
+		local best = self.map:onWall(hip + body.RightVector * side * 0.55 - Vector3.new(0, self.leg * (0.74 - side * (self.high or 1) * 0.1), 0), 0.35)
 		local foot = self.feet[side]
 		if not foot then
 			foot = { at = best, from = best, to = best, t = 1 }
@@ -199,7 +190,7 @@ function Pose:stepFeet(body: CFrame, dt: number)
 				self.high = side
 				foot.from, foot.t = foot.at, 0
 				-- A bit further than needed, because the body is still moving
-				foot.to = onBark(best + (best - foot.at) * 0.35, 0.35)
+				foot.to = self.map:onWall(best + (best - foot.at) * 0.35, 0.35)
 			end
 		end
 		if foot.t < 1 then
@@ -207,7 +198,7 @@ function Pose:stepFeet(body: CFrame, dt: number)
 			if (foot.to - hip).Magnitude > self.leg * 1.05 then foot.to = foot.to:Lerp(best, ease(14, dt)) end
 			local t = smooth(foot.t)
 			local spot = foot.from:Lerp(foot.to, t) - body.LookVector * math.sin(foot.t * math.pi) * 0.45
-			foot.at = if Vector3.new(spot.X, 0, spot.Z).Magnitude < R + 0.35 then onBark(spot, 0.35) else spot
+			foot.at = if self.map:flat(spot).Magnitude < self.map.radius + 0.35 then self.map:onWall(spot, 0.35) else spot
 		end
 	end
 end
@@ -359,6 +350,7 @@ function Pose.watchOthers()
 		local pose = poses[player]
 		if not pose then return end
 		pose.lead = lead
+		pose.map = Maps.byId[player:GetAttribute("Map")] or pose.map
 		pose:set(mode, left, right)
 	end)
 	RunService.PreSimulation:Connect(function(dt)

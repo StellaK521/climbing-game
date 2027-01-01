@@ -3,7 +3,6 @@
 
 return {
 	studsPerMetre = 1.2,
-	trunkRadius = 10,
 
 	-- Strength (0 to 100). With less strength you get less time on each hold, and with none left you fall
 	maxStrength = 75,
@@ -42,6 +41,38 @@ return {
 	platformGapStart = 24,
 	platformGapEnd = 42,
 	platformWidth = 7,
+	ledgeWidth = 5,
+
+	-- El Capitan. The grade of each pitch says how hard it is
+	capHoldLeast = 0.5, -- on the hardest pitch a hold lasts only this part of the time
+	capCost = 0.6, -- and moves cost this much more there
+	capLine = 1.6, -- how much faster the aim line is, on the easiest pitch
+	capLineHard = 2.2, -- and on the hardest
+
+	-- Goats: stop the arrow on the red to knock one off
+	goatsFromMetres = 9,
+	goatSeconds = 0.75, -- the arrow goes from one side to the other in this time
+	goatRed = 0.13, -- how big the red part is
+	goatPasses = 4, -- the goat kicks after the arrow has gone across this many times
+	goatCoins = 5,
+
+	-- Seagulls
+	gullsFromMetres = 8,
+	gullEvery = 14, -- seconds of hanging between them
+	gullSeconds = 2.6, -- seconds until one reaches you
+	gullSecondsLeast = 1.8, -- and at 200 metres
+	gullCoins = 5,
+
+	-- The cold on the snowy mountain
+	warmSeconds = 80, -- seconds from warm to frozen
+	warmAgainSeconds = 4, -- beside a campfire
+
+	-- What upgrades do. Prices are in Catalog
+	chalkPerStep = 0.022, -- moves cost this much less, for each step
+	shoesPerStep = 0.04, -- holds last this much longer, for each step
+	strengthPerTier = 12.5, -- a bigger strength bar
+	dynoPerTier = 0.4, -- and dynos to big holds go this many studs further
+	restPerTier = 2.5, -- and you rest faster
 
 	-- The sky, in metres
 	cloudMetres = 200,

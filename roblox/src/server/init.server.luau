@@ -1,34 +1,48 @@
--- The server: the world around the tree, everyone's height and coins, and saving them.
+-- The server: the land around the maps, everyone's height and coins, the shop, and saving.
 
 local DataStoreService = game:GetService("DataStoreService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Maps = require(ReplicatedStorage.Shared.Maps)
 local Settings = require(ReplicatedStorage.Shared.Settings)
 local TreePlan = require(ReplicatedStorage.Shared.TreePlan)
+local Lobby = require(script.Lobby)
+local Outfit = require(script.Outfit)
 local World = require(script.World)
 local Remotes = ReplicatedStorage.Remotes
 
+-- In Studio everyone gets coins, to try the shop and the snowy mountain. In the real game this does nothing
+local TEST_COINS = 5000
+
 -- Players go through each other, and a climber goes through the tree: the game decides where a climber is
-for _, name in { "Tree", "Players", "Climber" } do PhysicsService:RegisterCollisionGroup(name) end
+for _, name in { "Tree", "Players", "Climber", "Edge" } do PhysicsService:RegisterCollisionGroup(name) end
 PhysicsService:CollisionGroupSetCollidable("Players", "Players", false)
 PhysicsService:CollisionGroupSetCollidable("Players", "Climber", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Climber", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Tree", false)
+PhysicsService:CollisionGroupSetCollidable("Climber", "Edge", false)
 
+if not workspace:FindFirstChild("Lobby") then Lobby.build(workspace, Maps.list) end
 World.build()
 
--- Everyone on this server climbs the same tree
-local seed = Random.new():NextInteger(1, 1e9)
+-- Everyone on this server climbs the same maps. El Capitan is the same on every server
+local seed = Random.new():NextInteger(1, 1e8)
 workspace:SetAttribute("TreeSeed", seed)
-local plan = TreePlan.new(seed)
-local coinsById = {}
-local function findCoin(id: number, highest: number)
-	while plan.top < highest do
-		for _, coin in plan:addSection().coins do coinsById[coin.id] = coin end
+local plans = {}
+local function findCoin(map, id: number, highest: number)
+	local own = plans[map.id]
+	if not own then
+		own = { plan = TreePlan.new(if map.pitches then 1 else seed + map.x, map), coins = {} }
+		plans[map.id] = own
 	end
-	return coinsById[id]
+	while own.plan.top < highest do
+		for _, coin in own.plan:addSection().coins do own.coins[coin.id] = coin end
+	end
+	return own.coins[id]
 end
 
 -- ---------- Saving ----------
@@ -39,38 +53,50 @@ pcall(function() store = DataStoreService:GetDataStore("DynoDash1") end)
 
 -- "fine" is false when saved progress could not be read. Then nothing is saved either, so that it is not lost
 local function load(player: Player)
-	if not store then return { best = 0, coins = 0 }, false end
+	if not store then return {}, false end
 	for try = 1, 3 do
 		local fine, data = pcall(function() return store:GetAsync("player" .. player.UserId) end)
-		if fine then return { best = data and data.best or 0, coins = data and data.coins or 0 }, true end
+		if fine then return data or {}, true end
 		if try < 3 then task.wait(try) end
 	end
-	return { best = 0, coins = 0 }, false
+	return {}, false
 end
 
 local runs = {} -- for each player: what they have done since they left the ground
 
+-- Everything that is kept for a player, from the attributes that the shop and the climb use too
+local function collect(player: Player, run)
+	local data = { coins = run.coins.Value, best = {}, owned = {}, wearing = {}, upgrades = {} }
+	for _, map in Maps.list do data.best[map.id] = player:GetAttribute("Best_" .. map.id) or 0 end
+	for _, item in Catalog.items do
+		if player:GetAttribute("Own_" .. item.id) then table.insert(data.owned, item.id) end
+	end
+	for _, slot in Catalog.slots do data.wearing[slot[1]] = player:GetAttribute("Wear_" .. slot[1]) end
+	for _, upgrade in Catalog.upgrades do data.upgrades[upgrade.id] = player:GetAttribute(upgrade.id) or 0 end
+	return data
+end
+
 local function save(player: Player)
 	local run = runs[player]
-	if not (run and run.canSave) then return end
-	local best, coins = run.best.Value, run.coins.Value
-	if run.saved == best .. "/" .. coins then return end
-	local fine, problem = pcall(function()
-		store:UpdateAsync("player" .. player.UserId, function(old)
-			return { best = math.max(best, old and old.best or 0), coins = coins }
-		end)
-	end)
-	if fine then run.saved = best .. "/" .. coins else warn("Could not save", player.Name, problem) end
+	if not (run and run.canSave and run.changed) then return end
+	run.changed = false
+	local data = collect(player, run)
+	local fine, problem = pcall(function() store:UpdateAsync("player" .. player.UserId, function() return data end) end)
+	if not fine then
+		run.changed = true
+		warn("Could not save", player.Name, problem)
+	end
 end
 
 -- ---------- Players ----------
 
-local function onCharacter(character: Model)
+local function onCharacter(player: Player, character: Model)
 	local function group(part)
 		if part:IsA("BasePart") then part.CollisionGroup = "Players" end
 	end
 	character.DescendantAdded:Connect(group)
 	for _, part in character:GetDescendants() do group(part) end
+	if player:HasAppearanceLoaded() then Outfit.apply(player) end
 end
 
 local function onPlayer(player: Player)
@@ -83,16 +109,30 @@ local function onPlayer(player: Player)
 		value.Parent = stats
 		return value
 	end
-	local run = { best = stat("Best"), coins = stat("Coins"), high = 0, taken = {}, poses = 0 }
+	local run = { best = stat("Best"), coins = stat("Coins"), map = nil, high = 0, taken = {}, poses = 0, bonusAt = 0 }
 	runs[player] = run
-	player.CharacterAdded:Connect(onCharacter)
-	if player.Character then onCharacter(player.Character) end
+	player:SetAttribute("Map", "lobby")
+	player.CharacterAdded:Connect(function(character) onCharacter(player, character) end)
+	player.CharacterAppearanceLoaded:Connect(function() Outfit.apply(player) end)
+	if player.Character then onCharacter(player, player.Character) end
+
 	local data, fine = load(player)
+	if not player.Parent then return end
+	if type(data.best) ~= "table" then data.best = { tree = data.best } end
+	for _, map in Maps.list do
+		local best = math.max(data.best[map.id] or 0, player:GetAttribute("Best_" .. map.id) or 0)
+		player:SetAttribute("Best_" .. map.id, best)
+		run.best.Value = math.max(run.best.Value, best)
+	end
+	for _, id in data.owned or {} do player:SetAttribute("Own_" .. id, true) end
+	for slot, id in data.wearing or {} do player:SetAttribute("Wear_" .. slot, id) end
+	for _, upgrade in Catalog.upgrades do player:SetAttribute(upgrade.id, data.upgrades and data.upgrades[upgrade.id] or 0) end
 	-- Add, because coins may have been collected while this was loading
-	run.best.Value = math.max(run.best.Value, data.best)
-	run.coins.Value += data.coins
-	run.canSave = fine
+	run.coins.Value += data.coins or 0
+	if RunService:IsStudio() then run.coins.Value = math.max(run.coins.Value, TEST_COINS) end
+	run.canSave, run.ready = fine, true
 	stats.Parent = player
+	Outfit.apply(player)
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -123,6 +163,22 @@ end)
 local function rootOf(player: Player): BasePart?
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
+local function give(run, coins: number)
+	run.coins.Value += coins
+	run.changed = true
+end
+
+-- Through a teleport. The player's own computer moves the character, because it also makes the map
+Remotes.Go.OnServerEvent:Connect(function(player, id)
+	local run = runs[player]
+	if not run or (id ~= "lobby" and not Maps.byId[id]) then return end
+	if id == "snow" and Catalog.missingForSnow(function(slot) return player:GetAttribute("Wear_" .. slot) end) then return end
+	local dress = (id == "snow") ~= (player:GetAttribute("Map") == "snow") -- snow boots are only for the snow
+	player:SetAttribute("Map", id)
+	run.map, run.high = Maps.byId[id], 0
+	table.clear(run.taken)
+	if dress then Outfit.apply(player) end
+end)
 
 -- Heights are measured here and not on the player's computer, and nobody goes up faster than a good climber can,
 -- so cheating is harder
@@ -135,15 +191,20 @@ task.spawn(function()
 		local dt = now - before
 		before = now
 		for player, run in runs do
-			local root = rootOf(player)
-			if not root then continue end
+			local root, map = rootOf(player), run.map
+			if not root or not map or map:flat(root.Position).Magnitude > 250 then continue end
 			local h = root.Position.Y - 3
 			if h < 4 then
 				if run.high > 8 then table.clear(run.taken) end -- back on the ground: the coins are back too
 				run.high = math.max(h, 0)
 			else
 				run.high = math.max(run.high, math.min(h, run.high + FASTEST * dt))
-				run.best.Value = math.max(run.best.Value, math.floor(run.high / Settings.studsPerMetre))
+				local metres, name = math.floor(run.high / Settings.studsPerMetre), "Best_" .. map.id
+				if metres > (player:GetAttribute(name) or 0) then
+					player:SetAttribute(name, metres)
+					run.best.Value = math.max(run.best.Value, metres)
+					run.changed = true
+				end
 			end
 		end
 	end
@@ -151,14 +212,71 @@ end)
 
 Remotes.TakeCoin.OnServerEvent:Connect(function(player, id)
 	local run, root = runs[player], rootOf(player)
-	if not run or not root or type(id) ~= "number" or run.taken[id] then return end
-	local coin = findCoin(id, run.high + 60)
+	if not run or not root or not run.map or type(id) ~= "number" or run.taken[id] then return end
+	local coin = findCoin(run.map, id, run.high + 60)
 	if not coin or coin.h > run.high + 15 then return end
-	local place = TreePlan.place(coin.a, coin.h, Settings.trunkRadius + coin.out)
+	local place = run.map:place(coin.a, coin.h, run.map.radius + coin.out)
 	if (place - root.Position).Magnitude > 20 then return end
 	run.taken[id] = true
-	run.coins.Value += 1
+	give(run, Maps.coinWorth(run.map, id))
 end)
+
+-- Coins for a goat, a seagull, or the top of El Capitan. Not more often than they can happen
+Remotes.Bonus.OnServerEvent:Connect(function(player, what)
+	local run = runs[player]
+	if not run or not run.map then return end
+	local now = os.clock()
+	if what == "summit" and run.map.topCoins then
+		if run.high < 895 * Settings.studsPerMetre or run.taken.summit then return end
+		run.taken.summit = true
+		give(run, run.map.topCoins)
+	elseif now > run.bonusAt and run.high > 8 and ((what == "goat" and run.map.goats) or (what == "gull" and run.map.gulls)) then
+		run.bonusAt = now + 3
+		give(run, if what == "goat" then Settings.goatCoins else Settings.gullCoins)
+	end
+end)
+
+-- ---------- The shop ----------
+
+local function pay(run, price: number): boolean
+	if run.coins.Value < price then return false end
+	run.coins.Value -= price
+	run.changed = true
+	return true
+end
+
+Remotes.Shop.OnServerInvoke = function(player, what, id)
+	local run = runs[player]
+	if not run or not run.ready then return false, "One moment..." end
+	if what == "wear" then
+		local item = Catalog.byId[id]
+		if not item then return false, "" end
+		local words = nil
+		if not player:GetAttribute("Own_" .. id) then
+			if not pay(run, item.price) then return false, "You need " .. item.price - run.coins.Value .. " more coins" end
+			player:SetAttribute("Own_" .. id, true)
+			words = "You bought the " .. item.name .. "!"
+		end
+		local slot = "Wear_" .. item.slot
+		player:SetAttribute(slot, if player:GetAttribute(slot) == id and not words then nil else id)
+		run.changed = true
+		Outfit.apply(player)
+		return true, words
+	elseif what == "upgrade" then
+		local prices = Catalog.prices[id]
+		if not prices then return false, "" end
+		local level = player:GetAttribute(id) or 0
+		local price = prices[level + 1]
+		if not price then return false, "You have it all!" end
+		if not pay(run, price) then return false, "You need " .. price - run.coins.Value .. " more coins" end
+		player:SetAttribute(id, level + 1)
+		Outfit.apply(player)
+		return true, nil
+	end
+	return false, ""
+end
+
+-- ---------- Showing the climbers to each other ----------
 
 -- Passes on where a climber's hands are, so that the others see them climb
 local function isPlace(v) return typeof(v) == "Vector3" and v.Magnitude < 1e5 end -- this is false for "not a number" too

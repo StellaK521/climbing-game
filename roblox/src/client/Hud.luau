@@ -51,6 +51,15 @@ local fill = make("Frame", bar, { Size = UDim2.fromScale(1, 1), BackgroundColor3
 make("UICorner", fill, { CornerRadius = UDim.new(1, 0) })
 make("TextLabel", bar, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = FONT, TextSize = 15, TextColor3 = WHITE, Text = "STRENGTH" })
 
+-- Warmth, only on the snowy mountain
+local cold = bar:Clone()
+cold.Position = UDim2.new(0.5, 0, 1, -64)
+cold.Visible = false
+cold.Parent = gui
+local coldFill, coldText = cold:FindFirstChildOfClass("Frame"), cold:FindFirstChildOfClass("TextLabel")
+coldFill.BackgroundColor3 = rgb(255, 150, 60)
+coldText.Text = "WARMTH"
+
 local sides = {}
 for i, turn in { 0, 180 } do
 	sides[i] = make("Frame", gui, { Size = UDim2.fromScale(0.16, 1), Position = UDim2.fromScale(if i == 1 then 0 else 0.84, 0), BackgroundColor3 = RED, BorderSizePixel = 0, ZIndex = 0, Visible = false })
@@ -64,6 +73,29 @@ Hud.button = make("TextButton", gui, {
 })
 make("UICorner", Hud.button, { CornerRadius = UDim.new(1, 0) })
 make("UIStroke", Hud.button, { Thickness = 4, Color = rgb(52, 32, 18), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+-- Small buttons at the top: back to the lobby, and the shop
+local function topButton(text, colour)
+	local button = make("TextButton", gui, { Size = UDim2.fromOffset(120, 42), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 0, 64), Text = text, Font = FONT, TextSize = 22, TextColor3 = WHITE, BackgroundColor3 = colour, Visible = false })
+	make("UICorner", button, { CornerRadius = UDim.new(0, 12) })
+	make("UIStroke", button, { Thickness = 3, Color = rgb(52, 32, 18), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+	return button
+end
+Hud.lobby = topButton("LOBBY", rgb(94, 148, 58))
+Hud.shop = topButton("SHOP", rgb(226, 142, 40))
+
+-- The goat bar: an arrow goes from side to side, and has to be stopped on the red
+local duel = make("Frame", gui, { Size = UDim2.fromOffset(340, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundColor3 = rgb(250, 244, 230), BorderSizePixel = 0, Visible = false })
+make("UICorner", duel, { CornerRadius = UDim.new(0, 10) })
+make("UIStroke", duel, { Thickness = 4, Color = rgb(52, 32, 18) })
+local duelRed = make("Frame", duel, { Size = UDim2.fromScale(Settings.goatRed, 1), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = rgb(230, 50, 40), BorderSizePixel = 0 })
+local duelArrow = make("TextLabel", duel, { Size = UDim2.fromOffset(40, 40), AnchorPoint = Vector2.new(0.5, 1), BackgroundTransparency = 1, Font = FONT, Text = "\u{25BC}", TextSize = 38, TextColor3 = WHITE })
+make("UIStroke", duelArrow, { Thickness = 2.5, Color = rgb(52, 32, 18) })
+
+-- The ring to click when a seagull comes
+Hud.gull = make("TextButton", gui, { Size = UDim2.fromOffset(120, 120), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = "CLICK!", Font = FONT, TextSize = 24, TextColor3 = WHITE, Visible = false })
+make("UICorner", Hud.gull, { CornerRadius = UDim.new(1, 0) })
+make("UIStroke", Hud.gull, { Thickness = 6, Color = RED, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
 
 local options = {}
 for i = 1, 24 do options[i] = ring(22, 2) end
@@ -94,15 +126,51 @@ local function put(frame, place: Vector3?, studs: number?)
 	end
 end
 
-function Hud.numbers(metres: number, best: number, coinCount: number, strength: number)
-	height.Text = metres .. " m"
-	coins.Text = "Coins " .. coinCount .. "   Best " .. best .. " m"
+-- metres: nil in the lobby, where there is nothing to climb
+function Hud.numbers(metres: number?, best: number, coinCount: number, strength: number)
+	height.Visible, bar.Visible = metres ~= nil, metres ~= nil
+	height.Text = (metres or 0) .. " m"
+	coins.Text = "Coins " .. coinCount .. (if metres then "   Best " .. best .. " m" else "")
 	fill.Size = UDim2.fromScale(strength, 1)
 	fill.BackgroundColor3 = if strength > 0.5 then GREEN elseif strength > 0.25 then ORANGE else RED
 end
 
-function Hud.danger(on: boolean)
-	for _, side in sides do side.Visible = on end
+function Hud.danger(on: boolean, freezing: boolean?)
+	for _, side in sides do
+		side.Visible = on or freezing == true
+		side.BackgroundColor3 = if on then RED else rgb(90, 180, 255)
+	end
+end
+
+-- How warm you are, from 0 to 1, or nil where it is not cold
+function Hud.warmth(warm: number?)
+	cold.Visible = warm ~= nil
+	coldFill.Size = UDim2.fromScale(math.clamp(warm or 0, 0, 1), 1)
+	coldFill.BackgroundColor3 = if (warm or 0) > 0.35 then rgb(255, 150, 60) else rgb(90, 180, 255)
+end
+
+-- arrow and red: places on the bar, from 0 to 1. Nothing hides it
+function Hud.duel(arrow: number?, red: number?)
+	duel.Visible = arrow ~= nil
+	if not arrow then return end
+	duelArrow.Position = UDim2.fromScale(arrow, -0.05)
+	duelRed.Position = UDim2.fromScale(red or 0.5, 0)
+end
+
+-- The ring for the seagull gets smaller while it comes closer
+function Hud.gullAt(place: Vector3?, left: number?)
+	put(Hud.gull, place)
+	local size = 84 + 90 * (left or 0)
+	Hud.gull.Size = UDim2.fromOffset(size, size)
+end
+
+-- Black for a moment, while you go to another map
+local curtain = make("Frame", gui, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = rgb(20, 14, 10), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 20 })
+local dark = 0
+Hud.dark = false
+function Hud.step(dt: number)
+	dark = math.clamp(dark + (if Hud.dark then dt else -dt) / 0.25, 0, 1)
+	curtain.BackgroundTransparency = 1 - dark
 end
 
 function Hud.help(words: string) help.Text = words end

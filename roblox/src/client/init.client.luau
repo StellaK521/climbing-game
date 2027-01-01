@@ -4,7 +4,9 @@
 --       "hold"   hanging from a hold
 --       "move"   on the way to the next hold (a reach or a dyno), or onto a platform
 --       "fall"   falling, and lying on the ground for a moment
---       "gone"   there is no character right now
+--       "gone"   there is no character right now, or it is on the way to another map
+--
+-- "map" is the map you are on. In the lobby there is none
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
@@ -14,20 +16,24 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Settings"))
+local Catalog = require(ReplicatedStorage.Shared:WaitForChild("Catalog"))
+local Maps = require(ReplicatedStorage.Shared:WaitForChild("Maps"))
 local TreePlan = require(ReplicatedStorage.Shared:WaitForChild("TreePlan"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Creatures = require(script:WaitForChild("Creatures"))
 local Hud = require(script:WaitForChild("Hud"))
 local Pose = require(script:WaitForChild("Pose"))
+local Shop = require(script:WaitForChild("Shop"))
 local Sky = require(script:WaitForChild("Sky"))
 local TreeModel = require(script:WaitForChild("TreeModel"))
 
 local player = Players.LocalPlayer
-local R = Settings.trunkRadius
 local METRE = Settings.studsPerMetre
-local turn, place = TreePlan.turn, TreePlan.place
+local turn = TreePlan.turn
 
 while not workspace:GetAttribute("TreeSeed") do workspace:GetAttributeChangedSignal("TreeSeed"):Wait() end
-local plan = TreePlan.new(workspace:GetAttribute("TreeSeed"))
+local map: any, plan: any, R: number = nil, nil, 10
+local function place(a: number, h: number, rad: number): Vector3 return map:place(a, h, rad) end
 
 local me = {
 	mode = "gone",
@@ -45,10 +51,19 @@ local me = {
 	high = 0, -- the highest height of this climb, in studs
 	moves = 0,
 	fallTime = 0,
+	warm = 1, -- on the snowy mountain: 0 is frozen
+	duel = nil :: any, -- with a goat
+	gull = nil :: any, gullIn = 0,
+	rest = nil :: any, -- where you last stood on a platform
+	introUntil = 0,
 }
 local pose: any, root: any, humanoid: any, character: any = nil, nil, nil, nil
 local held = {} -- direction keys that are down
-local camera = { a = 0, h = 0, rad = R }
+local camera = { a = 0, h = 0, rad = 0 }
+
+-- What the upgrades give
+local function level(upgrade: string): number return player:GetAttribute(upgrade) or 0 end
+local function maxStrength(): number return Settings.maxStrength + Settings.strengthPerTier * level("Strength") end
 
 local function smooth(t: number): number
 	t = math.clamp(t, 0, 1)
@@ -72,7 +87,7 @@ local function feetHeight(): number
 end
 
 local function handPlace(p): Vector3
-	return place(p.a, p.h, R + TreePlan.OUT[p.kind])
+	return place(p.a, p.h, R + TreePlan.outOf(p))
 end
 
 -- ---------- How the body moves ----------
@@ -81,7 +96,7 @@ end
 local body = { p = Vector3.zero, v = Vector3.zero, roll = 0, rollV = 0, out = 0 }
 
 local function bodyFrame(): CFrame
-	return CFrame.lookAt(body.p, Vector3.new(0, body.p.Y, 0)) * CFrame.Angles(0, 0, body.roll)
+	return CFrame.lookAt(body.p, map:middle(body.p.Y)) * CFrame.Angles(0, 0, body.roll)
 end
 
 -- Starts from where the character is now
@@ -91,6 +106,7 @@ end
 
 -- To the right of somebody who looks at the trunk from this angle
 local function rightOf(a: number): Vector3 return Vector3.new(math.cos(a), 0, -math.sin(a)) end
+local function awayFrom(a: number): Vector3 return Vector3.new(math.sin(a), 0, math.cos(a)) end
 
 local function spring(goal: Vector3, stiff: number, damp: number, dt: number)
 	-- In small steps, or a slow computer would make it jump
@@ -100,13 +116,12 @@ local function spring(goal: Vector3, stiff: number, damp: number, dt: number)
 		body.p += body.v * (dt / steps)
 	end
 	-- Never into the trunk
-	local flat = Vector3.new(body.p.X, 0, body.p.Z)
-	if flat.Magnitude < R + 1.05 then body.p = flat.Unit * (R + 1.05) + Vector3.new(0, body.p.Y, 0) end
+	if map:flat(body.p).Magnitude < R + 1.05 then body.p = map:onWall(body.p, 1.05) end
 end
 
 -- The hips come after the shoulders, so the body leans when it moves to the side
 local function leanBody(lean: number, dt: number)
-	local want = math.clamp(lean - body.v:Dot(rightOf(math.atan2(body.p.X, body.p.Z))) * 0.045, -0.7, 0.7)
+	local want = math.clamp(lean - body.v:Dot(rightOf(map:angle(body.p))) * 0.045, -0.7, 0.7)
 	local steps = math.ceil(dt / 0.01)
 	for _ = 1, steps do
 		body.rollV += ((want - body.roll) * 90 - body.rollV * 11) * (dt / steps)
@@ -126,14 +141,14 @@ end
 
 -- Where the body hangs below a hold: one shoulder is under the hand, and the arm is almost straight
 local function hangPlace(p, hand: number, aside: number): Vector3
-	local out = R + 1.45 + math.max(0, TreePlan.OUT[p.kind] - 0.75)
+	local out = R + 1.45 + math.max(0, TreePlan.outOf(p) - 0.75)
 	return place(p.a - hand * aside / R, p.h - pose.shoulder.Y - pose.arm * 0.9, out)
 end
 
 -- The closest the body has to come, from "start", for this hand to get to a place
 local function reachPlace(spot: Vector3, hand: number, start: Vector3): Vector3
 	-- The shoulder comes below the hand, and the body goes up just as far as the arm needs
-	local a = math.atan2(start.X, start.Z)
+	local a = map:angle(start)
 	local right = rightOf(a)
 	local offset = right * hand * pose.shoulder.X + Vector3.new(0, pose.shoulder.Y, 0)
 	local goal = start + right * (spot - start - offset):Dot(right) * 0.85
@@ -142,12 +157,12 @@ local function reachPlace(spot: Vector3, hand: number, start: Vector3): Vector3
 	local beside = Vector3.new(way.X, 0, way.Z).Magnitude
 	local below = math.sqrt(math.max(0.04, long * long - math.min(beside, long * 0.95) ^ 2))
 	if way.Y > below then goal += Vector3.new(0, way.Y - below, 0) end
-	return Pose.onBark(goal, 1.4)
+	return map:onWall(goal, 1.4)
 end
 
 local function standFrame(a: number, deckH: number): CFrame
 	local spot = place(a, deckH + standHeight() + 0.1, R + 3.4)
-	return CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0))
+	return CFrame.lookAt(spot, map:middle(spot.Y))
 end
 
 local function showPose(mode: string, lead: number?)
@@ -164,7 +179,7 @@ local function takeOver()
 	setGroup("Climber")
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 	local look = workspace.CurrentCamera.CFrame.Position
-	camera.a, camera.h, camera.rad = math.atan2(look.X, look.Z), look.Y, math.max(Vector3.new(look.X, 0, look.Z).Magnitude, R + 6)
+	camera.a, camera.h, camera.rad = map:angle(look), look.Y, math.max(map:flat(look).Magnitude, R + 6)
 	GuiService.TouchControlsEnabled = false
 end
 
@@ -179,6 +194,11 @@ local function giveBack()
 	showPose("none")
 	me.mode, me.at, me.target, me.move, me.aim = "foot", nil, nil, nil, nil
 	me.holdLeft = 1
+	me.duel = nil
+	if map then
+		local deck = plan:deckBelow(feetHeight() + 1.5, map:angle(root.Position))
+		me.rest = if deck.ground then nil else { a = map:angle(root.Position), h = deck.h }
+	end
 end
 
 -- ---------- Choosing a hold ----------
@@ -202,7 +222,7 @@ local function pickTarget(pressed: boolean)
 		local way = Vector2.new(turn(me.at.a, p.a) * R, p.h - me.at.h)
 		local off = math.acos(math.clamp(way.Unit:Dot(wanted), -1, 1))
 		if off < 1.05 then
-			local hard = if TreePlan.isDyno(me.at, p) and (p.kind == "small" or p.kind == "vine") then 1.5 else 1
+			local hard = if plan:isDyno(me.at, p) and (p.kind == "small" or p.kind == "vine") then 1.5 else 1
 			table.insert(found, { p = p, cost = way.Magnitude * (1 + off * 1.3) * hard })
 		end
 	end
@@ -218,7 +238,7 @@ local function pickTarget(pressed: boolean)
 end
 
 local function suggestTarget()
-	me.options = plan:reachable(me.at)
+	me.options = plan:reachable(me.at, level("Strength") * Settings.dynoPerTier)
 	me.target = plan:suggest(me.at, me.options)
 	if me.mode == "hold" then pickTarget(false) end
 end
@@ -226,15 +246,20 @@ end
 -- The platform close below, if you can step down onto it from this hold
 local function floorBelow()
 	if me.mode ~= "hold" then return nil end
-	local deck = plan:deckBelow(me.at.h)
+	local deck = plan:deckBelow(me.at.h, me.at.a)
 	return if me.at.h - deck.h < 8 then deck else nil
 end
 
 local function stepDown(): boolean
 	local deck = floorBelow()
-	if not deck then return false end
+	if not deck or me.duel then return false end
 	me.aim = nil
-	me.move = { kind = "down", t = 0, seconds = 0.55, start = body.p, finish = standFrame(me.at.a, deck.h).Position }
+	local a = me.at.a
+	if deck.half then -- not past the end of a ledge
+		local most = deck.half - 1 / R
+		a = deck.a + math.clamp(turn(deck.a, a), -most, most)
+	end
+	me.move = { kind = "down", t = 0, seconds = 0.55, start = body.p, finish = standFrame(a, deck.h).Position }
 	me.mode = "move"
 	pose.reach, pose.dangle = nil, true
 	return true
@@ -243,9 +268,9 @@ end
 -- ---------- Aiming ----------
 
 local function startAim()
-	if me.aim or not me.target or not (me.mode == "hold" or me.mode == "foot") then return end
-	local distance = TreePlan.distance(me.at, me.target)
-	local dyno = TreePlan.isDyno(me.at, me.target)
+	if me.aim or me.duel or not me.target or not (me.mode == "hold" or me.mode == "foot") then return end
+	local distance = plan:distance(me.at, me.target)
+	local dyno = plan:isDyno(me.at, me.target)
 	-- Hands take turns. But for a hold to the side it is the hand on that side, or the arms would cross
 	local across = turn(me.at.a, me.target.a) * R
 	local right = if across > 0 then 1 else -1
@@ -268,14 +293,15 @@ local function updateAim(dt: number)
 	local u = if way.Magnitude > 0.01 then way.Unit else Vector2.new(0, 1)
 	local swing = Settings.aimSwing + aim.distance * Settings.aimSwingPerStud
 	local speed = Settings.aimSpeed + aim.distance * Settings.aimSpeedPerStud
+	if map.pitches then speed *= Settings.capLine + (Settings.capLineHard - Settings.capLine) * me.target.section.hard end
 	local EXTEND = Settings.aimExtendSeconds
 	aim.turn += (math.max(aim.t, EXTEND) - math.max(before, EXTEND)) * speed
 	local side, along = math.sin(aim.turn) * swing * aim.flip, math.sin(aim.turn * 2) * swing * 0.45
 	local grow = smooth(aim.t / EXTEND)
 	aim.x = (way.X + u.X * along - u.Y * side) * grow
 	aim.h = (way.Y + u.Y * along + u.X * side) * grow
-	local startOut = if me.at.floor then 1 else TreePlan.OUT[me.at.kind]
-	aim.out = startOut + (TreePlan.OUT[me.target.kind] - startOut) * grow
+	local startOut = if me.at.floor then 1 else TreePlan.outOf(me.at)
+	aim.out = startOut + (TreePlan.outOf(me.target) - startOut) * grow
 	aim.on = aim.t >= EXTEND and (Vector2.new(aim.x, aim.h) - way).Magnitude <= me.target.r
 	if aim.on then aim.lastOn = aim.t end
 end
@@ -289,7 +315,7 @@ local function letGo()
 		return
 	end
 	local caught = aim.on or (aim.lastOn > 0 and aim.t - aim.lastOn <= Settings.aimForgive)
-	me.strength = math.max(0, me.strength - (if aim.dyno then Settings.dynoCost else Settings.reachCost) * TreePlan.moveCost(me.at.h))
+	me.strength = math.max(0, me.strength - (if aim.dyno then Settings.dynoCost else Settings.reachCost) * plan:moveCost(me.at) * (1 - Settings.chalkPerStep * level("Chalk")))
 	me.moves += 1
 	local to, spot = me.target, aimPlace()
 	me.aim = nil
@@ -306,7 +332,7 @@ local function letGo()
 		seconds = if aim.dyno then 0.44 + aim.distance * 0.036 else 0.15, spot = spot, start = body.p, distance = aim.distance,
 	}
 	if aim.dyno then
-		me.move.finish = if caught then hangPlace(to, aim.hand, 0.5) else Pose.onBark(spot - Vector3.new(0, pose.arm + pose.shoulder.Y, 0), 1.9)
+		me.move.finish = if caught then hangPlace(to, aim.hand, 0.5) else map:onWall(spot - Vector3.new(0, pose.arm + pose.shoulder.Y, 0), 1.9)
 	end
 	me.mode = "move"
 	me.target = nil
@@ -317,36 +343,212 @@ end
 
 -- ---------- Falling ----------
 
-local freshTree -- see below
+local freshTree, updateLobby -- see below
 
 local function fall(reason: string)
+	if me.mode == "foot" then takeOver() end
 	me.mode, me.move, me.aim, me.target, me.options = "fall", nil, nil, nil, {}
-	me.fallTime, me.landed = 0, nil
+	me.fallTime, me.landed, me.duel = 0, nil, nil
 	pose.reach = nil
 	showPose("fall")
-	local out = Vector3.new(root.Position.X, 0, root.Position.Z).Unit
-	root.AssemblyLinearVelocity = out * 20 + Vector3.new(0, 8, 0)
+	local out = map:flat(root.Position).Unit
+	-- On the Shark cliff you always end up in the sea
+	local far = if map.id == "sea" then math.clamp((R + 24 - map:flat(root.Position).Magnitude) / math.sqrt(2 * (root.Position.Y + 6) / workspace.Gravity), 12, 60) else 20
+	root.AssemblyLinearVelocity = out * far + Vector3.new(0, 8, 0)
 	root.AssemblyAngularVelocity = out:Cross(Vector3.yAxis) * (if math.random() < 0.5 then -3 else 3)
 	Hud.say(reason, 2)
 end
 
+-- The body does not fall any more: an animal has it
+local function carry(at: CFrame, dt: number)
+	root.CFrame = at
+	root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.new(0, workspace.Gravity * dt / 2, 0), Vector3.zero
+end
+
+-- What happens after a fall, for each place. They get the seconds since then, and give true when it is over
+local AFTER = {}
+function AFTER.lie(t: number) return t > 1.5 end
+function AFTER.shark(t: number, dt: number)
+	local spot = me.spot
+	if not me.animal then me.animal = Creatures.shark(workspace, CFrame.new(spot - Vector3.new(0, 40, 0))) end
+	-- It comes straight up with an open mouth, closes it, and goes down again
+	local up = if t < 1 then -34 + 31 * smooth((t - 0.35) / 0.65) else -3 - 40 * smooth((t - 1.05) / 1)
+	local at = CFrame.new(spot.X, up, spot.Z) * CFrame.Angles(0, map:angle(spot), 0) * CFrame.Angles(math.pi / 2, 0, 0)
+	me.animal:move(at, Creatures.bite(if t < 0.85 then 1 else 1 - smooth((t - 0.85) / 0.2)))
+	local float = CFrame.new(spot.X, -2.4 + math.sin(t * 7) * 0.3, spot.Z) * root.CFrame.Rotation
+	carry(if t < 0.9 then float else CFrame.new(spot.X, math.min(-2.4, up + 4), spot.Z) * root.CFrame.Rotation, dt)
+	return t > 2.1
+end
+function AFTER.leopard(t: number, dt: number)
+	local spot = Vector3.new(me.spot.X, 0, me.spot.Z)
+	local right = rightOf(map:angle(spot))
+	if not me.animal then me.animal = Creatures.leopard(workspace, CFrame.new(spot + right * 40)) end
+	-- It runs to you, takes you in its mouth, and runs on
+	local along = if t < 1 then 40 - 36 * t elseif t < 1.35 then 4 else 4 - 32 * (t - 1.35)
+	local from = spot + right * along + Vector3.new(0, math.abs(math.sin(t * 16)) * (if t > 1 and t < 1.35 then 0 else 0.35), 0)
+	me.animal:move(CFrame.lookAt(from, from - right), Creatures.run(if t > 1 and t < 1.35 then 0 else t))
+	if t > 1.1 then carry(me.animal.at * CFrame.new(0, 1.5 + 0.9 * smooth((t - 1.1) / 0.25), -4) * CFrame.Angles(0, 0, math.pi / 2), dt) end
+	return t > 2.9
+end
+
+local function clearFall()
+	for _, name in { "animal", "ice" } do
+		if me[name] then (if name == "ice" then me[name].Destroy else me[name].destroy)(me[name]) end
+		me[name] = nil
+	end
+end
+
 local function updateFall(dt: number)
 	me.fallTime += dt
-	if not me.landed then
-		if (root.Position.Y < 4 and math.abs(root.AssemblyLinearVelocity.Y) < 15) or me.fallTime > 14 then
-			me.landed = me.fallTime
-			pose:set("none")
+	if me.ice then me.ice.CFrame = root.CFrame end
+	local y = root.Position.Y
+	if map.backToLedge and me.rest and not me.landed then
+		-- In the gym a fall is only a short one: back to the last platform
+		Hud.dark = me.fallTime > 0.7
+		if me.fallTime > 1 then
+			root.CFrame = standFrame(me.rest.a, me.rest.h)
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+			Hud.dark = false
+			me.strength = math.max(me.strength, maxStrength() * 0.5)
+			giveBack()
+		end
+	elseif not me.landed then
+		local wet = map.id == "sea" and y < -1
+		if wet or (y < 4 and math.abs(root.AssemblyLinearVelocity.Y) < 15) or me.fallTime > 14 then
+			me.landed, me.spot = me.fallTime, root.Position
+			me.after = if wet then "shark" elseif map.cold then "leopard" else "lie"
+			if me.after == "lie" then pose:set("none") end
 			Hud.say("You climbed " .. math.floor(me.high / METRE) .. " m. Try again!", 3.5)
 		end
-	elseif me.fallTime - me.landed > 1.5 then
-		-- Up again, beside the trunk
-		local a = math.atan2(root.Position.X, root.Position.Z)
-		local rad = math.clamp(Vector3.new(root.Position.X, 0, root.Position.Z).Magnitude, R + 7, 100)
-		local spot = place(a, standHeight() + 0.2, rad)
-		root.CFrame = CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0))
-		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-		freshTree()
-		giveBack()
+	else
+		local t = me.fallTime - me.landed
+		local done = AFTER[me.after](t, dt)
+		if me.after ~= "lie" then Hud.dark = t > (if me.after == "shark" then 1.8 else 2.6) end
+		if done then
+			-- Up again, beside the wall
+			clearFall()
+			Hud.dark = false
+			local spot = place(map:angle(root.Position), standHeight() + 0.2, math.clamp(map:flat(root.Position).Magnitude, R + 7, if map.id == "sea" then R + 8 else R + 60))
+			root.CFrame = CFrame.lookAt(spot, map:middle(spot.Y))
+			root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
+			freshTree()
+			giveBack()
+		end
+	end
+end
+
+-- ---------- Goats, seagulls and the cold ----------
+
+local function startDuel(p)
+	me.duel = { p = p, t = 0, red = 0.2 + math.random() * 0.6, goat = TreeModel.goats[p], start = TreeModel.goats[p] and TreeModel.goats[p].at }
+end
+
+local function stopArrow()
+	local duel = me.duel
+	if not duel or duel.over or duel.t < 0.25 then return end
+	duel.over, duel.t = if math.abs(duel.x - duel.red) <= Settings.goatRed / 2 then "won" else "lost", 0
+	if duel.over == "won" then
+		duel.p.goat = nil
+		Hud.say("You pushed the goat off! " .. Settings.goatCoins .. " coins", 2)
+		Remotes.Bonus:FireServer("goat")
+	end
+end
+
+local function updateDuel(dt: number)
+	local duel = me.duel
+	duel.t += dt
+	if not duel.over then
+		local pass = duel.t / Settings.goatSeconds
+		duel.x = math.abs((pass + 1) % 2 - 1)
+		if pass >= Settings.goatPasses then duel.over, duel.t = "lost", 0 end
+		if duel.goat then duel.goat:move(duel.start * CFrame.Angles(0, 0, math.sin(duel.t * 6) * 0.05)) end
+	elseif duel.over == "won" then
+		-- The goat jumps off
+		local t, at = duel.t, duel.start
+		if duel.goat then duel.goat:move(at * CFrame.new(t * 7, 5 * t - 60 * t * t, -t * 2) * CFrame.Angles(t * 5, 0, 0)) end
+		if t > 0.5 then
+			if duel.goat then duel.goat:destroy() end
+			TreeModel.goats[duel.p], me.duel = nil, nil
+			suggestTarget()
+		end
+	else
+		-- It turns around and kicks with its back legs
+		local t = duel.t
+		local kick = math.sin(math.clamp((t - 0.25) / 0.25, 0, 1) * math.pi)
+		if duel.goat then
+			duel.goat:move(duel.start * CFrame.Angles(0, math.pi * smooth(t / 0.25), 0) * CFrame.Angles(-kick * 0.45, 0, 0), {
+				back = function(offset) return CFrame.new(0, 1, 0.6) * CFrame.Angles(-kick * 1.5, 0, 0) * CFrame.new(0, -1, -0.6) * offset end,
+			})
+		end
+		if t > 0.38 then
+			if duel.goat then duel.goat:move(duel.start) end
+			fall("The goat kicked you off!")
+		end
+	end
+end
+
+local function updateGull(dt: number)
+	local gull = me.gull
+	if not gull then
+		if me.mode ~= "hold" or me.at.h < Settings.gullsFromMetres * METRE then return end
+		me.gullIn -= dt
+		if me.gullIn > 0 or me.aim then return end
+		me.gullIn = Settings.gullEvery * (0.8 + math.random() * 0.4)
+		local s = if math.random() < 0.5 then -1 else 1
+		local high = math.clamp(me.at.h / METRE / 200, 0, 1)
+		me.gull = { t = 0, seconds = Settings.gullSeconds + (Settings.gullSecondsLeast - Settings.gullSeconds) * high,
+			start = root.Position + rightOf(me.at.a) * s * 26 + awayFrom(me.at.a) * 4 + Vector3.new(0, 9, 0), creature = Creatures.gull(workspace, root.CFrame) }
+		gull = me.gull
+	end
+	gull.t += dt
+	local wings = Creatures.beat(os.clock())
+	if gull.away then
+		-- It flies off again
+		gull.at += (gull.away + Vector3.new(0, 14, 0)) * dt
+		gull.creature:move(CFrame.lookAt(gull.at, gull.at + gull.away + Vector3.new(0, 5, 0)), wings)
+		if gull.t > 2 then
+			gull.creature:destroy()
+			me.gull = nil
+		end
+		return
+	end
+	local goal = root.Position + Vector3.new(0, 1, 0) + awayFrom(map:angle(root.Position)) * 1.5
+	local left = 1 - gull.t / gull.seconds
+	gull.left = math.max(left, 0)
+	gull.at = gull.start:Lerp(goal, math.min(gull.t / gull.seconds, 1)) + Vector3.new(0, math.sin(gull.t * 5) * 0.8 * gull.left, 0)
+	gull.creature:move(CFrame.lookAt(gull.at, if left > 0.05 then goal else goal - awayFrom(map:angle(goal)) * 3), wings)
+	if me.mode == "foot" or (me.move and me.move.kind ~= "reach" and me.move.kind ~= "dyno") then
+		gull.away, gull.t = (gull.start - goal).Unit * 24, 0 -- you are safe on a ledge
+	elseif left <= 0 and me.mode == "hold" then
+		gull.away, gull.t = (goal - gull.start).Unit * 24, 0
+		fall("A seagull knocked you off!")
+	end
+end
+
+Hud.gull.Activated:Connect(function()
+	local gull = me.gull
+	if not gull or gull.away or me.mode == "fall" then return end
+	gull.away, gull.t = (gull.start - gull.at).Unit * 24, 0
+	Hud.say("You scared the seagull! " .. Settings.gullCoins .. " coins", 1.6)
+	Remotes.Bonus:FireServer("gull")
+end)
+
+local function updateWarmth(dt: number)
+	if feetHeight() < 3 then return end
+	local deck = if me.mode == "foot" then plan:deckBelow(feetHeight() + 1.5, map:angle(root.Position)) else nil
+	if deck and deck.igloo and (place(deck.a, deck.h + 2, R + 2.3) - root.Position).Magnitude < 7 then
+		me.warm = math.min(1, me.warm + dt / Settings.warmAgainSeconds)
+		return
+	end
+	me.warm -= dt / Settings.warmSeconds
+	if me.warm <= 0 then
+		me.warm = 0
+		fall("You froze!")
+		local ice = Instance.new("Part")
+		ice.Size, ice.Color, ice.Material, ice.Transparency = Vector3.new(4.4, 6, 2.6), Color3.fromRGB(170, 224, 250), Enum.Material.Ice, 0.35
+		ice.Anchored, ice.CanCollide, ice.CanQuery, ice.CanTouch, ice.CFrame = true, false, false, false, root.CFrame
+		ice.Parent = workspace
+		me.ice = ice
 	end
 end
 
@@ -354,13 +556,17 @@ end
 
 local function secondsToHold(): number
 	local fresh = Settings.holdSecondsWeak + (Settings.holdSecondsStrong - Settings.holdSecondsWeak) * me.strength / 100
-	return math.max(Settings.holdSecondsLeast, fresh / (1 + me.at.h / METRE / Settings.timeShrinkMetres))
+	return math.max(Settings.holdSecondsLeast, fresh * plan:holdTime(me.at) * (1 + Settings.shoesPerStep * level("Shoes")))
 end
 
 local function land()
 	local move = me.move
 	if move.kind == "stand" or move.kind == "down" then
 		giveBack()
+		if move.top then
+			Hud.say("You reached the top! " .. map.topCoins .. " coins", 6)
+			Remotes.Bonus:FireServer("summit")
+		end
 		return
 	end
 	if not move.caught then
@@ -369,10 +575,12 @@ local function land()
 	end
 	local p = move.to
 	if p.kind == "hatch" then -- a hand is on the edge: climb up through the leaves
+		-- On a ledge both hands are on its end, and the body comes up beside it
 		local right = rightOf(p.a)
-		for _, hand in { -1, 1 } do me.hands[hand] = place(p.a, p.h + 0.15, R + 1.5) + right * hand * 0.95 end
-		local finish = standFrame(p.a, p.h).Position
-		me.move = { kind = "stand", t = 0, seconds = 1.15, start = body.p, finish = finish, deckH = p.h, a = p.a }
+		local middle = if p.come then p.a + turn(p.come, p.stand) * 0.3 else p.a
+		for _, hand in { -1, 1 } do me.hands[hand] = place(middle, p.h + 0.15, R + 1.5) + right * hand * (if p.come then 0.6 else 0.95) end
+		local finish = standFrame(p.stand, p.h).Position
+		me.move = { kind = "stand", t = 0, seconds = if p.come then 1.3 else 1.15, start = body.p, finish = finish, deckH = p.h, a = p.come or p.a, top = p.deck.top }
 		pose.deck = { t = 0, feet = {} }
 		for _, hand in { -1, 1 } do pose.deck.feet[hand] = finish + right * hand * pose.hip.X - Vector3.new(0, standHeight() - 0.2, 0) end
 		showPose("stand")
@@ -392,9 +600,15 @@ local function land()
 	end
 	showPose("hang", move.hand)
 	if p.snack and TreeModel.eatSnack(p) then
-		me.strength = math.min(Settings.maxStrength, me.strength + Settings.snackEnergy)
+		me.strength = math.min(maxStrength(), me.strength + Settings.snackEnergy)
 		Hud.say("Energy bar!", 1)
 	end
+	if p.goat then
+		startDuel(p)
+		return
+	end
+	if p.section ~= me.section and p.section.first then Hud.say(p.section.name, 2.5) end
+	me.section = p.section
 	suggestTarget()
 end
 
@@ -412,9 +626,9 @@ local function updateMove(dt: number)
 		local go = (if t < push then t * t / (2 * push) else t - push / 2) / (1 - push / 2)
 		local before = body.p
 		local spot = move.start:Lerp(move.finish, go)
-		local flat = Vector3.new(spot.X, 0, spot.Z)
-		body.p = flat.Unit * (move.start:Lerp(move.finish, go) * Vector3.new(1, 0, 1)).Magnitude + Vector3.new(0, spot.Y, 0)
-			+ flat.Unit * math.sin(go * math.pi) * 0.9 + Vector3.new(0, 4 * go * (1 - go) * (0.9 + move.distance * 0.12), 0)
+		-- Around the wall and not through it
+		local out = map:flat(move.start).Magnitude + (map:flat(move.finish).Magnitude - map:flat(move.start).Magnitude) * go
+		body.p = map:onWall(spot, out - R + math.sin(go * math.pi) * 0.9) + Vector3.new(0, 4 * go * (1 - go) * (0.9 + move.distance * 0.12), 0)
 		local v = (body.p - before) / math.max(dt, 0.001)
 		body.v = if v.Magnitude > 22 then v.Unit * 22 else v
 		leanBody(0, dt)
@@ -457,7 +671,7 @@ local function updateHold(dt: number)
 		if aim.dyno then
 			-- Sinks away from the target and bounces, ready to jump
 			local way = (handPlace(me.target) - handPlace(me.at)).Unit
-			goal += -way * load * (0.55 + math.sin(aim.t * 7) * 0.15) + place(me.at.a, 0, 0.3 * load)
+			goal += -way * load * (0.55 + math.sin(aim.t * 7) * 0.15) + awayFrom(me.at.a) * 0.3 * load
 			stiff = 95
 		else
 			-- Pulls up until the free hand can touch the target. The hand goes along with the line
@@ -470,7 +684,7 @@ local function updateHold(dt: number)
 		-- Swings from the hand like a pendulum, a little less each time
 		local angle = swing * me.swingSide * math.sin(me.swingTime * 5.2)
 		local drop = pose.shoulder.Y + pose.arm * 0.9
-		goal += right * math.sin(angle) * drop + Vector3.new(0, (1 - math.cos(angle)) * drop, 0) + place(me.at.a, 0, math.abs(math.sin(angle)) * 0.4)
+		goal += right * math.sin(angle) * drop + Vector3.new(0, (1 - math.cos(angle)) * drop, 0) + awayFrom(me.at.a) * math.abs(math.sin(angle)) * 0.4
 		lean = -angle -- feet out to the side that the body swings to
 		stiff, damp = 140, 13
 		pose.dangle = swing > 0.16
@@ -482,7 +696,11 @@ local function updateHold(dt: number)
 	pose:set("hang", me.hands[-1], me.hands[1])
 	pose.reach = if aim and not aim.dyno then { side = aim.hand, place = aimPlace() } else nil
 
-	me.holdLeft -= dt / secondsToHold()
+	if me.duel then
+		updateDuel(dt)
+		return
+	end
+	if not me.gull then me.holdLeft -= dt / secondsToHold() end -- one thing at a time
 	if me.strength < Settings.maxStrength * Settings.emptyBar then
 		if not stepDown() then fall("You ran out of strength!") end
 	elseif me.holdLeft <= 0 then
@@ -493,7 +711,7 @@ end
 local lookAgain = 0
 local function updateFoot(dt: number)
 	local standing = humanoid.FloorMaterial ~= Enum.Material.Air
-	if standing then me.strength = math.min(Settings.maxStrength, me.strength + Settings.restPerSecond * dt) end
+	if standing then me.strength = math.min(maxStrength(), me.strength + (Settings.restPerSecond + Settings.restPerTier * level("Strength")) * dt) end
 	pose.reach = if me.aim then { side = me.aim.hand, place = aimPlace() } else nil
 	if me.aim then return end
 	lookAgain -= dt
@@ -501,12 +719,12 @@ local function updateFoot(dt: number)
 	lookAgain = 0.1
 	me.target, me.options, me.at = nil, {}, nil
 	local spot = root.Position
-	local deck = plan:deckBelow(feetHeight() + 1.5)
-	if deck.ground and me.high > 3 and standing then
-		freshTree()
-	end
-	if not standing or Vector3.new(spot.X, 0, spot.Z).Magnitude > R + Settings.nearTrunk + 1.5 then return end
-	me.at = { a = math.atan2(spot.X, spot.Z), h = deck.h + Settings.handsAboveFloor, floor = true }
+	local a = map:angle(spot)
+	local deck = plan:deckBelow(feetHeight() + 1.5, a)
+	if feetHeight() < 3 and me.high > 4 and standing then freshTree() end
+	if not standing or map:flat(spot).Magnitude > R + Settings.nearTrunk + 1.5 then return end
+	if deck.igloo and math.abs(turn(deck.a, a)) * R < 2.8 then return end -- not through the igloo
+	me.at = { a = a, h = deck.h + Settings.handsAboveFloor, floor = true }
 	suggestTarget()
 end
 
@@ -547,21 +765,105 @@ end
 
 -- A new climb: every coin, energy bar and hold is back
 function freshTree()
-	me.strength, me.high = Settings.maxStrength, 0
-	if plan.sections[1].from == 0 then
+	me.strength, me.high, me.warm, me.section, me.rest = maxStrength(), 0, 1, nil, nil
+	if not map then return end
+	if plan and plan.sections[1].from == 0 then
 		TreeModel.fillUp()
 		return
 	end
 	TreeModel.clear()
-	plan = TreePlan.new(workspace:GetAttribute("TreeSeed"))
+	plan = TreePlan.new(if map.pitches then 1 else workspace:GetAttribute("TreeSeed") + map.x, map)
 	builder = nil
 	TreeModel.addSection(plan:addSection())
 end
+
+-- ---------- The lobby ----------
+
+-- To another map, or with nil back to the lobby
+local function goTo(id: string?)
+	if me.mode == "gone" then return end
+	Shop.close()
+	local mine = character
+	if me.mode ~= "foot" then giveBack() end
+	me.mode, me.at, me.target, me.aim = "gone", nil, nil, nil
+	humanoid.WalkSpeed = 0
+	Hud.dark = true
+	task.wait(0.3)
+	if character == mine and root.Parent then
+		clearFall()
+		if me.gull then me.gull.creature:destroy() end
+		me.gull, me.gullIn = nil, Settings.gullEvery * 0.6
+		map, plan, builder = Maps.byId[id or ""], nil, nil
+		R = if map then map.radius else 10
+		pose.map = map or pose.map
+		TreeModel.use(map)
+		Sky.use(map)
+		freshTree()
+		Remotes.Go:FireServer(id or "lobby")
+		root.AssemblyLinearVelocity = Vector3.zero
+		if map then
+			local spot = place(0, standHeight() + 0.3, R + 11)
+			root.CFrame = CFrame.lookAt(spot, map:middle(spot.Y))
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(place(0, 7, R + 25), map:middle(10))
+			me.introUntil = os.clock() + 9
+			Hud.say(map.name, 3)
+		else
+			root.CFrame = CFrame.new(0, standHeight() + 0.5, 30)
+			workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 10, 46), Vector3.new(0, 5, 0))
+		end
+		giveBack()
+	end
+	Hud.dark = false
+end
+
+local function findDoors()
+	local doors, pad = {}, nil
+	for _, item in workspace:WaitForChild("Lobby"):GetDescendants() do
+		if item.Name == "Door" then table.insert(doors, item) elseif item.Name == "ShopPad" then pad = item end
+	end
+	return doors, pad
+end
+local doors, shopPad = findDoors()
+
+function updateLobby(_dt: number)
+	if Shop.isOpen then return end
+	local inside = nil
+	for _, door in doors do
+		local spot = door.CFrame:PointToObjectSpace(root.Position)
+		if math.abs(spot.X) < 3.7 and math.abs(spot.Z) < 1.5 and math.abs(spot.Y) < 8 then inside = door end
+	end
+	if shopPad and ((shopPad.Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude < 3.2 then inside = shopPad end
+	if inside == me.inside then return end -- only once each time you walk in
+	me.inside = inside
+	if not inside then return end
+	if inside == shopPad then
+		Shop.open(character)
+		return
+	end
+	local id = inside:GetAttribute("Map")
+	local missing = if id == "snow" then Catalog.missingForSnow(function(slot) return player:GetAttribute("Wear_" .. slot) end) else nil
+	if missing then
+		Hud.say("It is too cold there!", 4)
+		me.tell, me.tellUntil = "You still need " .. missing .. ". Buy them in the shop and put them on", os.clock() + 8
+		return
+	end
+	task.spawn(goTo, id)
+end
+
+Hud.lobby.Activated:Connect(function() if map then goTo(nil) end end)
+Hud.shop.Activated:Connect(function() if not map and me.mode == "foot" then Shop.open(character) end end)
+
+-- ---------- Each frame ----------
 
 -- Before the physics, so that the arms and legs fit to where the body is in this frame
 RunService.PreSimulation:Connect(function(dt)
 	if me.mode == "gone" or not root.Parent then return end
 	dt = math.min(dt, 0.1)
+	if not map then
+		updateLobby(dt)
+		if me.mode ~= "gone" then pose:update(dt, root.CFrame) end
+		return
+	end
 	if me.mode ~= "fall" then growTree(root.Position.Y) end
 	if me.aim then updateAim(dt) end
 	if me.mode == "foot" then updateFoot(dt)
@@ -571,6 +873,8 @@ RunService.PreSimulation:Connect(function(dt)
 	if me.mode == "gone" then return end
 	if me.mode ~= "fall" then
 		me.high = math.max(me.high, feetHeight())
+		if map.cold then updateWarmth(dt) end
+		if map.gulls or me.gull then updateGull(dt) end
 		takeCoins()
 	end
 	pose:update(dt, root.CFrame)
@@ -584,10 +888,10 @@ local function updateCamera(dt: number)
 	TreeModel.clearView(view.CFrame.Position, spot)
 	if me.mode == "foot" then return end
 	local narrow = math.clamp(1.1 / (view.ViewportSize.X / view.ViewportSize.Y), 1, 1.7) -- further away on a phone held upright
-	local goalRad = Vector3.new(spot.X, 0, spot.Z).Magnitude + 13.5 * narrow
+	local goalRad = map:flat(spot).Magnitude + 13.5 * narrow
 	local falling = me.mode == "fall"
 	local quick = 1 - math.exp(-(if falling then 14 else 5) * dt)
-	camera.a += turn(camera.a, math.atan2(spot.X, spot.Z)) * quick
+	camera.a += turn(camera.a, map:angle(spot)) * quick
 	camera.h += (spot.Y + 2 - camera.h) * quick
 	camera.rad += (goalRad - camera.rad) * quick
 	local from = place(camera.a, math.max(camera.h + 1.5, 2), camera.rad)
@@ -596,9 +900,17 @@ end
 
 local touch = UserInputService.TouchEnabled
 local function helpWords(): string
+	if not map then
+		if os.clock() < (me.tellUntil or 0) then return me.tell end
+		return if Shop.isOpen then "" else "Walk into a teleport to go to a map. The shop is on the left"
+	end
+	if me.duel then return if touch then "Tap STOP when the arrow is on the red" else "Press SPACE when the arrow is on the red" end
+	if me.gull then return "Click the seagull!" end
+	if os.clock() < me.introUntil then return map.words end
+	if map.cold and me.warm < 0.35 then return "You are freezing! Go to an igloo" end
 	if me.mode == "foot" then
-		if me.high > 1 and me.strength < Settings.maxStrength then return "Rest here to get your strength back" end
-		if not me.target then return "Walk up to the giant tree" end
+		if me.high > 1 and me.strength < maxStrength() then return "Rest here to get your strength back" end
+		if not me.target then return "Walk up to the " .. (if map.id == "tree" then "giant tree" else "wall") end
 		return if touch then "Keep the button pressed, and let go when the ring is green" else "Hold SPACE to aim, and let go when the ring is green"
 	end
 	if me.moves < 5 and me.mode == "hold" then
@@ -610,19 +922,20 @@ end
 RunService:BindToRenderStep("Climb", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local there = me.mode ~= "gone" and root.Parent ~= nil
 	if there then
-		updateCamera(math.min(dt, 0.1))
+		if map then updateCamera(math.min(dt, 0.1)) end
 		Sky.update(math.max(0, workspace.CurrentCamera.CFrame.Position.Y / METRE))
 		TreeModel.spinCoins(root.Position.Y, os.clock())
 	end
 	local list = {}
 	if there and me.at and not me.aim and (me.mode == "hold" or me.mode == "foot") then
 		for _, p in me.options do
-			if p ~= me.target then table.insert(list, { place = handPlace(p), dyno = TreePlan.isDyno(me.at, p) }) end
+			if p ~= me.target then table.insert(list, { place = handPlace(p), dyno = plan:isDyno(me.at, p) }) end
 		end
 	end
+	Hud.step(dt)
 	Hud.options(list)
 	local target = there and me.at and me.target
-	if target then Hud.target(handPlace(target), target.r, TreePlan.isDyno(me.at, target), me.aim and me.aim.on) else Hud.target(nil) end
+	if target then Hud.target(handPlace(target), target.r, plan:isDyno(me.at, target), me.aim and me.aim.on) else Hud.target(nil) end
 	if there and me.aim then
 		Hud.line(if me.at.floor then place(me.at.a, me.at.h, R + 1) else handPlace(me.at), aimPlace(), me.aim.on)
 	else
@@ -630,15 +943,23 @@ RunService:BindToRenderStep("Climb", Enum.RenderPriority.Camera.Value + 1, funct
 	end
 	Hud.grip(if there and me.mode == "hold" then handPlace(me.at) else nil, math.clamp(me.holdLeft, 0, 1))
 	local stats = player:FindFirstChild("leaderstats")
-	local left = me.strength / Settings.maxStrength
+	local left = me.strength / maxStrength()
+	local cold = map ~= nil and map.cold == true
 	Hud.numbers(
-		if there then math.max(0, math.floor(feetHeight() / METRE)) else 0,
-		if stats then stats.Best.Value else 0, if stats then stats.Coins.Value else 0,
+		if not map then nil elseif there then math.max(0, math.floor(feetHeight() / METRE)) else 0,
+		if map then player:GetAttribute("Best_" .. map.id) or 0 else 0, if stats then stats.Coins.Value else 0,
 		if left < Settings.emptyBar then 0 else left
 	)
-	Hud.danger(there and (me.mode == "hold" or me.mode == "move") and (left < Hud.weak or (me.mode == "hold" and me.holdLeft < 0.3)))
+	Hud.warmth(if cold then me.warm else nil)
+	local pulse = math.sin(os.clock() * 5) > -0.3
+	Hud.danger(there and (me.mode == "hold" or me.mode == "move") and not me.duel and (left < Hud.weak or (me.mode == "hold" and me.holdLeft < 0.3)), cold and me.warm < 0.35 and pulse)
+	Hud.duel(if me.duel and not me.duel.over then me.duel.x else nil, me.duel and me.duel.red)
+	Hud.gullAt(if me.gull and not me.gull.away then me.gull.at else nil, me.gull and me.gull.left)
+	Hud.lobby.Visible = map ~= nil and there
+	Hud.shop.Visible = map == nil and there and not Shop.isOpen
 	Hud.help(if there then helpWords() else "")
-	Hud.button.Visible = touch and there and (me.target ~= nil or me.aim ~= nil)
+	Hud.button.Visible = touch and there and (me.target ~= nil or me.aim ~= nil or me.duel ~= nil)
+	Hud.button.Text = if me.duel then "STOP!" else "HOLD\nTO AIM"
 end)
 
 -- ---------- Keys and taps ----------
@@ -660,6 +981,10 @@ end, false, 3000, Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D
 
 ContextActionService:BindActionAtPriority("ClimbAim", function(_, state)
 	if state == Enum.UserInputState.Begin then
+		if me.duel then
+			stopArrow()
+			return Enum.ContextActionResult.Sink
+		end
 		if me.mode == "foot" and not me.target or me.mode == "gone" then return Enum.ContextActionResult.Pass end -- a normal jump
 		startAim()
 		return Enum.ContextActionResult.Sink
@@ -670,6 +995,7 @@ end, false, 3000, Enum.KeyCode.Space)
 
 Hud.button.InputBegan:Connect(function(input)
 	if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+	if me.duel then return stopArrow() end
 	startAim()
 	-- Also when the finger has moved off the button
 	local done
@@ -711,6 +1037,16 @@ local function onCharacter(new: Model)
 	local newPose = Pose.new(new)
 	if not newPose or player.Character ~= new then return end
 	character, pose, root, humanoid = new, newPose, newPose.root, newPose.humanoid
+	-- A new character starts in the lobby
+	clearFall()
+	if me.gull then me.gull.creature:destroy() end
+	me.gull = nil
+	if map then Remotes.Go:FireServer("lobby") end
+	map, plan, builder = nil, nil, nil
+	TreeModel.use(nil)
+	Sky.use(nil)
+	Shop.close()
+	Hud.dark = false
 	freshTree()
 	giveBack()
 	humanoid.Died:Connect(function()
@@ -721,9 +1057,6 @@ local function onCharacter(new: Model)
 	end)
 end
 
-TreeModel.addRoots()
-TreeModel.addSection(plan:addSection())
-Sky.build()
 Pose.watchOthers()
 player.CharacterAdded:Connect(onCharacter)
 if player.Character then onCharacter(player.Character) end

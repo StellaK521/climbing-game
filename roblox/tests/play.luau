@@ -53,7 +53,7 @@ local function isA(class, wanted)
 	return false
 end
 local EVENTS = {}
-for name in string.gmatch("PreSimulation CharacterAdded PlayerAdded PlayerRemoving Heartbeat InputBegan WindowFocusReleased Died OnServerEvent OnClientEvent DescendantAdded Changed", "%S+") do EVENTS[name] = true end
+for name in string.gmatch("PreSimulation CharacterAdded PlayerAdded PlayerRemoving Heartbeat InputBegan WindowFocusReleased Died Activated CharacterAppearanceLoaded OnServerEvent OnClientEvent DescendantAdded Changed", "%S+") do EVENTS[name] = true end
 local methods, mt, made = {}, {}, 0
 local player
 local function new(class)
@@ -93,6 +93,7 @@ function mt.__newindex(t, k, v)
 		if v then rawget(v, "_").kids[t] = true end
 		return
 	end
+	if k == "OnServerInvoke" then me.invoke = v return end
 	local info = findProperty(me.class, k) or error(`{k} is not a property of {me.class}`, 2)
 	local want, got = tostring(info.Datatype), typeof(v)
 	if got == "EnumItem" then
@@ -128,6 +129,17 @@ function methods:RegisterCollisionGroup(name) groups[name] = true end
 function methods:CollisionGroupSetCollidable(x, y) assert((groups[x] or x == "Default") and (groups[y] or y == "Default")) end
 function methods:SetMaterialColor() end
 function methods:FillBlock() end
+function methods:FillCylinder() end
+function methods:IsStudio() return true end
+function methods:HasAppearanceLoaded() return true end
+function methods:InvokeServer(...) return rawget(self, "_").invoke(player, ...) end
+function methods:FindFirstChildOfClass(class) for kid in rawget(self, "_").kids do if kid.ClassName == class then return kid end end return nil end
+function methods:Clone()
+	local copy = new(self.ClassName)
+	for k, v in rawget(self, "_").props do rawget(copy, "_").props[k] = v end
+	for _, kid in self:GetChildren() do kid:Clone().Parent = copy end
+	return copy
+end
 function methods:FillBall() end
 function methods:GetGuiInset() return roblox.Vector2.new(0, 36), roblox.Vector2.zero end
 function methods:WorldToViewportPoint(p)
@@ -152,6 +164,10 @@ local function copy(from, to)
 		if not database:GetClass(kid.ClassName) then continue end
 		local own = new(kid.ClassName)
 		own.Name = kid.Name
+		if kid:IsA("Part") then
+			for _, name in { "Size", "CFrame", "Color", "Material", "Transparency", "Shape" } do own[name] = (kid :: any)[name] end
+			for name, value in kid:GetAttributes() do own:SetAttribute(name, value) end
+		end
 		if kid:IsA("LuaSourceContainer") then sources[own] = kid.Source end
 		own.Parent = to
 		copy(kid, own)
@@ -188,7 +204,7 @@ local function side()
 		own.script = script
 		return luau.load(luau.compile(sources[script]), { debugName = script.Name, environment = own, injectGlobals = true })
 	end
-	for _, name in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberSequence" } do env[name] = roblox[name] end
+	for _, name in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberSequence", "NumberRange", "ColorSequence", "Font" } do env[name] = roblox[name] end
 	env.game, env.workspace, env.task = game_, workspace_, fakeTask
 	env.Random = { new = function(s) return makeRandom(s or seed) end }
 	env.Instance = { new = new }
@@ -207,6 +223,7 @@ start(runServer(find("Script", "Server")))
 print("server started, parts:", made)
 
 player = new("Player")
+player.Parent = game_:GetService("Players")
 local players = game_:GetService("Players")
 rawget(players, "_").props.LocalPlayer = player
 new("PlayerGui").Parent = player
@@ -255,21 +272,29 @@ player.Character, character.Parent = character, workspace_
 players.PlayerAdded:Fire(player)
 
 local loadClient, env = side()
+if process.args[9] == "short" then
+	local maps = find("ModuleScript", "Maps")
+	sources[maps] = sources[maps]:gsub("pitches = FREERIDER", 'pitches = { { "First", 30, 0.5 }, { "Last", 55, 1 } }')
+end
 -- The test looks at "me" from inside the climb script
 local climb = find("LocalScript", "Climb")
-sources[climb] = sources[climb] .. "\nTEST.me, TEST.plan = me, function() return plan end"
+sources[climb] = sources[climb] .. "\nTEST.me, TEST.plan, TEST.map, TEST.turn = me, function() return plan end, function() return map and map.id end, turn"
 env.TEST = {}
 local clock = os.clock()
 start(loadClient(climb))
 print(("client started, parts: %d, %.0f ms"):format(made, (os.clock() - clock) * 1000))
 local me = env.TEST.me
+local Maps = env.require(find("ModuleScript", "Maps"))
+local WANTED, walk = process.args[8] or "tree", 1
+local stats
 
 -- Writes all parts to a file, to make a picture of them
 local FALL, SHOTS = tonumber(process.args[5] or ""), process.args[6]
+local SPECIAL = process.args[9] -- "goat": goes to goats, "freeze": no fires, "short": El Capitan with only its last pitch
 local function shoot(n)
 	local lines = {}
 	for _, p in workspace_:GetDescendants() do
-		if p.ClassName ~= "Part" or p.Transparency == 1 or p == root or (p.Position - root.Position).Magnitude > 45 then continue end
+		if p.ClassName ~= "Part" or p.Transparency == 1 or p == root or (p.Position - root.Position).Magnitude > (if string.find(n, "%d") then 45 else 130) then continue end
 		local c = p.Color
 		table.insert(lines, `[{if p.Shape == roblox.Enum.PartType.Ball then 1 elseif p.Shape == roblox.Enum.PartType.Cylinder then 2 else 0},{p.Size.X},{p.Size.Y},{p.Size.Z},{table.concat({ p.CFrame:GetComponents() }, ",")},{c.R},{c.G},{c.B},{p.Transparency}]`)
 	end
@@ -305,10 +330,45 @@ local function film()
 	end
 end
 
+local function findButton(text, parent)
+	for _, b in (parent or player:FindFirstChild("PlayerGui")):GetDescendants() do if b.ClassName == "TextButton" and b.Text == text then return b end end
+	error("no button " .. text)
+end
+-- Walks to the shop, buys what is needed for the snowy mountain, and goes through the teleport
+local visit = 0
+function visitLobby()
+	if player:FindFirstChild("leaderstats") then visit += 1 end
+	local function stand(name, id)
+		for _, item in workspace_:FindFirstChild("Lobby"):GetDescendants() do
+			if item.Name == name and (not id or item:GetAttribute("Map") == id) then root.CFrame = roblox.CFrame.new(item.Position.X, 3, item.Position.Z) end
+		end
+	end
+	if visit == 5 and SHOTS then shoot("-lobby") end
+	if visit == 10 and WANTED == "snow" then stand("Door", "snow")
+	elseif visit == 14 then assert(not env.TEST.map() and me.mode == "foot"); stand("ShopPad")
+	elseif visit == 20 then
+		for _, want in { { "Upgrades" }, { "Tops", "Plum fleece" }, { "Pants", "Plum snow pants" }, { "Hats", "Frog hat" }, { "Glasses", "Pink Gurthley goggles" }, { "Snow boots", "Black La Gurtiva snow boots" } } do
+			findButton(want[1]).Activated:Fire()
+			if not want[2] then findButton("Upgrade: 20 coins").Activated:Fire() continue end
+			for _, t in player:FindFirstChild("PlayerGui"):GetDescendants() do
+				if t.ClassName == "TextLabel" and t.Text == want[2] then
+					for _, b in t.Parent:GetChildren() do if b.ClassName == "TextButton" then b.Activated:Fire() break end end
+					break
+				end
+			end
+		end
+		print("in the shop, coins left:", player:FindFirstChild("leaderstats").Coins.Value, "strength", player:GetAttribute("Strength"), "hat", player:GetAttribute("Wear_hat"))
+		if SHOTS then shoot("-shop") end
+		findButton("X").Activated:Fire()
+	elseif visit == 30 then stand("Door", WANTED) end
+end
+
 -- The player
 local DT = 1 / 60
 local SPACE = roblox.Enum.KeyCode.Space
-local run_, pressed, stats, slowest, was = game_:GetService("RunService"), 0, { reach = 0, dyno = 0, falls = 0, rest = 0, top = 0, slip = 0 }, 0, "foot"
+local run_, pressed
+local slowest, was
+run_, pressed, stats, slowest, was = game_:GetService("RunService"), 0, { reach = 0, dyno = 0, falls = 0, rest = 0, top = 0, slip = 0 }, 0, "foot"
 local reasons, think = {}, 0
 while now < LIMIT do
 	now += DT
@@ -317,26 +377,48 @@ while now < LIMIT do
 		if s and s.at <= now then table.remove(sleeping, i); start(s.f, table.unpack(s.args)) end
 	end
 	-- Physics: only falling, and standing on whatever is below
-	local plan = env.TEST.plan()
-	if me.mode == "fall" then
+	local plan, map = env.TEST.plan(), Maps.byId[env.TEST.map() or ""]
+	if not map then
+		if me.mode == "foot" then visitLobby() end
+	elseif me.mode == "fall" and not me.animal then
 		local v = root.AssemblyLinearVelocity - roblox.Vector3.new(0, 196 * DT, 0)
 		local p = root.Position + v * DT
-		if p.Y < 1 then p, v = roblox.Vector3.new(p.X, 1, p.Z), roblox.Vector3.zero end
+		local floor = if map.id == "sea" and map:flat(p).Magnitude > map.radius + 13 then -19 else 1
+		if p.Y < floor then p, v = roblox.Vector3.new(p.X, floor, p.Z), roblox.Vector3.zero end
 		root.AssemblyLinearVelocity, root.CFrame = v, roblox.CFrame.new(p)
 	elseif me.mode == "foot" then
 		humanoid.FloorMaterial = roblox.Enum.Material.Grass
-		local deck = plan:deckBelow(root.Position.Y)
-		local a = math.atan2(root.Position.X, root.Position.Z)
-		-- Walk to the trunk, and around it until there is a hold
-		if not me.aim and not me.target then a += DT * 0.5 end
-		root.CFrame = roblox.CFrame.new(math.sin(a) * 13, deck.h + 3, math.cos(a) * 13)
+		local a = map:angle(root.Position)
+		local deck = plan:deckBelow(root.Position.Y, a)
+		-- Walk to the wall, and along it until there is a hold
+		if deck.igloo and me.warm < 0.6 then a += math.clamp(-env.TEST.turn(deck.a, a), -DT * 0.5, DT * 0.5)
+		elseif not me.aim and not me.target then
+			a += DT * 0.5 * walk
+			if deck.half and math.abs(env.TEST.turn(deck.a, a)) > deck.half then walk = -walk; a += DT * walk end
+		end
+		if deck.top then stats.summit = now; if SHOTS then shoot("-top") end break end
+		root.CFrame = roblox.CFrame.new(map:place(a, deck.h + 3, map.radius + 3))
 	end
+	if SPECIAL == "goat" and me.mode == "hold" and not me.aim then
+		for _, p in me.options do if p.goat then me.target = p end end
+	elseif SPECIAL == "freeze" and me.mode == "hold" and me.at.h > 40 and me.warm > 0.02 and not me.frozen then me.warm, me.frozen = 0.02, true end
+	if me.duel and SHOTS and not seen.duel then seen.duel = true; shoot("-duel") end
+	if me.gull and me.gull.t > 1.3 and SHOTS and not seen.gull then seen.gull = true; shoot("-gull") end
+	if me.mode == "foot" and me.high > 30 and SHOTS and not seen.ledge then seen.ledge = true; shoot("-ledge") end
+	if me.mode == "hold" and me.at.h > 70 and SHOTS and not seen.high then seen.high = true; shoot("-high") end
+	if me.duel and not me.duel.over and me.duel.t > 0.3 and math.abs(me.duel.x - me.duel.red) < 0.05 and dice() < SKILL ^ 20 then stats.goats = (stats.goats or 0) + 1; press(SPACE, true); press(SPACE, false) end
+	if me.gull and me.gull.left and me.gull.left < 0.4 and not me.gull.away and not me.gull.seen then
+		me.gull.seen = true
+		if dice() < SKILL ^ 20 then stats.gulls = (stats.gulls or 0) + 1; findButton("CLICK!").Activated:Fire() end
+	end
+	if me.animal and me.fallTime - me.landed > (if me.after == "shark" then 0.75 else 1.6) and SHOTS and not seen.animal then seen.animal = true; shoot("-animal") end
 	if me.mode ~= was then
 		if me.mode == "fall" then stats.falls += 1; reasons[#reasons + 1] = math.floor(me.high / 1.2) end
 		was = me.mode
 	end
 	think -= DT
-	if FALL and now > FALL and me.mode == "hold" and me.at.h > 60 and me.at.h - plan:deckBelow(me.at.h).h > 10 then me.strength, FALL = 0, nil end -- falls once from high up
+	plan = env.TEST.plan()
+	if FALL and now > FALL and me.mode == "hold" and me.at.h > 60 and me.at.h - plan:deckBelow(me.at.h, me.at.a).h > 10 then me.strength, FALL = 0, nil end -- falls once from high up
 	film()
 	if me.aim then
 		stats.worst = math.max(stats.worst or 0, me.aim.t)
@@ -345,7 +427,7 @@ while now < LIMIT do
 			press(SPACE, false)
 		end
 		think = 0.25
-	elseif think <= 0 and me.target and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74)) then
+	elseif think <= 0 and me.target and not me.duel and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74 and (not map.cold or me.warm > 0.5 or not plan:deckBelow(root.Position.Y, map:angle(root.Position)).igloo))) then
 		if SHOTS and seen.reach and not filming and not seen.dyno and me.mode == "hold" then
 			for _, p in me.options do if p.kind == "big" and p.h > me.at.h + 3.4 then me.target = p end end -- a dyno, for the pictures
 		end
@@ -366,6 +448,6 @@ print(("seed %d: top %.0f m, best on the server %d, coins %d, %d reaches, %d dyn
 print(("farthest jump in one frame: %.2f studs, %s in %s %s at %.1f s"):format(jump.far, tostring(jump.name), tostring(jump.mode), tostring(jump.kind), jump.now or 0))
 local live = 0
 for _ in workspace_:GetDescendants() do live += 1 end
-print("parts there now:", live)
+print("parts there now:", live, "goats", stats.goats, "gulls", stats.gulls, "warm", me.warm, "summit", stats.summit, "map", env.TEST.map())
 game_:GetService("Players").PlayerRemoving:Fire(player)
-for k, v in saved do print("saved", v.best, v.coins) end
+for k, v in saved do print("saved", v.best[WANTED], v.coins) end
