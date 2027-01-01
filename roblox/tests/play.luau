@@ -53,7 +53,7 @@ local function isA(class, wanted)
 	return false
 end
 local EVENTS = {}
-for name in string.gmatch("CharacterAdded PlayerAdded PlayerRemoving Heartbeat InputBegan WindowFocusReleased Died OnServerEvent OnClientEvent DescendantAdded Changed", "%S+") do EVENTS[name] = true end
+for name in string.gmatch("PreSimulation CharacterAdded PlayerAdded PlayerRemoving Heartbeat InputBegan WindowFocusReleased Died OnServerEvent OnClientEvent DescendantAdded Changed", "%S+") do EVENTS[name] = true end
 local methods, mt, made = {}, {}, 0
 local player
 local function new(class)
@@ -214,9 +214,37 @@ local character = new("Model")
 character.Name = "Me"
 local function body(name, x, y, z) local p = new("Part"); p.Name = name; p.Size = roblox.Vector3.new(x, y, z); p.Parent = character; return p end
 local root = body("HumanoidRootPart", 2, 2, 1)
-for _, s in { "Left", "Right" } do
-	body(s .. "UpperArm", 1, 1.17, 1) body(s .. "LowerArm", 1, 1.05, 1) body(s .. "Hand", 1, 0.3, 1)
-	body(s .. "UpperLeg", 1, 1.22, 1) body(s .. "LowerLeg", 1, 1.19, 1) body(s .. "Foot", 1, 0.3, 1)
+-- The joints of a normal blocky body, old or new
+local NEW_JOINTS = process.args[7] == "new"
+local parts = { HumanoidRootPart = root }
+local order = {}
+local function joint(name, parent, size, a, b)
+	local V, CF = roblox.Vector3.new, roblox.CFrame.new
+	local p = body(name, table.unpack(size))
+	parts[name] = p
+	local j = new(if NEW_JOINTS then "AnimationConstraint" else "Motor6D")
+	if NEW_JOINTS then
+		local x, y = new("Attachment"), new("Attachment")
+		x.CFrame, y.CFrame, x.Parent, y.Parent = CF(table.unpack(a)), CF(table.unpack(b)), parts[parent], p
+		j.Attachment0, j.Attachment1 = x, y
+	else j.C0, j.C1, j.Part0, j.Part1 = CF(table.unpack(a)), CF(table.unpack(b)), parts[parent], p end
+	j.Name, j.Parent = name .. "Joint", p
+	p.Color = if name:find("Arm") or name:find("Hand") or name == "Head" then roblox.Color3.new(1, 0.8, 0.6) elseif name:find("Torso") then roblox.Color3.new(0.9, 0.2, 0.2) else (if name:find("Left") then roblox.Color3.new(0.2, 0.3, 0.9) else roblox.Color3.new(0.1, 0.5, 0.8))
+	table.insert(order, { j = j, parent = parts[parent], child = p, a = CF(table.unpack(a)), b = CF(table.unpack(b)) })
+end
+joint("LowerTorso", "HumanoidRootPart", { 2, 0.4, 1 }, { 0, -1, 0 }, { 0, -0.2, 0 })
+joint("UpperTorso", "LowerTorso", { 2, 1.6, 1 }, { 0, 0.2, 0 }, { 0, -0.8, 0 })
+joint("Head", "UpperTorso", { 1.2, 1.2, 1.2 }, { 0, 0.8, 0 }, { 0, -0.6, 0 })
+for s, x in { Left = -1, Right = 1 } do
+	joint(s .. "UpperArm", "UpperTorso", { 1, 1.17, 1 }, { x, 0.56, 0 }, { -x * 0.5, 0.39, 0 })
+	joint(s .. "LowerArm", s .. "UpperArm", { 1, 1.05, 1 }, { 0, -0.33, 0 }, { 0, 0.26, 0 })
+	joint(s .. "Hand", s .. "LowerArm", { 1, 0.3, 1 }, { 0, -0.5, 0 }, { 0, 0.12, 0 })
+	joint(s .. "UpperLeg", "LowerTorso", { 1, 1.22, 1 }, { x * 0.5, -0.2, 0 }, { 0, 0.42, 0 })
+	joint(s .. "LowerLeg", s .. "UpperLeg", { 1, 1.19, 1 }, { 0, -0.4, 0 }, { 0, 0.38, 0 })
+	joint(s .. "Foot", s .. "LowerLeg", { 1, 0.3, 1 }, { 0, -0.55, 0 }, { 0, 0.1, 0 })
+end
+local function applyJoints()
+	for _, o in order do o.child.CFrame = o.parent.CFrame * o.a * (o.j.Transform or roblox.CFrame.new()) * o.b:Inverse() end
 end
 local humanoid = new("Humanoid")
 humanoid.RigType, humanoid.HipHeight = roblox.Enum.HumanoidRigType.R15, 2
@@ -241,13 +269,40 @@ local FALL, SHOTS = tonumber(process.args[5] or ""), process.args[6]
 local function shoot(n)
 	local lines = {}
 	for _, p in workspace_:GetDescendants() do
-		if p.ClassName ~= "Part" or p.Transparency == 1 then continue end
+		if p.ClassName ~= "Part" or p.Transparency == 1 or p == root or (p.Position - root.Position).Magnitude > 45 then continue end
 		local c = p.Color
 		table.insert(lines, `[{if p.Shape == roblox.Enum.PartType.Ball then 1 elseif p.Shape == roblox.Enum.PartType.Cylinder then 2 else 0},{p.Size.X},{p.Size.Y},{p.Size.Z},{table.concat({ p.CFrame:GetComponents() }, ",")},{c.R},{c.G},{c.B},{p.Transparency}]`)
 	end
 	local hands = {}
-	for _, a in workspace_:FindFirstChild("ClimbTargets"):GetChildren() do table.insert(hands, `[{a.WorldPosition.X},{a.WorldPosition.Y},{a.WorldPosition.Z}]`) end
-	fs.writeFile(`{SHOTS}{n}.json`, `\{"mode":"{me.mode}","hands":[{table.concat(hands, ",")}],"camera":[{table.concat({ view.CFrame:GetComponents() }, ",")}],"parts":[{table.concat(lines, ",")}]}`)
+	for _, a in {} do table.insert(hands, `[{a.WorldPosition.X},{a.WorldPosition.Y},{a.WorldPosition.Z}]`) end
+	fs.writeFile(`{SHOTS}{n}.json`, `\{"focus":[{root.Position.X},{root.Position.Y},{root.Position.Z}],"mode":"{me.mode}","hands":[{table.concat(hands, ",")}],"camera":[{table.concat({ view.CFrame:GetComponents() }, ",")}],"parts":[{table.concat(lines, ",")}]}`)
+end
+
+-- Nothing may jump from one frame to the next, except when somebody misses and falls
+local last, jump = {}, { far = 0 }
+local function checkBody()
+	for name, p in parts do
+		local at = p.Position - root.Position * 0
+		if last[name] and me.mode ~= "foot" and me.mode ~= "fall" and last.mode ~= "foot" then
+			local far = (at - last[name]).Magnitude
+			if far > jump.far then jump = { far = far, name = name, mode = me.mode, kind = me.move and me.move.kind, now = now } end
+		end
+		last[name] = at
+	end
+	last.mode = me.mode
+end
+-- A picture every few frames of the first reach, dyno and climb onto a platform
+local seen, filming = {}, nil
+local function film()
+	if not SHOTS then return end
+	local kind = if me.aim and me.mode == "hold" then (if me.aim.dyno then "dyno" else "reach") elseif me.move and me.move.kind == "stand" then "stand" else nil
+	if not filming and kind and not seen[kind] and now > 3 then seen[kind] = true; filming = { kind = kind, n = 0, at = now } end
+	if filming and now >= filming.at then
+		shoot("-" .. filming.kind .. filming.n)
+		filming.n += 1
+		filming.at += if filming.kind == "stand" then 0.16 else 0.13
+		if filming.n == 10 then filming = nil end
+	end
 end
 
 -- The player
@@ -282,7 +337,7 @@ while now < LIMIT do
 	end
 	think -= DT
 	if FALL and now > FALL and me.mode == "hold" and me.at.h > 60 and me.at.h - plan:deckBelow(me.at.h).h > 10 then me.strength, FALL = 0, nil end -- falls once from high up
-	if SHOTS and math.floor(now / 9) ~= math.floor((now - DT) / 9) then shoot(math.floor(now / 9)) end
+	film()
 	if me.aim then
 		stats.worst = math.max(stats.worst or 0, me.aim.t)
 		if me.aim.on and (me.aim.wait or dice() < 0.25) or (me.aim.t > 0.4 and dice() > SKILL ^ DT) then
@@ -291,10 +346,15 @@ while now < LIMIT do
 		end
 		think = 0.25
 	elseif think <= 0 and me.target and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74)) then
+		if SHOTS and seen.reach and not filming and not seen.dyno and me.mode == "hold" then
+			for _, p in me.options do if p.kind == "big" and p.h > me.at.h + 3.4 then me.target = p end end -- a dyno, for the pictures
+		end
 		press(SPACE, true)
 	end
 	local t = os.clock()
-	run_.Heartbeat:Fire(DT)
+	run_.PreSimulation:Fire(DT)
+	applyJoints()
+	checkBody()
 	for _, f in render do f(DT) end
 	slowest = math.max(slowest, os.clock() - t)
 	stats.top = math.max(stats.top, me.high / 1.2)
@@ -303,6 +363,7 @@ end
 local board = player:FindFirstChild("leaderstats")
 print(("seed %d: top %.0f m, best on the server %d, coins %d, %d reaches, %d dynos, %d falls at [%s] m, slowest frame %.0f ms, parts made %d"):format(
 	seed, stats.top, board.Best.Value, board.Coins.Value, stats.reach, stats.dyno, stats.falls, table.concat(reasons, " "), slowest * 1000, made))
+print(("farthest jump in one frame: %.2f studs, %s in %s %s at %.1f s"):format(jump.far, tostring(jump.name), tostring(jump.mode), tostring(jump.kind), jump.now or 0))
 local live = 0
 for _ in workspace_:GetDescendants() do live += 1 end
 print("parts there now:", live)

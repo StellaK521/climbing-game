@@ -75,11 +75,74 @@ local function handPlace(p): Vector3
 	return place(p.a, p.h, R + TreePlan.OUT[p.kind])
 end
 
--- Where the body is when it hangs from a hold with this hand
-local function hangFrame(p, hand: number): CFrame
-	local out = R + 1.35 + math.max(0, TreePlan.OUT[p.kind] - 0.75)
-	local spot = place(p.a - hand * 0.45 / R, p.h - pose.hang, out)
-	return CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0))
+-- ---------- How the body moves ----------
+-- The body hangs on springs below the hand, so it swings, sinks and pulls up like something heavy.
+
+local body = { p = Vector3.zero, v = Vector3.zero, roll = 0, rollV = 0, out = 0 }
+
+local function bodyFrame(): CFrame
+	return CFrame.lookAt(body.p, Vector3.new(0, body.p.Y, 0)) * CFrame.Angles(0, 0, body.roll)
+end
+
+-- Starts from where the character is now
+local function startBody()
+	body.p, body.v, body.roll, body.rollV = root.Position, Vector3.zero, 0, 0
+end
+
+-- To the right of somebody who looks at the trunk from this angle
+local function rightOf(a: number): Vector3 return Vector3.new(math.cos(a), 0, -math.sin(a)) end
+
+local function spring(goal: Vector3, stiff: number, damp: number, dt: number)
+	-- In small steps, or a slow computer would make it jump
+	local steps = math.ceil(dt / 0.01)
+	for _ = 1, steps do
+		body.v += ((goal - body.p) * stiff - body.v * damp) * (dt / steps)
+		body.p += body.v * (dt / steps)
+	end
+	-- Never into the trunk
+	local flat = Vector3.new(body.p.X, 0, body.p.Z)
+	if flat.Magnitude < R + 1.05 then body.p = flat.Unit * (R + 1.05) + Vector3.new(0, body.p.Y, 0) end
+end
+
+-- The hips come after the shoulders, so the body leans when it moves to the side
+local function leanBody(lean: number, dt: number)
+	local want = math.clamp(lean - body.v:Dot(rightOf(math.atan2(body.p.X, body.p.Z))) * 0.045, -0.7, 0.7)
+	local steps = math.ceil(dt / 0.01)
+	for _ = 1, steps do
+		body.rollV += ((want - body.roll) * 90 - body.rollV * 11) * (dt / steps)
+		body.roll += body.rollV * (dt / steps)
+	end
+end
+
+local function moveRoot(dt: number)
+	root.CFrame = bodyFrame()
+	-- Just enough to cancel gravity until the next frame
+	root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.new(0, workspace.Gravity * dt / 2, 0), Vector3.zero
+end
+
+local function keepsOld(): boolean
+	return me.prev ~= nil and (handPlace(me.prev) - handPlace(me.at)).Magnitude < pose.arm * 1.35 and me.prev.h > me.at.h - pose.arm * 1.25
+end
+
+-- Where the body hangs below a hold: one shoulder is under the hand, and the arm is almost straight
+local function hangPlace(p, hand: number, aside: number): Vector3
+	local out = R + 1.45 + math.max(0, TreePlan.OUT[p.kind] - 0.75)
+	return place(p.a - hand * aside / R, p.h - pose.shoulder.Y - pose.arm * 0.9, out)
+end
+
+-- The closest the body has to come, from "start", for this hand to get to a place
+local function reachPlace(spot: Vector3, hand: number, start: Vector3): Vector3
+	-- The shoulder comes below the hand, and the body goes up just as far as the arm needs
+	local a = math.atan2(start.X, start.Z)
+	local right = rightOf(a)
+	local offset = right * hand * pose.shoulder.X + Vector3.new(0, pose.shoulder.Y, 0)
+	local goal = start + right * (spot - start - offset):Dot(right) * 0.85
+	local way = spot - (goal + offset)
+	local long = pose.arm * 0.92
+	local beside = Vector3.new(way.X, 0, way.Z).Magnitude
+	local below = math.sqrt(math.max(0.04, long * long - math.min(beside, long * 0.95) ^ 2))
+	if way.Y > below then goal += Vector3.new(0, way.Y - below, 0) end
+	return Pose.onBark(goal, 1.4)
 end
 
 local function standFrame(a: number, deckH: number): CFrame
@@ -87,14 +150,17 @@ local function standFrame(a: number, deckH: number): CFrame
 	return CFrame.lookAt(spot, Vector3.new(0, spot.Y, 0))
 end
 
-local function showPose(mode: string)
+local function showPose(mode: string, lead: number?)
+	pose.lead = lead
 	pose:set(mode, me.hands[-1], me.hands[1])
-	if mode == "hang" then Remotes.Pose:FireServer(mode, me.hands[-1], me.hands[1]) else Remotes.Pose:FireServer(mode) end
+	if mode == "none" or mode == "fall" then Remotes.Pose:FireServer(mode) else Remotes.Pose:FireServer(mode, me.hands[-1], me.hands[1], lead) end
 end
 
 -- From walking to hanging: now the game moves the body, and not the Roblox controls
 local function takeOver()
 	humanoid.PlatformStand = true
+	startBody()
+	me.prev = nil
 	setGroup("Climber")
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Scriptable
 	local look = workspace.CurrentCamera.CFrame.Position
@@ -109,6 +175,7 @@ local function giveBack()
 	setGroup("Players")
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	GuiService.TouchControlsEnabled = true
+	pose.reach, pose.deck, pose.letGo, pose.dangle = nil, nil, nil, nil
 	showPose("none")
 	me.mode, me.at, me.target, me.move, me.aim = "foot", nil, nil, nil, nil
 	me.holdLeft = 1
@@ -167,8 +234,9 @@ local function stepDown(): boolean
 	local deck = floorBelow()
 	if not deck then return false end
 	me.aim = nil
-	me.move = { kind = "stand", t = 0, seconds = 0.5, start = root.CFrame, finish = standFrame(me.at.a, deck.h) }
+	me.move = { kind = "down", t = 0, seconds = 0.55, start = body.p, finish = standFrame(me.at.a, deck.h).Position }
 	me.mode = "move"
+	pose.reach, pose.dangle = nil, true
 	return true
 end
 
@@ -231,29 +299,20 @@ local function letGo()
 		for _, hand in { -1, 1 } do me.hands[hand] = place(me.at.a + hand * 0.8 / R, me.at.h, R + 0.35) end
 	end
 	me.swing = 0
-	local finish
-	if caught then
-		finish = if to.kind == "hatch" then hangFrame(to, aim.hand) + Vector3.new(0, 0.4, 0) else hangFrame(to, aim.hand)
-		spot = handPlace(to)
-	else
-		local lower = spot - Vector3.new(0, pose.hang + 0.4, 0)
-		local flat = Vector3.new(lower.X, 0, lower.Z).Unit * (R + 1.7)
-		finish = CFrame.lookAt(flat + Vector3.new(0, lower.Y, 0), Vector3.new(0, lower.Y, 0))
-	end
+	pose.reach, pose.dangle = nil, nil
+	if caught then spot = handPlace(to) end
 	me.move = {
 		kind = if aim.dyno then "dyno" else "reach", to = to, caught = caught, hand = aim.hand, t = 0,
-		seconds = if aim.dyno then 0.44 + aim.distance * 0.036 else 0.2,
-		start = root.CFrame, finish = finish, handFrom = me.hands[aim.hand], handTo = spot, distance = aim.distance,
+		seconds = if aim.dyno then 0.44 + aim.distance * 0.036 else 0.15, spot = spot, start = body.p, distance = aim.distance,
 	}
+	if aim.dyno then
+		me.move.finish = if caught then hangPlace(to, aim.hand, 0.5) else Pose.onBark(spot - Vector3.new(0, pose.arm + pose.shoulder.Y, 0), 1.9)
+	end
 	me.mode = "move"
 	me.target = nil
 	me.options = {}
-	if aim.dyno then me.hands[-aim.hand] = spot end
-	if aim.dyno then showPose("fall") end -- arms and legs in the air
-	if not aim.dyno then
-		me.hands[aim.hand] = spot
-		showPose("hang")
-	end
+	me.hands[aim.hand] = spot
+	showPose(if aim.dyno then "fly" else "hang", aim.hand)
 end
 
 -- ---------- Falling ----------
@@ -263,6 +322,7 @@ local freshTree -- see below
 local function fall(reason: string)
 	me.mode, me.move, me.aim, me.target, me.options = "fall", nil, nil, nil, {}
 	me.fallTime, me.landed = 0, nil
+	pose.reach = nil
 	showPose("fall")
 	local out = Vector3.new(root.Position.X, 0, root.Position.Z).Unit
 	root.AssemblyLinearVelocity = out * 20 + Vector3.new(0, 8, 0)
@@ -299,7 +359,7 @@ end
 
 local function land()
 	local move = me.move
-	if move.kind == "stand" then
+	if move.kind == "stand" or move.kind == "down" then
 		giveBack()
 		return
 	end
@@ -309,16 +369,28 @@ local function land()
 	end
 	local p = move.to
 	if p.kind == "hatch" then -- a hand is on the edge: climb up through the leaves
-		me.move = { kind = "stand", t = 0, seconds = 0.8, start = root.CFrame, finish = standFrame(p.a, p.h) }
+		local right = rightOf(p.a)
+		for _, hand in { -1, 1 } do me.hands[hand] = place(p.a, p.h + 0.15, R + 1.5) + right * hand * 0.95 end
+		local finish = standFrame(p.a, p.h).Position
+		me.move = { kind = "stand", t = 0, seconds = 1.15, start = body.p, finish = finish, deckH = p.h, a = p.a }
+		pose.deck = { t = 0, feet = {} }
+		for _, hand in { -1, 1 } do pose.deck.feet[hand] = finish + right * hand * pose.hip.X - Vector3.new(0, standHeight() - 0.2, 0) end
+		showPose("stand")
 		return
 	end
+	me.prev = if me.at and not me.at.floor and move.kind == "reach" then me.at else nil
 	me.mode, me.at, me.move, me.hand, me.holdLeft = "hold", p, nil, move.hand, 1
 	me.hands[move.hand] = handPlace(p)
-	if move.kind == "dyno" then
-		me.hands[-move.hand] = handPlace(p) - place(p.a, 0, 0.1) + root.CFrame.RightVector * -move.hand * 0.4
-		me.swing, me.swingTime = math.min(move.distance * 0.07, 0.45), 0
+	if not me.prev then
+		-- Both hands on one hold, or beside it on the bark
+		me.hands[-move.hand] = handPlace(p) - rightOf(p.a) * move.hand * (if p.kind == "small" or p.kind == "vine" then 0.3 else 0.45) - Vector3.new(0, 0.1, 0)
 	end
-	showPose("hang")
+	if move.kind == "dyno" then
+		me.swing, me.swingTime = math.min(0.25 + move.distance * 0.05, 0.6), 0
+		me.swingSide = if body.v:Dot(rightOf(p.a)) >= 0 then 1 else -1
+		body.v += Vector3.new(0, -6, 0) -- her weight drops into the arm
+	end
+	showPose("hang", move.hand)
 	if p.snack and TreeModel.eatSnack(p) then
 		me.strength = math.min(Settings.maxStrength, me.strength + Settings.snackEnergy)
 		Hud.say("Energy bar!", 1)
@@ -330,27 +402,86 @@ local function updateMove(dt: number)
 	local move = me.move
 	move.t = math.min(1, move.t + dt / move.seconds)
 	local t = move.t
-	local frame
-	if move.kind == "dyno" then
-		frame = move.start:Lerp(move.finish, t)
-		local arc = 4 * t * (1 - t)
-		local out = Vector3.new(frame.X, 0, frame.Z).Unit
-		frame += out * arc * 1.3 + Vector3.new(0, arc * 1.5, 0)
-	else
-		frame = move.start:Lerp(move.finish, smooth(t))
-		if move.kind == "stand" then frame += Vector3.new(0, math.sin(t * math.pi) * 0.8, 0) end
+	if move.kind == "reach" then
+		-- The hand is already close, so this is quick. The body follows after
+		spring(reachPlace(move.spot, move.hand, body.p), 95, 15, dt)
+		leanBody(0, dt)
+	elseif move.kind == "dyno" then
+		-- A real jump. The legs push first, so it does not start at full speed
+		local push = 0.3
+		local go = (if t < push then t * t / (2 * push) else t - push / 2) / (1 - push / 2)
+		local before = body.p
+		local spot = move.start:Lerp(move.finish, go)
+		local flat = Vector3.new(spot.X, 0, spot.Z)
+		body.p = flat.Unit * (move.start:Lerp(move.finish, go) * Vector3.new(1, 0, 1)).Magnitude + Vector3.new(0, spot.Y, 0)
+			+ flat.Unit * math.sin(go * math.pi) * 0.9 + Vector3.new(0, 4 * go * (1 - go) * (0.9 + move.distance * 0.12), 0)
+		local v = (body.p - before) / math.max(dt, 0.001)
+		body.v = if v.Magnitude > 22 then v.Unit * 22 else v
+		leanBody(0, dt)
+	elseif move.kind == "stand" then
+		-- Pull up, push down on the edge, get a foot up, and stand
+		local edge = place(move.a, move.deckH - pose.shoulder.Y - 0.2, R + 1.6)
+		local pressed = place(move.a, move.deckH + pose.arm * 0.82 - pose.shoulder.Y + 0.1, R + 1.9)
+		local crouch = move.finish - Vector3.new(0, 0.9, 0)
+		if t < 0.3 then body.p = move.start:Lerp(edge, smooth(t / 0.3))
+		elseif t < 0.58 then body.p = edge:Lerp(pressed, smooth((t - 0.3) / 0.28))
+		elseif t < 0.8 then body.p = pressed:Lerp(crouch, smooth((t - 0.58) / 0.22))
+		else body.p = crouch:Lerp(move.finish, smooth((t - 0.8) / 0.2)) end
+		body.v = Vector3.zero
+		leanBody(math.sin(t * math.pi * 2) * 0.1, dt)
+		pose.deck.t = t
+		pose.letGo = t > 0.74
+	else -- down onto a platform
+		body.p = move.start:Lerp(move.finish, t * t)
+		leanBody(0, dt)
 	end
-	root.CFrame = frame
+	moveRoot(dt)
 	if t >= 1 then land() end
 end
 
 local function updateHold(dt: number)
 	me.swingTime += dt
-	local frame = hangFrame(me.at, me.hand)
-	local swing = me.swing * math.exp(-2.6 * me.swingTime) * math.sin(me.swingTime * 6.5)
-	-- Swings around the hands, and not around the middle of the body
-	local up = CFrame.new(0, pose.hang, 0)
-	root.CFrame = root.CFrame:Lerp(frame * up * CFrame.Angles(0, 0, swing) * up:Inverse(), 1 - math.exp(-20 * dt))
+	local now = os.clock()
+	local aim, hand = me.aim, me.hand
+	local right = rightOf(me.at.a)
+	local goal = hangPlace(me.at, hand, if keepsOld() then pose.shoulder.X * 0.95 else pose.shoulder.X * 0.55)
+	local stiff, damp, lean = 70, 13, 0
+	-- Breathing, and shaking when the time is almost up
+	goal += Vector3.new(0, math.sin(now * 2.1) * 0.035, 0) + right * math.sin(now * 1.1) * 0.05
+	if me.holdLeft < 0.3 then goal += right * math.sin(now * 50) * 0.06 * (1 - me.holdLeft / 0.3) end
+	pose.dangle = false
+	local swing = me.swing * math.exp(-1.5 * me.swingTime)
+	if aim then
+		swing *= math.exp(-4 * aim.t)
+		local load = smooth(aim.t / 0.3)
+		if aim.dyno then
+			-- Sinks away from the target and bounces, ready to jump
+			local way = (handPlace(me.target) - handPlace(me.at)).Unit
+			goal += -way * load * (0.55 + math.sin(aim.t * 7) * 0.15) + place(me.at.a, 0, 0.3 * load)
+			stiff = 95
+		else
+			-- Pulls up until the free hand can touch the target. The hand goes along with the line
+			goal = goal:Lerp(reachPlace(handPlace(me.target), aim.hand, goal), load)
+			stiff, damp = 80, 15
+			if aim.hand == hand then me.hands[-hand] = handPlace(me.at) end -- the other hand takes over this hold
+		end
+	end
+	if swing > 0.04 then
+		-- Swings from the hand like a pendulum, a little less each time
+		local angle = swing * me.swingSide * math.sin(me.swingTime * 5.2)
+		local drop = pose.shoulder.Y + pose.arm * 0.9
+		goal += right * math.sin(angle) * drop + Vector3.new(0, (1 - math.cos(angle)) * drop, 0) + place(me.at.a, 0, math.abs(math.sin(angle)) * 0.4)
+		lean = -angle -- feet out to the side that the body swings to
+		stiff, damp = 140, 13
+		pose.dangle = swing > 0.16
+	end
+	if me.at.kind == "branch" and not aim then pose.dangle = true end
+	spring(goal, stiff, damp, dt)
+	leanBody(lean, dt)
+	moveRoot(dt)
+	pose:set("hang", me.hands[-1], me.hands[1])
+	pose.reach = if aim and not aim.dyno then { side = aim.hand, place = aimPlace() } else nil
+
 	me.holdLeft -= dt / secondsToHold()
 	if me.strength < Settings.maxStrength * Settings.emptyBar then
 		if not stepDown() then fall("You ran out of strength!") end
@@ -363,6 +494,7 @@ local lookAgain = 0
 local function updateFoot(dt: number)
 	local standing = humanoid.FloorMaterial ~= Enum.Material.Air
 	if standing then me.strength = math.min(Settings.maxStrength, me.strength + Settings.restPerSecond * dt) end
+	pose.reach = if me.aim then { side = me.aim.hand, place = aimPlace() } else nil
 	if me.aim then return end
 	lookAgain -= dt
 	if lookAgain > 0 then return end
@@ -426,7 +558,8 @@ function freshTree()
 	TreeModel.addSection(plan:addSection())
 end
 
-RunService.Heartbeat:Connect(function(dt)
+-- Before the physics, so that the arms and legs fit to where the body is in this frame
+RunService.PreSimulation:Connect(function(dt)
 	if me.mode == "gone" or not root.Parent then return end
 	dt = math.min(dt, 0.1)
 	if me.mode ~= "fall" then growTree(root.Position.Y) end
@@ -435,15 +568,12 @@ RunService.Heartbeat:Connect(function(dt)
 	elseif me.mode == "hold" then updateHold(dt)
 	elseif me.mode == "move" then updateMove(dt)
 	elseif me.mode == "fall" then updateFall(dt) end
-	if me.mode == "hold" or me.mode == "move" then
-		root.AssemblyLinearVelocity, root.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
-	end
 	if me.mode == "gone" then return end
 	if me.mode ~= "fall" then
 		me.high = math.max(me.high, feetHeight())
 		takeCoins()
 	end
-	pose:update(dt)
+	pose:update(dt, root.CFrame)
 end)
 
 -- ---------- The camera and the screen ----------

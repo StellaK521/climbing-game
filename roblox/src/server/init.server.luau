@@ -162,17 +162,19 @@ end)
 
 -- Passes on where a climber's hands are, so that the others see them climb
 local function isPlace(v) return typeof(v) == "Vector3" and v.Magnitude < 1e5 end -- this is false for "not a number" too
-Remotes.Pose.OnServerEvent:Connect(function(player, mode, left, right)
+local MODES = { none = true, hang = true, fly = true, stand = true, fall = true }
+Remotes.Pose.OnServerEvent:Connect(function(player, mode, left, right, lead)
 	local run = runs[player]
 	if not run then return end
 	local now = os.clock()
 	if now > (run.poseWindow or 0) then run.poseWindow, run.poses = now + 1, 0 end
 	run.poses += 1
-	if run.poses > 20 or (mode ~= "hang" and mode ~= "fall" and mode ~= "none") then return end
-	if mode == "hang" and not (isPlace(left) and isPlace(right)) then return end
+	if run.poses > 20 or not MODES[mode] then return end
+	local hands = mode ~= "fall" and mode ~= "none"
+	if hands and not (isPlace(left) and isPlace(right) and (lead == nil or lead == 1 or lead == -1)) then return end
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
-			if mode == "hang" then Remotes.Pose:FireClient(other, player, mode, left, right) else Remotes.Pose:FireClient(other, player, mode) end
+			if hands then Remotes.Pose:FireClient(other, player, mode, left, right, lead) else Remotes.Pose:FireClient(other, player, mode) end
 		end
 	end
 end)
