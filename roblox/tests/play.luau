@@ -1,0 +1,310 @@
+-- Plays the built place file without Roblox: a stand-in for the engine, the real scripts, and a player that climbs.
+-- Every property the scripts set is checked against Roblox's own list, so a wrong name is an error.
+--   rojo build -o /tmp/dyno.rbxl && lune run tests/play /tmp/dyno.rbxl [seed] [seconds] [skill]
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local database = roblox.getReflectionDatabase()
+local file, seed, LIMIT, SKILL = process.args[1], tonumber(process.args[2] or "1"), tonumber(process.args[3] or "120"), tonumber(process.args[4] or "1")
+local dice = math.random
+math.randomseed(seed)
+
+-- Virtual time
+local now, sleeping = 0, {}
+local function run(thread, ...)
+	local ok, problem = coroutine.resume(thread, ...)
+	if not ok then error(tostring(problem) .. "\n" .. debug.traceback(thread), 0) end
+end
+local function start(f, ...)
+	local thread = if type(f) == "thread" then f else coroutine.create(f)
+	run(thread, ...)
+	return thread
+end
+local function later(s, f, ...) table.insert(sleeping, { at = now + s, f = f, args = { ... } }) end
+local fakeTask = {
+	wait = function(s) later(s or 0, coroutine.running()); return coroutine.yield() end,
+	spawn = start, defer = start, delay = later,
+}
+local function signal()
+	local s = { list = {} }
+	function s:Connect(f) local c = { f = f }; function c:Disconnect() c.f = nil end; table.insert(s.list, c); return c end
+	function s:Fire(...) for _, c in table.clone(s.list) do if c.f then start(c.f, ...) end end end
+	function s:Wait() error("waits for a signal that the test never fires") end
+	return s
+end
+
+-- Instances
+local function findProperty(class, name)
+	while class do
+		local info = database:GetClass(class)
+		if not info then return nil end
+		if info.Properties[name] then return info.Properties[name] end
+		class = info.Superclass
+	end
+	return nil
+end
+local function isA(class, wanted)
+	while class do
+		if class == wanted then return true end
+		local info = database:GetClass(class)
+		class = info and info.Superclass
+	end
+	return false
+end
+local EVENTS = {}
+for name in string.gmatch("CharacterAdded PlayerAdded PlayerRemoving Heartbeat InputBegan WindowFocusReleased Died OnServerEvent OnClientEvent DescendantAdded Changed", "%S+") do EVENTS[name] = true end
+local methods, mt, made = {}, {}, 0
+local player
+local function new(class)
+	assert(database:GetClass(class), "No class " .. class)
+	made += 1
+	return setmetatable({ _ = { class = class, props = { Name = class }, kids = {}, signals = {}, attributes = {} } }, mt)
+end
+function mt.__index(t, k)
+	local me = rawget(t, "_")
+	if k == "ClassName" then return me.class end
+	if methods[k] then return methods[k] end
+	if EVENTS[k] then me.signals[k] = me.signals[k] or signal(); return me.signals[k] end
+	if k == "Parent" then return me.parent end
+	if isA(me.class, "BasePart") then
+		if k == "Position" then return (me.props.CFrame or roblox.CFrame.new()).Position end
+		if k == "CFrame" then return me.props.CFrame or roblox.CFrame.new() end
+	end
+	if me.props[k] ~= nil then return me.props[k] end
+	for kid in me.kids do if kid.Name == k then return kid end end
+	local info = findProperty(me.class, k)
+	if info then
+		local class = me.class
+		while class do
+			local c = database:GetClass(class)
+			if c.DefaultProperties[k] ~= nil then return c.DefaultProperties[k] end
+			class = c.Superclass
+		end
+		return nil
+	end
+	error(`{k} is not a member of {me.class} "{me.props.Name}"`, 2)
+end
+function mt.__newindex(t, k, v)
+	local me = rawget(t, "_")
+	if k == "Parent" then
+		if me.parent then rawget(me.parent, "_").kids[t] = nil end
+		me.parent = v
+		if v then rawget(v, "_").kids[t] = true end
+		return
+	end
+	local info = findProperty(me.class, k) or error(`{k} is not a property of {me.class}`, 2)
+	local want, got = tostring(info.Datatype), typeof(v)
+	if got == "EnumItem" then
+		assert(want == "Enum<" .. tostring(v.EnumType) .. ">" or want:find(tostring(v.EnumType), 1, true), `{me.class}.{k} is {want}, not {v}`)
+	elseif want ~= got and v ~= nil then
+		local fine = (got == "number" and (want:find("Int") or want:find("Float"))) or (got == "string" and want == "String") or (got == "boolean" and want == "Bool") or (got == "table" and want == "Ref")
+			or (k == "Position" and got == "Vector3") or (want == "OptionalCFrame") or (k == "Font")
+		if not fine then error(`{me.class}.{k} wants {want} and got {got}`, 2) end
+	end
+	if isA(me.class, "BasePart") then
+		if typeof(v) == "Vector3" and (v.X ~= v.X or v.Y ~= v.Y or v.Z ~= v.Z) then error(`{k} is not a number`, 2) end
+		if k == "Position" then me.props.CFrame = roblox.CFrame.new(v) return end
+		if k == "CFrame" and v.X ~= v.X then error("CFrame is not a number", 2) end
+	end
+	me.props[k] = v
+end
+function methods:FindFirstChild(name) for kid in rawget(self, "_").kids do if kid.Name == name then return kid end end return nil end
+function methods:WaitForChild(name) return self:FindFirstChild(name) or error(`waits forever for {name} in {self.Name}`, 2) end
+function methods:GetChildren() local l = {}; for kid in rawget(self, "_").kids do table.insert(l, kid) end; return l end
+function methods:GetDescendants() local l = {}; local function add(x) for kid in rawget(x, "_").kids do table.insert(l, kid); add(kid) end end; add(self); return l end
+function methods:IsA(class) return isA(self.ClassName, class) end
+function methods:Destroy() for _, kid in self:GetChildren() do kid:Destroy() end; self.Parent = nil end
+function methods:SetAttribute(k, v) rawget(self, "_").attributes[k] = v end
+function methods:GetAttribute(k) return rawget(self, "_").attributes[k] end
+function methods:GetService(name) for kid in rawget(self, "_").kids do if kid.ClassName == name then return kid end end local s = new(name); s.Parent = self; return s end
+function methods:BindToClose(f) rawget(self, "_").close = f end
+function methods:GetPlayers() return if player then { player } else {} end
+function methods:ChangeState() end
+function methods:FireServer(...) self.OnServerEvent:Fire(player, ...) end
+function methods:FireClient(_, ...) self.OnClientEvent:Fire(...) end
+local groups = {}
+function methods:RegisterCollisionGroup(name) groups[name] = true end
+function methods:CollisionGroupSetCollidable(x, y) assert((groups[x] or x == "Default") and (groups[y] or y == "Default")) end
+function methods:SetMaterialColor() end
+function methods:FillBlock() end
+function methods:FillBall() end
+function methods:GetGuiInset() return roblox.Vector2.new(0, 36), roblox.Vector2.zero end
+function methods:WorldToViewportPoint(p)
+	local o = self.CFrame:PointToObjectSpace(p)
+	local s = 360 / math.tan(math.rad(35)) / math.max(-o.Z, 0.01)
+	return roblox.Vector3.new(640 + o.X * s, 360 - o.Y * s, -o.Z), true
+end
+local render, actions = {}, {}
+function methods:BindToRenderStep(_, _, f) table.insert(render, f) end
+function methods:BindActionAtPriority(_, f, _, _, ...) for _, key in { ... } do actions[key] = f end end
+local saved = {}
+function methods:GetDataStore() return { GetAsync = function(_, k) return saved[k] end, UpdateAsync = function(_, k, f) saved[k] = f(saved[k]) end } end
+local function press(key, down)
+	return actions[key]("", if down then roblox.Enum.UserInputState.Begin else roblox.Enum.UserInputState.End, { KeyCode = key })
+end
+
+-- The place file, with its scripts
+local game_ = new("DataModel")
+local sources = {}
+local function copy(from, to)
+	for _, kid in from:GetChildren() do
+		if not database:GetClass(kid.ClassName) then continue end
+		local own = new(kid.ClassName)
+		own.Name = kid.Name
+		if kid:IsA("LuaSourceContainer") then sources[own] = kid.Source end
+		own.Parent = to
+		copy(kid, own)
+	end
+end
+copy(roblox.deserializePlace(fs.readFile(file)), game_)
+local workspace_ = game_:GetService("Workspace")
+if not workspace_:FindFirstChild("Terrain") then new("Terrain").Parent = workspace_ end
+local view = new("Camera")
+view.Parent = workspace_
+view.CFrame = roblox.CFrame.new(0, 8, 36)
+workspace_.CurrentCamera = view
+rawget(view, "_").props.ViewportSize = roblox.Vector2.new(1280, 720)
+
+-- Lune has no Random, so this one is different from Roblox's, but it repeats in the same way
+local function makeRandom(s)
+	local state = (s or 12345) % 4294967296
+	local function nextOne()
+		state = (state + 0x6d2b79f5) % 4294967296
+		local t = bit32.bxor(state, bit32.rshift(state, 15))
+		t = (t * 2654435 + 12345) % 4294967296
+		t = bit32.bxor(t, bit32.rshift(t, 13))
+		t = (t * 1664525 + 1013904223) % 4294967296
+		return bit32.bxor(t, bit32.rshift(t, 16)) / 4294967296
+	end
+	return { NextNumber = function(_, a, b) return (a or 0) + nextOne() * ((b or 1) - (a or 0)) end, NextInteger = function(_, a, b) return a + math.floor(nextOne() * (b - a + 1)) end }
+end
+
+local ticks = 0
+local function side()
+	local loaded, env = {}, {}
+	local function load(script)
+		local own = table.clone(env)
+		own.script = script
+		return luau.load(luau.compile(sources[script]), { debugName = script.Name, environment = own, injectGlobals = true })
+	end
+	for _, name in { "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "NumberSequence" } do env[name] = roblox[name] end
+	env.game, env.workspace, env.task = game_, workspace_, fakeTask
+	env.Random = { new = function(s) return makeRandom(s or seed) end }
+	env.Instance = { new = new }
+	env.os = setmetatable({ clock = function() ticks += 1e-5; return now + ticks % 0.015 end }, { __index = os })
+	env.warn = function(...) print("WARN", ...) end
+	env.require = function(m)
+		if loaded[m] == nil then loaded[m] = { load(m)() } end
+		return loaded[m][1]
+	end
+	return load, env
+end
+
+local function find(class, name) for _, s in game_:GetDescendants() do if s.ClassName == class and s.Name == name then return s end end error(name) end
+local runServer = side()
+start(runServer(find("Script", "Server")))
+print("server started, parts:", made)
+
+player = new("Player")
+local players = game_:GetService("Players")
+rawget(players, "_").props.LocalPlayer = player
+new("PlayerGui").Parent = player
+local character = new("Model")
+character.Name = "Me"
+local function body(name, x, y, z) local p = new("Part"); p.Name = name; p.Size = roblox.Vector3.new(x, y, z); p.Parent = character; return p end
+local root = body("HumanoidRootPart", 2, 2, 1)
+for _, s in { "Left", "Right" } do
+	body(s .. "UpperArm", 1, 1.17, 1) body(s .. "LowerArm", 1, 1.05, 1) body(s .. "Hand", 1, 0.3, 1)
+	body(s .. "UpperLeg", 1, 1.22, 1) body(s .. "LowerLeg", 1, 1.19, 1) body(s .. "Foot", 1, 0.3, 1)
+end
+local humanoid = new("Humanoid")
+humanoid.RigType, humanoid.HipHeight = roblox.Enum.HumanoidRigType.R15, 2
+humanoid.Parent = character
+new("Animator").Parent = humanoid
+root.CFrame = roblox.CFrame.new(0, 3, 24)
+player.Character, character.Parent = character, workspace_
+players.PlayerAdded:Fire(player)
+
+local loadClient, env = side()
+-- The test looks at "me" from inside the climb script
+local climb = find("LocalScript", "Climb")
+sources[climb] = sources[climb] .. "\nTEST.me, TEST.plan = me, function() return plan end"
+env.TEST = {}
+local clock = os.clock()
+start(loadClient(climb))
+print(("client started, parts: %d, %.0f ms"):format(made, (os.clock() - clock) * 1000))
+local me = env.TEST.me
+
+-- Writes all parts to a file, to make a picture of them
+local FALL, SHOTS = tonumber(process.args[5] or ""), process.args[6]
+local function shoot(n)
+	local lines = {}
+	for _, p in workspace_:GetDescendants() do
+		if p.ClassName ~= "Part" or p.Transparency == 1 then continue end
+		local c = p.Color
+		table.insert(lines, `[{if p.Shape == roblox.Enum.PartType.Ball then 1 elseif p.Shape == roblox.Enum.PartType.Cylinder then 2 else 0},{p.Size.X},{p.Size.Y},{p.Size.Z},{table.concat({ p.CFrame:GetComponents() }, ",")},{c.R},{c.G},{c.B},{p.Transparency}]`)
+	end
+	local hands = {}
+	for _, a in workspace_:FindFirstChild("ClimbTargets"):GetChildren() do table.insert(hands, `[{a.WorldPosition.X},{a.WorldPosition.Y},{a.WorldPosition.Z}]`) end
+	fs.writeFile(`{SHOTS}{n}.json`, `\{"mode":"{me.mode}","hands":[{table.concat(hands, ",")}],"camera":[{table.concat({ view.CFrame:GetComponents() }, ",")}],"parts":[{table.concat(lines, ",")}]}`)
+end
+
+-- The player
+local DT = 1 / 60
+local SPACE = roblox.Enum.KeyCode.Space
+local run_, pressed, stats, slowest, was = game_:GetService("RunService"), 0, { reach = 0, dyno = 0, falls = 0, rest = 0, top = 0, slip = 0 }, 0, "foot"
+local reasons, think = {}, 0
+while now < LIMIT do
+	now += DT
+	for i = #sleeping, 1, -1 do
+		local s = sleeping[i]
+		if s and s.at <= now then table.remove(sleeping, i); start(s.f, table.unpack(s.args)) end
+	end
+	-- Physics: only falling, and standing on whatever is below
+	local plan = env.TEST.plan()
+	if me.mode == "fall" then
+		local v = root.AssemblyLinearVelocity - roblox.Vector3.new(0, 196 * DT, 0)
+		local p = root.Position + v * DT
+		if p.Y < 1 then p, v = roblox.Vector3.new(p.X, 1, p.Z), roblox.Vector3.zero end
+		root.AssemblyLinearVelocity, root.CFrame = v, roblox.CFrame.new(p)
+	elseif me.mode == "foot" then
+		humanoid.FloorMaterial = roblox.Enum.Material.Grass
+		local deck = plan:deckBelow(root.Position.Y)
+		local a = math.atan2(root.Position.X, root.Position.Z)
+		-- Walk to the trunk, and around it until there is a hold
+		if not me.aim and not me.target then a += DT * 0.5 end
+		root.CFrame = roblox.CFrame.new(math.sin(a) * 13, deck.h + 3, math.cos(a) * 13)
+	end
+	if me.mode ~= was then
+		if me.mode == "fall" then stats.falls += 1; reasons[#reasons + 1] = math.floor(me.high / 1.2) end
+		was = me.mode
+	end
+	think -= DT
+	if FALL and now > FALL and me.mode == "hold" and me.at.h > 60 and me.at.h - plan:deckBelow(me.at.h).h > 10 then me.strength, FALL = 0, nil end -- falls once from high up
+	if SHOTS and math.floor(now / 9) ~= math.floor((now - DT) / 9) then shoot(math.floor(now / 9)) end
+	if me.aim then
+		stats.worst = math.max(stats.worst or 0, me.aim.t)
+		if me.aim.on and (me.aim.wait or dice() < 0.25) or (me.aim.t > 0.4 and dice() > SKILL ^ DT) then
+			stats[if me.aim.dyno then "dyno" else "reach"] += 1
+			press(SPACE, false)
+		end
+		think = 0.25
+	elseif think <= 0 and me.target and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74)) then
+		press(SPACE, true)
+	end
+	local t = os.clock()
+	run_.Heartbeat:Fire(DT)
+	for _, f in render do f(DT) end
+	slowest = math.max(slowest, os.clock() - t)
+	stats.top = math.max(stats.top, me.high / 1.2)
+end
+
+local board = player:FindFirstChild("leaderstats")
+print(("seed %d: top %.0f m, best on the server %d, coins %d, %d reaches, %d dynos, %d falls at [%s] m, slowest frame %.0f ms, parts made %d"):format(
+	seed, stats.top, board.Best.Value, board.Coins.Value, stats.reach, stats.dyno, stats.falls, table.concat(reasons, " "), slowest * 1000, made))
+local live = 0
+for _ in workspace_:GetDescendants() do live += 1 end
+print("parts there now:", live)
+game_:GetService("Players").PlayerRemoving:Fire(player)
+for k, v in saved do print("saved", v.best, v.coins) end

@@ -1,0 +1,152 @@
+-- Everything on the screen: height, coins, strength, the rings around holds, the aim line and the big button for phones.
+
+local Players = game:GetService("Players")
+local Settings = require(game:GetService("ReplicatedStorage").Shared.Settings)
+
+local rgb = Color3.fromRGB
+local FONT = Enum.Font.FredokaOne
+local WHITE, GREEN, ORANGE, RED = rgb(255, 250, 235), rgb(92, 225, 90), rgb(255, 165, 50), rgb(255, 75, 48)
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "ClimbHud"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true -- so that places on the screen match the camera
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+local function make(class, parent, props)
+	local item = Instance.new(class)
+	for name, value in props do item[name] = value end
+	item.Parent = parent
+	return item
+end
+local function label(props)
+	props.BackgroundTransparency = 1
+	props.Font = FONT
+	props.TextColor3 = props.TextColor3 or WHITE
+	local item = make("TextLabel", gui, props)
+	make("UIStroke", item, { Thickness = 2.5, Color = rgb(52, 32, 18) })
+	return item
+end
+local function circle(size, props)
+	local item = make("Frame", gui, { Size = UDim2.fromOffset(size, size), AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Visible = false })
+	make("UICorner", item, { CornerRadius = UDim.new(1, 0) })
+	for name, value in props or {} do item[name] = value end
+	return item
+end
+local function ring(size, thick)
+	local item = circle(size)
+	return { frame = item, stroke = make("UIStroke", item, { Thickness = thick, Color = WHITE }) }
+end
+
+local Hud = {}
+
+local height = label({ Size = UDim2.fromOffset(260, 54), Position = UDim2.new(0.5, -130, 0, 48), TextSize = 50, Text = "0 m" })
+local coins = label({ Size = UDim2.fromOffset(200, 30), Position = UDim2.new(0.5, -100, 0, 104), TextSize = 24, TextColor3 = rgb(255, 214, 70), Text = "" })
+local message = label({ Size = UDim2.new(1, -40, 0, 50), Position = UDim2.new(0, 20, 0.24, 0), TextSize = 40, Text = "", Visible = false })
+local help = label({ Size = UDim2.new(1, -40, 0, 48), Position = UDim2.new(0, 20, 1, -128), TextSize = 22, TextWrapped = true, Text = "" })
+
+local bar = make("Frame", gui, { Size = UDim2.fromOffset(280, 22), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -36), BackgroundColor3 = rgb(52, 32, 18), BackgroundTransparency = 0.25, BorderSizePixel = 0 })
+make("UICorner", bar, { CornerRadius = UDim.new(1, 0) })
+local fill = make("Frame", bar, { Size = UDim2.fromScale(1, 1), BackgroundColor3 = GREEN, BorderSizePixel = 0 })
+make("UICorner", fill, { CornerRadius = UDim.new(1, 0) })
+make("TextLabel", bar, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Font = FONT, TextSize = 15, TextColor3 = WHITE, Text = "STRENGTH" })
+
+local sides = {}
+for i, turn in { 0, 180 } do
+	sides[i] = make("Frame", gui, { Size = UDim2.fromScale(0.16, 1), Position = UDim2.fromScale(if i == 1 then 0 else 0.84, 0), BackgroundColor3 = RED, BorderSizePixel = 0, ZIndex = 0, Visible = false })
+	make("UIGradient", sides[i], { Rotation = turn, Transparency = NumberSequence.new(0.35, 1) })
+end
+
+-- The big button, only with a touch screen
+Hud.button = make("TextButton", gui, {
+	Size = UDim2.fromOffset(112, 112), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -28, 1, -150), Text = "HOLD\nTO AIM", Font = FONT, TextSize = 21,
+	TextColor3 = WHITE, BackgroundColor3 = rgb(94, 148, 58), AutoButtonColor = false, Visible = false,
+})
+make("UICorner", Hud.button, { CornerRadius = UDim.new(1, 0) })
+make("UIStroke", Hud.button, { Thickness = 4, Color = rgb(52, 32, 18), ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+
+local options = {}
+for i = 1, 24 do options[i] = ring(22, 2) end
+local target = ring(50, 4)
+local grip = ring(60, 5)
+local dots = {}
+for i = 1, 12 do dots[i] = circle(8, { BackgroundColor3 = WHITE, BackgroundTransparency = 0 }) end
+local tip = circle(18, { BackgroundColor3 = WHITE, BackgroundTransparency = 0 })
+
+-- Where a place in the world is on the screen, and how many pixels a stud is there. Nothing if it is behind the camera
+local function onScreen(place: Vector3): (Vector2?, number)
+	local camera = workspace.CurrentCamera
+	local spot = camera:WorldToViewportPoint(place)
+	if spot.Z <= 0.1 then return nil, 0 end
+	return Vector2.new(spot.X, spot.Y), camera.ViewportSize.Y / (2 * spot.Z * math.tan(math.rad(camera.FieldOfView / 2)))
+end
+Hud.onScreen = onScreen
+
+local function put(frame, place: Vector3?, studs: number?)
+	local spot, scale
+	if place then spot, scale = onScreen(place) end
+	frame.Visible = spot ~= nil
+	if not spot then return end
+	frame.Position = UDim2.fromOffset(spot.X, spot.Y)
+	if studs then
+		local size = math.max(studs * scale * 2, 10)
+		frame.Size = UDim2.fromOffset(size, size)
+	end
+end
+
+function Hud.numbers(metres: number, best: number, coinCount: number, strength: number)
+	height.Text = metres .. " m"
+	coins.Text = "Coins " .. coinCount .. "   Best " .. best .. " m"
+	fill.Size = UDim2.fromScale(strength, 1)
+	fill.BackgroundColor3 = if strength > 0.5 then GREEN elseif strength > 0.25 then ORANGE else RED
+end
+
+function Hud.danger(on: boolean)
+	for _, side in sides do side.Visible = on end
+end
+
+function Hud.help(words: string) help.Text = words end
+
+local messages = 0
+function Hud.say(words: string, seconds: number)
+	messages += 1
+	local mine = messages
+	message.Text = words
+	message.Visible = true
+	task.delay(seconds, function()
+		if mine == messages then message.Visible = false end
+	end)
+end
+
+-- list: { { place, dyno } }. Orange rings are dynos
+function Hud.options(list)
+	for i, r in options do
+		local o = list[i]
+		put(r.frame, o and o.place, 0.35)
+		if o then r.stroke.Color = if o.dyno then ORANGE else WHITE end
+	end
+end
+
+function Hud.target(place: Vector3?, studs: number?, dyno: boolean?, on: boolean?)
+	put(target.frame, place, studs)
+	target.stroke.Color = if on then GREEN elseif dyno then ORANGE else WHITE
+	target.stroke.Thickness = if on then 7 else 4
+end
+
+-- The ring around your hand closes in while your time on the hold runs out
+function Hud.grip(place: Vector3?, left: number)
+	put(grip.frame, place, 0.45 + left * 1.05)
+	grip.stroke.Color = if left > 0.5 then WHITE elseif left > 0.3 then ORANGE else RED
+end
+
+function Hud.line(from: Vector3?, to: Vector3?, on: boolean?)
+	for i, dot in dots do
+		put(dot, from and to and from:Lerp(to, i / (#dots + 1)))
+		dot.BackgroundColor3 = if on then GREEN else WHITE
+	end
+	put(tip, to)
+	tip.BackgroundColor3 = if on then GREEN else WHITE
+end
+
+Hud.weak = Settings.weakWarning
+return Hud
