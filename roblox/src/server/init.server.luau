@@ -26,7 +26,7 @@ PhysicsService:CollisionGroupSetCollidable("Climber", "Climber", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Tree", false)
 PhysicsService:CollisionGroupSetCollidable("Climber", "Edge", false)
 
-if not workspace:FindFirstChild("Lobby") then Lobby.build(workspace, Maps.list, Catalog) end
+if not workspace:FindFirstChild("Lobby") then Lobby.build(workspace, Maps.list, Catalog, require(ReplicatedStorage.Shared.Garment)) end
 World.build()
 
 -- Everyone on this server climbs the same maps. El Capitan is the same on every server
@@ -200,7 +200,7 @@ task.spawn(function()
 			else
 				run.high = math.max(run.high, math.min(h, run.high + FASTEST * dt))
 				local metres, name = math.floor(run.high / Settings.studsPerMetre), "Best_" .. map.id
-				if metres > (player:GetAttribute(name) or 0) then
+				if not map.practice and metres > (player:GetAttribute(name) or 0) then
 					player:SetAttribute(name, metres)
 					run.best.Value = math.max(run.best.Value, metres)
 					run.changed = true

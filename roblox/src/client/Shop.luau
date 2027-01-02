@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Garment = require(ReplicatedStorage.Shared.Garment)
 local Remotes = ReplicatedStorage.Remotes
 
 local player = Players.LocalPlayer
@@ -64,14 +65,20 @@ local function ask(what: string, id: string)
 	draw()
 end
 
-local function card(order: number, name: string, colour: Color3, second: Color3?, text: string, action: string, actionColour: Color3, pressed)
+local function card(order: number, name: string, colour: Color3, second: Color3?, text: string, action: string, actionColour: Color3, pressed, item: any)
 	local box = make("Frame", list, { BackgroundColor3 = rgb(255, 252, 244), BorderSizePixel = 0, LayoutOrder = order, Name = "Card" }, 12)
 	make("UIStroke", box, { Thickness = 2, Color = rgb(222, 204, 176) })
-	local swatch = make("Frame", box, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = colour, BorderSizePixel = 0 }, 8)
-	make("UIStroke", swatch, { Thickness = 1.5, Color = rgb(222, 204, 176) })
-	if second then make("Frame", swatch, { Size = UDim2.fromScale(0.3, 1), Position = UDim2.fromScale(0.7, 0), BackgroundColor3 = second, BorderSizePixel = 0 }, 8) end
-	label(box, { Size = UDim2.new(1, -12, 0, if text == "" then 50 else 22), Position = UDim2.fromOffset(6, 46), Text = name, TextSize = 17, TextWrapped = true })
-	if text ~= "" then label(box, { Size = UDim2.new(1, -16, 1, -112), Position = UDim2.fromOffset(8, 68), Text = text, TextSize = 15, TextWrapped = true, TextColor3 = GREY }) end
+	local low = 0 -- how much further down the words are
+	if item then
+		-- A picture of it
+		low = 64
+		Garment.picture(make("ViewportFrame", box, { Size = UDim2.new(1, -20, 0, 98), Position = UDim2.fromOffset(10, 8), BackgroundColor3 = rgb(236, 226, 208), BorderSizePixel = 0 }, 8), item)
+	end
+	local swatch = if item then nil else make("Frame", box, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = colour, BorderSizePixel = 0 }, 8)
+	if swatch then make("UIStroke", swatch, { Thickness = 1.5, Color = rgb(222, 204, 176) }) end
+	if swatch and second then make("Frame", swatch, { Size = UDim2.fromScale(0.3, 1), Position = UDim2.fromScale(0.7, 0), BackgroundColor3 = second, BorderSizePixel = 0 }, 8) end
+	label(box, { Size = UDim2.new(1, -12, 0, if text == "" then 50 else 22), Position = UDim2.fromOffset(6, 46 + low), Text = name, TextSize = 17, TextWrapped = true })
+	if text ~= "" then label(box, { Size = UDim2.new(1, -16, 1, -112 - low), Position = UDim2.fromOffset(8, 68 + low), Text = text, TextSize = 15, TextWrapped = true, TextColor3 = GREY }) end
 	local buy = button(box, { Size = UDim2.new(1, -20, 0, 34), Position = UDim2.new(0, 10, 1, -42), Text = action, TextSize = 18, BackgroundColor3 = actionColour })
 	if pressed then buy.Activated:Connect(pressed) end
 end
@@ -97,12 +104,12 @@ function draw()
 		end
 		return
 	end
-	grid.CellSize = UDim2.new(0.333, -10, 0, 148)
+	grid.CellSize = UDim2.new(0.333, -10, 0, 212)
 	for i, item in Catalog.items do
 		if item.slot ~= open then continue end
 		local own, wearing = player:GetAttribute("Own_" .. item.id), player:GetAttribute("Wear_" .. item.slot) == item.id
 		card(i, item.name, item.color, item.A, if item.warm then "Warm" else "", if wearing then "Take off" elseif own then "Wear" else item.price .. " coins",
-			if wearing then GREEN elseif own or have >= item.price then ORANGE else GREY, function() ask("wear", item.id) end)
+			if wearing then GREEN elseif own or have >= item.price then ORANGE else GREY, function() ask("wear", item.id) end, item)
 	end
 end
 

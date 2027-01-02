@@ -294,9 +294,9 @@ local SPECIAL = process.args[9] -- "goat": goes to goats, "freeze": no fires, "s
 local function shoot(n)
 	local lines = {}
 	for _, p in workspace_:GetDescendants() do
-		if p.ClassName ~= "Part" or p.Transparency == 1 or p == root or (p.Position - root.Position).Magnitude > (if string.find(n, "%d") then 45 else 130) then continue end
+		if p.ClassName ~= "Part" and p.ClassName ~= "WedgePart" or p.Transparency == 1 or p == root or (p.Position - root.Position).Magnitude > (if string.find(n, "%d") then 45 else 130) then continue end
 		local c = p.Color
-		table.insert(lines, `[{if p.Shape == roblox.Enum.PartType.Ball then 1 elseif p.Shape == roblox.Enum.PartType.Cylinder then 2 else 0},{p.Size.X},{p.Size.Y},{p.Size.Z},{table.concat({ p.CFrame:GetComponents() }, ",")},{c.R},{c.G},{c.B},{p.Transparency}]`)
+		table.insert(lines, `[{if p.ClassName == "WedgePart" then 3 elseif p:FindFirstChildOfClass("SpecialMesh") then 1 elseif p.Shape == roblox.Enum.PartType.Ball then 1 elseif p.Shape == roblox.Enum.PartType.Cylinder then 2 else 0},{p.Size.X},{p.Size.Y},{p.Size.Z},{table.concat({ p.CFrame:GetComponents() }, ",")},{c.R},{c.G},{c.B},{p.Transparency}]`)
 	end
 	local hands = {}
 	for _, a in {} do table.insert(hands, `[{a.WorldPosition.X},{a.WorldPosition.Y},{a.WorldPosition.Z}]`) end
@@ -360,7 +360,16 @@ function visitLobby()
 		print("in the shop, coins left:", player:FindFirstChild("leaderstats").Coins.Value, "strength", player:GetAttribute("Strength"), "hat", player:GetAttribute("Wear_hat"))
 		if SHOTS then shoot("-shop") end
 		findButton("X").Activated:Fire()
-	elseif visit == 30 then stand("Door", WANTED) end
+	elseif visit == 30 then if WANTED == "tutorial" then findButton("TUTORIAL").Activated:Fire() else stand("Door", WANTED) end end
+end
+
+-- What the tutorial does
+local card, lastStep
+local function watchTutorial()
+	card = card or env.require(find("ModuleScript", "Tutorial"))
+	if card.step ~= lastStep then print(("%.1f s: tutorial step %s, %s, height %.1f"):format(now, tostring(card.step), me.mode, root.Position.Y)); lastStep = card.step
+		if SHOTS and card.step then shoot("-tut-" .. card.step) end
+	end
 end
 
 -- The player
@@ -420,6 +429,7 @@ while now < LIMIT do
 	plan = env.TEST.plan()
 	if FALL and now > FALL and me.mode == "hold" and me.at.h > 60 and me.at.h - plan:deckBelow(me.at.h, me.at.a).h > 10 then me.strength, FALL = 0, nil end -- falls once from high up
 	film()
+	watchTutorial()
 	if me.aim then
 		stats.worst = math.max(stats.worst or 0, me.aim.t)
 		if me.aim.on and (me.aim.wait or dice() < 0.25) or (me.aim.t > 0.4 and dice() > SKILL ^ DT) then
@@ -427,7 +437,8 @@ while now < LIMIT do
 			press(SPACE, false)
 		end
 		think = 0.25
-	elseif think <= 0 and me.target and not me.duel and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74 and (not map.cold or me.warm > 0.5 or not plan:deckBelow(root.Position.Y, map:angle(root.Position)).igloo))) then
+	elseif lastStep == "choose" and me.mode == "hold" then press(roblox.Enum.KeyCode.W, true); press(roblox.Enum.KeyCode.W, false)
+	elseif think <= 0 and lastStep ~= "rest" and lastStep ~= "end" and me.target and not me.duel and (me.mode == "hold" or (me.mode == "foot" and me.strength > 74 and (not map.cold or me.warm > 0.5 or not plan:deckBelow(root.Position.Y, map:angle(root.Position)).igloo))) then
 		if SHOTS and seen.reach and not filming and not seen.dyno and me.mode == "hold" then
 			for _, p in me.options do if p.kind == "big" and p.h > me.at.h + 3.4 then me.target = p end end -- a dyno, for the pictures
 		end

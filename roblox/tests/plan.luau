@@ -11,12 +11,14 @@ end
 local Maps = load("src/shared/Maps.luau", { Color3 = roblox.Color3, Vector3 = roblox.Vector3 })
 local Plan = load("src/shared/TreePlan.luau", { script = { Parent = { Settings = {} } }, require = function() return Settings end, Random = { new = makeRandom } })
 local only = require("@lune/process").args[1]
-for _, map in Maps.list do
+local all = table.clone(Maps.list)
+table.insert(all, Maps.byId.tutorial)
+for _, map in all do
 	if only and map.id ~= only then continue end
 	local slow, holds, sections, stuck, sides, lost, worst, tight, ways, dynos, reaches, tries, goats = 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 	for seed = 1, if map.radius > 12 then 2 else 4 do
 		local plan = Plan.new(seed, map)
-		for _ = 1, if map.pitches then #plan.steps else 8 do
+		for _ = 1, if map.pitches then #plan.steps elseif map.gaps then #map.gaps else 8 do
 			local from = plan.last
 			local t = os.clock()
 			local s = plan:addSection()

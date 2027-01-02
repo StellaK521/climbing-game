@@ -61,6 +61,8 @@ local LOOK = {
 	cap = { material = Material.Granite, colours = { rgb(224, 212, 194), rgb(212, 200, 184), rgb(232, 220, 200) }, core = rgb(204, 192, 176), hold = rgb(168, 128, 92), big = rgb(150, 110, 78), dark = rgb(138, 104, 76), holdMaterial = Material.Granite },
 }
 
+LOOK.tutorial = LOOK.gym
+
 -- ---------- The wall ----------
 
 local function addBark(model, from, to, random, rest)
@@ -154,7 +156,7 @@ local function addHold(model, p, snacks)
 		part(model, { Size = Vector3.new(wide, tall, deep), Color = colour, Material = material, CFrame = onWall(p.a, p.h, out) * CFrame.new(x, y, 0) * CFrame.Angles(random:NextNumber(-0.25, 0.1), random:NextNumber(-0.25, 0.25), tilt) })
 	end
 	local colour = if look.rainbow then look.rainbow[p.look % #look.rainbow + 1] else nil
-	local rock = map.id ~= "tree" and map.id ~= "gym"
+	local rock = map.id ~= "tree" and map.id ~= "gym" and not map.practice
 	if p.goat then -- a flat rock with a goat on it
 		part(model, { Size = Vector3.new(3.4, 0.7, 2.4), Color = look.big, Material = look.holdMaterial, CFrame = onWall(p.a, p.h - 0.35, 0) })
 		TreeModel.goats[p] = Creatures.goat(model, onWall(p.a + 1.1 / R, p.h, 0.6) * CFrame.Angles(0, math.pi / 2, 0))
@@ -221,24 +223,43 @@ end
 local function addPlatform(model, deck)
 	local PLANKS, wide = 36, Settings.platformWidth
 	local outer = R + wide
-	local gym = map.id == "gym"
-	local hatchPlanks = {}
-	for _, hatch in deck.hatches do hatchPlanks[math.floor(hatch.a / TAU * PLANKS + 0.5) % PLANKS] = true end
+	local gym = map.id == "gym" or map.practice
+	local deep, edge = TreePlan.GAP_DEEP, TreePlan.GAP / R
+	local props = { CanCollide = true, CanQuery = true, Material = if gym then Material.Fabric else Material.WoodPlanks }
+	local function plank(a, half, from, to, i)
+		props.Color = if gym then rgb(60, 120, 214):Lerp(rgb(48, 100, 190), i % 2) else rgb(168, 122, 76):Lerp(rgb(146, 102, 62), i % 3 / 2)
+		props.Size = Vector3.new(half * 2 * (R + to - (if to < wide then 0.9 else 0)) + 0.05, 0.7, to - from)
+		props.CFrame = onWall(a, deck.h - 0.35 - (i % 2) * 0.03, (from + to) / 2)
+		part(model, props)
+	end
+	-- Around the wall the planks stop at the gaps where you climb up
+	table.sort(deck.hatches, function(p, q) return p.come % TAU < q.come % TAU end)
+	for n, hatch in deck.hatches do
+		local following = deck.hatches[n % #deck.hatches + 1]
+		local from = hatch.come + edge
+		local long = (following.come - edge - from) % TAU
+		local count = math.max(1, math.floor(long * R / 1.8 + 0.5))
+		for i = 1, count do plank(from + (i - 0.5) / count * long, long / count / 2, -0.6, deep, i) end
+		-- A frame around the gap. Nobody can walk into it: a climber goes through this, and somebody on foot does not
+		local trim = { Color = if gym then rgb(250, 200, 50) else rgb(206, 166, 108), Material = if gym then Material.SmoothPlastic else Material.Wood }
+		for _, s in { -1, 1 } do stick(model, place(hatch.come + s * edge, deck.h + 0.02, R), place(hatch.come + s * edge, deck.h + 0.02, R + deep), 0.3, trim) end
+		stick(model, place(hatch.come - edge, deck.h + 0.02, R + deep), place(hatch.come + edge, deck.h + 0.02, R + deep), 0.3, trim)
+		wall(model, Vector3.new((edge * 2) * (R + deep / 2), 6, deep), onWall(hatch.come, deck.h + 3, deep / 2))
+	end
 	for i = 0, PLANKS - 1 do
-		local a, open = i / PLANKS * TAU, hatchPlanks[i]
-		local colour = if gym then (if open then rgb(250, 200, 50) else rgb(60, 120, 214)) elseif open then LEAVES[2] else rgb(168, 122, 76):Lerp(rgb(146, 102, 62), i % 3 / 2)
-		part(model, {
-			Size = Vector3.new(TAU * outer / PLANKS + 0.05, 0.7, wide + 0.6), CanCollide = true, CanQuery = true,
-			Material = if gym then Material.Fabric elseif open then Material.LeafyGrass else Material.WoodPlanks, Color = colour,
-			CFrame = onWall(a, deck.h - 0.35 - (i % 2) * 0.03 + (if open then 0.06 else 0), wide / 2 - 0.3),
-		})
+		local a = i / PLANKS * TAU
+		plank(a, math.pi / PLANKS, deep, wide, i)
 		wall(model, Vector3.new(TAU * outer / PLANKS + 0.3, 14, 0.6), onWall(a, deck.h + 6.5, wide))
 		if i % 3 == 0 then
 			local b = (i + 3) / PLANKS * TAU
 			local post = { Color = if gym then rgb(150, 156, 164) else rgb(122, 86, 54), Material = if gym then Material.Metal else Material.Wood }
 			stick(model, place(a, deck.h - 0.7, outer - 0.3), place(a, deck.h + 2.6, outer - 0.3), 0.45, post)
 			stick(model, place(a, deck.h + 2.2, outer - 0.3), place(b, deck.h + 2.2, outer - 0.3), 0.2, { Color = rgb(206, 178, 122), Material = Material.Fabric })
-			stick(model, place(a, deck.h - 0.8, outer - 1.2), place(a, deck.h - 4, R - 0.4), 0.6, post)
+			local clear = true
+			for _, hatch in deck.hatches do
+				if math.abs(TreePlan.turn(hatch.come, a)) * R < 3 then clear = false end
+			end
+			if clear then stick(model, place(a, deck.h - 0.8, outer - 1.2), place(a, deck.h - 4, R - 0.4), 0.6, post) end
 		end
 	end
 end
@@ -336,6 +357,7 @@ function TreeModel.use(new)
 	map = new
 	if not map then return end
 	R = map.radius
+	if map.practice then return end -- the tower is a part of the lobby
 	base = Instance.new("Folder")
 	base.Name = "Base"
 	-- The middle, so that nobody can look through. Parts cannot be longer than 2048 studs
@@ -363,7 +385,7 @@ function TreeModel.addSection(section, pause: (() -> ())?)
 	detail.Name = "Detail"
 	local random = Random.new(section.index)
 	local low = if section.from == 0 then -2 else section.from
-	if map.id == "tree" then addBark(model, low, section.to, random, rest) elseif map.id == "gym" then addPanels(model, low, section.to, random, rest) else addRocks(model, low, section.to, random, rest) end
+	if map.practice then rest() elseif map.id == "tree" then addBark(model, low, section.to, random, rest) elseif map.id == "gym" then addPanels(model, low, section.to, random, rest) else addRocks(model, low, section.to, random, rest) end
 	for _, deck in section.decks do
 		if deck.half then addLedge(model, deck, random) else addPlatform(model, deck) end
 		rest()

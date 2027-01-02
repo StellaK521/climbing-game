@@ -1,6 +1,6 @@
 # Dyno Dash for Roblox
 
-The game for Roblox, separate from the browser game: nothing there changes. You start in the climbing gym of the browser game and walk through the doorway of a map: the training gym, the giant tree, the goat cliff, the Shark cliff, the snowy mountain or El Capitan. The climbing shop there has clothes and the three upgrades.
+The game for Roblox, separate from the browser game: nothing there changes. You start in the climbing gym of the browser game and walk through the doorway of a map: the training gym, the giant tree, the goat cliff, the Shark cliff, the snowy mountain or El Capitan. The climbing shop there has clothes and the three upgrades. The **Tutorial** button teaches the climb on the tower in the middle of the gym.
 
 **To play:** download [dyno-dash.rbxl](dyno-dash.rbxl), double-click it so that it opens in Roblox Studio, and press **F5**.
 
@@ -25,6 +25,8 @@ Not in it yet: chests and boosts, ladders, cracks, the dragon, Alex Gurthold, di
 | `src/client/TreeModel.luau` | The parts of each map |
 | `src/client/Creatures.luau`, `Shop.luau` | The animals, and the shop window |
 | `src/client/Pose.luau` | Hands and feet on the holds, also for the other players |
+| `src/client/Tutorial.luau` | The steps and the card of the tutorial |
+| `src/shared/Garment.luau` | Clothes on hangers, and the pictures in the shop |
 | `src/client/Hud.luau`, `Sky.luau` | The screen, and the sky on the way up |
 | `src/server/` | Coins, best heights, saving, the shop, the lobby, clothes on the avatars, and the land |
 | `tests/` | Checks the plan, and plays the game without Roblox |

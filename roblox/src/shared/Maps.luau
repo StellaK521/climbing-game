@@ -49,7 +49,10 @@ local LIST = {
 		words = "900 metres and very hard. Reach the top for 200 coins." },
 }
 
-local Maps = { list = LIST, byId = {} }
+-- The lower part of the tower in the middle of the lobby, where the tutorial is. It has no doorway
+local TUTORIAL = { id = "tutorial", name = "Tutorial", radius = 8, x = 0, coins = false, backToLedge = true, practice = true, gaps = { 16, 13 }, colour = rgb(86, 170, 255), words = "" }
+
+local Maps = { list = LIST, byId = { tutorial = setmetatable(TUTORIAL, Map) } }
 for _, map in LIST do
 	setmetatable(map, Map)
 	Maps.byId[map.id] = map

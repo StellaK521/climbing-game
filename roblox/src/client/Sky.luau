@@ -43,6 +43,7 @@ end
 local folder: Folder? = nil
 -- map: nil is the lobby
 function Sky.use(map)
+	if map and map.practice then map = nil end -- that is in the lobby
 	if folder then folder:Destroy() end
 	folder = nil
 	LOW[if map then map.id else "lobby"].at = 0

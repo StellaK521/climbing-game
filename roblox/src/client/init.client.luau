@@ -26,6 +26,7 @@ local Pose = require(script:WaitForChild("Pose"))
 local Shop = require(script:WaitForChild("Shop"))
 local Sky = require(script:WaitForChild("Sky"))
 local TreeModel = require(script:WaitForChild("TreeModel"))
+local Tutorial = require(script:WaitForChild("Tutorial"))
 
 local player = Players.LocalPlayer
 local METRE = Settings.studsPerMetre
@@ -239,6 +240,14 @@ end
 
 local function suggestTarget()
 	me.options = plan:reachable(me.at, level("Strength") * Settings.dynoPerTier)
+	if Tutorial.step and not me.at.floor then
+		local easy = {}
+		for _, p in me.options do
+			local dyno = plan:isDyno(me.at, p)
+			if Tutorial.allows(dyno) and (not dyno or p.kind ~= "hatch" and p.h > me.at.h + 1 and plan:distance(me.at, p) < 5) then table.insert(easy, p) end
+		end
+		if #easy > 0 then me.options = easy end
+	end
 	me.target = plan:suggest(me.at, me.options)
 	if me.mode == "hold" then pickTarget(false) end
 end
@@ -252,13 +261,9 @@ end
 
 local function stepDown(): boolean
 	local deck = floorBelow()
-	if not deck or me.duel then return false end
+	if not deck or me.duel or Tutorial.step then return false end
 	me.aim = nil
-	local a = me.at.a
-	if deck.half then -- not past the end of a ledge
-		local most = deck.half - 1 / R
-		a = deck.a + math.clamp(turn(deck.a, a), -most, most)
-	end
+	local a = plan:footing(deck, me.at.a)
 	me.move = { kind = "down", t = 0, seconds = 0.55, start = body.p, finish = standFrame(a, deck.h).Position }
 	me.mode = "move"
 	pose.reach, pose.dangle = nil, true
@@ -295,6 +300,7 @@ local function updateAim(dt: number)
 	local speed = Settings.aimSpeed + aim.distance * Settings.aimSpeedPerStud
 	if map.pitches then speed *= Settings.capLine + (Settings.capLineHard - Settings.capLine) * me.target.section.hard end
 	local EXTEND = Settings.aimExtendSeconds
+	if Tutorial.step then speed *= Tutorial.speed(aim.on) end
 	aim.turn += (math.max(aim.t, EXTEND) - math.max(before, EXTEND)) * speed
 	local side, along = math.sin(aim.turn) * swing * aim.flip, math.sin(aim.turn * 2) * swing * 0.45
 	local grow = smooth(aim.t / EXTEND)
@@ -312,9 +318,15 @@ local function letGo()
 	if me.mode == "foot" then humanoid.WalkSpeed = 16 end
 	if aim.t < Settings.aimExtendSeconds then -- too early: the line was not there yet
 		me.aim = nil
+		if Tutorial.step then Tutorial.missed("quick") end
 		return
 	end
-	local caught = aim.on or (aim.lastOn > 0 and aim.t - aim.lastOn <= Settings.aimForgive)
+	local caught = aim.on or (aim.lastOn > 0 and aim.t - aim.lastOn <= (if Tutorial.step then 0.15 else Settings.aimForgive))
+	if Tutorial.step and not caught then -- just another try
+		me.aim = nil
+		Tutorial.missed(if aim.lastOn > 0 then "late" else "early")
+		return
+	end
 	me.strength = math.max(0, me.strength - (if aim.dyno then Settings.dynoCost else Settings.reachCost) * plan:moveCost(me.at) * (1 - Settings.chalkPerStep * level("Chalk")))
 	me.moves += 1
 	local to, spot = me.target, aimPlace()
@@ -346,6 +358,7 @@ end
 local freshTree, updateLobby -- see below
 
 local function fall(reason: string)
+	if Tutorial.step then return end -- not while you learn
 	if me.mode == "foot" then takeOver() end
 	me.mode, me.move, me.aim, me.target, me.options = "fall", nil, nil, nil, {}
 	me.fallTime, me.landed, me.duel = 0, nil, nil
@@ -563,6 +576,7 @@ local function land()
 	local move = me.move
 	if move.kind == "stand" or move.kind == "down" then
 		giveBack()
+		Tutorial.go("rest")
 		if move.top then
 			Hud.say("You reached the top! " .. map.topCoins .. " coins", 6)
 			Remotes.Bonus:FireServer("summit")
@@ -577,7 +591,7 @@ local function land()
 	if p.kind == "hatch" then -- a hand is on the edge: climb up through the leaves
 		-- On a ledge both hands are on its end, and the body comes up beside it
 		local right = rightOf(p.a)
-		local middle = if p.come then p.a + turn(p.come, p.stand) * 0.3 else p.a
+		local middle = if p.come then p.a + turn(p.come, p.stand) * (if p.deck.half then 0.3 else 0.15) else p.a
 		for _, hand in { -1, 1 } do me.hands[hand] = place(middle, p.h + 0.15, R + 1.5) + right * hand * (if p.come then 0.6 else 0.95) end
 		local finish = standFrame(p.stand, p.h).Position
 		me.move = { kind = "stand", t = 0, seconds = if p.come then 1.3 else 1.15, start = body.p, finish = finish, deckH = p.h, a = p.come or p.a, top = p.deck.top }
@@ -609,6 +623,7 @@ local function land()
 	end
 	if p.section ~= me.section and p.section.first then Hud.say(p.section.name, 2.5) end
 	me.section = p.section
+	if Tutorial.step then Tutorial.grabbed(move.kind == "dyno") end
 	suggestTarget()
 end
 
@@ -779,10 +794,56 @@ end
 
 -- ---------- The lobby ----------
 
+-- You hang from the first hold already, just above the ground
+local function startTutorial()
+	local at = { a = 0, h = Settings.handsAboveFloor, floor = true }
+	local p = plan:suggest(at, plan:reachable(at))
+	root.CFrame = CFrame.lookAt(place(p.a, standHeight() + 0.3, R + 2), map:middle(standHeight() + 0.3))
+	takeOver()
+	body.p = hangPlace(p, 1, pose.shoulder.X * 0.55)
+	me.mode, me.at, me.hand, me.holdLeft, me.swing, me.section = "hold", p, 1, 1, 0, p.section
+	me.hands[1], me.hands[-1] = handPlace(p), handPlace(p) - rightOf(p.a) * 0.45 - Vector3.new(0, 0.1, 0)
+	showPose("hang", 1)
+	Tutorial.start()
+	suggestTarget()
+end
+
+-- The holds on the tower that are only to look at make room for the real ones
+local tower: any, towerHome: any = nil, nil
+local function showTower(on: boolean)
+	if not tower then
+		for _, item in workspace:WaitForChild("Lobby"):GetDescendants() do
+			if item.Name == "TowerHolds" then tower, towerHome = item, item.Parent end
+		end
+	end
+	if tower then tower.Parent = if on then towerHome else nil end
+end
+
+local goTo
+-- Time and strength never run out here, and nobody gets lost
+local function updateTutorial(dt: number)
+	Tutorial.since += dt
+	local step = Tutorial.step
+	me.strength = math.max(me.strength, maxStrength() * 0.3)
+	me.holdLeft = math.max(me.holdLeft, if step == "time" then 0.12 else 0.34)
+	if step == "rest" and Tutorial.since > 6 and me.strength >= maxStrength() then
+		Tutorial.go("dyno")
+	elseif step == "dyno" and me.mode == "foot" and me.rest and me.rest.h > 24 then
+		Tutorial.go("end") -- up to the second platform without one
+	elseif step == "end" and Tutorial.since > 10 and me.mode ~= "move" then
+		task.spawn(goTo, nil)
+	elseif me.mode == "foot" and me.rest and (feetHeight() < me.rest.h - 3 or map:flat(root.Position).Magnitude > R + 12) then
+		-- Off the edge of the platform: back onto it
+		root.CFrame = standFrame(me.rest.a, me.rest.h)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+end
+
 -- To another map, or with nil back to the lobby
-local function goTo(id: string?)
+function goTo(id: string?)
 	if me.mode == "gone" then return end
 	Shop.close()
+	Tutorial.stop()
 	local mine = character
 	if me.mode ~= "foot" then giveBack() end
 	me.mode, me.at, me.target, me.aim = "gone", nil, nil, nil
@@ -797,6 +858,7 @@ local function goTo(id: string?)
 		R = if map then map.radius else 10
 		pose.map = map or pose.map
 		TreeModel.use(map)
+		showTower(not (map and map.practice))
 		Sky.use(map)
 		freshTree()
 		Remotes.Go:FireServer(id or "lobby")
@@ -805,13 +867,14 @@ local function goTo(id: string?)
 			local spot = place(0, standHeight() + 0.3, R + 11)
 			root.CFrame = CFrame.lookAt(spot, map:middle(spot.Y))
 			workspace.CurrentCamera.CFrame = CFrame.lookAt(place(0, 7, R + 25), map:middle(10))
-			me.introUntil = os.clock() + 9
+			me.introUntil = os.clock() + (if map.practice then 0 else 9)
 			Hud.say(map.name, 3)
 		else
 			root.CFrame = CFrame.new(0, standHeight() + 0.5, 30)
 			workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 10, 46), Vector3.new(0, 5, 0))
 		end
 		giveBack()
+		if map and map.practice then startTutorial() end
 	end
 	Hud.dark = false
 end
@@ -851,6 +914,8 @@ function updateLobby(_dt: number)
 end
 
 Hud.lobby.Activated:Connect(function() if map then goTo(nil) end end)
+Tutorial.skip.Activated:Connect(function() if map then goTo(nil) end end)
+Hud.tutorial.Activated:Connect(function() if not map and me.mode == "foot" then goTo("tutorial") end end)
 Hud.shop.Activated:Connect(function() if not map and me.mode == "foot" then Shop.open(character) end end)
 
 -- ---------- Each frame ----------
@@ -865,6 +930,7 @@ RunService.PreSimulation:Connect(function(dt)
 		return
 	end
 	if me.mode ~= "fall" then growTree(root.Position.Y) end
+	if Tutorial.step then updateTutorial(dt) end
 	if me.aim then updateAim(dt) end
 	if me.mode == "foot" then updateFoot(dt)
 	elseif me.mode == "hold" then updateHold(dt)
@@ -904,6 +970,9 @@ local function helpWords(): string
 		if os.clock() < (me.tellUntil or 0) then return me.tell end
 		return if Shop.isOpen then "" else "Walk through a doorway to go to a map. The climbing shop is on the left"
 	end
+	if Tutorial.step then
+		return if me.mode == "foot" and Tutorial.step == "dyno" then (if me.target then (if touch then "Press the round button" else "Hold SPACE") .. " to get back on the wall" else "Walk to the wall to climb on") else ""
+	end
 	if me.duel then return if touch then "Tap STOP when the arrow is on the red" else "Press SPACE when the arrow is on the red" end
 	if me.gull then return "Click the seagull!" end
 	if os.clock() < me.introUntil then return map.words end
@@ -933,6 +1002,14 @@ RunService:BindToRenderStep("Climb", Enum.RenderPriority.Camera.Value + 1, funct
 		end
 	end
 	Hud.step(dt)
+	if Tutorial.step and there then
+		local step, aim = Tutorial.step, me.aim
+		Hud.arrow(if me.target and (step == "choose" or step == "aim" or step == "dyno") then handPlace(me.target) else nil, os.clock())
+		Hud.order(if aim then aim.t > Settings.aimExtendSeconds and aim.on else nil)
+	else
+		Hud.arrow(nil)
+		Hud.order(nil)
+	end
 	Hud.options(list)
 	local target = there and me.at and me.target
 	if target then Hud.target(handPlace(target), target.r, plan:isDyno(me.at, target), me.aim and me.aim.on) else Hud.target(nil) end
@@ -947,7 +1024,7 @@ RunService:BindToRenderStep("Climb", Enum.RenderPriority.Camera.Value + 1, funct
 	local cold = map ~= nil and map.cold == true
 	Hud.numbers(
 		if not map then nil elseif there then math.max(0, math.floor(feetHeight() / METRE)) else 0,
-		if map then player:GetAttribute("Best_" .. map.id) or 0 else 0, if stats then stats.Coins.Value else 0,
+		if map and not map.practice then player:GetAttribute("Best_" .. map.id) or 0 else nil, if stats then stats.Coins.Value else 0,
 		if left < Settings.emptyBar then 0 else left
 	)
 	Hud.warmth(if cold then me.warm else nil)
@@ -955,7 +1032,8 @@ RunService:BindToRenderStep("Climb", Enum.RenderPriority.Camera.Value + 1, funct
 	Hud.danger(there and (me.mode == "hold" or me.mode == "move") and not me.duel and (left < Hud.weak or (me.mode == "hold" and me.holdLeft < 0.3)), cold and me.warm < 0.35 and pulse)
 	Hud.duel(if me.duel and not me.duel.over then me.duel.x else nil, me.duel and me.duel.red)
 	Hud.gullAt(if me.gull and not me.gull.away then me.gull.at else nil, me.gull and me.gull.left)
-	Hud.lobby.Visible = map ~= nil and there
+	Hud.lobby.Visible = map ~= nil and there and not Tutorial.step
+	Hud.tutorial.Visible = map == nil and there and not Shop.isOpen
 	Hud.shop.Visible = map == nil and there and not Shop.isOpen
 	Hud.help(if there then helpWords() else "")
 	Hud.button.Visible = touch and there and (me.target ~= nil or me.aim ~= nil or me.duel ~= nil)
@@ -972,6 +1050,7 @@ ContextActionService:BindActionAtPriority("ClimbChoose", function(_, state, inpu
 		if me.mode == "hold" and not me.aim then
 			local down = DIRECTIONS[input.KeyCode].Y < 0
 			if not (down and stepDown()) then pickTarget(true) end
+			if Tutorial.step == "choose" then Tutorial.go("aim") end
 		end
 		return Enum.ContextActionResult.Sink
 	end
@@ -1020,6 +1099,7 @@ UserInputService.InputBegan:Connect(function(input, used)
 	end
 	if best then
 		me.target = best
+		if Tutorial.step == "choose" then Tutorial.go("aim") end
 		if me.mode == "foot" then lookAgain = 2 end -- keep it for a moment
 	end
 end)
@@ -1042,8 +1122,10 @@ local function onCharacter(new: Model)
 	if me.gull then me.gull.creature:destroy() end
 	me.gull = nil
 	if map then Remotes.Go:FireServer("lobby") end
+	Tutorial.stop()
 	map, plan, builder = nil, nil, nil
 	TreeModel.use(nil)
+	showTower(true)
 	Sky.use(nil)
 	Shop.close()
 	Hud.dark = false

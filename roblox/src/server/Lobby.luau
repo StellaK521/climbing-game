@@ -54,6 +54,8 @@ end
 local function rod(parent, long, thick, at, colour, material)
 	return part(parent, V(long, thick, thick), at, colour, material, { Shape = Enum.PartType.Cylinder, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = thick > 1 })
 end
+-- Something you bump into, around things that are made of many small pieces
+local function solid(parent, size: Vector3, at: CFrame) part(parent, size, at, BLACK, M.SmoothPlastic, { Transparency = 1, CastShadow = false, CanQuery = false, Name = "Solid" }) end
 local function disc(parent, at: Vector3, wide, tall, colour, material)
 	return part(parent, V(tall, wide, wide), CFrame.new(at) * CFrame.Angles(0, 0, math.pi / 2), colour, material, { Shape = Enum.PartType.Cylinder })
 end
@@ -68,25 +70,7 @@ local function tube(parent, points: { Vector3 }, thick, colour, closed, second: 
 		rod(parent, (q - p).Magnitude + thick * 0.35, thick, CFrame.lookAt((p + q) / 2, q) * CFrame.Angles(0, math.pi / 2, 0), if second and i % 3 == 0 then second else colour, M.Fabric)
 	end
 end
--- A flat triangle of this thickness, made of two wedges. "out" says which side is its front
-local function triangle(parent, a: Vector3, b: Vector3, c: Vector3, out: Vector3, thick, colour, material)
-	local ab, ac, bc = (b - a).Magnitude, (c - a).Magnitude, (c - b).Magnitude
-	if ab > ac and ab > bc then a, c = c, a elseif ac > bc and ac > ab then a, b = b, a end
-	local long = c - b
-	local right = (c - a):Cross(b - a).Unit
-	local up, back = long:Cross(right).Unit, long.Unit
-	local high = math.abs((b - a):Dot(up))
-	local inside = -(if right:Dot(out) > 0 then right else -right) * thick / 2
-	for _, w in { { b, right, back }, { c, -right, -back } } do
-		local p = Instance.new("WedgePart")
-		p.Anchored = true
-		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-		p.Size = V(thick, math.max(high, 0.05), math.max(math.abs((w[1] - a):Dot(back)), 0.05))
-		p.CFrame = CFrame.fromMatrix((a + w[1]) / 2 + inside, w[2], up, w[3])
-		p.Color, p.Material = colour, material
-		p.Parent = parent
-	end
-end
+local triangle, garment: any -- from Garment, see Lobby.build
 
 -- Words on the front (+Z) of a part
 local function words(p, text: string, ink: Color3, font, face)
@@ -201,32 +185,41 @@ local function climbingWall(parent, k: number, from: number, to: number, base: n
 	end
 end
 
--- The tower in the middle: seven plywood sides, and every other row leans out
+-- The tower in the middle. Its lower part is where the tutorial is: that one is almost round, and each player's computer
+-- makes the holds and the platform on it. Higher up it leans out more
 local function tower(parent)
-	local AROUND, TALL = 7, 6.6
+	local AROUND, TALL = 12, 6.2
 	local corners = {}
-	local function at(i, j) return corners[j][i % AROUND] end
-	for j = 0, 8 do
+	for j = 0, 9 do
 		corners[j] = {}
 		for i = 0, AROUND - 1 do
-			local a = (i + j / 2 + (if j > 1 then between(-0.16, 0.16) else 0)) / AROUND * math.pi * 2
-			local away = 5 + 3.2 * math.clamp((if j % 2 == 1 then 0.15 else 0.75) + between(-0.3, 0.3), 0, 1)
-			corners[j][i] = V(math.sin(a) * away, if j == 0 then 0 else 1.6 + (j - 1) * TALL + (if j > 1 and j < 8 then between(-1, 1) else 0), math.cos(a) * away)
+			local a = (i + j / 2 + (if j > 0 then between(-0.12, 0.12) else 0)) / AROUND * math.pi * 2
+			local away = if j <= 4 then 8.1 + between(0, 0.3) else 8.2 + (if j % 2 == 1 then between(1.2, 2.8) else between(-1, 0.4))
+			corners[j][i] = V(math.sin(a) * away, if j == 0 then 0 else math.min(j * TALL + (if j < 9 then between(-0.7, 0.7) else 0), ROOF + 1), math.cos(a) * away)
 		end
 	end
-	for j = 0, 7 do
+	for j = 0, 8 do
 		for i = 0, AROUND - 1 do
-			local p, q, r, s = at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)
-			local count = if j == 0 then 0 elseif j < 5 then 6 else 3
+			local p, q, r, s = corners[j][i], corners[j][(i + 1) % AROUND], corners[j + 1][i], corners[j + 1][(i + 1) % AROUND]
+			local count = if j < 4 then 0 else 2
 			panel(parent, p, q, r, (p + q + r) * V(1, 0, 1), count)
 			panel(parent, q, s, r, (q + s + r) * V(1, 0, 1), count)
 		end
 	end
-	part(parent, V(ROOF, 7, 7), CFrame.new(0, ROOF / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), PLY[4], M.Wood, { Shape = Enum.PartType.Cylinder })
+	-- Holds on the lower part, to look at. During the tutorial the player's computer puts its own in their place
+	local holds = Instance.new("Model")
+	holds.Name = "TowerHolds"
+	for i = 1, 90 do
+		local a = i * 2.4
+		hold(holds, CFrame.Angles(0, a, 0) * CFrame.new(0, 1.5 + i * 0.255, 8.15) * CFrame.Angles(0, 0, between(0, 6)), i % 3 == 0)
+	end
+	holds.Parent = parent
+	part(parent, V(ROOF, 13, 13), CFrame.new(0, ROOF / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), PLY[4], M.Wood, { Shape = Enum.PartType.Cylinder })
 	for i = 1, 4 do -- ropes to climb on hang beside it
 		local a = i * 1.57 + 0.5
-		local spot = V(math.sin(a) * 10.5, 0, math.cos(a) * 10.5)
+		local spot = V(math.sin(a) * 26, 0, math.cos(a) * 26)
 		rod(parent, STOREY - 6, 0.14, CFrame.new(spot + V(0, STOREY / 2 - 1, 0)) * CFrame.Angles(0, 0, math.pi / 2), pick({ rgb(47, 127, 214), rgb(236, 106, 77), rgb(67, 176, 92) }), M.Fabric)
+		solid(parent, V(0.5, STOREY - 6, 0.5), CFrame.new(spot + V(0, STOREY / 2 - 1, 0)))
 		for k = 0, 2 do
 			local ring = {}
 			for n = 1, 10 do ring[n] = spot + V(math.cos(n * 0.628) * (1 + k * 0.16), 0.12 + k * 0.1, math.sin(n * 0.628) * (1 + k * 0.16)) end
@@ -387,7 +380,8 @@ local function hall(parent)
 	end
 	-- Bins with chalk, and bags of climbers on the floor
 	for i, a in { 0.9, 2.5, 3.9, 5.3 } do
-		local spot = CFrame.new(math.sin(a) * 17, 0, math.cos(a) * 17) * CFrame.Angles(0, a + 0.4, 0)
+		local spot = CFrame.new(math.sin(a) * 23, 0, math.cos(a) * 23) * CFrame.Angles(0, a + 0.4, 0)
+		solid(parent, V(3.2, 1.5, 1.5), spot * CFrame.new(0, 0.75, 0))
 		local colour = ({ rgb(47, 95, 168), rgb(190, 60, 44), rgb(60, 120, 84), rgb(70, 72, 78) })[i]
 		rod(parent, 2.9, 1.35, spot * CFrame.new(0, 0.65, 0), colour, M.Fabric)
 		for _, x in { -1, 1 } do
@@ -542,36 +536,6 @@ local function shoe(parent, at: CFrame, main, second)
 	egg(parent, V(0.42, 0.3, 0.3), at * CFrame.new(0, 0.17, 0.42), BLACK, M.Rubber)
 	bit(parent, V(0.45, 0.07, 0.14), at * CFrame.new(0, 0.42, 0.04) * CFrame.Angles(0.3, 0, 0), second, M.Fabric)
 end
--- A shirt or a jacket on a hanger. Its front is +Z
-local function shirt(parent, at: CFrame, item, size: number?)
-	local s, long = size or 1, item.make ~= "tee" and item.make ~= "tank"
-	local function piece(w, h, d, place, colour) return bit(parent, V(w, h, d) * s, at * CFrame.new(place.Position * s) * place.Rotation, colour, M.Fabric) end
-	local thick = if item.warm then 0.5 else 0.3
-	local body = piece(1.15, 1.55, thick, CFrame.new(0, -0.9, 0), item.color)
-	piece(0.72, 0.16, thick * 0.95, CFrame.new(0, -0.1, 0), item.A or item.color)
-	for _, x in { -1, 1 } do
-		if item.make ~= "tank" then piece(0.42, if long then 1.6 else 0.72, thick * 0.92, CFrame.new(x * (if long then 0.78 else 0.72), if long then -0.94 else -0.48, 0) * CFrame.Angles(0, 0, x * (if long then 0.17 else 0.5)), item.color) end
-	end
-	if item.warm or item.make == "hoodie" then
-		piece(0.06, 1.5, 0.04, CFrame.new(0, -0.9, thick / 2), item.A or BLACK)
-		piece(0.66, 0.34, thick * 1.1, CFrame.new(0, 0.04, 0), item.A or item.color)
-	end
-	if item.front then words(body, item.front, item.ink or rgb(246, 241, 220)) end
-	tube(parent, { (at * CFrame.new(-0.5 * s, 0, 0)).Position, (at * CFrame.new(0, 0.26 * s, 0)).Position, (at * CFrame.new(0.5 * s, 0, 0)).Position }, 0.06, rgb(150, 152, 156), false)
-end
-local function trousers(parent, at: CFrame, item)
-	bit(parent, V(1.05, 0.4, 0.34), at * CFrame.new(0, -0.2, 0), item.color, M.Fabric)
-	local short = item.make == "shorts"
-	for _, x in { -1, 1 } do bit(parent, V(0.5, if short then 0.9 else 2.3, 0.32), at * CFrame.new(x * 0.29, if short then -0.75 else -1.45, 0) * CFrame.Angles(0, 0, x * 0.04), item.color, M.Fabric) end
-	if item.A then bit(parent, V(1.07, 0.12, 0.36), at * CFrame.new(0, -0.08, 0), item.A, M.Fabric) end
-end
-local function hat(parent, at: CFrame, item)
-	egg(parent, V(0.8, 0.85, 0.85), at * CFrame.new(0, 0.1, 0), item.color, M.Fabric)
-	if item.make == "beanie" then rod(parent, 0.26, 0.86, at * CFrame.Angles(0, 0, math.pi / 2), item.color:Lerp(rgb(0, 0, 0), 0.1), M.Fabric)
-	elseif item.make == "cap" then egg(parent, V(0.7, 0.1, 0.8), at * CFrame.new(0, 0, 0.5), item.A or item.color, M.Fabric)
-	elseif item.make == "bucket" then rod(parent, 0.14, 1.25, at * CFrame.new(0, -0.1, 0) * CFrame.Angles(0, 0, math.pi / 2), item.color, M.Fabric) end
-end
-
 local function shop(parent, catalog)
 	local model = Instance.new("Model")
 	model.Name = "Shop"
@@ -636,14 +600,14 @@ local function shop(parent, catalog)
 		hangingRope(model, at * CFrame.new(-15.6 + i * 1.35, 5, 0.3), o[3], o[1], r[1])
 	end
 	-- Jackets and fleeces of patagurth, then the shirts of the Gurth Bosses in the middle
-	shirt(model, at * CFrame.new(-8.2, 8.9, 0.7), items["top-fleece"], 1.05)
-	shirt(model, at * CFrame.new(-6.2, 8.9, 0.7), items["top-snow-pink"], 1.05)
-	trousers(model, at * CFrame.new(-8.1, 6, 0.6), items["pants-snow-plum"])
-	trousers(model, at * CFrame.new(-6.3, 6, 0.6), items["pants-snow-teal"])
-	shirt(model, at * CFrame.new(-3.6, 8.9, 0.7), items["top-bosses"], 1.15)
-	shirt(model, at * CFrame.new(3.6, 8.9, 0.7), items["top-murphy"], 1.15)
-	shirt(model, at * CFrame.new(-1.3, 8.9, 0.7), items["top-keep"], 1)
-	shirt(model, at * CFrame.new(1.2, 8.9, 0.7), items["top-blue"], 1)
+	garment.make(model, at * CFrame.new(-8.2, 8.9, 0.7), items["top-fleece"], 1.05)
+	garment.make(model, at * CFrame.new(-6.2, 8.9, 0.7), items["top-snow-pink"], 1.05)
+	garment.make(model, at * CFrame.new(-8.1, 6, 0.6), items["pants-snow-plum"])
+	garment.make(model, at * CFrame.new(-6.3, 6, 0.6), items["pants-snow-teal"])
+	garment.make(model, at * CFrame.new(-3.6, 8.9, 0.7), items["top-bosses"], 1.15)
+	garment.make(model, at * CFrame.new(3.6, 8.9, 0.7), items["top-murphy"], 1.15)
+	garment.make(model, at * CFrame.new(-1.3, 8.9, 0.7), items["top-keep"], 1)
+	garment.make(model, at * CFrame.new(1.2, 8.9, 0.7), items["top-blue"], 1)
 	-- Chalk bags and hats below them
 	for i, colour in catalog.bags do
 		local bag = at * CFrame.new(-4.7 + i * 1.1, 5.6, 0.75)
@@ -651,7 +615,7 @@ local function shop(parent, catalog)
 		rod(model, 0.2, 0.74, bag * CFrame.new(0, 0.45, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(240, 236, 226), M.Fabric)
 		tube(model, { (bag * CFrame.new(-0.3, 0.5, 0)).Position, (bag * CFrame.new(0, 1, -0.2)).Position, (bag * CFrame.new(0.3, 0.5, 0)).Position }, 0.06, BLACK, false)
 	end
-	for i, id in { "hat-beanie", "hat-teal", "hat-cap", "hat-sand", "hat-blue" } do hat(model, at * CFrame.new(1.2 + (i - 1) * 0.95, if i % 2 == 0 then 4.9 else 5.9, 0.75), items[id]) end
+	for i, id in { "hat-beanie", "hat-teal", "hat-cap", "hat-sand", "hat-blue" } do garment.make(model, at * CFrame.new(1.2 + (i - 1) * 0.95, if i % 2 == 0 then 4.9 else 5.9, 0.75), items[id]) end
 	for i = 0, 8 do -- quickdraws
 		local draw = at * CFrame.new(-4.4 + i * 0.5, 4.3, 0.4)
 		for _, y in { 0.35, -0.5 } do egg(model, V(0.2, 0.42, 0.08), draw * CFrame.new(0, y, 0), if i % 2 == 0 then rgb(201, 206, 212) else rgb(240, 166, 58), M.Metal) end
@@ -683,8 +647,11 @@ local function shop(parent, catalog)
 		rod(model, 5.6, 0.16, rail * CFrame.new(x, 2.8, 0) * CFrame.Angles(0, 0, math.pi / 2), rgb(58, 59, 63), M.Metal)
 		rod(model, 2, 0.16, rail * CFrame.new(x, 0.35, 0) * CFrame.Angles(0, math.pi / 2, 0), rgb(58, 59, 63), M.Metal)
 	end
+	solid(model, V(7, 5.8, 1.4), rail * CFrame.new(0, 2.9, 0))
 	for i, id in { "top-ridge", "top-snow-camo", "top-hoodie", "top-mustard", "top-snow-pink", "top-white", "top-murphy", "top-fleece", "top-pink" } do
-		shirt(model, rail * CFrame.new(-3 + i * 0.6, 5.25, 0) * CFrame.Angles(0, math.pi / 2 - 0.25, 0), { color = items[id].color, A = items[id].A, make = items[id].make, warm = items[id].warm }, 1.15)
+		local item = table.clone(items[id])
+		item.front, item.back = nil, nil -- nobody can read it there
+		garment.make(model, rail * CFrame.new(-3 + i * 0.6, 5.25, 0) * CFrame.Angles(0, math.pi / 2 - 0.25, 0), item, 1.25)
 	end
 
 	-- The table with boots, ropes and a bench to try shoes on, at the right
@@ -696,10 +663,7 @@ local function shop(parent, catalog)
 	ropeHeap(model, desk * CFrame.new(-2.3, 2.83, 0.2), rgb(143, 209, 74), rgb(234, 255, 208))
 	ropeHeap(model, desk * CFrame.new(2.3, 2.83, 0.2), rgb(240, 122, 60), rgb(255, 226, 196))
 	for i, id in { "boots-gurtiva-black", "boots-gurtiva-blue", "boots-gurtiva-pink" } do
-		local boot = desk * CFrame.new(-1.8 + i * 0.9, 2.85, 0)
-		egg(model, V(0.5, 0.45, 1.1), boot * CFrame.new(0, 0.25, 0.15), items[id].color, M.Leather)
-		rod(model, 0.8, 0.46, boot * CFrame.new(0, 0.62, -0.15) * CFrame.Angles(0, 0, math.pi / 2), items[id].color, M.Leather)
-		bit(model, V(0.5, 0.14, 1.1), boot * CFrame.new(0, 0.06, 0.12), BLACK, M.Rubber)
+		garment.make(model, desk * CFrame.new(-2.1 + i * 1.05, 2.85, 0) * CFrame.Angles(0, (i - 2) * 0.3, 0), items[id], 0.8)
 	end
 
 	-- Lamps on a rail under the beams
@@ -727,7 +691,8 @@ end
 
 -- ---------- Everything ----------
 
-function Lobby.build(parent, maps, catalog)
+function Lobby.build(parent, maps, catalog, garments)
+	garment, triangle = garments, garments.triangle
 	random = Random.new(21)
 	local folder = Instance.new("Folder")
 	folder.Name = "Lobby"

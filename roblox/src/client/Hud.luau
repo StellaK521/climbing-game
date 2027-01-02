@@ -83,6 +83,8 @@ local function topButton(text, colour)
 end
 Hud.lobby = topButton("LOBBY", rgb(94, 148, 58))
 Hud.shop = topButton("SHOP", rgb(226, 142, 40))
+Hud.tutorial = topButton("TUTORIAL", rgb(60, 130, 214))
+Hud.tutorial.Position = UDim2.new(1, -20, 0, 118)
 
 -- The goat bar: an arrow goes from side to side, and has to be stopped on the red
 local duel = make("Frame", gui, { Size = UDim2.fromOffset(340, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), BackgroundColor3 = rgb(250, 244, 230), BorderSizePixel = 0, Visible = false })
@@ -127,10 +129,10 @@ local function put(frame, place: Vector3?, studs: number?)
 end
 
 -- metres: nil in the lobby, where there is nothing to climb
-function Hud.numbers(metres: number?, best: number, coinCount: number, strength: number)
+function Hud.numbers(metres: number?, best: number?, coinCount: number, strength: number)
 	height.Visible, bar.Visible = metres ~= nil, metres ~= nil
 	height.Text = (metres or 0) .. " m"
-	coins.Text = "Coins " .. coinCount .. (if metres then "   Best " .. best .. " m" else "")
+	coins.Text = "Coins " .. coinCount .. (if best then "   Best " .. best .. " m" else "")
 	fill.Size = UDim2.fromScale(strength, 1)
 	fill.BackgroundColor3 = if strength > 0.5 then GREEN elseif strength > 0.25 then ORANGE else RED
 end
@@ -214,6 +216,20 @@ function Hud.line(from: Vector3?, to: Vector3?, on: boolean?)
 	end
 	put(tip, to)
 	tip.BackgroundColor3 = if on then GREEN else WHITE
+end
+
+-- An arrow that bounces over a hold, in the tutorial
+local arrow = label({ Size = UDim2.fromOffset(60, 60), AnchorPoint = Vector2.new(0.5, 1), TextSize = 54, TextColor3 = rgb(255, 214, 70), Text = "\u{25BC}", Visible = false })
+function Hud.arrow(place: Vector3?, now: number?)
+	put(arrow, place)
+	if place and arrow.Visible then arrow.Position += UDim2.fromOffset(0, -34 - math.abs(math.sin((now or 0) * 5)) * 16) end
+end
+-- What to do with the button while you aim: true is let go, false is keep holding, and nil is nothing
+local order = label({ Size = UDim2.new(1, 0, 0, 60), Position = UDim2.fromScale(0, 0.17), TextSize = 50, Text = "", Visible = false })
+function Hud.order(now: boolean?)
+	order.Visible = now ~= nil
+	order.Text = if now then "LET GO!" else "KEEP HOLDING"
+	order.TextColor3 = if now then GREEN else WHITE
 end
 
 Hud.weak = Settings.weakWarning

@@ -88,6 +88,23 @@ function TreePlan.splitPitches(pitches)
 	return steps
 end
 
+-- The gaps in a platform that goes all the way around: how wide (half, in studs at the wall) and how deep they are
+TreePlan.GAP, TreePlan.GAP_DEEP = 1.85, 3.9
+
+-- The closest angle to this one where you can stand on the deck: not past the end of a ledge, and not in a gap
+function TreePlan.footing(self, deck, a: number): number
+	local R = self.map.radius
+	if deck.half then
+		local most = deck.half - 1 / R
+		return deck.a + math.clamp(turn(deck.a, a), -most, most)
+	end
+	for _, hatch in deck.hatches do
+		local off = turn(hatch.come, a)
+		if math.abs(off) < 3.6 / R then return hatch.come + (if off < 0 then -3.6 else 3.6) / R end
+	end
+	return a
+end
+
 -- Is this angle on the deck? Platforms go all the way around, and ledges have two ends
 function TreePlan.onDeck(deck, a: number, extra: number?): boolean
 	return not deck.half or deck.top or math.abs(turn(deck.a, a)) < deck.half + (extra or 0)
@@ -110,6 +127,7 @@ function TreePlan.addSection(self, pause: (() -> ())?)
 	local points, coins = section.points, section.coins
 
 	local function addHold(kind, a, h)
+		if map.practice and kind == "small" then kind = "big" end -- easy ones
 		local p = { kind = kind, a = a % TAU, h = h, r = TARGET[kind], look = random:NextInteger(1, 1e6), section = section }
 		table.insert(points, p)
 		return p
@@ -121,6 +139,8 @@ function TreePlan.addSection(self, pause: (() -> ())?)
 	local metres = base / Settings.studsPerMetre
 	local hard = math.clamp(metres / Settings.hardMetres, 0, 1)
 	local nextH = if step then step.to else base + (Settings.platformGapStart + (Settings.platformGapEnd - Settings.platformGapStart) * hard) * Settings.studsPerMetre
+
+	if map.gaps then nextH = base + map.gaps[self.count] end
 
 	-- The route
 	local start = from.a
@@ -145,7 +165,7 @@ function TreePlan.addSection(self, pause: (() -> ())?)
 				addCoin(before.a + turn(before.a, cur.a) * t, before.h + (cur.h - before.h) * t, 2)
 			end
 		else
-			cur = addHold(if random:NextNumber() < 0.26 then "big" else "small", cur.a + math.clamp(between(-1.5, 1.5) + drift, -1.6, 1.6) / R, cur.h + between(1.5, 2.3))
+			cur = addHold(if random:NextNumber() < 0.26 then "big" else "small", cur.a + math.clamp(between(-1.5, 1.5) + drift, -1.6, 1.6) / R, cur.h + (if map.practice then between(1.2, 1.5) else between(1.5, 2.3)))
 			if random:NextNumber() < 0.34 then addCoin(cur.a, cur.h + 0.9, 1.3) end
 		end
 	end
@@ -185,10 +205,16 @@ function TreePlan.addSection(self, pause: (() -> ())?)
 	else
 		mainDeck = { h = deckH, hatches = {}, index = section.index * 10 }
 		table.insert(section.decks, mainDeck)
-		addHatch(mainDeck, cur.a, cur.a)
+		-- There is a gap in the platform. The hand goes on its edge, and you stand up beside it
+		local function addGap(a)
+			local s = side()
+			local hatch = addHatch(mainDeck, a + s * 2.1 / R, a + s * 4.2 / R)
+			hatch.come = a
+		end
+		addGap(cur.a)
 		for i = 1, 4 do
 			local a = cur.a + i * TAU / 5 + between(-0.1, 0.1)
-			addHatch(mainDeck, a, a)
+			addGap(a)
 			addHold("small", a, deckH - 1.7)
 		end
 		for i = 0, 4 do addCoin(cur.a + (i + 0.5) * TAU / 5, deckH + 3, 3.5) end
@@ -285,12 +311,9 @@ function TreePlan.addSection(self, pause: (() -> ())?)
 	table.sort(points, function(p, q) return p.h < q.h end)
 	self:findWays(section, rest)
 	self:addSnacks(section, cur.a)
-	self.last = { deck = mainDeck, a = if map.ledges then mainDeck.a else cur.a }
-	if map.ledges and not step then
-		-- From a ledge the route goes on above its middle
-		self.last.a = mainDeck.hatches[1].stand
-	elseif step then self.last.a = mainDeck.hatches[1].stand end
-	self.top = if step and step.top then math.huge else deckH
+	-- The route goes on above the place where you stand up
+	self.last = { deck = mainDeck, a = mainDeck.hatches[1].stand }
+	self.top = if step and step.top or map.gaps and not map.gaps[self.count + 1] then math.huge else deckH
 	table.insert(self.sections, section)
 	return section
 end
