@@ -1,0 +1,40 @@
+{
+  "name": "Dyno Dash",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -200 }
+    },
+    "Lighting": {
+      "$properties": {
+        "Technology": "Future",
+        "ClockTime": 14,
+        "Brightness": 2.5,
+        "Ambient": [0.45, 0.45, 0.45],
+        "OutdoorAmbient": [0.5, 0.52, 0.55],
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 0.4
+      },
+      "Sky": { "$className": "Sky", "$properties": { "StarCount": 5000 } },
+      "Atmosphere": { "$className": "Atmosphere", "$properties": { "Density": 0.1, "Haze": 0.3 } },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.35, "Size": 20, "Threshold": 1.6 } },
+      "Colours": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.06, "Saturation": 0.05 } }
+    },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 30 },
+      "StarterPlayerScripts": { "Climb": { "$path": "src/client" } }
+    },
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "TakeCoin": { "$className": "RemoteEvent" },
+        "Pose": { "$className": "RemoteEvent" },
+        "Go": { "$className": "RemoteEvent" },
+        "Bonus": { "$className": "RemoteEvent" },
+        "Shop": { "$className": "RemoteFunction" }
+      }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } }
+  }
+}
